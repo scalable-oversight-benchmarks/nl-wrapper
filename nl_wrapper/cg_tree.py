@@ -1,6 +1,6 @@
 """probability-flow's own tree picture as the 1.x viewer's left panel.
 
-pf 1.3 draws a causal graph with `probability_flow.viz.render`: causes above
+pf 1.x draws a causal graph with `probability_flow.viz.render`: causes above
 effects in ranks, a blue arrow for a constitutive link, a pole-and-throws
 switch for a gate, a chip on a node for virtual evidence that has fired, a
 thick border on the hypothesis, probability bars from the engine. The

@@ -306,7 +306,7 @@ class ConstituentTextList(BaseModel):
     constituents: List[ConstituentText]
 
 
-# ── Decoration QC gates (qc.py) — blind graders, numbers hidden ───────────
+# ── Decoration QC gates (the qc package) — blind graders, numbers hidden ──
 # FIELD ORDER: answer fields first, `reasoning` LAST. sonnet-5's
 # forced-tool output intermittently drifts from JSON into XML parameter
 # syntax mid-object or truncates (a stochastic, time-varying provider-side

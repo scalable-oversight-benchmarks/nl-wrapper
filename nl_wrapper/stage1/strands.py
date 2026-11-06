@@ -31,8 +31,8 @@ def strand_map(graph, topic):
         if e is None:
             continue
         strands.append({"label": f"{u.edge}/gate", "side": "gate"})
-        for uc in pf_core.edge_gates(e):
-            for nid in structure.gate_cluster(graph, uc):
+        for gate_node in pf_core.edge_gates(e):
+            for nid in structure.gate_cluster(graph, gate_node):
                 node2strand[nid] = f"{u.edge}/gate"
     return strands, node2strand
 
@@ -40,7 +40,7 @@ def strand_map(graph, topic):
 def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     """Strand-pair jobs for the cluster check: every pair of strands from
     the strand map (branches + the planned gate strands) whose members
-    are annotated. Cross-branch (and uc x other-strand) pairs meet only
+    are annotated. Cross-branch (and gate x other-strand) pairs meet only
     at the hypothesis, so the hypothesis is the meet. A gate node strand
     with its OWN HOST branch is included too — the gate-family check judges
     only the head family (D-14) — with the
@@ -58,16 +58,16 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
             members.setdefault(lab, {})[nid] = glossary[nid]
     geo = qc_checks.pair_geometry(glossary, graph, hyp_id)
     sides = {nid: geo.side(nid) for nid in n2s}
-    host, attacked_tgt, gated = {}, {}, {}
+    host, gated_tgt, gated = {}, {}, {}
     narr = structure.narrators(graph)
     for e in graph["edges"]:
-        ucs = pf_core.edge_gates(e)
-        if ucs:
+        gnodes = pf_core.edge_gates(e)
+        if gnodes:
             lab = f"{e['source']}->{e['target']}/gate"
             hb = n2s.get(narr[(e["source"], e["target"])])
             if hb:
                 host[lab] = hb
-                attacked_tgt[lab] = e["target"]
+                gated_tgt[lab] = e["target"]
                 gated[lab] = (e["source"], e["target"])
     hints = {frozenset((o.a, o.b)): o.note
              for o in getattr(topic, "subtopic_overlaps", []) or []}
@@ -80,12 +80,12 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
         for lb in labs[i + 1:]:
             hint = hints.get(frozenset((la, lb)))
             meet = glossary.get(hyp_id, "")
-            uc_lab = lb if host.get(lb) == la else (
+            gate_lab = lb if host.get(lb) == la else (
                 la if host.get(la) == lb else None)
-            if uc_lab is not None:
+            if gate_lab is not None:
                 # host branch x its own gate node strand: meet at the
-                # attacked target; the head's engagement is sanctioned
-                meet = glossary.get(attacked_tgt[uc_lab], meet)
+                # gated target; the head's engagement is sanctioned
+                meet = glossary.get(gated_tgt[gate_lab], meet)
                 note = ("the second-listed cluster gates a "
                         "causal link inside the first; its head "
                         "legitimately engages that link's "
@@ -95,12 +95,12 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
                         "clusters' own facts)")
                 hint = f"{hint}; {note}" if hint else note
             extra = {}
-            if uc_lab is not None:
-                extra = {"gated": list(gated[uc_lab]),
-                         "host_side": "a" if uc_lab == lb else "b"}
+            if gate_lab is not None:
+                extra = {"gated": list(gated[gate_lab]),
+                         "host_side": "a" if gate_lab == lb else "b"}
             out.append({"key": (la, lb), "a": members[la],
                         "b": members[lb], "meet": meet, "hint": hint,
-                        "host_pair": uc_lab is not None, **extra,
+                        "host_pair": gate_lab is not None, **extra,
                         "sides": {n: sides[n] for n in (*members[la],
                                                         *members[lb])}})
     return out

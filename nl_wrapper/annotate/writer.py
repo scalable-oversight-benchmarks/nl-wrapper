@@ -17,9 +17,9 @@ def annotate_claims(client, graph, order, topic, *,
     of the edges it NARRATES (pf_core.narrator) — on the cause side its
     outgoing edges (every node it feeds into is annotated before it, so
     each target is fixed by its source's turn), on the effect side its
-    incoming edges (every cause of an effect is annotated before it). An
+    incoming edges (every cause of an effect is annotated before it). A
     gate node head is ordered after the narrator of the edge it
-    attacks, so the gated inference and both its endpoints are all
+    gates, so the gated inference and both its endpoints are all
     written by the gate node's turn. A definition's whole is written
     before its parts on the cause side and after them on the effect side
     (`structure.write_after`).

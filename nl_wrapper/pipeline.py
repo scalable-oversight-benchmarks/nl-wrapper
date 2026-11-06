@@ -109,7 +109,7 @@ def _annotate_serial(client, graph, topic, hyp_id, ann_kwargs=None,
     """Annotate every claim ONE AT A TIME in the claim order
     (`structure.claim_order`): the hypothesis is fixed, then strand by
     strand — the cause strands, then the effect strands, each gate strand
-    after the strand it attacks — from the hypothesis outward, every
+    after the strand it gates — from the hypothesis outward, every
     claim after the claims its call is written against (an edge at its
     narrator, after the other end; a gate after the link it gates; a
     definition's whole first on the cause side, last on the effect side).
@@ -270,12 +270,11 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     document's own. A ready skeleton dict (tests, tooling) is accepted
     as-is. Numbers are always read as the "factors" semantics (baseline
     probability per node, two q-corrected odds factors per edge) and
-    rendered as band words only; the gold graph and the QC report record
-    the reading.
+    rendered as band words only; the decorated graph and the QC report
+    record the reading.
 
     Node propositions are always written STRENGTH-NEUTRAL: the edge
-    relations carry each link's direction and strength (the former
-    `loadbearing_relations` switch is the only mode).
+    relations carry each link's direction and strength.
 
     Every text is written and checked (D-03). A shipped text is its written reason followed by
     the band sentence ("… Overall, <template>"); a report is

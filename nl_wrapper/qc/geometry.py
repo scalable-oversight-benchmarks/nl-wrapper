@@ -21,8 +21,8 @@ def claim_links(graph):
     for c in graph.get("conjunctions") or []:
         links += [(s, c["target"]) for s in c["sources"]]
     for e in graph["edges"]:
-        for uc in _edge_gates(e):
-            links.append((uc, e["target"]))
+        for gate_node in _edge_gates(e):
+            links.append((gate_node, e["target"]))
     return links
 
 
@@ -92,7 +92,7 @@ class PairGeometry:
     def __init__(self, props, graph, hyp_id):
         self.hyp = hyp_id
         _l, self.reach, self.anc, self.conj = evidence_geometry(props, graph)
-        self.uc = gate_head_pairs(graph)
+        self.gate_pairs = gate_head_pairs(graph)
         self.sib = set()
         tgt_sources = {}
         for e in graph["edges"]:
@@ -108,7 +108,7 @@ class PairGeometry:
     def exempt(self, a, b):
         p = frozenset((a, b))
         return (b in self.reach.get(a, ()) or a in self.reach.get(b, ())
-                or p in self.conj or p in self.sib or p in self.uc
+                or p in self.conj or p in self.sib or p in self.gate_pairs
                 or bool(self.anc.get(a, set()) & self.anc.get(b, set())))
 
     def meet(self, a, b):
@@ -134,15 +134,15 @@ def pair_geometry(glossary, graph, hyp_id):
 
 
 def gate_families(graph):
-    """{(source, target): [gate node ids]} for every gated edge. In
-    the BN lowering the source and the edge's gate nodes are co-parents
-    of the latent splice node (X = source AND NOT U), so the family
+    """{(source, target): [gate node ids]} for every gated edge. The
+    source and the edge's gate nodes are co-parents of the target (a gate
+    picks the weight the edge carries, pf's `Gate`), so the family
     {source} + gate nodes must be MARGINALLY independent — the collider
     only opens once downstream claims are conditioned on, and that
     dependence is the modelled explaining-away."""
-    return {(e["source"], e["target"]): sorted(ucs, key=str)
+    return {(e["source"], e["target"]): sorted(gnodes, key=str)
             for e in graph["edges"]
-            if (ucs := _edge_gates(e))}
+            if (gnodes := _edge_gates(e))}
 
 
 def gate_head_pairs(graph):
@@ -155,8 +155,8 @@ def gate_head_pairs(graph):
     nets (`prop_variety`) therefore skip them —
     string overlap there is sanctioned engagement, not a leak."""
     out = set()
-    for (s, _t), ucs in gate_families(graph).items():
-        members = [s, *ucs]
+    for (s, _t), gnodes in gate_families(graph).items():
+        members = [s, *gnodes]
         for i, a in enumerate(members):
             for b in members[i + 1:]:
                 out.add(frozenset((a, b)))

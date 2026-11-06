@@ -237,8 +237,8 @@ def links_line(sk, plan, n, rewritten, clean=frozenset()):
         return "; ".join(out)
     parts = set(sk["defs"].get(n, ("", []))[1])
     wholes = {w for w, (_o, ps) in sk["defs"].items() if n in ps}
-    gate_of = {(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs}
-    gated_in = {g for (_s, t), ucs in sk["gated"].items() if t == n for g in ucs}
+    gate_of = {(s, t) for (s, t), gnodes in sk["gated"].items() if n in gnodes}
+    gated_in = {g for (_s, t), gnodes in sk["gated"].items() if t == n for g in gnodes}
     causes = set(par.get(n, ())) - parts - gated_in
     effects = set(ch.get(n, ())) - wholes - {t for _s, t in gate_of}
     bits = []

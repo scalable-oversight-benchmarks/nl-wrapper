@@ -22,7 +22,7 @@ def edge_gates(edge):
     return [one] if one else []
 
 
-# ── Generic argument-graph structure helpers ─────────────────────────────
+# ── Generic causal-graph structure helpers ───────────────────────────────
 
 def _incoming_map(edges):
     inc = {}
@@ -202,29 +202,29 @@ def gate_nodes(graph):
     """Every gate node id in the graph (the heads of the side-debates)."""
     out = []
     for e in graph["edges"]:
-        for uc in edge_gates(e):
-            if uc not in out:
-                out.append(uc)
+        for gate_node in edge_gates(e):
+            if gate_node not in out:
+                out.append(gate_node)
     return out
 
 
-def _attacked_targets(graph, uc):
-    """Targets of the edges `uc` gates."""
-    return {e["target"] for e in graph["edges"] if uc in edge_gates(e)}
+def _gated_targets(graph, gate_node):
+    """Targets of the edges `gate_node` gates."""
+    return {e["target"] for e in graph["edges"] if gate_node in edge_gates(e)}
 
 
-def _links_below(graph, uc):
+def _links_below(graph, gate_node):
     """The links a gate node's side-debate grows DOWN along: every real
-    edge and conjunction link EXCEPT an edge from `uc` itself into the
+    edge and conjunction link EXCEPT an edge from `gate_node` itself into the
     target of an edge it gates. A probability-flow 1.x gate that also
     carries a weight of its own is such a node — an ordinary parent of the
     outcome AND the modulator of a sibling edge (causal_graph.skeleton
     keeps both roles) — and its evidential edge into the outcome must not
     make the outcome, and with it the whole cause side, the gate's
     "effects"."""
-    skip = _attacked_targets(graph, uc)
+    skip = _gated_targets(graph, gate_node)
     return [ln for ln in _links(graph)
-            if not (ln["source"] == uc and ln["target"] in skip)]
+            if not (ln["source"] == gate_node and ln["target"] in skip)]
 
 
 def gate_effects(graph):
@@ -235,10 +235,10 @@ def gate_effects(graph):
     are of the main case."""
     all_ids = {n["id"] for n in graph["nodes"]}
     out = {}
-    for uc in gate_nodes(graph):
-        links = _links_below(graph, uc)
-        for n in _downstream_closure(uc, links, all_ids) - {uc}:
-            out.setdefault(n, uc)
+    for gate_node in gate_nodes(graph):
+        links = _links_below(graph, gate_node)
+        for n in _downstream_closure(gate_node, links, all_ids) - {gate_node}:
+            out.setdefault(n, gate_node)
     return out
 
 
@@ -264,8 +264,8 @@ def cause_core(graph):
     core = set()
     if hyp is not None:
         core |= _upstream_cone(hyp, links, all_ids)
-    for uc in gate_nodes(graph):
-        core |= _upstream_cone(uc, links, all_ids)
+    for gate_node in gate_nodes(graph):
+        core |= _upstream_cone(gate_node, links, all_ids)
     return core
 
 
@@ -319,8 +319,8 @@ def side_effect_cones(graph):
     return out
 
 
-def gate_cluster(graph, uc):
-    """The gate node `uc`'s whole side-debate. A document carrying pf's
+def gate_cluster(graph, gate_node):
+    """The gate node `gate_node`'s whole side-debate. A document carrying pf's
     cluster tags defines it directly: pf grows each gate's component as a
     closed sub-graph tagged "<cluster>.<i>" (the gate's own edge is the only
     one crossing its boundary), so it is every claim with the gate's tag —
@@ -329,17 +329,17 @@ def gate_cluster(graph, uc):
     effect inside the component) belongs to it too, which the walk below
     misses. Without tags: its upstream cone, its effects (descendants over
     edges and conjunction links) and those effects' upstream cones (their
-    co-causes). Undercutter links are not edges here, so the walk never
-    enters the gated inference; nor does the head's own edge into an
-    attacked target (`_links_below`)."""
+    co-causes). Gate links are not edges here, so the walk never
+    enters the gated inference; nor does the head's own edge into a
+    gated target (`_links_below`)."""
     tags = {n["id"]: str(n.get("cluster") or "") for n in graph["nodes"]}
-    tag = tags.get(uc, "")
+    tag = tags.get(gate_node, "")
     if "." in tag:
         return {n for n, t in tags.items() if t == tag}
     all_ids = {n["id"] for n in graph["nodes"]}
-    links = _links_below(graph, uc)
+    links = _links_below(graph, gate_node)
     cluster = set()
-    for d in _downstream_closure(uc, links, all_ids):
+    for d in _downstream_closure(gate_node, links, all_ids):
         cluster |= _upstream_cone(d, links, all_ids)
     return cluster
 

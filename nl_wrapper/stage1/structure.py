@@ -23,11 +23,11 @@ def _traversal_edges(graph):
     return edges
 
 
-def gate_cluster(graph, uc):
-    """The whole side-debate headed by gate node `uc`: its evidence cone
+def gate_cluster(graph, gate_node):
+    """The whole side-debate headed by gate node `gate_node`: its evidence cone
     plus its effects and their co-causes (see pf_core.gate_cluster).
     This is the node set a gate node strand covers."""
-    return pf_core.gate_cluster(graph, uc)
+    return pf_core.gate_cluster(graph, gate_node)
 
 
 _SIDE_ORDER = {"up": 0, "mixed": 1, "down": 2}
@@ -156,33 +156,33 @@ def claim_strands(graph):
         for nid in b["cone"]:
             strand_of.setdefault(nid, (i,))
     narr = narrators(graph)
-    gates = [(uc, narr[(e["source"], e["target"])])
-             for e in graph["edges"] for uc in pf_core.edge_gates(e)]
-    clusters = {uc: set(gate_cluster(graph, uc)) | {uc} for uc, _n in gates}
+    gates = [(gate_node, narr[(e["source"], e["target"])])
+             for e in graph["edges"] for gate_node in pf_core.edge_gates(e)]
+    clusters = {g: set(gate_cluster(graph, g)) | {g} for g, _n in gates}
     placed, pending, n_after = set(), list(gates), {}
     while pending:
         progress = False
-        for uc, host in list(pending):
+        for gate_node, host in list(pending):
             # wait while the host claim sits in a gate cluster not yet placed
-            if any(host in clusters[u] for u, _h in pending if u != uc):
+            if any(host in clusters[u] for u, _h in pending if u != gate_node):
                 continue
             base = strand_of.get(host, (len(strand_of),))
             n_after[base] = n_after.get(base, 0) + 1
             key = base + (n_after[base],)
-            for nid in clusters[uc]:
+            for nid in clusters[gate_node]:
                 if nid != hyp:
                     strand_of[nid] = key
-            placed.add(uc)
-            pending.remove((uc, host))
+            placed.add(gate_node)
+            pending.remove((gate_node, host))
             progress = True
         if not progress:                    # gates gating each other: by id
-            uc, host = min(pending, key=lambda p: natural_key(p[0]))
+            gate_node, host = min(pending, key=lambda p: natural_key(p[0]))
             key = strand_of.get(host, (len(strand_of),)) + (len(placed) + 1,)
-            for nid in clusters[uc]:
+            for nid in clusters[gate_node]:
                 if nid != hyp:
                     strand_of[nid] = key
-            placed.add(uc)
-            pending.remove((uc, host))
+            placed.add(gate_node)
+            pending.remove((gate_node, host))
     for n in graph["nodes"]:            # a claim no strand covers: last
         if n["id"] != hyp:
             strand_of.setdefault(n["id"], (len(graph["nodes"]),))
@@ -210,9 +210,9 @@ def write_after(graph):
         n = pf_core.narrator(e, down)
         other = e["target"] if n == e["source"] else e["source"]
         after[n].add(other)
-        for uc in pf_core.edge_gates(e):
-            if uc in after:
-                after[uc].add(n)
+        for gate_node in pf_core.edge_gates(e):
+            if gate_node in after:
+                after[gate_node].add(n)
     for g in graph.get("conjunctions") or []:
         for m in g["sources"]:
             if g["target"] in down:
@@ -235,11 +235,11 @@ def _hyp_distance(graph, hyp):
         nbr[e["source"]].add(e["target"])
         nbr[e["target"]].add(e["source"])
     for e in graph["edges"]:
-        for uc in pf_core.edge_gates(e):
-            if uc in nbr:
+        for gate_node in pf_core.edge_gates(e):
+            if gate_node in nbr:
                 for x in (e["source"], e["target"]):
-                    nbr[uc].add(x)
-                    nbr[x].add(uc)
+                    nbr[gate_node].add(x)
+                    nbr[x].add(gate_node)
     dist, todo = {hyp: 0}, deque([hyp])
     while todo:
         x = todo.popleft()
@@ -254,7 +254,7 @@ def claim_order(graph):
     """The order the claims are written in (stage 2's annotation, one claim
     per call; repairs and generation follow it too): the hypothesis first
     (fixed input), then one strand at a time — the cause strands, then the
-    effect strands, each gate strand right after the strand it attacks
+    effect strands, each gate strand right after the strand it gates
     (`claim_strands`) — and inside a strand from the hypothesis outward.
     Every dependency of `write_after` holds across the whole graph (it
     can delay a claim past its strand); the strand order, the distance

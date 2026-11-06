@@ -100,7 +100,7 @@ class Geometry:
     def __init__(self, graph):
         self.nmap = {n["id"]: n for n in graph["nodes"]}
         self.down = pf_core.effect_side(graph)
-        self.uc_effects = pf_core.gate_effects(graph)   # node -> its gate node
+        self.gate_above = pf_core.gate_effects(graph)   # node -> its gate node
         self.side = pf_core.side_effects(graph)       # effects of cause-side claims
         self.inc, self.out, self.narrated = {}, {}, {}
         for e in graph["edges"]:
@@ -233,7 +233,7 @@ def neighbourhood_lines(graph, nid, case, geo, repair=False):
     it acts on, with its fellow causes and the independence demand on
     them; on the effect side the causes it is an effect of, with its
     fellow effects and the given-the-cause independence demand), the
-    gate nodes attacking those links, the link it gates, and the
+    gate nodes gating those links, the link it gates, and the
     edges written at other nodes' calls (its causes, written after it on
     the cause side; its effects, written after it on the effect side).
     `case` is the id-keyed ledger of what is already written, used to
@@ -266,8 +266,8 @@ def _fellow_label(case, f):
 def _side_lines(geo, nid):
     """Where the claim sits relative to the hypothesis, when it is on the
     effect side."""
-    if nid in geo.uc_effects:
-        return [f"  - it lies BELOW the gate node {geo.uc_effects[nid]}, "
+    if nid in geo.gate_above:
+        return [f"  - it lies BELOW the gate node {geo.gate_above[nid]}, "
                 f"on the EFFECT side of that gate strand: an outcome the "
                 f"gate node's claim produces (see the EFFECT NODES rule); "
                 f"it is not an effect of the main case's hypothesis"]
@@ -309,10 +309,10 @@ def _narrated_lines(nid, case, geo, repair):
                           f"must be a genuinely INDEPENDENT causal factor "
                           f"from each of them (different actors, "
                           f"conditions, mechanisms)")
-            for uc in pf_core.edge_gates(e):
-                status = ("written above" if uc in case
+            for gate_node in pf_core.edge_gates(e):
+                status = ("written above" if gate_node in case
                           else "written at its own turn")
-                nb.append(gating.notice(eid, nid, t, uc, status,
+                nb.append(gating.notice(eid, nid, t, gate_node, status,
                                         gating.gate_effect(e)))
         else:                                       # effect role
             s = e["source"]
@@ -334,10 +334,10 @@ def _narrated_lines(nid, case, geo, repair):
                           f"consequence from each of them (different "
                           f"records, instruments, actors, events; "
                           f"nothing in common beyond {s} itself)")
-            for uc in pf_core.edge_gates(e):
-                status = ("written above" if uc in case
+            for gate_node in pf_core.edge_gates(e):
+                status = ("written above" if gate_node in case
                           else "written at its own turn")
-                nb.append(gating.notice(eid, s, nid, uc, status,
+                nb.append(gating.notice(eid, s, nid, gate_node, status,
                                         gating.gate_effect(e)))
     return nb, as_effect_of
 
@@ -484,8 +484,8 @@ def strand_lines(graph, nid, topic):
         # a gate stage 1 left unplanned (a topic from before gates were
         # planned): its strand is still its gate cluster
         for e in graph["edges"]:
-            for uc in pf_core.edge_gates(e):
-                cl = set(structure.gate_cluster(graph, uc)) | {uc}
+            for gate_node in pf_core.edge_gates(e):
+                cl = set(structure.gate_cluster(graph, gate_node)) | {gate_node}
                 if nid in cl:
                     lab, mates = "gate", mates | cl
     mates.discard(nid)

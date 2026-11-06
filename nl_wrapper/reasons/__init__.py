@@ -2,13 +2,14 @@
 
 THE CAUSAL CONVENTION. Edges point in the causal direction: an edge
 X -> Y puts its source X forward as a CAUSE (causal factor) acting on the
-outcome Y — X is Y's parent. The number on the edge (an odds ratio under
-the default semantics) is how much X, when it holds, multiplies Y's odds:
-above 1 X PROMOTES Y, below 1 X INHIBITS it. Everything this module
-writes and every judge in qc.py reads the graph that way.
+outcome Y — X is Y's parent. The edge's numbers (two q-corrected odds
+factors, `up` and `down`) say how much X turning out true or false
+multiplies Y's odds: `up` above 1, X PROMOTES Y; below 1, X INHIBITS it.
+Everything this module writes and every judge in the qc package reads the
+graph that way.
 
-Runs AFTER annotation (the glossary exists; see README "Decoration
-modes"). Every generator writes for ONE claim per call:
+Runs AFTER annotation (the glossary exists). Every generator writes for
+ONE claim per call:
 
   * `claim_relations` — for every causal edge the claim NARRATES
     (its source on the cause side of the hypothesis, its target on the
@@ -104,14 +105,6 @@ from .relations import (  # noqa: F401  (the package's API)
     edge_id,
     edge_number_phrase,
 )
-
-# ── assembly helpers (deterministic) ───────────────────────────────────────
-
-# ── edge reasons ───────────────────────────────────────────────────────────
-
-# ── per-node annotation: proposition + outgoing relations ───────────────────────
-# The load-bearing note appended to the per-node combined call's relation
-# rules (annotate.annotate_claims, COMBINED_FACTOR_BLOCK).
 
 # ── the FACTORS-semantics relation contract (probability-flow 1.x) ─────────
 # The relation rules of the per-node combined call: cause and outcome,

@@ -277,13 +277,13 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     Exempt — each is a legitimate sharing channel:
       - the hypothesis proposition (fixed input) and every pair involving it;
       - pairs linked by a DIRECTED PATH (edges, conjunction links, an
-        gate node and the TARGET of the edge it attacks — the splice
-        makes it that target's ancestor): an evidence chain legitimately
+        gate node and the TARGET of the edge it gates — the gate node
+        is a parent of that target): an evidence chain legitimately
         stays on one subject, and its degenerate cases are the negation
         net's and the restatement check's job;
-      - gate-family head pairs (a gate node with the attacked
+      - gate-family head pairs (a gate node with the gated
         edge's SOURCE, or two gate nodes of one edge): marginally
-        independent co-parents of the latent splice, but the head must
+        independent co-parents of the gated edge's target, but the head must
         engage the gated inference's machinery, so surface overlap is
         sanctioned — the judged gate-family check owns their independence
         (see `gate_head_pairs`);
@@ -308,7 +308,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     needs BOTH a cross-branch pair (different strands under `strand_of`,
     the pipeline's node -> strand-label map — pf's cluster tags when the
     document carries them; without a map, no undirected link path avoiding
-    the hypothesis connects them: BN-independent strands no annotation
+    the hypothesis connects them: independent strands no annotation
     prompt ever showed side by side) AND a STRONG signal —
     a shared entity, two or more shared windows (a >= 5-token run or two
     separate loci), or a numeral-bearing window. A single plain shared

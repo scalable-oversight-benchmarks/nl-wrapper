@@ -37,19 +37,19 @@ def sketch(graph):
     gated, gates = {}, []
     in_gate = set()
     for e in graph["edges"]:
-        ucs = pf_core.edge_gates(e)
-        if not ucs:
+        gnodes = pf_core.edge_gates(e)
+        if not gnodes:
             continue
         key = f"{e['source']}->{e['target']}"
-        gated[(e["source"], e["target"])] = list(ucs)
+        gated[(e["source"], e["target"])] = list(gnodes)
         members = set()
-        for uc in ucs:
-            members |= set(structure.gate_cluster(graph, uc))
+        for gate_node in gnodes:
+            members |= set(structure.gate_cluster(graph, gate_node))
         members.discard(hyp)
         in_gate |= members
         gates.append({"label": gate_strand_label(key), "edge": key,
                       "source": e["source"], "target": e["target"],
-                      "effect": gating.gate_effect(e), "gates": list(ucs),
+                      "effect": gating.gate_effect(e), "gates": list(gnodes),
                       "slots": sorted(members, key=natural_key)})
     strands = []
     for b in structure.top_level_branches(graph):
@@ -160,7 +160,7 @@ def _gate_path(sk, n, up):
     hyp, ch = sk["hyp"], sk["children"]
     if n not in up:
         return "it bears on the hypothesis in no way"
-    into = [s for (s, t), ucs in sk["gated"].items() if n in ucs and t == hyp]
+    into = [s for (s, t), gnodes in sk["gated"].items() if n in gnodes and t == hyp]
     via = [c for c in ch.get(n, ()) if c in up]
     bits = ([f"through how {_names(sk, into)} acts on it"] if into else []) \
         + ([f"through {_names(sk, via)}"] if via else [])
@@ -169,7 +169,7 @@ def _gate_path(sk, n, up):
 
 def _gate_head_role(sk, n, up):
     """A gate's head: a condition on how its links operate."""
-    links = [(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs]
+    links = [(s, t) for (s, t), gnodes in sk["gated"].items() if n in gnodes]
     # never a bar the outcome must clear # D-05
     ends = "; ".join(f"it tells nothing about {_names(sk, [s])} (it "
                      f"neither presupposes, regulates nor rests on what "
@@ -281,7 +281,7 @@ def _role(sk, n):
     """What slot `n` may carry and how it reaches the hypothesis (the ROLE
     at the end of its sketch line)."""
     hyp = sk["hyp"]
-    gate_heads = {g for ucs in sk["gated"].values() for g in ucs}
+    gate_heads = {g for gnodes in sk["gated"].values() for g in gnodes}
     in_gate = {m for g in sk["gates"] for m in g["slots"]}
     up = sk["ancestors"].get(hyp, set())      # everything upstream of the hypothesis
     if n in gate_heads:
@@ -303,7 +303,7 @@ def slot_line(sk, n):
     known (cross-strand independence is the plan's general rule)."""
     par, ch = sk["parents"], sk["children"]
     bits = []
-    gate_of = [(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs]
+    gate_of = [(s, t) for (s, t), gnodes in sk["gated"].items() if n in gnodes]
     for s, t in gate_of:
         g = next(x for x in sk["gates"] if x["edge"] == f"{s}->{t}")
         bits.append(f"a GATE on the link {s} -> {t}: while it holds it "
@@ -325,7 +325,7 @@ def slot_line(sk, n):
                            else "it is enough on its own for the whole") + ")")
     # causes / effects the bits above do not already state: a definition's
     # parts and a gate's gated target are said there
-    gate_parents = {g for (_s, t), ucs in sk["gated"].items() if t == n for g in ucs}
+    gate_parents = {g for (_s, t), gnodes in sk["gated"].items() if t == n for g in gnodes}
     parts = set(sk["defs"][n][1]) if n in sk["defs"] else set()
     causes = set(par.get(n, ())) - gate_parents - parts
     off = sk.get("off", set())
@@ -335,9 +335,9 @@ def slot_line(sk, n):
     if causes - up_c:
         bits.append(f"HELD OFF by {_names(sk, causes - up_c)} (made less "
                     f"likely by {'it' if len(causes - up_c) == 1 else 'them'})")
-    for (s, t), ucs in sk["gated"].items():
+    for (s, t), gnodes in sk["gated"].items():
         if t == n:
-            bits.append(f"its link from {s} is gated by {', '.join(ucs)}")
+            bits.append(f"its link from {s} is gated by {', '.join(gnodes)}")
     wholes = {w for w, (_o, ps) in sk["defs"].items() if n in ps}
     gated_targets = {t for s, t in gate_of}
     effects = set(ch.get(n, ())) - wholes - gated_targets

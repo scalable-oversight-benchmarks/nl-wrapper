@@ -1,4 +1,4 @@
-"""Adapter over probability-flow 1.3 causal-graph documents.
+"""Adapter over probability-flow 1.x causal-graph documents.
 
 The ONLY module that touches the 1.x package (`probability_flow.CausalGraph`,
 format "probability-flow/causal-graph"). Everything else in nl-wrapper sees the

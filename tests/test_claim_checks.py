@@ -232,14 +232,14 @@ TOPIC = Topic(hypothesis="rc", world="w", tone="t",
 def test_cluster_pairs_enumeration():
     pairs = strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
     keys = {tuple(p["key"]) for p in pairs}
-    # branch x branch, uc x other branch, AND uc x its host branch (the
+    # branch x branch, gate_node x other branch, AND gate_node x its host branch (the
     # Ardmore class — gate-family gate only judges the head family)
     assert ("a1", "b1") in keys
     assert ("a1", "b1->hypothesis/gate") in keys
     assert ("b1", "b1->hypothesis/gate") in keys
     hostp = next(p for p in pairs
                  if tuple(p["key"]) == ("b1", "b1->hypothesis/gate"))
-    assert hostp["meet"] == GL["hypothesis"]         # attacked target is hypothesis here
+    assert hostp["meet"] == GL["hypothesis"]         # gated target is hypothesis here
     assert "legitimately engages" in hostp["hint"]
     assert hostp["host_pair"] and not next(
         p for p in pairs if tuple(p["key"]) == ("a1", "b1"))["host_pair"]
@@ -434,7 +434,7 @@ def test_gate_family_structure():
     assert "b1" not in reach["u1"] and "b1" not in reach["u2"]
     assert "u1" not in anc["b1"] and "u2" not in anc["b1"]
     # u1's own chain is intact (u2 -> u1), and u1 is upstream of the
-    # attacked edge's target, so sharing its subject stays a chain exemption
+    # gated edge's target, so sharing its subject stays a chain exemption
     assert "u1" in reach["u2"] and "u2" in anc["u1"]
     assert "hypothesis" in reach["u1"]
 

@@ -106,7 +106,7 @@ def edge_text(edge, src_prop, tgt_prop, relation=None):
     the target — so the proposition reads "X makes Y more/less likely".
     `relation` is an optional assembled relation (reasons.py), placed
     before the deterministic strength sentence.
-    Undercut edges render exactly like ordinary ones: the old
+    Gated edges render exactly like ordinary ones: the old
     "This inference does not apply if …" suffix quoted the gate node's
     ENTIRE proposition, leaking an unrevealed node the moment the edge was
     revealed (removed 2026-08-22). The gate relationship is conveyed by

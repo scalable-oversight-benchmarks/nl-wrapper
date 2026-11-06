@@ -92,7 +92,7 @@ def link_line(sk, x):
                 f"{name(b)}'s to fail; write it so it does not presuppose it")
     s, t = (b, a) if b in sk["parents"].get(a, ()) else (a, b)
     how = ("is a part of" if s in sk["defs"].get(t, ("", []))[1] else
-           "gates the link into" if any(s in ucs for (_g, tt), ucs
+           "gates the link into" if any(s in gnodes for (_g, tt), gnodes
                                         in sk["gated"].items() if tt == t) else
            "holds off" if (s, t) in sk.get("off", ()) else "brings about")
     return (f"{name(s)} {how} {name(t)} in the sketch, but the entries carry no "

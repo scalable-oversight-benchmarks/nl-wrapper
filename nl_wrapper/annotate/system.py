@@ -400,7 +400,7 @@ Rules for propositions:
 
 # Node text deliberately UNDERDETERMINES the causal link — direction and
 # strength are supplied by the separately written edge relations # D-75
-STRENGTH_LOADBEARING = """\
+STRENGTH_NEUTRAL = """\
   - STRENGTH-NEUTRAL. Write each proposition as a
     plain fact of the story world that does NOT by itself reveal whether —
     or how strongly — it acts on its neighbours; the causal connection will
@@ -427,8 +427,7 @@ def combined_system_prompt():
     prefix for every call of the run (the per-run context is appended by
     `run_context`)."""
     from .. import reasons as _reasons
-    strength = STRENGTH_LOADBEARING
-    return (_SYSTEM_INTRO_COMBINED + SYSTEM_RULES + strength
+    return (_SYSTEM_INTRO_COMBINED + SYSTEM_RULES + STRENGTH_NEUTRAL
             + _reasons.combined_edge_block() + "\n\n" + CASE_RULES)
 
 

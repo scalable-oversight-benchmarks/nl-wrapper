@@ -339,14 +339,14 @@ def run_gate_family_check(client, graph, glossary, workers, only=None,
     keys checked, failures). `only` restricts to the given (source,
     target) keys."""
     jobs = {}
-    for key, ucs in gate_families(graph).items():
+    for key, gnodes in gate_families(graph).items():
         if only is not None and key not in only:
             continue
         s, t = key
-        members = [s, *ucs]
+        members = [s, *gnodes]
         if t not in glossary or any(m not in glossary for m in members):
             continue
-        effects = {uc: gating.effect_of(graph, uc, s, t) for uc in ucs}
+        effects = {gate_node: gating.effect_of(graph, gate_node, s, t) for gate_node in gnodes}
         jobs[key] = ({"check": "gate_family_gate", "edge": list(key), "offending": []},
                      lambda key=key, members=members, effects=effects: check_gate_family(
                          client, key, glossary[key[0]], glossary[key[1]],

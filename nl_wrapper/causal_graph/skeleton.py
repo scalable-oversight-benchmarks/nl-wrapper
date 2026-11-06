@@ -189,16 +189,16 @@ def coerce_skeleton(graph):
             lr = 16.0 if lr is None else float(lr)
             e["up"], e["down"] = round(math.sqrt(lr), 4), round(1 / math.sqrt(lr), 4)
         e.pop("lr", None)
-        uc = e.get("gate_id")
-        if uc:
-            e["gate_id"] = uc
-            e.setdefault("gate", {"node": uc, "up": 1.0, "down": 1.0,
+        gate_node = e.get("gate_id")
+        if gate_node:
+            e["gate_id"] = gate_node
+            e.setdefault("gate", {"node": gate_node, "up": 1.0, "down": 1.0,
                                   "effect": "removed"})
-            if (uc, e["source"], e["target"]) not in seen:
-                gates.append({"node": uc, "source": e["source"],
+            if (gate_node, e["source"], e["target"]) not in seen:
+                gates.append({"node": gate_node, "source": e["source"],
                               "target": e["target"], "up": 1.0, "down": 1.0,
                               "weight_gated": 0.0, "effect": "removed"})
-                seen.add((uc, e["source"], e["target"]))
+                seen.add((gate_node, e["source"], e["target"]))
     g["gates"] = gates
     g.setdefault("conjunctions", [])
     for c in g["conjunctions"]:

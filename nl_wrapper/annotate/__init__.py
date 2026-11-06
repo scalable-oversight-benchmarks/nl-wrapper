@@ -36,7 +36,7 @@ from .repair import (  # noqa: F401  (the package's API)
     repair_node,
 )
 from .system import (  # noqa: F401  (the package's API)
-    STRENGTH_LOADBEARING,
+    STRENGTH_NEUTRAL,
     SYSTEM_RULES,
     combined_system_prompt,
     prop_error,

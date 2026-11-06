@@ -87,8 +87,8 @@ class Check:
 
 
 #: every check, in the pipeline's order: the zero-call screens
-#: (decoration.QC_DET), edges left without an account, the judged checks
-#: (decoration.QC_CHECKS); then `unwritten`, which only the issues file lists
+#: (stage2.QC_DET), edges left without an account, the judged checks
+#: (stage2.QC_CHECKS); then `unwritten`, which only the issues file lists
 CHECKS = {
     'duplicate': Check('duplicate_claim'),
     'negation': Check('restatement', title='Negation', description='A linked cause and outcome where one is the other negated or restated.'),
@@ -170,9 +170,9 @@ def viewer_kinds():
             out[c] = (x.title or kt, x.description or kd)
     return out
 #: the zero-call screens' report keys, in the pipeline's order
-#: (decoration.QC_DET)
+#: (stage2.QC_DET)
 SCREEN_CHECKS = tuple(c for c in ORDER if not c.endswith("_gate") and c != "unreasoned_edges")
-#: the judged checks' report keys, in the pipeline's order (decoration.QC_CHECKS)
+#: the judged checks' report keys, in the pipeline's order (stage2.QC_CHECKS)
 JUDGED_CHECKS = tuple(c for c in ORDER if c.endswith("_gate"))
 
 

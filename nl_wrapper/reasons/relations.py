@@ -6,10 +6,10 @@ from .. import calibration as C
 from ..stage1 import structure
 from .assembly import assemble_factor_relation, normalize_clause
 
-# The load-bearing note appended to the step-3 relation prompt
+# The strength-neutral note appended to the step-3 relation prompt
 # (EDGE_FACTORS_SYSTEM): propositions are neutral, so the clauses carry
 # direction and strength.
-_LOADBEARING_SUFFIX = """
+_STRENGTH_NEUTRAL_SUFFIX = """
 
 STRENGTH-NEUTRAL CLAIMS: the claims themselves were deliberately written
 neutral — a reader cannot tell from the claims alone whether X promotes or
@@ -20,7 +20,7 @@ own factor's strength. Direction must be unmistakable from your clauses
 alone."""
 
 
-_COMBINED_LOADBEARING_NOTE = """
+_COMBINED_STRENGTH_NEUTRAL_NOTE = """
   - THE RELATIONS CARRY THE WEIGHT: propositions are strength-neutral —
     a reader shown only the claims cannot tell whether, in which
     direction, or how strongly the cause acts on the outcome — so your
@@ -177,12 +177,10 @@ Rules for relations:
 
 def combined_edge_block():
     """The edge-text instruction block appended to the ANNOTATE system
-    prompt in combined node+edge mode. The mode note differs: loadbearing
-    puts ALL direction/strength in the clauses; default reminds that the
-    proposition and the clauses carry the same strength story twice and
-    must agree. Under the FACTORS semantics the block is the two-clause
-    truth-state contract (COMBINED_FACTOR_BLOCK)."""
-    return COMBINED_FACTOR_BLOCK + _COMBINED_LOADBEARING_NOTE
+    prompt: the two-clause truth-state contract (COMBINED_FACTOR_BLOCK)
+    and the note that the strength-neutral claims leave ALL direction
+    and strength to the clauses."""
+    return COMBINED_FACTOR_BLOCK + _COMBINED_STRENGTH_NEUTRAL_NOTE
 
 
 def edge_id(edge):
@@ -310,7 +308,7 @@ def claim_relations(client, graph, nid, glossary, topic, *,
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
         return {}
-    system = EDGE_FACTORS_SYSTEM + _LOADBEARING_SUFFIX
+    system = EDGE_FACTORS_SYSTEM + _STRENGTH_NEUTRAL_SUFFIX
     credence = {n["id"]: n.get("credence") for n in graph["nodes"]}
     return _generate_factor_pairs(client, edges, glossary, topic, system,
                                   feedback, case_block, credence=credence)

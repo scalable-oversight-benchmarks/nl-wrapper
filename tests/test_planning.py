@@ -633,10 +633,10 @@ def _node(nid):
     return {"id": nid, "credence": 0.5}
 
 
-def _e(s, t, lr=3.0, uc=None):
+def _e(s, t, lr=3.0, gate_node=None):
     d = {"id": f"e{s}{t}", "source": s, "target": t, "lr": lr}
-    if uc:
-        d["gate_id"] = uc
+    if gate_node:
+        d["gate_id"] = gate_node
     return d
 
 
@@ -666,8 +666,8 @@ def test_claims_are_written_strand_by_strand():
 
 _NESTED = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
                                             ["s", "t", "u1", "u1a", "u2", "u2a"]],
-           "edges": [_e("t", "hypothesis"), _e("s", "t", uc="u1"),
-                     _e("u1a", "u1", uc="u2"), _e("u2a", "u2")]}
+           "edges": [_e("t", "hypothesis"), _e("s", "t", gate_node="u1"),
+                     _e("u1a", "u1", gate_node="u2"), _e("u2a", "u2")]}
 
 
 @pytest.mark.parametrize("graph", [
@@ -678,7 +678,7 @@ _NESTED = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
 def test_a_gate_is_written_after_the_link_it_gates(graph):
     """A gate claim comes after the narrator of the link it gates (the
     link's source on the cause side), nested gates included, and its
-    strand right after the strand it attacks."""
+    strand right after the strand it gates."""
     order = check_order(graph)
     pos = {n: i for i, n in enumerate(order)}
     keys, strand_of = S.claim_strands(graph)
@@ -1015,12 +1015,12 @@ def _skeleton(with_gates=True):
             n["hypothesis"] = True
         return n
 
-    def edge(i, s, t, lr, uc=None, effect=None):
+    def edge(i, s, t, lr, gate_node=None, effect=None):
         e = {"id": f"e{i}", "source": s, "target": t, "lr": lr, "up": 2.0, "down": 0.5}
-        if uc:
-            e["gate_id"] = uc
+        if gate_node:
+            e["gate_id"] = gate_node
             if with_gates:
-                e["gate"] = {"node": uc, "up": 1.0, "down": 1.0,
+                e["gate"] = {"node": gate_node, "up": 1.0, "down": 1.0,
                              "effect": effect}
         return e
 

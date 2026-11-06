@@ -109,9 +109,9 @@ def test_topdown_order_and_edges_per_call():
         if e["source"] in pos and e["target"] in pos:
             assert pos[e["target"]] < pos[e["source"]], e["id"]
         # gate node after the gated edge's source
-        uc = e.get("gate_id")
-        if uc and uc in pos and e["source"] in pos:
-            assert pos[e["source"]] < pos[uc], (e["id"], uc)
+        gate_node = e.get("gate_id")
+        if gate_node and gate_node in pos and e["source"] in pos:
+            assert pos[e["source"]] < pos[gate_node], (e["id"], gate_node)
     # node-8 has two outgoing causal edges -> both in its one call
     u8 = users[pos["node-8"]]
     tail = u8.split("YOUR EDGES", 1)[1]
@@ -123,10 +123,10 @@ def test_topdown_order_and_edges_per_call():
     assert "[node-6 -> hypothesis]" in tail6
     # a gate node's call carries the gated inference's written link text
     all_ann = [u for k, u in prompts if k == "annotate_edges"]
-    uc_edges = {e["gate_id"]: e for e in GRAPH["edges"] if e.get("gate_id")}
-    assert uc_edges, "example graph should carry a gate node"
-    for uc, e in uc_edges.items():
-        u = next(x for x in all_ann if f"YOUR NODE — {uc} " in x)
+    gate_edges = {e["gate_id"]: e for e in GRAPH["edges"] if e.get("gate_id")}
+    assert gate_edges, "example graph should carry a gate node"
+    for gate_node, e in gate_edges.items():
+        u = next(x for x in all_ann if f"YOUR NODE — {gate_node} " in x)
         assert "it GATES edge" in u
         assert f"- edge {e['id']} [" in u and "Relation:" in u
 

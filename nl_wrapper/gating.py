@@ -99,11 +99,11 @@ def gates_of(edge):
     return edge_gates(edge)
 
 
-def effect_of(graph, uc, source=None, target=None):
-    """The effect recorded for gate `uc` (on the (source, target) edge when
+def effect_of(graph, gate_node, source=None, target=None):
+    """The effect recorded for gate `gate_node` (on the (source, target) edge when
     given, else on the first edge it gates), or None."""
     for e in graph["edges"]:
-        if uc in gates_of(e) and (
+        if gate_node in gates_of(e) and (
                 source is None or (e["source"], e["target"]) == (source, target)):
             return gate_effect(e)
     return None
@@ -165,10 +165,10 @@ def head_line(edge, eid, effect):
             f"{phrasing(effect)}")
 
 
-def notice(eid, s, t, uc, status, effect):
+def notice(eid, s, t, gate_node, status, effect):
     """The sub-line at an endpoint's call announcing the gate on its edge."""
     effect = effect or "removed"
-    return (f"    the edge {eid} [{s} -> {t}] is GATED by {uc}: a separate "
+    return (f"    the edge {eid} [{s} -> {t}] is GATED by {gate_node}: a separate "
             f"claim that {verb(effect)} this link while it holds "
             f"({status})")
 
