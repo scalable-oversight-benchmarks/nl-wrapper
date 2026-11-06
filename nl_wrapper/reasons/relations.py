@@ -8,20 +8,6 @@ from .. import calibration as C
 from ..stage1 import structure
 from .assembly import assemble_factor_relation, normalize_clause
 
-# The note appended to the claim writer's relation rules (the annotate
-# call): its claims are strength-neutral, so the clauses carry direction
-# and strength. The link-text writer says the same in its opening.
-_COMBINED_STRENGTH_NEUTRAL_NOTE = """
-  - THE RELATIONS CARRY THE WEIGHT: claims are strength-neutral — a
-    reader shown only the claims cannot tell whether, in which direction,
-    or how strongly the cause acts on the outcome — so your clauses carry
-    all of the direction and strength: each names the in-world process by
-    which X acts on Y and lands its own band. (The WORKED SPLIT's cause is
-    such a claim: a policy renewed at a fresh valuation says nothing by
-    itself about a fire; only the clauses say what it does in this
-    world.)"""
-
-
 LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1])
 
 
@@ -75,7 +61,7 @@ def necessity_rule(text="link", outcome="the outcome"):
         f"  - NEAR-CERTAINTY WORDS. Under a faint, weak or moderate band, "
         f"never use words that claim near-certainty — {NECESSITY_WORDS}: a "
         f"modest {text} moves the odds; it does not make {outcome} required, "
-        f"ruled out or the only possibility.",
+        f"impossible or the only possibility.",
         74, subsequent_indent="    ", break_on_hyphens=False)
 
 
@@ -94,7 +80,8 @@ RESERVED_CREDENCE_RULE = """\
 
 # ── the relation rules both relation writers share: the link-text writer
 # (EDGE_FACTORS_SYSTEM) and the claim writer's relation block
-# (COMBINED_FACTOR_BLOCK) ───────────────────────────────────────────────────
+# (COMBINED_FACTOR_BLOCK, which leaves out SAME SCOPE: its claim rules
+# carry it, CL-20) ───────────────────────────────────────────────────
 
 _TWO_CLAUSES = """\
   - TWO CLAUSES, ONE PER TRUTH STATE OF THE CAUSE:
@@ -110,18 +97,19 @@ _TWO_CLAUSES = """\
     direction and a size, except a clause whose odds the link line calls
     unchanged: that clause says the outcome's odds stay where they are,
     with no band word. The two sizes need not be mirror images (a link
-    can lift the odds a little when the cause is confirmed and drop them
-    a lot when it is ruled out)."""
+    can lift the odds a little when the cause turns out true and drop
+    them a lot when it turns out false)."""
 
 _OWN_BAND = """\
-  - EACH CLAUSE LANDS ITS OWN BAND. Each link states two factors, UP for
-    the true clause and DOWN for the false one, each with a band word.
-    Land each clause in its band by how strongly it moves the odds: a
-    faint factor reads as a nudge ("tilts the odds a little toward"), an
-    overwhelming one as all but settling the matter. Convey size through
-    substance and register — the band's own word may appear, digits and
-    ratios may not. Never state, hint at or explain why the two sizes
-    differ: the two factors are given, not derived."""
+  - EACH CLAUSE LANDS ITS OWN BAND. Each link states two factors — one
+    for the cause turning out true, one for it turning out false — each
+    with a band word (the link line says "multiplies" or "divides" and
+    the band). Land each clause in its band by how strongly it moves the
+    odds: a faint factor reads as a nudge ("tilts the odds a little
+    toward"), an overwhelming one as all but settling the matter. Convey
+    size through substance and register — the band's own word may appear,
+    digits and ratios may not. Never state, hint at or explain why the two
+    sizes differ: the two factors are given, not derived."""
 
 _AS_STATED = """\
   - BOTH CLAIMS EXACTLY AS STATED. Engage the whole cause X, with any
@@ -156,9 +144,9 @@ _SAME_SCOPE = """\
     sluice acts on that mill, not on the whole valley's water rates."""
 
 _VARY = """\
-  - VARY THE SHAPE. Do not end every clause the same way ("…, mildly
-    raising those odds"): carry the size in the verb, the mechanism or the
-    clause's opening as often as at its end."""
+  - VARY THE SHAPE. Carry the size in the verb, the mechanism or the
+    clause's opening; never close most clauses on a band adverb followed
+    by "raising" or "lowering the odds"."""
 
 _NEVER_SETTLE = """\
   - NEVER SETTLE THE OUTCOME. The clauses say how the odds move; they
@@ -178,33 +166,31 @@ _SHARED_TAIL = PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FAC
 COMBINED_FACTOR_BLOCK = """
 
 Rules for relations:
-  - CAUSE AND OUTCOME. Arrows run in the CAUSAL direction. Every edge in
-    the case carries a RELATION — its causal-link text — from its CAUSE
-    claim X (the parent) to its OUTCOME claim Y (the child): X is a
-    condition, act, or event that acts on Y. The case is annotated
-    outward from the hypothesis, so when a claim's turn comes the other
-    end of each of its listed edges is already written: ABOVE the
-    hypothesis you write the cause X and, in the same call, each edge's
-    relation toward its already-FIXED outcome Y; BELOW the hypothesis you
-    write the outcome Y and the relation from each already-FIXED cause X.
-    Either way the relation reads from the cause to the outcome.
-  - CAUSAL DIRECTION. X must sit UPSTREAM of Y in the story world — a
-    condition, decision, act, or event that brings Y about or holds it
-    off — never a sign, symptom, trace, measurement, or record OF Y.
-    Test every X: could X have obtained before Y did, and would X still
-    be a fact of the world if Y had not come about? Below the hypothesis
-    too, the clauses say what the fixed cause DOES to bring the outcome
-    about, not what its truth would let a reader conclude.
+  - CAUSE AND OUTCOME. Every link's RELATION — its link text, two clauses
+    — reads from its CAUSE X to its OUTCOME Y, whichever of the two you
+    write in this call; the other is already FIXED. A link line under YOUR
+    EDGES may add where the outcome then stands ("So, …"): that is context
+    for the register, never a size to state — land the bands the link
+    line gives.
+  - CAUSAL DIRECTION. X sits UPSTREAM of Y in the story world — a
+    condition, decision, act or event that brings Y about or holds it off
+    — never a sign, symptom, trace, measurement or record OF Y (the test
+    in CAUSAL LINKS above). Below the question in dispute too, the clauses
+    say what the fixed cause DOES to bring the outcome about, not what its
+    truth would let a reader conclude.
 """ + _PRODUCTION_RULE + "\n" + _TWO_CLAUSES + "\n" + _OWN_BAND + """
   - DIVISION OF LABOR. Specifics live in the CLAIM; mechanisms live in
     the RELATION. A claim states one checkable fact of the story world
     and stops; a clause explains what that fact does to the outcome, in
     general dispositions of the world, never with a fresh name, figure,
-    date, or test.
+    date or test. The claims are strength-neutral, so the clauses carry
+    all of the link's direction and strength.
   - WORKED SPLIT. FIXED outcome Y: "The fire that destroyed the cooperage
     was started deliberately." Cause X: "The cooperage's owner renewed its
-    fire policy at a fresh valuation that spring." (UP dramatic, DOWN
-    moderate)
+    fire policy at a fresh valuation that spring." (if true: multiplies
+    the odds by a dramatic factor; if false: divides them by a moderate
+    factor). X is strength-neutral: a renewal says nothing by itself about
+    a fire; only the clauses say what it does in this world.
       GOOD if_true: "where valuers write a workshop up at each renewal, a
           policy renewed at a fresh valuation can pay more than the
           cooperage earns working — a dramatic spur to arson"
@@ -216,19 +202,21 @@ Rules for relations:
       BAD if_true: "such a renewal suggests the owner planned the fire"
           (an inference from X, not what X does to bring Y about)
       BAD if_false: "it is unclear what follows" (no direction, no size)
-""" + "\n".join([_AS_STATED, _FORM, _TWO_CLAIMS, _SAME_SCOPE, _VARY, _NEVER_SETTLE,
-                 _NEAR_CERTAINTY, _ONE_CASE]) + """
+""" + "\n".join([_AS_STATED, _FORM, _TWO_CLAIMS, _VARY, _NEVER_SETTLE,
+                 _NEAR_CERTAINTY, _ONE_CASE, RESERVED_FACTOR_RULE]) + """
   - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
-    so the claim and its edges' relations are coherent.
-""" + _SHARED_TAIL
+    so the claim and its links' relations are coherent.
+
+Rules for every text you write, claims and relations alike:
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE
 
 
 def combined_edge_block():
-    """The edge-text instruction block appended to the ANNOTATE system
-    prompt: the two-clause truth-state contract (COMBINED_FACTOR_BLOCK)
-    and the note that the strength-neutral claims leave ALL direction
-    and strength to the clauses."""
-    return COMBINED_FACTOR_BLOCK + _COMBINED_STRENGTH_NEUTRAL_NOTE
+    """The relation block appended to the ANNOTATE system prompt: the
+    two-clause truth-state contract (COMBINED_FACTOR_BLOCK), the
+    strength-neutral split (DIVISION OF LABOR, WORKED SPLIT), then the
+    rules every text writer shares."""
+    return COMBINED_FACTOR_BLOCK
 
 
 def edge_id(edge):
@@ -279,8 +267,9 @@ def combined_edge_ask_lines(edge, writing_nid, credence=None):
         f"      cause {s} ({src_note})",
         f"      outcome {t} ({tgt_note})",
         f"      {edge_number_phrase(edge)}.",
-        *([f"      So, {cond}: choose the two claims so that this is "
-           f"natural."] if (cond := conditional_line(edge, credence)) else []),
+        *([f"      So, {cond}: write your claim and the two clauses so "
+           f"that this reads naturally."]
+          if (cond := conditional_line(edge, credence)) else []),
     ]
 
 
@@ -288,9 +277,9 @@ EDGE_FACTORS_SYSTEM = """\
 You are writing the link texts for the causal links listed below, in a
 fictional debate case file. Each link puts a cause claim X forward as
 acting on an outcome claim Y, and states two odds factors with their
-bands: UP, what X turning out TRUE does to the odds of Y, and DOWN, what
-X turning out FALSE does to them. For each link write two short clauses,
-one per truth state of the cause.
+bands: what X turning out TRUE does to the odds of Y, and what X turning
+out FALSE does to them. For each link write two short clauses, one per
+truth state of the cause.
 
 The claims were written strength-neutral: a reader shown only the claims
 cannot tell whether X promotes or inhibits Y, or how strongly. Only your

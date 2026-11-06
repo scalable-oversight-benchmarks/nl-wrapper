@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from nl_wrapper import annotate, qc, reasons
+from nl_wrapper import annotate, gating, qc, reasons
 from nl_wrapper import review as R
 from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM
 
@@ -34,8 +34,9 @@ CONTRACTS = [
      "r3 review plan, phase A (2026-10-15)"),
     ("claims are strength-neutral", lambda: [annotate.combined_system_prompt()],
      ["STRENGTH-NEUTRAL"], ["STRENGTH COMPATIBILITY"], "user 2026-10-12"),
-    ("a claim says nothing beyond its causes", lambda: [annotate.combined_system_prompt()],
-     ["SAY NOTHING BEYOND YOUR CAUSES"], [], "the annotation rule (was a test of its own)"),
+    ("a claim says nothing beyond its links", lambda: [annotate.combined_system_prompt()],
+     ["SAY NOTHING BEYOND YOUR LINKS"], ["SAY NOTHING BEYOND YOUR CAUSES"],
+     "the annotation rule (was a test of its own); G9 CL-06: a cause bears on its outcome"),
     ("one world, one era", lambda: [BRANCH_SYSTEM], ["ONE WORLD, ONE ERA"], [],
      "the planner and every writer keep one world"),
     ("the entry audit's questions", lambda: [ENTRY_AUDIT_SYSTEM],
@@ -119,11 +120,54 @@ CONTRACTS = [
      lambda: [reasons.EDGE_FACTORS_SYSTEM, reasons.combined_edge_block(),
               reasons.GATE_SYSTEM, reasons.EVIDENCE_SYSTEM],
      ["NEAR-CERTAINTY WORDS", '"leaves only"'], [], "G9 T-02, T-19 (D-35)"),
+    ("an effect is a change in the world, never a record",
+     lambda: [annotate.combined_system_prompt(), BRANCH_SYSTEM, qc.RESTATEMENT_SYSTEM],
+     [], ["record, trace, measurement", "records,\ntraces, measurements",
+          "a record, trace, measurement, later event"], "G9 ruling P1 (R-1)"),
+    ("an effect claim names the change, not its record",
+     lambda: [annotate.SYSTEM_RULES],
+     ["never the record, report or\n    measurement that notes it"], [], "G9 ruling P1 (R-1)"),
+    ("a gate shares its link's names", lambda: [annotate.SYSTEM_RULES],
+     ["a GATE claim — with the cause and\n    outcome of the link it gates"], [],
+     "G9 ruling P2 (R-2), D-44"),
+    ("a gate strand may speak of its link's arrangements", lambda: [BRANCH_SYSTEM],
+     ["(the\ngated link's own arrangements excepted)",
+      "Nor may\nit make the link's SOURCE likelier"], [], "G9 ruling P2 (R-2)"),
+    ("the writer's shared setting is the World line and the question in dispute",
+     lambda: [annotate.SYSTEM_RULES], ["World line and the question in dispute name"], [],
+     "G9 ruling P8 (R-12)"),
+    ("the register's shared setting is the same, with no fixtures",
+     lambda: [qc.ENTITY_REGISTER_SYSTEM], ["the WORLD or HYPOTHESIS line"],
+     ["obvious fixtures"], "G9 ruling P8 (R-12)"),
+    ("an event needs no calendar date; a dated effect follows its cause",
+     lambda: [annotate.SYSTEM_RULES],
+     ["An event needs no calendar date", "places it after its cause"],
+     ["timeless", "standing\n    records"], "G9 ruling P9 (R-13)"),
+    ("no example name in the claim writer's prompts",
+     lambda: [annotate.combined_system_prompt(), *_definition_lines(),
+              *(gating.phrasing(e) for e in gating.EFFECTS)],
+     [], ["Harrowgate", "Vell", "Velani", "Velnor", "Merrow", "Hallam", "Holloway",
+          "Aldermoor", "Ostwick", "Ashby", "Selden", "Kessel", "Holm", "Ceyla", "Orrin",
+          "Bob ", "microscope"],
+     "G9 leakage: the claim writer's example names were copied into a real case"),
     ("judges answer first, reason last",
      lambda: [qc.MECHANISM_SYSTEM, qc.LINK_CONSISTENCY_SYSTEM, qc.SCREENING_SYSTEM,
               qc.STRAND_SCREEN_SYSTEM, qc.RESTATEMENT_SYSTEM, qc.ISOLATION_CHECK_SYSTEM],
      [], ["Brief reasoning first", "structured output: reasoning (brief)"], "G9 J-09, J-24"),
 ]
+
+
+def _definition_lines():
+    """The claim writer's YOUR NODE lines for a definitional whole and its
+    parts, under AND and under OR (their worked examples)."""
+    out = []
+    for op in ("and", "or"):
+        g = {"nodes": [{"id": n} for n in ("w", "a", "b")], "edges": [],
+             "conjunctions": [{"target": "w", "sources": ["a", "b"], "operator": op}]}
+        geo = annotate.Geometry(g)
+        for n in ("w", "a"):
+            out += annotate.neighbourhood_lines(g, n, {}, geo)
+    return out
 
 
 @pytest.mark.parametrize("what, prompts, must, never, ruling", CONTRACTS,

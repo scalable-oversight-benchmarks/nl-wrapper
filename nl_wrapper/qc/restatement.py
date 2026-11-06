@@ -107,14 +107,7 @@ call. These calibrate the boundary; judge your pair the same way.
    debts are their own fact of the world. (Whether it is too close to
    another cause of Y is not this question.)
 
-10. Y: "The mine flooding was an act of sabotage."
-    X: "The pump-house log records that the drainage pumps were left
-    unguarded for a full week."
-    -> restatement = false. "The log records" is a frame, but the
-    residual — pumps unguarded for a week — is a world condition a reader
-    learns regardless of Y's truth.
-
-11. Y: "The hillside vineyard's vintage reached the autumn market."
+10. Y: "The hillside vineyard's vintage reached the autumn market."
     X: "The garrison requisitioned the hillside vineyard's whole crop
     before the harvest."
     -> restatement = false. X all but rules Y out, yet its residual is a
@@ -122,7 +115,7 @@ call. These calibrate the boundary; judge your pair the same way.
     off through a process in the world. A decisive inhibitor is still a
     separate cause, not a negation of Y in other words.
 
-12. Y: "The courier diverted the tax consignment at the ford."
+11. Y: "The courier diverted the tax consignment at the ford."
     X: "The courier had arranged a meeting with a band of salt smugglers
     at the ford for the first day of the tax month."
     -> restatement = false. Shared actors, shared place, shared day —
@@ -149,8 +142,9 @@ when Y is:
     the regatta undated) — an outcome comes after what brings it about;
   - unrelated to X altogether.
 Answer brings_about = true whenever such a process exists, however weak:
-a condition X promotes or inhibits, an act X prompts, and the records,
-traces, measurements, and later events X would leave behind. This
+a condition X promotes or inhibits, an act X prompts, and the later
+events and lasting changes in the world X would leave behind (a residue,
+a changed arrangement, a gap in a stock). This
 question asks only which way the world runs, not how strongly, and is
 separate from the first.
 

@@ -455,6 +455,13 @@ class Phases:
                  and key[1] not in escalated
                  and all(is_passage(k) for k in
                          ratchet.kinds(key, exclude=waiting[key] - mine[key]))}
+        # each claim's ONE planned-material anchor, by how it is repaired
+        # (P16): a definition misfit releases the material (D-45), a
+        # passage edit takes only the replacement words from it (D-64), a
+        # whole rewrite goes back to it (D-43)
+        routed = [(key, fb + self._anchor_lines(
+                      key, modes, ratchet.kinds(key, exclude=waiting[key] - mine[key])))
+                  for key, fb in routed]
         fallbacks = []
         before = self._text_families()
         rec = (self._apply(routed, modes=modes, fallbacks=fallbacks)
@@ -475,6 +482,17 @@ class Phases:
             out["claim_items_dropped"] = dropped
         self._blast = {}
         return out
+
+    def _anchor_lines(self, key, modes, kinds):
+        """[the claim's one planned-material anchor] for a claim item, by
+        how it is repaired (P16), or []."""
+        if key[0] != "prop":
+            return []
+        how = ("definition" if any(k.split(":", 1)[0] in ("definition", "definition_whole")
+                                   for k in kinds)
+               else modes.get(key[1]) or "whole")
+        a = self.repair_anchor(key[1], how)
+        return [a] if a else []
 
     def _text_families(self):
         """Every text family as {item: text}: what a repair round diffs."""

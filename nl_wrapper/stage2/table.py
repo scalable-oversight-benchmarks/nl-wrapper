@@ -570,8 +570,9 @@ ENTITY_SOURCES = Det(
 ENTITY_NAMES = Det(
     "entity_names", "entity-name check",
     check=lambda d, gl: [],
-    warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s,
-                                                          lowers=d.report_lowers),
+    warnings=lambda d, gl: qc_checks.entity_name_warnings(
+        d.entity_register, d.n2s, lowers=d.report_lowers,
+        gate_pairs=qc_checks.gate_link_end_pairs(d.graph)),
     count=lambda d, gl: len(d.entity_register.entities) if d.entity_register else 0,
     route=lambda d, f: [])
 

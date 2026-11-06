@@ -1,7 +1,8 @@
 """Stage 2's repair routes for claims: one failure dict -> the items to
 rewrite, each with its kind and one feedback line. A route reads the run's
 state (`Decoration`) and returns [(item key, kind, line)]; the line names
-the violation and what to keep (`KEEP`).
+the violation and what to keep (`KEEP`); the planned-material anchor is
+added once per claim by the repair round (`Decoration.repair_anchor`, P16).
 
 An item key is (group, ident): ("prop", node id), ("reason", (s, t)),
 ("blurb", node id), ("evidence", node id), ("gate_text", (g, s, t)) or
@@ -34,7 +35,7 @@ def route_negation(d: RepairView, f):
                 if nn == f["source"] else
                 "an effect must be a separate consequence its cause "
                 "produces; write a genuinely different effect instead")
-             + d.terr(nn))]
+             + ".")]
 
 
 def route_duplicate(d: RepairView, f):
@@ -45,7 +46,7 @@ def route_duplicate(d: RepairView, f):
              f"- your proposition for {nid} repeats another claim of the "
              f"case word for word ({d.glossary.get(f['same_as'], '')!r}) — "
              f"write genuinely different substance for this node (different "
-             f"wording AND meaning){d.terr(nid)}")]
+             f"wording AND meaning).")]
 
 
 def route_dangling(d: RepairView, f):
@@ -112,7 +113,7 @@ def prop_variety_item(d: RepairView, f, nid, other):
             f"with an UNRELATED claim in another part of the case "
             f"({d.glossary.get(other, '')!r}) — the two strands must be "
             f"independent; replace that shared {what[4:]} with this claim's "
-            f"own — {shared_invention(d, nid)}.{KEEP}{d.terr(nid)}")
+            f"own — {shared_invention(d, nid)}.{KEEP}")
 
 
 def route_prop_variety(d: RepairView, f):
@@ -128,7 +129,7 @@ def coparent_item(d: RepairView, f, nid):
             f"- {nid} reads as correlated with a co-parent cause of the "
             f"same outcome ({f['note']}); remove what ties it to that "
             f"cause — the shared thing named — so the two causes hold or "
-            f"fail independently.{KEEP}{d.terr(nid)}")
+            f"fail independently.{KEEP}")
 
 
 def route_coparent(d: RepairView, f):
@@ -145,7 +146,7 @@ def route_gate_family(d: RepairView, f):
     out = [(("prop", nid), f"gate_family:{s}->{t}",
             gating.repair_line(nid, s, t, f["note"],
                                gating.effect_of(d.graph, nid, s, t))
-            + KEEP + d.terr(nid))
+            + KEEP)
            for nid in (d.repair_rest(f["offending"]) if f.get("offending") else [])
            if nid in d.claims]
     return out
@@ -158,7 +159,7 @@ def cluster_item(d: RepairView, f, late, keep):
             f"through {f.get('carrier', 'a shared factor')!r} "
             f"({f['note']}); remove that shared thing so nothing but the "
             f"case's central question connects the two — "
-            f"{shared_invention(d, late)}.{KEEP}{d.terr(late)}")
+            f"{shared_invention(d, late)}.{KEEP}")
 
 
 def route_cluster(d: RepairView, f):
@@ -183,8 +184,7 @@ def route_presupposition(d: RepairView, f):
              f"{s} asserts ({d.glossary.get(s, '')!r}){words}: it could not "
              f"be stated if {s} were false, and its own truth would vouch "
              f"for {s}. Write it so that it stands whether or not {s} "
-             f"holds — drop or replace only the words that assume it.{KEEP}"
-             f"{d.terr(t)}")]
+             f"holds — drop or replace only the words that assume it.{KEEP}")]
 
 
 def route_restatement(d: RepairView, f):
@@ -203,16 +203,17 @@ def route_restatement(d: RepairView, f):
                     f"something its cause brings about or holds off, so "
                     f"write a cause that acts on it through a process in "
                     f"the world: a condition, act, or event upstream of it, "
-                    f"never a sign, record, or consequence of it.{d.terr(nn)}")
+                    f"never a sign, record, or consequence of it.")
         else:
             line = (f"- your proposition for {nn} is not something {rel} "
                     f"({d.glossary[o]!r}) can bring about — {note}; an "
                     f"effect must be something its cause brings about or "
-                    f"holds off — a consequence, record, trace, or later "
-                    f"event that comes about BECAUSE the cause holds — never "
-                    f"a standing fact the world had all along, a sign one "
-                    f"would merely infer from the cause, or something "
-                    f"independent of it.{d.terr(nn)}")
+                    f"holds off — a later act or event, or a lasting change "
+                    f"in the world, that comes about BECAUSE the cause holds "
+                    f"(never the record or measurement that notes it) — "
+                    f"never a standing fact the world had all along, a sign "
+                    f"one would merely infer from the cause, or something "
+                    f"independent of it.")
         return [(("prop", nn), f"not_produced:{o}", line)]
     if f.get("kind") == "entailed":
         # the two claims leave a half of a probabilistic link no ordinary
@@ -229,7 +230,7 @@ def route_restatement(d: RepairView, f):
                 f"claim's facts, actors and records; change only what makes "
                 f"the link certain (an absolute, an 'only', a built-in "
                 f"guarantee, a definition that settles the other claim)."
-                f"{d.terr(nn)}")
+                f"")
         extra = route_presupposition(d, f) if f.get("presupposed") else []
         return [(("prop", nn), f"entailed:{o}", line), *extra]
     if (f["source"], f["target"]) in d.conj_pairs:
@@ -240,13 +241,13 @@ def route_restatement(d: RepairView, f):
                    "under OR), more specific than the whole and never a "
                    "rewording of it" if nn == f["source"] else
                    "write the whole as ONE fact of its own, tied to its "
-                   "parts as conditions, without restating any part"))
+                   "parts as conditions, without restating any part") + ".")
     else:
         line = (f"- your proposition for {nn} is essentially a restatement, "
                 f"negation, or verdict on {rel} ({d.glossary[o]!r}) — "
                 f"{note}; write a genuinely different "
                 f"{'cause' if nn == f['source'] else 'effect'} (different "
-                f"condition, actor, mechanism).{d.terr(nn)}")
+                f"condition, actor, mechanism).")
     return [(("prop", nn), f"restatement:{o}", line)]
 
 
@@ -275,14 +276,14 @@ _WHOLE_MISFITS = {"not_necessary", "not_sufficient", "not_settled"}
 _DEF_FORM = {
     "and": ("Name the concept its parts' combination makes, one level up from "
             "them, by what it does — a window, its two ends set by others "
-            "(\"Barges reaching Hallam could be worked at the wharf only in "
-            "the stretch between first light and midday\", over the lock "
-            "keeper's first-light opening and the crane driver's noon "
-            "stand-down) — never their own particulars strung together, and "
-            "never a wider umbrella something else could also make true"),
+            "(\"Barges reaching the wharf could be worked there only between "
+            "first light and midday\", over the lock keeper's first-light "
+            "opening and the crane driver's noon stand-down) — never their "
+            "own particulars strung together, and never a wider umbrella "
+            "something else could also make true"),
     "or": ("Name what happened under a CLOSED set of kinds whose members are "
            "exactly its parts, each part a separate event (\"In 1890 the "
-           "Merrow ferry broke one of the river act's two passenger rules: "
+           "chain ferry broke one of the river act's two passenger rules: "
            "its licensed number or its daylight hours\", over an overloaded "
            "crossing and a crossing after dark) — never a wider umbrella "
            "(\"at least one of some wider sort\") something else could also "
@@ -301,25 +302,13 @@ _PART_FORM = {
 }
 
 
-def _def_anchor(d: RepairView, nid):
-    """The planned-material anchor for a DEFINITION repair: unlike `terr`,
-    it releases what the claim asserts and keeps only its subject: stage
-    1's plan writes the definitions this check finds, so anchoring the
-    rewrite to that material pins it to the misfit (D-45)."""
-    m = (d.planned or {}).get(nid)
-    return (f" This claim's planned material ({m!r}) is where the definition "
-            f"went wrong, so it does not bind what you assert: keep its "
-            f"subject — its people, institution, place and period — and move "
-            f"what it says as far as fitting the definition needs."
-            if m else "")
-
-
 def _whole_line(d: RepairView, t, op, m):
     """The repair line for a definitional whole whose parts do not fit it:
     restate it so the parts settle it, in one of the forms that settle
     without reading as the parts' rewording (`_DEF_FORM`), released from
-    its planned material (`_def_anchor`). The whole goes first, and its
-    parts are told to fit its new wording (D-45)."""
+    its planned material (the "definition" anchor the repair round adds,
+    `Decoration.repair_anchor`). The whole goes first, and its parts are
+    told to fit its new wording (D-45)."""
     parts = sorted(d.parts_of.get(t, ()))
     each = ("each one a condition it cannot hold without" if op == "and"
             else "each one enough on its own to make it hold")
@@ -331,9 +320,9 @@ def _whole_line(d: RepairView, t, op, m):
             f"When it compares "
             f"two quantities, ask whether the other side of the comparison "
             f"could be revealed false: if so, fix it in your own wording "
-            f"(\"Bob broke the 30 mph limit on Mill Road\") — never leave it "
-            f"to a part. Its parts are rewritten "
-            f"after it, against your new wording.{_def_anchor(d, t)}")
+            f"(\"the driver broke the 30 mph limit on the mill road\") — "
+            f"never leave it to a part. Its parts are rewritten after it, "
+            f"against your new wording.")
 
 
 def _part_after_whole_line(d: RepairView, nn, t, op, m):
@@ -357,7 +346,7 @@ def _part_after_whole_line(d: RepairView, nn, t, op, m):
             f"of it{settle}, a different fact, neither presupposing nor "
             f"contradicting it — {_PART_FORM.get(op, _PART_FORM['and'])}. If "
             f"your text already fits it, keep it; change it only where it "
-            f"does not.{_def_anchor(d, nn)}")
+            f"does not.")
 
 
 def route_misfit(d: RepairView, f):
@@ -398,8 +387,7 @@ def route_misfit(d: RepairView, f):
                         f"{op.upper()}, the parts must settle the whole fully: "
                         f"rewrite this part so that, with its fellow parts, it "
                         f"leaves nothing the whole asserts open — "
-                        f"{_PART_FORM.get(op, _PART_FORM['and'])}."
-                        f"{_def_anchor(d, nn)}"))
+                        f"{_PART_FORM.get(op, _PART_FORM['and'])}."))
             continue
         nn, o, _rel = d.nrole(p, t)
         if with_whole:
@@ -419,8 +407,7 @@ def route_misfit(d: RepairView, f):
                     f"rewrite it so that the part is a genuine "
                     f"{'necessary' if op == 'and' else 'sufficient'} "
                     f"condition of the whole — two different facts, neither "
-                    f"presupposing nor contradicting the other.{KEEP}"
-                    f"{_def_anchor(d, nn)}"))
+                    f"presupposing nor contradicting the other.{KEEP}"))
     return out
 
 
@@ -452,7 +439,7 @@ def overlap_item(d: RepairView, f, o, late, keep):
             f"shared thing — keep your claim's other facts, actors and "
             f"records, and keep it a genuine "
             f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
-            f"condition of the whole.{d.terr(late)}")
+            f"condition of the whole.")
 
 
 def route_definition(d: RepairView, f):
@@ -499,7 +486,7 @@ def isolation_item(d: RepairView, f, x, nn):
                 f"({d.glossary.get(partner, '')!r}) cannot both hold: "
                 f"{x.get('inference', '')} — carried by {x.get('carrier', '')!r}. "
                 f"The case lets both hold together; change only the words that "
-                f"rule the other out, so the two can both be true.{KEEP}{d.terr(nn)}")
+                f"rule the other out, so the two can both be true.{KEEP}")
     known = (f"with whether {', '.join(held)} "
              f"{'holds' if len(held) == 1 else 'hold'} already known "
              f"(either way), " if held else "even with nothing else known, ")
@@ -510,7 +497,7 @@ def isolation_item(d: RepairView, f, x, nn):
             f"— carried by {x.get('carrier', '')!r}. The case links "
             f"the two only through the claims around them; change only "
             f"the words that carry it, so your claim says nothing about "
-            f"{partner} beyond that.{KEEP}{d.terr(nn)}")
+            f"{partner} beyond that.{KEEP}")
 
 
 def run_isolation(d: RepairView, cl, gl, only, prime):

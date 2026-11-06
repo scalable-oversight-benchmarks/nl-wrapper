@@ -12,19 +12,21 @@ import re
 ENTITY_REGISTER_SYSTEM = """\
 You are given every text of a fictional case file, each tagged with its
 item: [n3] a claim, [n3/evidence] the report on file for claim n3,
-[n3/source] who or what produced that report, [n3/blurb] a note on how
-likely claim n3 is. The WORLD and HYPOTHESIS lines set the shared scene.
+[n3/source] who or what produced that report, [n3/blurb] the
+starting-credence text for claim n3 (how likely it is going in). The
+WORLD and HYPOTHESIS lines set the shared scene.
 
 List every PERSON, GROUP of people, VESSEL, INSTITUTION or OFFICE, PLACE
 and RECORD or DOCUMENT that is mentioned in TWO OR MORE items, by name or
-by a specific description. MERGE ALIASES: one thing mentioned under
+by a specific description, and give each entry its kind, one of: person,
+group, vessel, institution, place, record. MERGE ALIASES: one thing mentioned under
 different names or descriptions is ONE entry with one canonical name —
 "the ferrymen", "the boat crews" and "the river families" when they are
 the same people; a boat called a barge in one item and a lighter in
 another when it is the same boat. Never merge two different things that
 merely share a kind (two different ledgers stay two). Mark `setting`
-true for things of the shared scene: named in the WORLD or HYPOTHESIS
-lines, or the obvious fixtures of that scene.
+true for things of the shared scene: those the WORLD or HYPOTHESIS line
+names.
 
 For every entry give its mentions: the item tag exactly as given and the
 words used there.
@@ -116,12 +118,15 @@ def conflict_pairs(register, ids):
     return out
 
 
-def entity_name_warnings(register, strand_of=None, lowers=()):
+def entity_name_warnings(register, strand_of=None, lowers=(), gate_pairs=()):
     """Warnings from the register: every conflict it lists (one thing under
     incompatible names or attributes) but a claim against its own report
     that lowers it (`own_report_counter`), and every invented thing (not of
     the shared scene) mentioned in items of two or more strands
-    (`strand_of`: node id -> strand label)."""
+    (`strand_of`: node id -> strand label). A gate shares its link's
+    names with that link's two ends by design (P2, D-44): a pair in
+    `gate_pairs` (`geometry.gate_link_end_pairs`) puts no two strands
+    together."""
     ids = set(strand_of or ()) | {_tag_node(t) for c in (register.conflicts if register else [])
                                   for t in (getattr(c, "items", None) or [])}
     out = [{"check": "entity_names", "kind": "name_conflict", "entity": c.entity,
@@ -129,11 +134,14 @@ def entity_name_warnings(register, strand_of=None, lowers=()):
             "note": c.note or "incompatible names or attributes"}
            for c in (register.conflicts if register else [])
            if not own_report_counter(c, ids, set(lowers))]
+    gate_pairs = set(gate_pairs)
     for e in (register.entities if register else []):
         if e.setting or not strand_of:
             continue
-        labels = sorted({strand_of[_tag_node(m.item)] for m in e.mentions
-                         if _tag_node(m.item) in strand_of})
+        at = sorted({_tag_node(m.item) for m in e.mentions if _tag_node(m.item) in strand_of})
+        labels = sorted({strand_of[x] for i, a in enumerate(at) for b in at[i + 1:]
+                         if strand_of[a] != strand_of[b]
+                         and frozenset((a, b)) not in gate_pairs for x in (a, b)})
         if len(labels) >= 2:
             out.append({"check": "entity_names", "kind": "cross_strand",
                         "entity": e.name, "strands": labels,

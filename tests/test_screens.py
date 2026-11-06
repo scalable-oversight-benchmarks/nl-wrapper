@@ -654,8 +654,9 @@ def test_writer_rules():
     LANGUAGE once in every writer, SAME SCOPE, the blurbs' NEVER CONDITION /
     NEVER ECHO, the stated 8-30 word limits; and no text writer sees the
     topic's tone (planning keeps it)."""
-    rules = annotate.SYSTEM_RULES
-    assert "PLAIN LANGUAGE" in rules and "SAME SCOPE" in rules
+    rules = annotate.combined_system_prompt()
+    # G9 CL-20: the claim writer reads PLAIN LANGUAGE once, the shared rule
+    assert rules.count("PLAIN LANGUAGE") == 1 and rules.count("SAME SCOPE") == 1
     for system in (reasons.EDGE_FACTORS_SYSTEM, reasons.combined_edge_block(),
                    reasons.GATE_SYSTEM, reasons.EVIDENCE_SYSTEM,
                    reasons.CREDENCE_SYSTEM, reasons.constituent_system("and")):

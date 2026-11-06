@@ -1003,8 +1003,40 @@ def test_a_claim_rewrite_carries_the_reviews_plan_anchor(plain_run, tmp_path, mo
     st.recheck = lambda st_, g, k: ([], [], False)
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
     assert R.execute_unit(st, units[0])
-    assert "the material planned for K" in seen[0]
+    # the anchor refers to the material printed bare above it (G9 P16)
+    assert "the material planned for K" not in seen[0]
     assert "leave the rest of your claim as written" in seen[0]
+    assert "go back to it" not in seen[0]
+
+
+def test_a_review_claim_edit_has_one_anchor_by_its_mode():
+    """G9 P16 / CL-05 / CL-24: a review claim edit carries ONE planned-material
+    anchor, by its mode — the review's (D-64) for a passage edit, none for a
+    removal (nothing replaces the words), and for a `replace_fact` neither
+    anchor nor material (the fact at fault came from the plan); each rule
+    ends with a full stop, and the pipeline's KEEP is not added."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import stage2
+    calls = []
+
+    def reannotate(x, fb, gl, rel, mode=None, fallbacks=None, material=True):
+        calls.append((fb, mode, material))
+        return f"new text {len(calls)}"
+    d = SimpleNamespace(glossary={"K": "old"}, planned={"K": "m"}, relations={},
+                        glossary_now=lambda: dict(d.glossary), reannotate=reannotate)
+    d.repair_anchor = lambda x, how: stage2.Decoration.repair_anchor(d, x, how)
+    d.set_text = lambda k, v: d.glossary.__setitem__(k[1], v)
+    st = SimpleNamespace(d=d, edited=set(), claim_modes={}, say=lambda m: None)
+    for mode in ("passage", "remove", "replace"):
+        R.rewrite_claim_text(st, "K", "- note\n" + R.CLAIM_RULES[mode], mode=mode)
+    (p, pm, pmat), (r, rm, rmat), (x, xm, xmat) = calls
+    assert "leave the rest of your claim as written" in p and pmat
+    assert "PLANNED MATERIAL" not in r and rmat
+    assert "PLANNED MATERIAL" not in x and xmat is False
+    assert pm == rm == xm == "passage"
+    assert all(rule.endswith(".") for rule in R.CLAIM_RULES.values())
+    assert "Change only what this finding names" not in p + r + x
 
 
 @needs_pf

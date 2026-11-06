@@ -89,7 +89,7 @@ def test_prefix_is_stable_and_ledger_append_only():
         assert b[:len(a)] == a, "ledger is not append-only"
         assert len(b) > len(a)
     sys_ann = [s for k, s in systems if k == "annotate_edges"]
-    assert all("IMMUTABLE" in s and "World: " in s and "STRAND MAP" not in s
+    assert all(annotate.CASE_RULES in s and "World: " in s and "STRAND MAP" not in s
                for s in sys_ann)
     assert not any("IMMUTABLE" in u or "STRAND MAP" in u or "World: " in u
                    for u in users)

@@ -644,18 +644,29 @@ class _D:
 
 def test_a_repair_is_anchored_to_the_claims_planned_material():
     """The repair feedback steers a rewrite back to the claim's stage-1 slot
-    entry — never to its strand's territory (user, 2026-10-27)."""
+    entry — never to its strand's territory (user, 2026-10-27). One anchor
+    per repair message, by how the claim is repaired (G9 P16): a whole
+    rewrite goes back to the material (D-43), a passage edit takes only the
+    replacement words from it (D-64), a definition keeps only its subject
+    (D-45); the material itself is printed bare above the feedback."""
 
     from nl_wrapper import stage2
     d = FakeView(planned={"n4": "the Pier 9 outturn book"})
-    line = stage2.Decoration.terr(d, "n4")
-    assert line.startswith(
-        " Stay with this claim's planned material: 'the Pier 9 outturn book'")
+    whole = stage2.Decoration.repair_anchor(d, "n4", "whole")
     # a drifted text goes back to its material; it leaves the material only
     # for a problem in the material itself (s145 opus-29-oct)
-    assert "drifted from it, go back to it" in line
-    assert "a problem in the material itself" in line
-    assert stage2.Decoration.terr(d, "n9") == ""
+    assert whole.startswith("- stay with YOUR PLANNED MATERIAL (above)")
+    assert "drifted from it, go back to it" in whole
+    assert "a problem in the material itself" in whole
+    passage = stage2.Decoration.repair_anchor(d, "n4", "passage")
+    assert "leave the rest of your claim as written" in passage
+    assert "go back to it" not in passage
+    assert "does not bind what you assert" in stage2.Decoration.repair_anchor(
+        d, "n4", "definition")
+    # the anchors refer to the material; they never repeat it (CL-18)
+    assert "outturn book" not in whole + passage
+    assert stage2.Decoration.repair_anchor(d, "n9", "whole") == ""
+    assert stage2.Decoration.repair_anchor(d, "n4", "remove") == ""
 
 
 def test_entailment_rewrites_the_narrated_claim_keeping_its_facts():
@@ -1122,8 +1133,10 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     assert "the deed's £20,000" not in whole and "planned material" not in whole
     assert "one level up" in whole and "never a wider umbrella" in whole
     part = lines[(("prop", "a"), "definition:a:not_necessary")]
-    assert "the deed's £20,000" in part and "does not bind what you assert" in part
-    assert "keep its subject" in part and "adding no further condition" in part
+    # the route line carries no anchor: the repair round adds the
+    # definition's one anchor (P16, `Decoration.repair_anchor`)
+    assert "the deed's £20,000" not in part and "planned material" not in part
+    assert "adding no further condition" in part
     or_lines = {k: ln for _i, k, ln in route_misfit(d, {**f, "operator": "or"})}
     assert "CLOSED set of kinds" in or_lines["definition_whole:a:not_necessary"]
     assert "its own one kind" in or_lines["definition:a:not_necessary"]

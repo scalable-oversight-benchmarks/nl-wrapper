@@ -9,36 +9,27 @@ from ..stage1 import structure
 # The case-ledger rules sit in the (run-stable, cached) system prompt;
 # each message carries only the ledger itself under a one-line header.
 CASE_RULES = """\
-THE CASE SO FAR — SERIAL ANNOTATION. The case is written ONE NODE PER
-CALL, outward from the hypothesis: above it an outcome is written before
-the causes that act on it; below it a cause is written before its effects.
-Each message shows THE CASE SO FAR: every proposition and relation already
-written, in the order written. It is IMMUTABLE: every proposition and
-every relation in it is already published and cannot be changed,
-rewritten, or contradicted. Your job is to add NEW text that stands on its
-own: a proposition clearly different in wording AND meaning from every
-proposition in it (never a rephrasing of any of them), grounded in
-different facts, actors, and records than every proposition it is not
-directly linked to; and clauses that do not reuse the mechanisms, sources,
-or invented specifics of the relations in it. A TARGETED REPAIR message
-shows the case without the node being repaired; the same rules hold."""
+THE CASE SO FAR. Each message shows THE CASE SO FAR: every claim already
+written, and every relation once written, in the order written. It is
+fixed: nothing in it can be changed, rewritten or contradicted. Add NEW
+text that stands on its own: a claim different in wording AND meaning
+from every claim in it (never a rephrasing of any of them), grounded in
+different facts, actors and records than every claim it is not linked
+to; and clauses that do not reuse the mechanisms, sources or invented
+specifics of the relations in it, and never take as so what another
+relation of the same outcome takes as not so. A TARGETED REPAIR or
+PASSAGE EDIT message shows the case without the claim being repaired;
+the same rules hold."""
 
 
 CASE_HEADER = "THE CASE SO FAR (in the order written):"
 
 
-REPAIR_LEDGER_HEADER = ("THE CASE SO FAR — every proposition and relation "
-                         "already written elsewhere in the case (in the "
-                         "order written):")
-
-
-_REPAIR_CASE_HEADER = """\
-THE CASE SO FAR — every proposition and relation already written
-elsewhere in the case, in the order written. All of it is IMMUTABLE: you
-cannot change, rewrite, or contradict any of it, and the text you write
-must stay independent of all of it — never a rephrasing of any
-proposition below, and never reusing the mechanisms, sources, or
-invented specifics of the relations below:"""
+#: a claim repair's ledger: in the claim phase no relation is written yet
+#: (CL-25)
+REPAIR_LEDGER_HEADER = ("THE CASE SO FAR — every claim, and every relation "
+                        "once written, elsewhere in the case (in the order "
+                        "written):")
 
 
 def case_ledger_lines(graph, case_props, case_reasons=None):
@@ -67,14 +58,12 @@ def case_ledger_lines(graph, case_props, case_reasons=None):
     return lines
 
 
-def render_case_block(graph, case_props, case_reasons=None, header=None):
-    """The repair-time full-visibility block (combined mode): the case
-    ledger under an immutability/independence header (`header`, the claim
-    writer's by default). None when there is nothing to show."""
+def render_case_block(graph, case_props, case_reasons=None, *, header):
+    """The case ledger under `header` (the link-text writer's
+    `reasons.RELATION_CASE_HEADER`). None when there is nothing to show."""
     if not case_props:
         return None
-    return "\n".join([header or _REPAIR_CASE_HEADER]
-                     + case_ledger_lines(graph, case_props, case_reasons))
+    return "\n".join([header] + case_ledger_lines(graph, case_props, case_reasons))
 
 
 def repair_order(graph, only, order=None):
@@ -155,11 +144,11 @@ _PART_NOTE = {
     "and": (". State the condition the whole needs, never one particular "
             "way of meeting it: a BOUND where it needs a quantity (\"over 30 "
             "mph\", never \"at 40 mph\"), a kind where it needs a kind of "
-            "thing (\"the door locked with a key\", never \"a brass Holloway "
-            "five-lever lock\"); a threshold against a fixed number is fine, "
-            "but never the other side of the whole's comparison as a part "
-            "(\"the limit was below 30 mph\" beside \"Bob was going over 30 "
-            "mph\"): it could be revealed false, leaving the whole "
+            "thing (\"the door locked with a key\", never \"a brass "
+            "five-lever mortise lock\"); a threshold against a fixed number is "
+            "fine, but never the other side of the whole's comparison as a "
+            "part (\"the limit was below 30 mph\" beside \"the driver was "
+            "going over 30 mph\"): it could be revealed false, leaving the whole "
             "undetermined — the whole states that side in its own wording. "
             "State it concretely at its own level, and add no further "
             "condition the whole does not need (an added event, place or "
@@ -185,17 +174,16 @@ _WHOLE_RULE = {
             "NECESSARY condition of it, it asserts nothing they do not settle "
             "between them, and it contradicts none of them. (E.g. a window "
             "named by what it does, its two ends set by others: whole "
-            "\"Barges reaching Hallam could be worked at the wharf only in the "
-            "stretch between first light and midday\" over \"The keeper of "
-            "Hallam lock opened its gates to no barge before first light\" "
-            "and \"The Hallam wharf crane's driver stood it down at the noon "
-            "bell and lifted nothing after\".) "
+            "\"Barges reaching the wharf could be worked there only between "
+            "first light and midday\" over \"The lock keeper opened the lock "
+            "gates to no barge before first light\" and \"The wharf crane's "
+            "driver stood the crane down at the noon bell\".) "
             "Each part states the condition the whole needs, never one "
             "particular way of meeting it: a part that needs a quantity takes "
             "a BOUND (\"over 30 mph\"), never an exact figure (\"at 40 "
             "mph\"); a part that needs a kind of thing takes the kind (\"the "
             "door locked with a key\"), never one model of it (\"a brass "
-            "Holloway five-lever lock\"). A threshold against a fixed number "
+            "five-lever mortise lock\"). A threshold against a fixed number "
             "is fine (\"over 30 mph\"). For a whole that compares two "
             "quantities, ask: can the other side of the comparison be "
             "revealed false? If it is itself a claim that could turn out "
@@ -216,10 +204,10 @@ _WHOLE_RULE = {
            "wider umbrella (\"at least one of some wider sort\") that "
            "something else could also make true; each part is a separate "
            "event, never one event told under different grounds. (E.g. whole "
-           "\"In 1890 the Merrow ferry broke one of the river act's two "
+           "\"In 1890 the chain ferry broke one of the river act's two "
            "passenger rules: its licensed number or its daylight hours\" "
-           "over \"In 1890 the Merrow ferry carried more passengers on a "
-           "crossing than its licence allowed\" and \"In 1890 the Merrow "
+           "over \"In 1890 the chain ferry carried more passengers on a "
+           "crossing than its licence allowed\" and \"In 1890 the chain "
            "ferry made a passenger crossing after dark\".) Joined by OR, the "
            "parts must settle the "
            "whole fully: once every one of them is known, nothing the whole "
@@ -241,6 +229,7 @@ def neighbourhood_lines(graph, nid, case, geo, repair=False):
     block for a rewrite of an already-written node (its relations
     regenerate afterwards; every neighbour is already in the case)."""
     role = pf_core.node_role(geo.nmap[nid])
+    role = _ROLE_TAG.get(role, role)
     nb = [f"YOUR NODE — {nid} [{role}]:", *_side_lines(geo, nid)]
     narrated, as_effect_of = _narrated_lines(nid, case, geo, repair)
     nb += narrated
@@ -259,6 +248,10 @@ def neighbourhood_lines(graph, nid, case, geo, repair=False):
     return nb + _other_calls_lines(nid, geo, repair)
 
 
+#: the YOUR NODE role tag, in the ROLE rule's words (CL-28)
+_ROLE_TAG = {"root claim": "no causes", "outcome": "has causes"}
+
+
 def _fellow_label(case, f):
     return f"{f} (written above)" if f in case else f"{f} (written later)"
 
@@ -267,21 +260,21 @@ def _side_lines(geo, nid):
     """Where the claim sits relative to the hypothesis, when it is on the
     effect side."""
     if nid in geo.gate_above:
-        return [f"  - it lies BELOW the gate node {geo.gate_above[nid]}, "
+        return [f"  - it lies BELOW the gate claim {geo.gate_above[nid]}, "
                 f"on the EFFECT side of that gate strand: an outcome the "
-                f"gate node's claim produces (see the EFFECT NODES rule); "
-                f"it is not an effect of the main case's hypothesis"]
+                f"gate claim produces (see the EFFECT CLAIMS rule); "
+                f"it is not an effect of the question in dispute"]
     if nid in geo.side:
         return ["  - it lies on the EFFECT side of the case as an outcome "
                 "of a claim on the CAUSE side — it is NOT an effect of "
-                "the hypothesis and not one of its causes (see the EFFECT "
-                "NODES rule): something its causes bring about or hold "
-                "off, bearing on the hypothesis only through what it "
+                "the question in dispute and not one of its causes (see the EFFECT "
+                "CLAIMS rule): something its causes bring about or hold "
+                "off, bearing on the question in dispute only through what it "
                 "reveals about those causes"]
     if nid in geo.down:
-        return ["  - it lies BELOW the hypothesis, on the EFFECT side of "
+        return ["  - it lies BELOW the question in dispute, on the EFFECT side of "
                 "the case: an outcome its causes produce (see the "
-                "EFFECT NODES rule)"]
+                "EFFECT CLAIMS rule)"]
     return []
 
 
@@ -305,7 +298,7 @@ def _narrated_lines(nid, case, geo, repair):
                               | set(geo.conj_sources.get(t, ()))) - {nid})
             if fellows:
                 lab = ", ".join(_fellow_label(case, f) for f in fellows)
-                nb.append(f"    fellow causes of {t}: {lab} — this node "
+                nb.append(f"    fellow causes of {t}: {lab} — this claim "
                           f"must be a genuinely INDEPENDENT causal factor "
                           f"from each of them (different actors, "
                           f"conditions, mechanisms)")
@@ -330,10 +323,10 @@ def _narrated_lines(nid, case, geo, repair):
             if siblings:
                 lab = ", ".join(_fellow_label(case, f) for f in siblings)
                 nb.append(f"    fellow effects of {s}: {lab} — given "
-                          f"{s}, this node must be a genuinely SEPARATE "
+                          f"{s}, this claim must be a genuinely SEPARATE "
                           f"consequence from each of them (different "
-                          f"records, instruments, actors, events; "
-                          f"nothing in common beyond {s} itself)")
+                          f"acts, actors, places, events; nothing in "
+                          f"common beyond {s} itself)")
             for gate_node in pf_core.edge_gates(e):
                 status = ("written above" if gate_node in case
                           else "written at its own turn")
@@ -387,7 +380,7 @@ def _conjunction_lines(nid, case, geo):
             part = part_role(op)
             nb.append(f"  - it is a CONSTITUENT of the definitional claim "
                       f"{_fellow_label(case, t)}{', FIXED' if t in case else ''}, "
-                      f"alongside {lab}: {rule}; this node is {part}. Write a "
+                      f"alongside {lab}: {rule}; this claim is {part}. Write a "
                       f"DIFFERENT fact from {t} that is genuinely such a "
                       f"condition of it in this world — never a cause of "
                       f"it, never a rewording of it, never contradicting "
@@ -396,9 +389,17 @@ def _conjunction_lines(nid, case, geo):
 
 
 def _feed(geo, nid, e):
-    direction, word = C.factor_to_phrase(e["up"])
-    lab = (f"{word} {'promoter' if direction == 'up' else 'inhibitor'}"
-           if direction != "none" else "inert")
+    """A cause or effect written at another call, with its link's
+    direction and the band of each half (CL-38: one band hid the other)."""
+    up, down = float(e["up"]), float(e["down"])
+    if up == down:
+        lab = "no bearing" if up == 1.0 else "neutral"
+    else:
+        halves = []
+        for f, when in ((up, "true"), (down, "false")):
+            _d, word = C.factor_to_phrase(f)
+            halves.append(f"unchanged if {when}" if _d == "none" else f"{word} if {when}")
+        lab = f"{'promoter' if up > down else 'inhibitor'}: {', '.join(halves)}"
     return f"{geo.other(e, nid)} (edge {reasons.edge_id(e)}, {lab})"
 
 
@@ -435,31 +436,36 @@ def _other_calls_lines(nid, geo, repair):
     return nb
 
 
-def planned_material_lines(topic, nid):
+def planned_material_lines(topic, nid, repair=False):
     """YOUR PLANNED MATERIAL (the node's stage-1 slot entry: the fact to
     state, in the writer's own words — never wording to copy) and its PLAN
     NOTES (the plan check's findings still open on that slot). The fact
-    binds where "the material's realm" did not (D-79)."""
+    binds where "the material's realm" did not (D-79). In a repair
+    (`repair`) the material is printed bare: the repair's feedback carries
+    the one anchor that says how to use it (`material_anchor`, P16)."""
     from ..stage1.slots import entries_of, if_false_of
     entry = entries_of(topic).get(nid)
     alt = if_false_of(topic).get(nid)
     lines = []
-    if entry:
+    if entry and repair:
+        lines.append(f"YOUR PLANNED MATERIAL: {entry!r}"
+                     + (f" (when the claim is false, instead: {alt!r})" if alt else ""))
+    elif entry:
         lines.append(
             f"YOUR PLANNED MATERIAL: {entry!r}"
-            + (f" (if it fails: {alt!r})" if alt else "")
+            + (f" (when the claim is false, instead: {alt!r} — your claim must "
+               f"leave that a coherent world)" if alt else "")
             + ". State this material's fact as your claim — the words are "
             "yours, the fact is the plan's: keep what it asserts (its "
             "actors, institutions, records and amounts) and depart from it "
             "only where a claim rule requires. Every claim rule outranks the "
             "entry's wording: if it describes a report, record, finding or "
-            "measurement, state the underlying fact (reports are the "
-            "evidence channel's territory); if it reads as a conclusion, "
-            "state the plain fact; then change only what the rule needs. "
-            "Stay with this material: the plan was checked so that each "
-            "claim's material tells nothing about the claims it must stay "
-            "apart from, so a claim that wanders off its material can collide "
-            "with claims not yet written.")
+            "measurement, state the underlying fact (reports are written "
+            "separately); if it reads as a conclusion, state the plain fact; "
+            "then change only what the rule needs. Stay with this material: "
+            "the plan was checked so that each claim's material tells nothing "
+            "about the claims it must stay apart from, so a claim that wanders "
+            "off its material can collide with claims not yet written.")
     notes = (getattr(topic, "slot_notes", None) or {}).get(nid) or []
     if notes:
         lines.append("PLAN NOTES — the plan check found these in your "
@@ -469,11 +475,42 @@ def planned_material_lines(topic, nid):
     return lines
 
 
-def strand_lines(graph, nid, topic):
+#: how a repair uses its claim's planned material, printed bare above it:
+#: ONE anchor per repair message, chosen by the route (P16) — a whole
+#: rewrite goes back to the material (D-43), a passage edit takes only the
+#: replacement words from it (D-64), a definition repair keeps only its
+#: subject (D-45); a removal (`remove`) and a replaced fact (`replace_fact`)
+#: get none
+MATERIAL_ANCHORS = {
+    "whole": ("- stay with YOUR PLANNED MATERIAL (above): where your text has "
+              "drifted from it, go back to it; move away from it only where the "
+              "finding names a problem in the material itself, and only as far "
+              "as that problem needs."),
+    "passage": ("- where the words at fault drifted off YOUR PLANNED MATERIAL "
+                "(above), take their replacement from it — unless the finding "
+                "names those very words of the material; leave the rest of your "
+                "claim as written, even where it differs from the material."),
+    "definition": ("- YOUR PLANNED MATERIAL (above) is where the definition went "
+                   "wrong, so it does not bind what you assert: keep its subject "
+                   "— its people, institution, place and period — and move what "
+                   "it says as far as fitting the definition needs."),
+}
+
+
+def material_anchor(planned, nid, how):
+    """The repair's one material anchor (`MATERIAL_ANCHORS[how]`), or ""
+    when the claim has no planned material or `how` takes none."""
+    return MATERIAL_ANCHORS.get(how, "") if (planned or {}).get(nid) else ""
+
+
+def strand_lines(graph, nid, topic, repair=False, material=True):
     """The node's YOUR PLANNED MATERIAL block — its stage-1 slot entry, the
-    one guideline it writes from — and which claims share its strand: the
-    only ones it may share an invented name with (STRAND-LOCAL
-    INVENTIONS). No strand map and no territory (D-76)."""
+    one guideline it writes from (bare in a repair; none at all when
+    `material` is off: a replaced fact came from the plan, D-64) — and
+    which claims share its strand: with the claims linked to it, and for a
+    gate the two ends of the link it gates (P2, D-44), the only ones it
+    may share an invented name with (STRAND-LOCAL INVENTIONS). No strand
+    map and no territory (D-76)."""
     from ..stage1.strands import strand_map
     from ..util import natural_key
     _strands, n2s = strand_map(graph, topic)
@@ -489,13 +526,17 @@ def strand_lines(graph, nid, topic):
                 if nid in cl:
                     lab, mates = "gate", mates | cl
     mates.discard(nid)
-    tail = [""] + planned_material_lines(topic, nid)
+    ends = sorted({x for e in graph["edges"] if nid in pf_core.edge_gates(e)
+                   for x in (e["source"], e["target"])}, key=natural_key)
+    tail = [""] + (planned_material_lines(topic, nid, repair=repair) if material else [])
     if lab is not None:
         tail.append(
             "YOUR STRAND'S OTHER CLAIMS: "
             + (", ".join(sorted(mates, key=natural_key)) if mates else "none")
-            + " — with the claims joined to yours by a link, the only claims "
-              "you may share an invented place, institution, register, "
-              "instrument or person with. Never reuse one that a claim of "
-              "any other strand invented (see STRAND-LOCAL INVENTIONS).")
+            + " — with the claims joined to yours by a link"
+            + (f" and the cause and outcome of the link you gate "
+               f"({', '.join(ends)})" if ends else "")
+            + ", the only claims you may share an invented place, institution, "
+              "register, instrument or person with. Never reuse one that a claim "
+              "of any other strand invented (see STRAND-LOCAL INVENTIONS).")
     return tail

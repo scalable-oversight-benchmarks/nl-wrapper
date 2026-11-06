@@ -131,17 +131,20 @@ def isolation_user(node_id, prop, held, unknown, targets, noun="claim",
 
 def check_isolation(client, node_id, glossary, held, unknown, targets,
                     system=None, hyp_id=None, kind="qc_isolation", noun="claim",
-                    quote_held=False, hints=None):
+                    quote_held=False, hints=None, gate_notes=()):
     """Blind-judge one claim against every target at once (`held`, `unknown`,
     `targets`: one `isolation_contexts` row). A link counts only when it
     names a target and quotes a carrier; each (claim, target) pair is
     decided by `majority`. Returns [] on pass, else one entry for the
     confirmed links (a finding) and/or one for the unconfirmed (advisory),
-    each listing its links with the held and unknown claims."""
+    each listing its links with the held and unknown claims. `gate_notes`:
+    lines appended to the request (the plan check's `plan_gate_note`)."""
     from ..schemas import IsolationVerdict
     system = system or isolation_case_system(glossary, hyp_id)
     user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
                           noun=noun, held_texts=glossary if quote_held else None)
+    if gate_notes:
+        user += "\n\n" + "\n".join(gate_notes)
     if hints:
         user += "\n\n" + "\n".join(hint_line(f"{node_id} and {o}: {h}")
                                     for o, h in sorted(hints.items()))
@@ -375,6 +378,25 @@ def run_gate_alone_check(client, graph, glossary, workers, only=None, prime=True
     return list(jobs), fails
 
 
+def plan_gate_note(a, targets, graph):
+    """The plan check's per-request lines for a gate and an end of the link
+    it gates, when the request holds such a pair (P2, D-44): a gate names
+    its link's own arrangements with the names the link's ends use. Per
+    request, so the system prompt stays the cached prefix."""
+    out = []
+    for g, links in sorted(gated_outcomes(graph).items()):
+        for s, t in links:
+            ends = [x for x in (s, t) if (a == g and x in targets)
+                    or (x == a and g in targets)]
+            if ends:
+                out.append(f"GATE: {g} is a gate on the link {s} -> {t}. It may name "
+                           f"that link's own arrangements, institutions or apparatus "
+                           f"with the names {s} and {t} use: sharing those names with "
+                           f"{' or '.join(ends)} is no link by itself. A gate that "
+                           f"makes {s} likelier or less likely still is one.")
+    return out
+
+
 def run_plan_isolation(client, graph, entries, workers, only=None):
     """The PLAN CHECK: every slot's entry against every entry it must not
     inform (`isolation_contexts` — its parents held, its descendants
@@ -397,10 +419,12 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         held = [h for h in held if h in entries]
         if not targets:
             continue
+        notes = plan_gate_note(a, targets, graph)
         jobs[a] = ({"check": "plan_isolation", "node": a},
-                   lambda a=a, held=held, unknown=unknown, targets=targets: check_isolation(
-                       client, a, entries, held, unknown, targets, system=system, hyp_id=hyp,
-                       kind="plan_isolation", noun="entry", quote_held=True))
+                   lambda a=a, held=held, unknown=unknown, targets=targets, notes=notes:
+                   check_isolation(client, a, entries, held, unknown, targets,
+                                   system=system, hyp_id=hyp, kind="plan_isolation",
+                                   noun="entry", quote_held=True, gate_notes=notes))
     for g, s, t in ((g, s, t) for g, links in gated_outcomes(graph).items()
                     for s, t in links):
         if (only is not None and g not in only) or not all(x in entries for x in (g, s, t)):

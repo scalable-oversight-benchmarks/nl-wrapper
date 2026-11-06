@@ -226,7 +226,7 @@ class _UnitTexts:
                         "remove" if subtract_only(p) else "passage")
                 rewrite_claim_text(st, x, "\n".join([
                     note_for(st, notes, ("claim", x), unit_feedback(p)), CLAIM_RULES[mode]]),
-                    passage=True, anchor=(mode != "replace"))
+                    mode=mode)
                 # judged before the cascade: a refused rewrite costs no link text
                 if mode == "remove" and new_words(before, d.glossary.get(x)):
                     raise UnitFailed(f"the edit of {x} for a minor finding brought in new words "

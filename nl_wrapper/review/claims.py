@@ -8,9 +8,6 @@ from .. import qc as qc_checks
 from ..schemas import (
     ClaimEditCheck,
 )
-from ..stage2 import (
-    KEEP,
-)
 from ..util import trunc as _trunc
 from .prompts import CLAIM_EDIT_SYSTEM
 from .recheck import run_recheck
@@ -26,44 +23,34 @@ from .writers import (
 )
 
 
-def _plan_anchor(d, x):
-    """The review's plan anchor (D-64): the claim's stage-1 slot entry
-    was vetted to tell nothing about the claims it must stay apart from, so
-    the words that replace the ones at fault come from it where they can.
-    Narrower than the pipeline's (`Decoration.terr`): the review fixes the
-    words a finding names and nothing else, so a claim that drifted off its
-    material elsewhere stays as written — and words the finding names
-    INSIDE the material are not taken back."""
-    material = (getattr(d, "planned", None) or {}).get(x)
-    if not material:
-        return ""
-    return (f" Your claim's planned material: {material!r}. Where the words at fault "
-            f"drifted off it, take their replacement from it — unless the finding names "
-            f"those very words of the material; leave the rest of your claim as written, "
-            f"even where it differs from the material.")
-
-
-def rewrite_claim_text(st, x, note, *, passage=False, anchor=True):
+def rewrite_claim_text(st, x, note, *, mode="passage"):
     """Rewrite one claim (the smallest change) through the pipeline's
-    re-annotation; raises when nothing changed. `passage`: a PASSAGE EDIT
-    (only the words the finding names change, spliced in code), rewritten
-    whole when the edit fails both tries — a claim rewrite reaches every
-    claim it is held against for isolation, so the least new content wins.
-    Which one ran is kept in `st.claim_modes`. `anchor`: the plan anchor
-    (`_plan_anchor`); off for `replace_fact`, whose fact at fault came from
-    the plan (D-64)."""
+    re-annotation; raises when nothing changed. Every review claim edit is
+    a PASSAGE EDIT (only the words the finding names change, spliced in
+    code), rewritten whole when the edit fails both tries — a claim rewrite
+    reaches every claim it is held against for isolation, so the least new
+    content wins. Which one ran is kept in `st.claim_modes`. `mode` (the
+    CLAIM_RULES key in `note`) picks the message's ONE material anchor
+    (P16): "passage" — the review's plan anchor (D-64: the words that
+    replace the ones at fault come from the claim's stage-1 entry where
+    they can; a claim that drifted off its material elsewhere stays as
+    written, and words the finding names INSIDE the material are not
+    taken back); "remove" — none (nothing replaces the words, CL-05);
+    "replace" (`replace_fact`) — none, and no material shown at all: the
+    fact at fault came from the plan (D-64)."""
     d = st.d
     before = d.glossary.get(x)
     fallbacks = []
-    new = d.reannotate(x, note + KEEP + (_plan_anchor(d, x) if anchor else ""),
-                       d.glossary_now(), dict(d.relations),
-                       mode="passage" if passage else None, fallbacks=fallbacks)
+    anchor = d.repair_anchor(x, "passage") if mode == "passage" else ""
+    new = d.reannotate(x, "\n".join([note, anchor]) if anchor else note,
+                       d.glossary_now(), dict(d.relations), mode="passage",
+                       fallbacks=fallbacks, material=(mode != "replace"))
     d.set_text(("prop", x), new)
     if d.glossary.get(x) in (None, before):
         raise UnitFailed(f"the rewrite of {x} returned no new text")
     st.edited.add(("node", x))
-    st.claim_modes[x] = "passage" if passage and x not in fallbacks else "whole"
-    if passage and x in fallbacks:
+    st.claim_modes[x] = "whole" if x in fallbacks else "passage"
+    if x in fallbacks:
         st.say(f"{x}: the passage edit failed both tries; rewritten whole")
 
 
@@ -309,7 +296,7 @@ def subtract_only(p):
 #: the instruction every review claim edit carries (claims and definition
 #: members alike)
 _REMOVE_RULE = ("- remove the words at fault and nothing else; replace nothing and add "
-                "nothing: the claim must read as a whole sentence with those words gone")
+                "nothing: the claim must read as a whole sentence with those words gone.")
 
 
 #: a gate's replacement fact must still gate (review handoff §5: in the
@@ -319,7 +306,8 @@ _REPLACE_RULE = ("- the fault is the fact this GATE claim asserts: replace ONLY 
                  "the finding names with a different fact of the same kind — one that "
                  "still changes how strongly its link's cause brings about the outcome, "
                  "tells nothing else about the outcome or the cause, and brings in no "
-                 "person, place or record from elsewhere in the case; keep every other word")
+                 "person, place or record from elsewhere in the case; keep every other "
+                 "word.")
 
 
 #: a claim edit may bring in what its fault needs (a detail shared with
@@ -330,7 +318,7 @@ _PASSAGE_RULE = ("- change only the words at fault: remove them, replace them wi
                  "different detail of the same kind (another place, person, record, time "
                  "or condition), or add the few words the finding asks for. Bring in "
                  "nothing that names or bears on another claim of the case; keep every "
-                 "other word")
+                 "other word.")
 
 
 CLAIM_RULES = {"passage": _PASSAGE_RULE, "remove": _REMOVE_RULE, "replace": _REPLACE_RULE}
@@ -346,14 +334,13 @@ def rewrite_definition(st, target, note, notes):
     note = "\n".join([note_for(st, notes, ("claim", target), note), _PASSAGE_RULE])
     before = d.glossary.get(target)
     # a passage edit with the new-words check, like a claim rewrite # D-65
-    rewrite_claim_text(st, target, note, passage=True)
+    rewrite_claim_text(st, target, note)
     st.claim_checks[target] = check_claim_edit(st, target, before)
     lines, _f, err = run_recheck(st, "definition", w)
     if err:
         raise UnitFailed(f"the definition check on {w} gave no verdict")
     if lines:
-        rewrite_claim_text(st, target, "\n".join([note, "- the structure check found:", *lines]),
-                            passage=True)
+        rewrite_claim_text(st, target, "\n".join([note, "- the structure check found:", *lines]))
         st.claim_checks[target] = check_claim_edit(st, target, before)
         lines, _f, err = run_recheck(st, "definition", w)
         if err:

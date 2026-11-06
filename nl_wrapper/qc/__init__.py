@@ -79,6 +79,7 @@ from .geometry import (  # noqa: F401  (the package's API)
     evidence_geometry,
     gate_families,
     gate_head_pairs,
+    gate_link_end_pairs,
     gated_outcomes,
     hypothesis_of,
     isolation_ancestors,

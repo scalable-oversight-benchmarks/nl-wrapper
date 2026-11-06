@@ -327,14 +327,15 @@ class Decoration(Phases, Texts):
         return self.stage1.topic
 
     def reannotate(self, nid, feedback, case_props, case_reasons, mode=None,
-                   fallbacks=None):
+                   fallbacks=None, material=True):
         """Rewrite ONE flagged claim against the current case and the
         current graph (`annotate.reannotate`): after a review's structure
-        edit, the claim's new neighbourhood (§H5)."""
+        edit, the claim's new neighbourhood (§H5). `material` off: no
+        planned material in the message (a review's `replace_fact`)."""
         return annotate.reannotate(
             self.client, self.graph, nid, self.topic, self.hyp_id,
             feedback, case_props, case_reasons, mode=mode, fallbacks=fallbacks,
-            **self.word_limits)
+            material=material, **self.word_limits)
 
     def checkpoint(self, stage):
         if self.ckpt:
@@ -347,20 +348,16 @@ class Decoration(Phases, Texts):
         return ("the pair must read so that the cause "
                 + C.factor_phrase(e["up"], e["down"], "the outcome"))
 
-    def terr(self, nid):
-        """Repair-feedback anchor: a flagged claim's rewrite is steered back
-        to its stage-1 slot entry — the material the plan check vetted —
-        instead of re-inventing at random (its strand's territory, the old
-        anchor, pulled rewrites toward its strand-mates' subject). A text
-        that drifted off its material goes back to it; it leaves the
-        material only when the finding is about the material itself, and
-        only that far (D-43)."""
-        d = self.planned.get(nid)
-        return (f" Stay with this claim's planned material: {d!r} — where "
-                f"your text has drifted from it, go back to it; move away "
-                f"from it only where the finding names a problem in the "
-                f"material itself, and only as far as that problem needs."
-                if d else "")
+    def repair_anchor(self, nid, how):
+        """A claim repair's ONE planned-material anchor (P16), by how the
+        claim is repaired: "whole" — a rewrite goes back to its stage-1
+        slot entry, the material the plan check vetted, and leaves it only
+        when the finding is about the material itself (D-43, now whole
+        rewrites only); "passage" — only the replacement words come from it
+        (D-64's anchor, the review's too); "definition" — it keeps only its
+        subject (D-45). The material itself is printed bare in the repair
+        message (`annotate.strand_lines`)."""
+        return annotate.material_anchor(self.planned, nid, how)
 
     def pv_check(self, gl):
         return qc_checks.prop_variety(gl, self.graph, self.hyp_id,
@@ -494,7 +491,8 @@ class Decoration(Phases, Texts):
             if claims != self._hints_claims:
                 self._hints_claims = claims
                 self.entity_hints = qc_checks.entity_cluster_hints(
-                    qc_checks.entity_name_warnings(reg, self.n2s))
+                    qc_checks.entity_name_warnings(
+                        reg, self.n2s, gate_pairs=qc_checks.gate_link_end_pairs(self.graph)))
                 self.conflict_hints = qc_checks.conflict_pairs(
                     reg, {*self.n2s, self.hyp_id})
 

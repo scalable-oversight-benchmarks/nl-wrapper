@@ -813,6 +813,15 @@ def test_entity_rules():
     assert ("cross_strand", "the creel fishermen") in kinds
     hints = qc.entity_cluster_hints(warns)
     assert set(hints) == {frozenset(("b", "c"))} and "creel" in hints[frozenset(("b", "c"))]
+    # G9 P2: a gate shares its link's names with the link's two ends by
+    # design — n19 gating n17's link puts no two strands together
+    g = {"nodes": [], "edges": [{"source": "n17", "target": "n2", "gate_id": "n19"}]}
+    pairs = qc.gate_link_end_pairs(g)
+    assert pairs == {frozenset(("n19", "n17")), frozenset(("n19", "n2"))}
+    warns = qc.entity_name_warnings(reg, {"n1": "a", "n2": "a", "n4": "a",
+                                          "n17": "b", "n19": "c"}, gate_pairs=pairs)
+    assert ("cross_strand", "the creel fishermen") not in [(w["kind"], w["entity"])
+                                                           for w in warns]
 
 
 def test_register_keeps_known_tags_only():

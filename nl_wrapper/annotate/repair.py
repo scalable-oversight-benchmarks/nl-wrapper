@@ -18,10 +18,12 @@ from .system import combined_system_prompt, prop_error, run_context
 
 
 def _repair_context(graph, nid, topic, *, case_props, case_reasons,
-                    hypothesis, min_words, max_words):
+                    hypothesis, min_words, max_words, material=True):
     """(system prompt, context lines, case) shared by every claim repair:
     the annotation call's system prompt and run-stable context, THE CASE SO
-    FAR minus this node, its neighbourhood and its planned material."""
+    FAR minus this node, its neighbourhood and its planned material,
+    printed bare (the feedback's anchor says how to use it, P16; none at
+    all when `material` is off)."""
     sysp = combined_system_prompt() + run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
         max_words=max_words)
@@ -33,7 +35,7 @@ def _repair_context(graph, nid, topic, *, case_props, case_reasons,
              + case_ledger_lines(graph, case, case_lr)
              + [""] + neighbourhood_lines(graph, nid, case, geo,
                                            repair=True)
-             + strand_lines(graph, nid, topic))
+             + strand_lines(graph, nid, topic, repair=True, material=material))
     return sysp, lines, case
 
 
@@ -81,19 +83,21 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
 
 def reannotate(client, graph, nid, topic, hyp_id, feedback, case_props,
                case_reasons, mode=None, fallbacks=None, *, min_words=None,
-               max_words=None):
+               max_words=None, material=True):
     """QC repair of ONE flagged claim against the CURRENT case
     (`case_props`: every proposition; `case_reasons`: the written
     relations) minus its own text. `feedback` is its own lines; `mode`
     "passage" repairs it by a PASSAGE EDIT (only the quoted words
     change) — a passage edit that fails both tries falls back to a
     whole rewrite in the same call, the claim appended to `fallbacks`.
-    Returns the claim's new text."""
+    `material` off: the message shows no planned material (a review's
+    `replace_fact`, whose fact at fault came from the plan, D-64). Returns
+    the claim's new text."""
     case = dict(case_props)
     case.setdefault(hyp_id, topic.hypothesis)
     kw = dict(current=case[nid], feedback=feedback, case_props=case,
               case_reasons=case_reasons, hypothesis=topic.hypothesis,
-              min_words=min_words, max_words=max_words)
+              min_words=min_words, max_words=max_words, material=material)
     if mode == "passage":
         try:
             return edit_node(client, graph, nid, topic, **kw)
@@ -105,7 +109,7 @@ def reannotate(client, graph, nid, topic, hyp_id, feedback, case_props,
 
 def edit_node(client, graph, nid, topic, *, current, feedback,
               case_props, case_reasons=None, hypothesis=None,
-              min_words=None, max_words=None):
+              min_words=None, max_words=None, material=True):
     """Repair ONE node's proposition by a PASSAGE EDIT: the same context as
     `repair_node`, but the model returns replacements for exact passages of
     the current text and the code splices them in — everything else stays
@@ -115,22 +119,22 @@ def edit_node(client, graph, nid, topic, *, current, feedback,
     ValueError when both attempts fail."""
     sysp, lines, case = _repair_context(
         graph, nid, topic, case_props=case_props,
-        case_reasons=case_reasons,
-        hypothesis=hypothesis, min_words=min_words, max_words=max_words)
+        case_reasons=case_reasons, hypothesis=hypothesis,
+        min_words=min_words, max_words=max_words, material=material)
     lines = (lines
              + ["", f"PASSAGE EDIT — the proposition for {nid} currently "
                     f"reads:",
                 f'  "{current}"',
                 "A quality check flagged words in it:",
                 feedback, "",
-                "Return `edits`: each replaces ONE passage of the current text "
-                "— copied VERBATIM, long enough to occur only once — with the "
-                "words that stand in its place. Replace only the words the "
-                "findings name (or the fewest around them that must change "
-                "with them); every other word stays exactly as it is, so the "
-                "claim keeps its facts, actors, records and its role in the "
-                "case. The edited claim must still read as one plain "
-                "statement."])
+                "Return `edits`: each gives `old`, ONE passage of the current "
+                "text copied VERBATIM and long enough to occur only once, and "
+                "`new`, the words that stand in its place. Replace only the "
+                "words the findings name (or the fewest around them that must "
+                "change with them); every other word stays exactly as it is, so "
+                "the claim keeps its facts, actors, records and its role in the "
+                "case — together the edits replace at most about half the text. "
+                "The edited claim must still read as one plain statement."])
     user = "\n".join(lines)
     taken_keys = {" ".join(str(p).strip().lower().split())
                   for p in case.values()}
@@ -154,7 +158,7 @@ def edit_node(client, graph, nid, topic, *, current, feedback,
 
 def repair_node(client, graph, nid, topic, *, current, feedback,
                 case_props, case_reasons=None, hypothesis=None,
-                min_words=None, max_words=None):
+                min_words=None, max_words=None, material=True):
     """Rewrite ONE node's proposition after a QC finding. The prompt is the
     annotation call's own: the same system prompt and run-stable context,
     THE CASE SO FAR (every proposition and relation except this node's,
@@ -167,8 +171,8 @@ def repair_node(client, graph, nid, topic, *, current, feedback,
     proposition; raises ValueError when both attempts fail."""
     sysp, lines, case = _repair_context(
         graph, nid, topic, case_props=case_props,
-        case_reasons=case_reasons,
-        hypothesis=hypothesis, min_words=min_words, max_words=max_words)
+        case_reasons=case_reasons, hypothesis=hypothesis,
+        min_words=min_words, max_words=max_words, material=material)
     lines = (lines
              + ["", f"TARGETED REPAIR — the proposition for {nid} currently "
                     f"reads:",
@@ -177,10 +181,10 @@ def repair_node(client, graph, nid, topic, *, current, feedback,
                 feedback, "",
                 f"Return a corrected proposition for {nid} ONLY (one entry, "
                 f"keyed to exactly {nid}): fix exactly the problems noted "
-                f"while respecting every rule, keep the node's role and its "
-                f"place in the case, and add genuinely different substance "
-                f"from every proposition in the case. Return no relations — "
-                f"the case's relation text is regenerated separately."])
+                f"while respecting every rule, keep the claim's role and its "
+                f"place in the case, and stay different in substance from "
+                f"every other claim in the case. Return `reasons` as an empty "
+                f"list: the relations are written again separately."])
     user = "\n".join(lines)
     taken_keys = {" ".join(str(p).strip().lower().split())
                   for p in case.values()}

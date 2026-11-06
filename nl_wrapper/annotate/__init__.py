@@ -19,9 +19,11 @@ the same ledger and neighbourhood, with the finding quoted.
 from .context import (  # noqa: F401  (the package's API)
     CASE_HEADER,
     CASE_RULES,
+    MATERIAL_ANCHORS,
     REPAIR_LEDGER_HEADER,
     Geometry,
     case_ledger_lines,
+    material_anchor,
     neighbourhood_lines,
     planned_material_lines,
     render_case_block,

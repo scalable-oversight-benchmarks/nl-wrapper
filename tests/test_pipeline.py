@@ -715,6 +715,11 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
     # the rewrite sees its own planned material, never a strand map
     assert "YOUR PLANNED MATERIAL: 'sub node-1'" in repairs[0]
     assert "STRAND MAP" not in repairs[0]
+    # G9 P16: the material printed bare, and ONE anchor — a whole rewrite's
+    # (D-43) — however many findings the claim has
+    assert "State this material's fact" not in repairs[0]
+    assert repairs[0].count("- stay with YOUR PLANNED MATERIAL (above)") == 1
+    assert "leave the rest of your claim as written" not in repairs[0]
     first = res["qc"]["claims"]["rounds"][0]
     assert first["findings"] == {"dangling": 1, "verdict": 1}
     assert first["items"] == 1                      # one item, both findings
@@ -1296,12 +1301,13 @@ def test_register_hints_change_only_with_the_claims(monkeypatch):
     reads = []
     monkeypatch.setattr(qc, "build_entity_register",
                         lambda client, items, **kw: reads.append(dict(items)) or object())
-    monkeypatch.setattr(qc, "entity_name_warnings", lambda reg, n2s: [])
+    monkeypatch.setattr(qc, "entity_name_warnings", lambda reg, n2s, **kw: [])
     monkeypatch.setattr(qc, "entity_cluster_hints", lambda w: {"read": len(reads)})
     monkeypatch.setattr(qc, "conflict_pairs", lambda reg, ids: {"read": len(reads)})
     d = SimpleNamespace(evidence_texts={}, _register_fp=None,
                         entity_register=None, _hints_claims=None, entity_hints={},
                         conflict_hints={}, n2s={}, hyp_id="H", client=None,
+                        graph={"nodes": [], "edges": []},
                         topic=SimpleNamespace(world="w", hypothesis="h"),
                         glossary={"a": "claim a"})
     d.try_ = lambda desc, fn, default=None: fn()

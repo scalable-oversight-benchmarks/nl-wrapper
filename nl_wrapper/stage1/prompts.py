@@ -66,11 +66,11 @@ failed it in these ways, above all:
     the sketch does not draw. A risk of being found out is a DIRECT cause's
     material, as a deterrent; a consequence says what the act led to in the
     world.
-  - A TRACE OF THE METHOD: a consequence records HOW the act was done — an
+  - A TRACE OF THE METHOD: a consequence shows HOW the act was done — an
     erasure, a hand, a tool, a route — and so varies with whatever made
     that method possible (an opportunity in another slot), telling about
-    that slot even once the hypothesis is known. A consequence records what
-    the act led to, not how it was done.
+    that slot even once the hypothesis is known. A consequence is what the
+    act led to, not how it was done.
   - A BROKEN LINK: to stay clear of other slots the entry drifts away from
     its own causes or effects — something its causes would not bring about,
     or that would not act on its effects. That fails as surely as a leak:
@@ -170,7 +170,7 @@ economic pressures).
 
 SEPARATE CHANNELS. The causes of one slot come from DIFFERENT objects,
 actors or institutions; two effects of one slot are separate consequences
-reached through separate channels — different records, apparatus, people.
+reached through separate channels — different acts, apparatus, people.
 
 EVERY LINK IS REAL, AND RUNS ONE WAY. Each link the sketch draws is a
 mechanism the entries carry: an entry is something its causes would
@@ -197,11 +197,12 @@ GATES. A gate strand is about HOW its link operates — a condition under
 which the cause acts differently on the outcome, as the sketch says
 (switched off, weakened, strengthened or reversed) — drawn through a
 channel separate from every strand: procedural, technical or third-party
-conditions; never another state of an object a strand is about, never a
-discretionary act by an actor any strand reads, and never a check on the
-documents or the people the strands are about. It may name the gated
-link's own arrangements, institutions or apparatus with the names the
-link's ends use, and it argues neither for nor against either end. Nor may
+conditions; never another state of an object a strand is about (the
+gated link's own arrangements excepted), never a discretionary act by an
+actor any strand reads, and never a check on the documents or the people
+the strands are about. It may name the gated link's own arrangements,
+institutions or apparatus with the names the link's ends use, and it
+argues neither for nor against either end. Nor may
 it make the link's SOURCE likelier or less likely: a rule, custom or
 requirement that presupposes the source's condition, or would bring it
 about, tells about it (an approval needed before a procedure changes says
@@ -237,8 +238,10 @@ downstream of another strand's.
 
 ENTRIES ARE MATERIAL, NOT CLAIMS. The claim writer turns each entry into a
 claim under its own rules; keep each entry to one line.
-EFFECT strands run away from the hypothesis: each entry is a consequence
-its causes bring about (a record, trace, measurement, later event), or an
+EFFECT strands run away from the hypothesis: each entry is a change its
+causes bring about in the world (a later act or event, or a lasting mark
+such as a residue, a changed arrangement or a gap in a stock — never the
+record or measurement that notes it, which is a report's), or an
 independent co-cause of one.
 
 BEFORE YOU RETURN, go slot by slot: read its line and its ROLE, check that

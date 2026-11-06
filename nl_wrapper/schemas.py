@@ -229,10 +229,11 @@ class EdgeFactorList(BaseModel):
 
 
 class NodeAnnotationWithFactors(BaseModel):
-    """`NodeAnnotationWithEdges` under the factors semantics: the relation
-    clauses are indexed by the cause's truth (EdgeFactors)."""
+    """One claim and the relations its call writes: `propositions` holds
+    the one claim asked for, keyed by its id; `reasons` holds the two
+    clauses of each link listed (empty when none is asked for)."""
     propositions: List[NodeProp]     # exactly one entry: the asked node
-    reasons: List[EdgeFactors]       # one per listed inference (may be [])
+    reasons: List[EdgeFactors]       # one per listed link (may be [])
 
 
 class PassageEdit(BaseModel):
@@ -243,8 +244,8 @@ class PassageEdit(BaseModel):
 
 
 class PassageEdits(BaseModel):
-    """A passage-edit repair (annotate.edit_node): the claim's text changes
-    only where an edit replaces a passage."""
+    """A passage edit of one claim: the claim's text changes only where an
+    edit replaces a passage."""
     edits: List[PassageEdit]
     reasoning: str = ""
 
@@ -631,7 +632,7 @@ class Entity(BaseModel):
     alias merged into one entry."""
     name: str               # one canonical name
     kind: str = ""          # person / group / vessel / institution /
-    #                         place / record / other
+    #                         place / record
     setting: bool = False   # part of the world's shared setting (named in
     #                         the WORLD or HYPOTHESIS lines)
     mentions: List[EntityMention] = []

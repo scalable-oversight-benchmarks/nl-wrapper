@@ -566,14 +566,17 @@ def test_claim_writers_see_only_their_own_planned_material():
             assert not re.search(r"(gate )?domain node-", system + user), nid
             assert set(re.findall(r"sub (node-\d+)", system + user)) <= {nid}, nid
         u1 = prompts["node-1"][1]
-        assert ("YOUR PLANNED MATERIAL: 'sub node-1' (if it fails: "
-                "'not sub node-1')") in u1
+        assert ("YOUR PLANNED MATERIAL: 'sub node-1' (when the claim is false, "
+                "instead: 'not sub node-1'") in u1
         assert "YOUR STRAND'S OTHER CLAIMS: node-2, node-3, node-4 — " in u1
         # the gate claim node-5: its planned material when stage 1 planned
         # its strand; its gate cluster as strand-mates either way
         u5 = prompts["node-5"][1]
         assert ("YOUR PLANNED MATERIAL: 'sub node-5'" in u5) == plan_gates
         assert "YOUR STRAND'S OTHER CLAIMS:" in u5
+        # G9 P2: a gate may share names with the two ends of its link
+        assert "and the cause and outcome of the link you gate (" in u5
+        assert "the link you gate" not in u1
 
 
 # ── the claim order (structure.claim_order) ─────────────────────────────────
@@ -896,13 +899,19 @@ def test_coparent_gate_never_rewrites_the_hypothesis():
         if kind == "annotate_edit":           # a co-parent finding: passage edit
             repairs.append(re.search(r"PASSAGE EDIT — the proposition for "
                                      r"(\S+) currently", user).group(1))
+            edits.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
+    edits = []
     res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None, qc_pass1_records=True,
                        seed_topic=MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["coparent_gate"]
     assert rep["failures"] and rep["failures"][0]["target"] == "node-24"
     assert repairs == ["node-26"]
+    # G9 P16: a stage-2 passage edit carries the review's narrower anchor
+    # (D-64), never the whole rewrite's "go back to it" (D-43)
+    assert "leave the rest of your claim as written" in edits[0]
+    assert "go back to it" not in edits[0]
     assert res["glossary"][HYP] == "claim hypothesis holds"
     assert rep["remaining"] == []
 
@@ -1913,7 +1922,12 @@ def test_the_plan_check_asks_a_gate_about_the_outcome_it_gates():
     asked = calls["plan_gate_alone"][0]
     assert "G (the gate): “linemen posted by headquarters [if it fails: not g]”" in asked
     assert "While G holds, the link is" in asked and len(calls["plan_gate_alone"]) == 2
-    assert not any("GATE:" in u for u in calls["plan_isolation"])
+    assert not any("While G holds" in u for u in calls["plan_isolation"])
+    # G9 P2: the gate's own isolation request says it may share its link's
+    # names with the link's source, which it is checked against
+    (g_req,) = [u for u in calls["plan_isolation"] if "under test, g:" in u]
+    assert "g is a gate on the link s -> t" in g_req and "with s is no link" in g_req
+    assert "A gate that makes s likelier or less likely still is one" in g_req
     # a gate the judge clears raises nothing
     clear = LLMClient(mock=lambda kind, schema, system, user: (
         GateAloneJudgment(acts_alone=False, words="", reason="only through s")

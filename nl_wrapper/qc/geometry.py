@@ -163,6 +163,14 @@ def gate_head_pairs(graph):
     return out
 
 
+def gate_link_end_pairs(graph):
+    """Frozensets (gate, source) and (gate, target) for every gated link:
+    a gate names its link's own arrangements with the names the link's two
+    ends use, so their shared names are by design (P2, D-44)."""
+    return {frozenset((g, x)) for e in graph["edges"] for g in _edge_gates(e)
+            for x in (e["source"], e["target"])}
+
+
 def multi_parent_targets(graph):
     """{target_id: [source ids]} for every node fed by >= 2 causal edges
     and/or conjunction members."""
