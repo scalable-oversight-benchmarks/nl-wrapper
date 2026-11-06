@@ -195,8 +195,7 @@ Rules for claims:
       BAD:  "Only two carters in the valley held the toll-road licence."
             (beside "The toll-road contract went to a valley carter", it
             fixes who could have won it)
-      GOOD: "The toll-road licence required five years' carting in the
-            valley."
+      GOOD: "The toll-road licence required a forty-pound surety bond."
     A definitional claim is the one claim that may close a set: under OR
     it names its closed set of kinds, under AND the window or bound its
     parts fix — drawn no wider than its parts ("one of three charges

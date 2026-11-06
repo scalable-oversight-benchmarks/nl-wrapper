@@ -94,7 +94,9 @@ FLAG_EXTRA = 1.3
 FILLER_OTHER = "A travelling choir sang in the town hall on the first Sunday of that winter."
 GRAIN = "Grain prices in the town doubled that winter."
 VESTRY = "The vestry door was forced open on the night of the chapel theft."
-VESTRY_OBS = "The verger's night log notes fresh splinters around the vestry lock at dawn"
+#: an observation that reads at about a substantial step on VESTRY (the live
+#: run read "fresh splinters around the lock" as dramatic, G9 2026-11-07)
+VESTRY_OBS = "The verger's night log notes a bent latch-plate on the vestry door at dawn"
 LEASE = "The Hallam wharf lease changed hands in the spring of 1890."
 WATCH = {"cause": "the night watch was stood down", "outcome": "the strongroom was entered",
          "gate": "the strongroom corridor lay outside the beat the night watch patrolled"}

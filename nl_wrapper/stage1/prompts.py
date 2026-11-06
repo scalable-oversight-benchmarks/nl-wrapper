@@ -163,8 +163,8 @@ NO CLOSING WORDS. An entry never closes a class of the world with "only",
 licensed carrier in the valley"): saying how many there were, or that
 nothing else was, rules on every other slot whose fact falls in that class.
 State the positive fact and leave the class open ("the toll-road licence
-required a bonded wagon and five years' carting in the valley", not "only
-two carters held the licence"). An OR definition's whole is the one entry
+required a forty-pound surety bond", not "only two carters held the
+licence"). An OR definition's whole is the one entry
 that names a closed set (its ROLE says so), drawn no wider than its own
 parts: "one of three charges attending the ferry's relicensing", never "one
 of three heads only" over every charge in the year's accounts.
