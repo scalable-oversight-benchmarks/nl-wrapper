@@ -329,3 +329,25 @@ def test_the_reports_carry_a_format_and_version_and_readers_check_them():
         K.check_stamp({"format": K.REVIEW_FORMAT}, K.QC_REPORT_FORMAT, 1, "x")
     with pytest.raises(ValueError, match="reads up to 1"):
         K.check_stamp({**q, "version": 2}, K.QC_REPORT_FORMAT, 1, "x")
+
+
+# ── end-of-run checks (cleanup E27) ────────────────────────────────────────
+def test_each_end_of_run_check_names_what_broke_it():
+    from nl_wrapper import run_checks as RC
+    golden = Path(__file__).resolve().parent / "golden" / "mock" / "fixture-stubborn"
+    doc = (golden / "decorated-causal-graph.json").read_text()
+    qc = json.loads((golden / "qc_report.json").read_text())
+    issues = json.loads((golden / "final-issues.json").read_text())
+    assert not RC.failed(RC.stage2_checks(doc, qc, issues))
+    # an item judged on an old text, a flag the file lost, an issue naming a
+    # claim the graph does not have
+    final = json.loads(json.dumps(qc["final"]))
+    final["coverage"]["edge_gate"]["unjudged_final"] = ["v0->v5"]
+    assert RC.unjudged_final(final) == {"ok": False, "left": {"edge_gate": ["v0->v5"]}}
+    lost = {**issues, "issues": issues["issues"][1:]}
+    first = issues["issues"][0]["origin"]["check"]
+    bad = RC.confirmed_flags_once(qc["final"], lost)
+    assert not bad["ok"] and first in bad["mismatch"]
+    ghost = {**issues, "issues": [{**issues["issues"][0], "items": [
+        {"type": "claim", "id": "no-such-claim"}]}]}
+    assert RC.issue_items_exist(doc, ghost)["missing"] == ["I1: claim no-such-claim"]

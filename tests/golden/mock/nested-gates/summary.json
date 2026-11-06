@@ -1,5 +1,16 @@
 {
  "calls": 490,
+ "checks": {
+  "confirmed_flags_once": {
+   "ok": true
+  },
+  "issue_items_exist": {
+   "ok": true
+  },
+  "unjudged_final_empty": {
+   "ok": true
+  }
+ },
  "cost_usd": 0.0,
  "end": "stage3.end",
  "graph": "<REPO>/examples/nested-gates-20.causal-graph.json",
@@ -8,6 +19,11 @@
  "judge_failures": {},
  "notional_usd": 0.0,
  "review": {
+  "checks": {
+   "issue_items_exist": {
+    "ok": true
+   }
+  },
   "folder": "<OUT>/review",
   "issues": 0,
   "judge_failures": {},

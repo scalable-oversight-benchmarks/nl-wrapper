@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import contracts, errors
+from . import contracts, errors, run_checks
 from . import layout as L
 from . import settings as S
 from .settings import ConfigError
@@ -217,6 +217,22 @@ def write_run_files(out, res, log=print):
     return written
 
 
+def end_checks(out, res, log):
+    """A finished stage 2's end-of-run checks (`run_checks`), for
+    summary.json; a failed one is logged as the bug it is."""
+    issues_path = Path(out) / L.FINAL_ISSUES
+    if res.get("document") is None or res.get("qc") is None or not issues_path.exists():
+        return {}
+    checks = run_checks.stage2_checks(res["document"], res["qc"],
+                                      json.loads(issues_path.read_text()))
+    bad = run_checks.failed(checks)
+    if bad:
+        log("WARNING (a bug): end-of-run check(s) failed: "
+            + "; ".join(f"{k} {json.dumps({x: y for x, y in checks[k].items() if x != 'ok'})}"
+                        for k in bad))
+    return checks
+
+
 def apply_advanced(cfg, shared_budget=False):
     """The process-wide settings: the call budget (unless a set holds one
     for all its graphs), the per-kind effort table, stage 1's method
@@ -296,6 +312,7 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
             q = (res.get("qc") or {}).get("final") or {}
             summary.update(issues=q.get("issues"), unwritten=q.get("unwritten"),
                            judge_failures=q.get("judge_failures") or {})
+            summary["checks"] = end_checks(out, res, log)
             if summary["judge_failures"]:
                 log("WARNING: judge call(s) failed in stage 2's final judgment: "
                     + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
@@ -344,7 +361,17 @@ def run_review(cfg, client, out, log):
                                workers=cfg.run.concurrency, log=log, resume=cfg.run.resume,
                                plan_from=plan, rounds=rounds)
     rep = res["qc_report"].get("final_report") or {}
+    checks = {}
+    fi, fg = out / L.REVIEW_DIR / L.FINAL_ISSUES, out / L.REVIEW_DIR / L.FINAL_GRAPH
+    if fi.exists() and fg.exists():
+        # the outsider files of the review: every issue names a shipped item
+        checks["issue_items_exist"] = run_checks.issue_items_exist(
+            fg.read_text(), json.loads(fi.read_text()))
+        if not checks["issue_items_exist"]["ok"]:
+            log("WARNING (a bug): the review's issues name items not in its final graph: "
+                + "; ".join(checks["issue_items_exist"]["missing"][:10]))
     return {"folder": str(out / L.REVIEW_DIR), "verdict": rep.get("verdict"),
+            "checks": checks,
             "issues": rep.get("issues"),
             "rounds": len(res["review"].get("rounds") or []) or None,
             "judge_failures": res["qc_report"].get("judge_failures") or {}}

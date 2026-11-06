@@ -129,6 +129,7 @@ class Summary(TypedDict, total=False):
     written: List[str]
     wall_s: float
     internal_errors: List[dict]   # programming errors a real run recorded (errors)
+    checks: Dict[str, dict]   # the end-of-run checks (`run_checks`): {name: {"ok", …}}
 
 
 def stamped(report, fmt, version):

@@ -624,8 +624,12 @@ rounds done count against the cap, and the phase's repair memory and edit
 plan come with the snapshot.
 
 Every run folder gets `run-config.json` (the resolved settings and their
-digest) and `summary.json` (status, calls, cost, the end reached, and
-`internal_errors`).
+digest) and `summary.json` (status, calls, cost, the end reached,
+`internal_errors`, and `checks`: the end-of-run checks of `run_checks`,
+each `{"ok": …}`. After stage 2, every item was judged on its final text,
+every flag the issues file must show is in it once, and every item an
+issue names is in the shipped graph; after a review, its issues name only
+items in its final graph. A failed check is a bug, logged as one).
 
 A failed model call (API, transport, timeout) or an answer that does not
 validate never stops a run: it is reported where it happened (a judge
