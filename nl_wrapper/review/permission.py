@@ -6,52 +6,15 @@ from ..schemas import (
     PermissionVerdict,
 )
 from ..util import ThreadPool
-from .legality import action_direction, action_kind
+from .actions import action_of
+from .legality import action_kind
 
 
 def describe_action(a):
-    t, it = a.type, list(a.items)
-    base = {"shift_weight": lambda: (f"move the link {it[0]}->{it[1]} to {a.to_band} "
-                                     "(same direction); its strength words are then "
-                                     "rewritten to the new step, its account kept"),
-            "align_links": lambda: (f"rewrite the accounts of {it[1]}->{it[0]} and "
-                                    f"{it[2]}->{it[0]} together, both taking as given: "
-                                    f"{a.shared_fact!r}; each keeps its mechanism and "
-                                    "its strength"),
-            "swap_weights": lambda: (f"exchange the strengths of {it[1]}->{it[0]} and "
-                                     f"{it[2]}->{it[0]}; each link's strength words are "
-                                     "then rewritten to its new strength, its account "
-                                     "kept"),
-            "shift_report": lambda: (f"move the report of {it[0]} to {a.to_band} "
-                                     "(same direction); its observation stays, and its "
-                                     "'Given this, …' sentence is rewritten for the new "
-                                     "number, carrying strength only (any fact of its own "
-                                     "dropped)"),
-            "flip_sign": lambda: (f"reverse the direction of {it[0]}->{it[1]} at the same "
-                                  "strength; its direction words follow"),
-            "flip_report": lambda: (f"make the report of {it[0]} count the other way at "
-                                    "the same strength"),
-            "regen_relation": lambda: f"rewrite the account of {it[0]}->{it[1]}",
-            "regen_gate_text": lambda: f"rewrite gate {it[0]}'s text about the link into {it[1]}",
-            "regen_part_text": lambda: f"rewrite part {it[0]}'s text for the whole {it[1]}",
-            "regen_report_effect": lambda: (f"rewrite the 'Given this, …' clause of "
-                                            f"{it[0]}'s report"),
-            "regen_credence": lambda: f"rewrite {it[0]}'s starting-credence text",
-            "regen_observation": lambda: f"rewrite {it[0]}'s report (its observation)",
-            "rewrite_claim": lambda: (f"rewrite claim {it[0]} (smallest change), then "
-                                      "every text around it"),
-            "replace_fact": lambda: (f"replace the fact at fault in claim {it[0]} (only the "
-                                     "words the finding names) with a different fact that "
-                                     "carries no tie to the other claims, then every text "
-                                     "around it"),
-            "rewrite_definition": lambda: (f"rewrite definition member {it[0]}, then "
-                                           "check the whole structure"),
-            "add_edge": lambda: (f"ADD the causal link {it[0]}->{it[1]} ({action_direction(a)}, "
-                                 f"{a.to_band}) and write its account; every starting "
-                                 "credence is kept"),
-            "delete_node": lambda: (f"DELETE claim {it[0]} with its report and every link "
-                                    "at it; every other starting credence is kept")}
-    return base.get(t, lambda: t)()
+    """What the permission check is told an edit does (the registry's
+    `describe`)."""
+    rec = action_of(a)
+    return rec.describe(a) if rec else a.type
 
 
 def _verdict_key(p):

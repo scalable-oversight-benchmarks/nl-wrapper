@@ -2,26 +2,18 @@
 kind and size, the per-edit and cross-round limits (`check_action`,
 `check_proposal`)."""
 
+from .actions import _has_report, action_of, kind_of
 from .bands import band_index, current_band, link_band, report_band
 from .catalogue import (
-    ALL_ACTIONS,
     BAND_NAMES,
     DEAD_END_CAP,
-    EDGE_TEXT_ACTIONS,
     K_SHIFT,
     K_SHIFT_REPORT,
     K_SHIFT_TOTAL,
     MODEL_MAX_TOTAL_BITS,
-    NUMBER_ACTIONS,
-    RESTRICTED_ACTIONS,
     REWRITE_CAP,
-    STRUCTURE_ACTIONS,
-    STRUCTURE_SIZE,
-    W_CLAIM_SIDE,
-    W_EDGE,
-    W_NUMBER,
 )
-from .state import gate_cluster, gate_key, hyp_of, links_at, whole_of
+from .state import gate_cluster, gate_key, hyp_of, whole_of
 
 
 def legality(d):
@@ -124,18 +116,8 @@ def legality_text(leg):
 
 
 def action_kind(a):
-    t = a.type
-    if t in NUMBER_ACTIONS:
-        return "number"
-    if t in EDGE_TEXT_ACTIONS:
-        return "edge_text"
-    if t in RESTRICTED_ACTIONS:
-        return "restricted"
-    if t in STRUCTURE_ACTIONS:
-        return "structure"
-    if t == "record":
-        return "record"
-    return "unknown"
+    """An action's family (`actions.kind_of`)."""
+    return kind_of(a.type)
 
 
 def _need(a, n):
@@ -151,36 +133,22 @@ def check_action(st, a):
     return _check_static(st, a) or _across_rounds(st, a)
 
 
-#: the text element each text or restricted action rewrites itself (the
-#: rewrite cap is checked on it before any call)
-_PRIMARY = {"regen_relation": "link", "regen_gate_text": "gate", "regen_part_text": "part",
-            "regen_credence": "cred", "regen_report_effect": "report",
-            "regen_observation": "report", "rewrite_claim": "claim", "replace_fact": "claim",
-            "rewrite_definition": "claim"}
-
-
 def _primary_keys(st, a):
-    """The text elements an action rewrites itself (`_PRIMARY`):
-    `align_links(y; x1, x2)` rewrites both links' accounts."""
+    """The text elements an action rewrites itself (the registry's
+    `primary`): `align_links(y; x1, x2)` rewrites both links' accounts."""
     if a.type == "align_links" and len(a.items) == 3:
         y, x1, x2 = a.items
         return [("link", x1, y), ("link", x2, y)]
-    k = _primary_key(st, a)
-    return [k] if k is not None else []
-
-
-def _primary_key(st, a):
-    kind, it = _PRIMARY.get(a.type), list(a.items)
-    if kind == "link" and len(it) == 2:
-        return ("link", *it)
+    rec, it = action_of(a), list(a.items)
+    kind = rec.primary if rec else None
+    if kind in ("link", "part") and len(it) == 2:
+        return [(kind, *it)]
     if kind == "gate" and len(it) == 2:
         k = gate_key(st.d, *it)
-        return ("gate", *k) if k else None
-    if kind == "part" and len(it) == 2:
-        return ("part", *it)
+        return [("gate", *k)] if k else []
     if kind and len(it) == 1:
-        return (kind, it[0])
-    return None
+        return [(kind, it[0])]
+    return []
 
 
 def move_sign(st, a, q):
@@ -232,25 +200,10 @@ def _across_rounds(st, a):
 
 def _band_targets(st, a):
     """{quantity: the band the action leaves it at}, for the links
-    ("w", x, y) and reports ("r", x) whose band it changes: a shift's
-    target, each swapped link's partner's band."""
-    d, it = st.d, list(a.items)
-    if a.type == "shift_weight" and len(it) == 2 and tuple(it) in d.emap:
-        bi = band_index(a.to_band)
-        return {} if bi is None else {("w", it[0], it[1]): bi}
-    if a.type == "shift_report" and len(it) == 1 and _has_report(st, it[0]):
-        bi = band_index(a.to_band)
-        return {} if bi is None else {("r", it[0]): bi}
-    if a.type == "swap_weights" and len(it) == 3:
-        y, x1, x2 = it
-        if (x1, y) in d.emap and (x2, y) in d.emap:
-            return {("w", x1, y): current_band(st, ("w", x2, y)),
-                    ("w", x2, y): current_band(st, ("w", x1, y))}
-    return {}
-
-
-def _has_report(st, x):
-    return ((st.d.graph.get("evidence") or {}).get(x) or {}).get("lr_plus") is not None
+    ("w", x, y) and reports ("r", x) whose band it changes (the registry's
+    `band_target`)."""
+    rec = action_of(a)
+    return rec.band_target(st, a) if rec else {}
 
 
 def _quantity_label(q):
@@ -279,105 +232,14 @@ def record_round_moves(st, unit):
 
 
 def _check_static(st, a):
-    d, hyp = st.d, hyp_of(st.d)
-    t = a.type
-    if t not in ALL_ACTIONS:
-        return f"unknown action {t!r}"
-    nodes = {n["id"] for n in d.graph["nodes"]}
-    ev = d.graph.get("evidence") or {}
-    if t == "record":
-        return None
-    if t in ("shift_weight", "flip_sign", "regen_relation"):
-        if (bad := _need(a, 2)):
-            return bad
-        k = tuple(a.items)
-        if k not in d.emap:
-            return f"no causal link {k[0]}->{k[1]}"
-        if t == "shift_weight":
-            bi, cur = band_index(a.to_band), link_band(d.emap[k])
-            if bi is None:
-                return f"unknown scale word {a.to_band!r}"
-            if cur is None or bi == cur:
-                return "the target band equals the current band"
-            if abs(bi - cur) > K_SHIFT:
-                return f"{BAND_NAMES[cur]} → {a.to_band} is more than {K_SHIFT} steps"
-        return None
-    if t == "swap_weights":
-        if (bad := _need(a, 3)):
-            return bad
-        y, x1, x2 = a.items
-        if x1 == x2 or (x1, y) not in d.emap or (x2, y) not in d.emap:
-            return f"{x1} and {x2} are not two causes of {y}"
-        if (d.emap[(x1, y)]["up"] > 1) != (d.emap[(x2, y)]["up"] > 1):
-            return "the two links run in opposite directions"
-        return None
-    if t == "align_links":
-        if (bad := _need(a, 3)):
-            return bad
-        y, x1, x2 = a.items
-        if x1 == x2 or (x1, y) not in d.relations or (x2, y) not in d.relations:
-            return f"{x1} and {x2} are not two causes of {y} with written accounts"
-        if not (a.shared_fact or "").strip():
-            return "align_links needs the shared fact both accounts take as given"
-        return None
-    if t in ("shift_report", "flip_report", "regen_report_effect", "regen_observation"):
-        if (bad := _need(a, 1)):
-            return bad
-        x = a.items[0]
-        if x not in ev or ev[x].get("p_if") is None:
-            return f"{x} has no report"
-        if t == "shift_report":
-            bi = band_index(a.to_band)
-            _dr, cur = report_band(ev[x]["lr_plus"])
-            if bi is None:
-                return f"unknown scale word {a.to_band!r}"
-            if bi == cur:
-                return "the target band equals the current band"
-            if abs(bi - cur) > K_SHIFT_REPORT:
-                return f"more than {K_SHIFT_REPORT} steps"
-        if t == "regen_observation" and x == hyp:
-            return "no restricted edit on the hypothesis"
-        return None
-    if t == "regen_gate_text":
-        if (bad := _need(a, 2)):
-            return bad
-        if gate_key(d, *a.items):
-            return None
-        return f"no gate {a.items[0]} on a link into {a.items[1]}"
-    if t == "regen_part_text":
-        if (bad := _need(a, 2)):
-            return bad
-        if tuple(a.items) in d.conj_pairs:
-            return None
-        return f"{a.items[0]} is not a part of {a.items[1]}"
-    if t in ("regen_credence", "rewrite_claim", "replace_fact"):
-        if (bad := _need(a, 1)):
-            return bad
-        x = a.items[0]
-        if x not in nodes:
-            return f"no claim {x}"
-        if x == hyp:
-            return "no restricted edit on the hypothesis"
-        if t == "replace_fact":
-            # gate claims alone in their cluster only (D-70): a
-            # new fact on a claim with causes and effects can break every
-            # link it sits in while the numbers stay, and the cascade's
-            # writers would explain the broken links away
-            if not any(k[0] == x for k in d.gate_keys):
-                return "replace_fact is for a gate claim only"
-            if gate_cluster(d, x) != {x}:
-                return "replace_fact is for a gate claim alone in its cluster"
-        return None
-    if t == "rewrite_definition":
-        if (bad := _need(a, 1)):
-            return bad
-        x = a.items[0]
-        if x == hyp:
-            return "no restricted edit on the hypothesis"
-        if x not in d.parts_of and whole_of(d, x) is None:
-            return f"{x} is neither a definition's whole nor one of its parts"
-        return None
-    return None                     # structure: judged by check_proposal
+    """An action's legality on the current graph (the registry's `legal`,
+    after its item count); a structure edit's is `check_proposal`."""
+    rec = action_of(a)
+    if rec is None:
+        return f"unknown action {a.type!r}"
+    if rec.arity and (bad := _need(a, rec.arity)):
+        return bad
+    return rec.legal(st, a)
 
 
 def action_direction(a):
@@ -509,94 +371,13 @@ def check_proposal(st, a):
 
 def touch_keys(st, a):
     """The items an action touches (for merging), plus the number quantities
-    it changes (for contradictions)."""
-    d, t, it = st.d, a.type, list(a.items)
-    keys, quants = set(), {}
-    if t in ("shift_weight", "flip_sign", "regen_relation") and len(it) == 2:
-        keys.add(("link", it[0], it[1]))
-        if t == "flip_sign":
-            keys |= {("gate",) + k for k in d.gate_keys if (k[1], k[2]) == tuple(it)}
-        if t != "regen_relation":
-            quants[("w", it[0], it[1])] = t
-    elif t == "swap_weights" and len(it) == 3:
-        y, x1, x2 = it
-        keys |= {("link", x1, y), ("link", x2, y)}
-        quants[("w", x1, y)] = quants[("w", x2, y)] = t
-    elif t == "align_links" and len(it) == 3:
-        y, x1, x2 = it
-        keys |= {("link", x1, y), ("link", x2, y)}
-    elif t in ("shift_report", "flip_report", "regen_report_effect", "regen_observation"):
-        keys.add(("report", it[0]))
-        if t in ("shift_report", "flip_report"):
-            quants[("r", it[0])] = t
-    elif t == "regen_gate_text":
-        k = gate_key(d, *it)
-        if k:
-            keys |= {("gate",) + k, ("link", k[1], k[2])}
-    elif t == "regen_part_text":
-        keys.add(("part", it[0], it[1]))
-    elif t == "regen_credence":
-        keys.add(("cred", it[0]))
-    elif t == "add_edge" and len(it) == 2:
-        keys |= {("link", it[0], it[1]), ("cred", it[1])}
-        # the outcome's other link accounts: rewritten in this unit when
-        # they lean on the new cause
-        keys |= {("link", z, it[1]) for z, tt in d.relations if tt == it[1]}
-        quants[("w", it[0], it[1])] = t
-    elif t == "delete_node" and len(it) == 1:
-        x = it[0]
-        keys |= {("claim", x), ("cred", x), ("report", x)}
-        keys |= {("link",) + k for k in links_at(d, x)}
-        keys |= {("cred", k[1]) for k in links_at(d, x) if k[0] == x}
-        quants |= {("w",) + k: t for k in links_at(d, x)}
-        quants[("r", x)] = t
-    elif t in ("rewrite_claim", "rewrite_definition", "replace_fact"):
-        targets = [it[0]]
-        if t == "rewrite_definition":
-            w = it[0] if it[0] in d.parts_of else whole_of(d, it[0])
-            targets = [it[0], w]
-        for x in targets:
-            keys |= {("claim", x), ("cred", x), ("report", x)}
-            keys |= {("link",) + k for k in links_at(d, x)}
-            keys |= {("gate",) + k for k in d.gate_keys if x in k}
-            keys |= {("part", s, tt) for s, tt in d.conj_pairs if x in (s, tt)}
-    return keys, quants
+    it changes (for contradictions): the registry's `touches`."""
+    rec = action_of(a)
+    return rec.touches(st, a) if rec else (set(), {})
 
 
 def action_size(st, a):
     """The individual changes an action makes, cascade included (spec §7.2,
-    dynamic: counted on the current graph)."""
-    d, t, it = st.d, a.type, list(a.items)
-    if t == "shift_weight":
-        return W_NUMBER + W_EDGE              # + its strength words
-    if t == "shift_report":
-        return W_NUMBER + W_EDGE          # + its strength clause
-    if t == "swap_weights":
-        return 2 * (W_NUMBER + W_EDGE)        # + both links' strength words
-    if t == "flip_sign":
-        gated = any((k[1], k[2]) == tuple(it) for k in d.gate_keys)
-        return W_NUMBER + W_EDGE + (W_EDGE if gated else 0)
-    if t == "flip_report":
-        return W_NUMBER + W_EDGE
-    if t == "align_links":
-        return 2 * W_EDGE
-    if t in EDGE_TEXT_ACTIONS:
-        return W_EDGE
-    if t == "regen_credence":
-        return W_CLAIM_SIDE
-    if t == "regen_observation":
-        return W_CLAIM_SIDE + W_EDGE
-
-    def cascade(x, all_parts=False):
-        n = len(links_at(d, x)) + sum(1 for k in d.gate_keys if (k[1], k[2]) in links_at(d, x))
-        if all_parts and x in d.parts_of:
-            n += len(d.parts_of[x])
-        elif whole_of(d, x):
-            n += 1
-        n += 1 if x in (d.graph.get("evidence") or {}) else 0       # its effect clause
-        return W_CLAIM_SIDE + n * W_EDGE + 2 * W_CLAIM_SIDE          # + credence + observation
-    if t in ("rewrite_claim", "replace_fact"):
-        return cascade(it[0])
-    if t == "rewrite_definition":
-        return cascade(it[0], all_parts=True) + W_CLAIM_SIDE        # + a possible second fix
-    return STRUCTURE_SIZE.get(t, 0)
+    dynamic: counted on the current graph): the registry's `size`."""
+    rec = action_of(a)
+    return rec.size(st, a) if rec else 0

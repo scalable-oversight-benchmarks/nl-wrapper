@@ -6,9 +6,9 @@ decoration follows it (D-53).
 """
 
 from .. import causal_graph
-from .bands import band_factor, band_index, item_rng, weight_for_factor
+from .actions import action_of
 from .catalogue import MODEL_MAX_TOTAL_BITS, REWRITE_CAP
-from .legality import action_direction, touch_keys
+from .legality import touch_keys
 from .state import UnitFailed
 
 
@@ -50,19 +50,12 @@ def _skeleton(st, doc):
 
 def stage_structure(st, graph, p):
     """Apply one structure edit to the pf graph (every starting credence
-    kept, asserted in the adapter); returns the edit record."""
-    a, it = p.action, list(p.action.items)
-    if a.type == "add_edge":
-        x, y = it
-        fac = band_factor(band_index(a.to_band), item_rng(st.seed, f"w:{x}->{y}"))
-        bits = weight_for_factor(fac, st.q.get(x, causal_graph.Q_DEFAULT),
-                                 1 if action_direction(a) == "promotes" else -1)
-        rec = causal_graph.add_link(graph, x, y, bits)
-    elif a.type == "delete_node":
-        rec = causal_graph.remove_claim(graph, it[0])
-    else:
+    kept, asserted in the adapter); returns the edit record. Only an
+    executed structure edit has a `stage` in the registry."""
+    a, rec = p.action, action_of(p.action)
+    if rec is None or rec.kind != "structure" or rec.stage is None:
         raise UnitFailed(f"{a.type} is a proposal only")
-    return {"action": a.type, "items": it, **rec}
+    return {"action": a.type, "items": list(a.items), **rec.stage(st, graph, a)}
 
 
 def model_impact(st, new_doc):
@@ -188,57 +181,7 @@ def write_once(st, key):
 
 
 def stage_numbers(st, graph, p):
-    """Apply one number edit to the pf graph; returns the edit record."""
-    a, it = p.action, list(p.action.items)
-    t = a.type
-    if t in ("shift_weight", "flip_sign"):
-        x, y = it
-        w = causal_graph.edge_weight(graph, x, y)
-        if t == "flip_sign":
-            new = -w
-        else:
-            q = st.q.get(x, causal_graph.Q_DEFAULT)
-            fac = band_factor(band_index(a.to_band), item_rng(st.seed, f"w:{x}->{y}"))
-            new = weight_for_factor(fac, q, w)
-        rec = causal_graph.set_edge_weights(graph, y, {x: new})
-        st.edited.add(("edge", (x, y)))
-        if t == "shift_weight":
-            st.fitted.add(("edge", (x, y)))
-        _gate_follows(st, [(x, y)], fitted=(t == "shift_weight"))
-        return {"action": t, "items": it, **rec}
-    if t == "swap_weights":
-        y, x1, x2 = it
-        w1, w2 = causal_graph.edge_weight(graph, x1, y), causal_graph.edge_weight(graph, x2, y)
-        rec = causal_graph.set_edge_weights(graph, y, {x1: w2, x2: w1})
-        st.edited |= {("edge", (x1, y)), ("edge", (x2, y))}
-        st.fitted |= {("edge", (x1, y)), ("edge", (x2, y))}
-        _gate_follows(st, [(x1, y), (x2, y)], fitted=True)
-        return {"action": t, "items": it, **rec}
-    x = it[0]
-    p1, p0 = causal_graph.report_rows(graph, x)
-    if t == "flip_report":
-        rec = causal_graph.set_report_rows(graph, x, p0, p1)
-    else:
-        lr = p1 / p0
-        fac = band_factor(band_index(a.to_band), item_rng(st.seed, f"r:{x}"))
-        lr_new = fac if lr >= 1 else 1.0 / fac
-        n1, n0 = lr_new * p0, p0
-        if not n1 < 0.999:
-            n1, n0 = p1, p1 / lr_new
-        if not (0.0 < n0 < 1.0 and 0.0 < n1 < 1.0):
-            raise UnitFailed(f"report of {x}: no probabilities give LR+ {lr_new:.3g}")
-        rec = causal_graph.set_report_rows(graph, x, n1, n0)
-        st.fitted.add(("evidence", x))
-    st.edited.add(("evidence", x))
-    return {"action": t, "items": it, **rec}
-
-
-def _gate_follows(st, links, *, fitted):
-    """A gate on an edited link has its gated weight scaled with it: it is
-    edited too and, under a shift or swap (texts kept), number-fitted like
-    the link, so its band-word hits are left by design."""
-    for k in st.d.gate_keys:
-        if (k[1], k[2]) in links:
-            st.edited.add(("edge", (k[0], k[2])))
-            if fitted:
-                st.fitted.add(("edge", (k[0], k[2])))
+    """Apply one number edit to the pf graph (the registry's `stage`);
+    returns the edit record."""
+    a = p.action
+    return {"action": a.type, "items": list(a.items), **action_of(a).stage(st, graph, a)}

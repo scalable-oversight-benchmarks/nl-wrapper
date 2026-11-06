@@ -2157,3 +2157,22 @@ def test_a_claim_rewrite_reads_the_graph_after_a_structure_edit(plain_run, tmp_p
     st.d.restore({**st.d.snapshot(), "graph": edited})
     st.d.reannotate("K", "feedback", {}, {})
     assert seen == [edited] and seen[0] is st.d.graph
+
+
+def test_every_action_has_one_record_in_the_registry():
+    """Cleanup E23: one record per action (kind, items, legality, touches,
+    size, description, staging) instead of a switch per property."""
+    from nl_wrapper.review.actions import ACTIONS
+    from nl_wrapper.review.catalogue import (
+        ALL_ACTIONS,
+        NUMBER_ACTIONS,
+        STRUCTURE_ACTIONS,
+        STRUCTURE_EXECUTED,
+    )
+    assert tuple(ACTIONS) == ALL_ACTIONS
+    staged = {n for n, a in ACTIONS.items() if a.stage is not None}
+    assert staged == set(NUMBER_ACTIONS) | set(STRUCTURE_EXECUTED)
+    assert {n for n, a in ACTIONS.items() if a.kind == "structure"} == set(STRUCTURE_ACTIONS)
+    assert all(a.arity is None for n, a in ACTIONS.items() if n in STRUCTURE_ACTIONS)
+    assert R.check_action(None, ReviewAction(type="sideways")) == "unknown action 'sideways'"
+    assert "takes 2 item(s)" in R.check_action(None, ReviewAction(type="flip_sign", items=["a"]))
