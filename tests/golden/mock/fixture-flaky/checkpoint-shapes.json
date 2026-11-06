@@ -57,42 +57,36 @@
   "evidence_texts": {
    "v0": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v4": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v6": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
@@ -587,42 +581,36 @@
   "evidence_texts": {
    "v0": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v4": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "v6": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"

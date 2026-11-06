@@ -9,7 +9,10 @@ from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_FACTOR_RULE
 EVIDENCE_FRAME_EFFECT = "Given this, "            # the report on file is TRUE
 
 
-EVIDENCE_FRAME_ABSENT = "Had it not been so, "     # the report came back negative
+# "Had it not been so, …": a second effect clause for a report observed
+# negative. No document asks for it now (ruling Q25, D-83); `describe` still
+# renders it in documents written before.
+EVIDENCE_FRAME_ABSENT = "Had it not been so, "
 
 
 def assemble_evidence(observation, effect, effect_if_absent=None):
@@ -17,8 +20,8 @@ def assemble_evidence(observation, effect, effect_if_absent=None):
     FACT that is true in the case, and one clause saying what that fact
     being true does to the claim's odds (the observed-true reading, the
     game's rule: a claim's virtual evidence is observed positive on its
-    reveal). With `effect_if_absent` (a report observed NEGATIVE, or one
-    not yet observed) a second clause follows: 'Had it not been so, …'."""
+    reveal). With `effect_if_absent` (only in documents written before
+    ruling Q25) a second clause follows: 'Had it not been so, …'."""
     return (f"{evidence_observation_sentence(observation)} "
             f"{evidence_effect_sentence(effect, effect_if_absent)}")
 
@@ -78,10 +81,6 @@ true, that the judge will be shown. For the listed claim write:
         BAD:  "the bent bolt is as readily put down to the earlier damage"
             (presumes the bolt was examined after the theft and found bent
             — no claim or report says so)
-  - effect_if_absent: ONLY when asked for a claim (its report was not
-    found, or is not yet known): what the report NOT being on file would
-    have done to the claim's odds — completes "Had it not been so, …".
-    Otherwise leave it empty.
 
 Rules:
   - CLAIM vs OBSERVATION. The claim is the STATE OF THE WORLD — what is
@@ -158,8 +157,7 @@ def effect_clause_problem(clause):
     return None
 
 
-def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
-                 source=None):
+def _evidence_ok(obs, effect, prop, *, source=None):
     errs = []
     if source is not None and not 1 <= len(normalize_clause(source).split()) <= 15:
         errs.append("source must name who or what produced the record in "
@@ -169,16 +167,12 @@ def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
         errs.append(f"observation is {no} words (want 8-30)")
     if restates_its_claim(obs, prop):
         errs.append("observation restates the claim's own words")
-    clauses = [("effect", effect)]
-    if want_absent:
-        clauses.append(("effect_if_absent", effect_if_absent or ""))
-    for label, clause in clauses:
-        n = len(normalize_clause(clause).split())
-        if not 4 <= n <= 40:
-            errs.append(f"{label} is {n} words (want 8-30)")
-        problem = effect_clause_problem(clause)
-        if problem:
-            errs.append(f"{label} {problem}")
+    n = len(normalize_clause(effect).split())
+    if not 4 <= n <= 40:
+        errs.append(f"effect is {n} words (want 8-30)")
+    problem = effect_clause_problem(effect)
+    if problem:
+        errs.append(f"effect {problem}")
     return errs
 
 
@@ -200,7 +194,7 @@ def evidence_factor_line(ev):
     d1, w1 = C.factor_to_phrase(lr_plus)
     d2, w2 = C.factor_to_phrase(lr_minus)
     return (f"effect band (report found): {'RAISES' if d1 == 'up' else 'LOWERS'} the "
-            f"odds, \"{w1}\"; effect_if_absent band (report not found): "
+            f"odds, \"{w1}\"; effect band (report not found): "
             f"{'RAISES' if d2 == 'up' else 'LOWERS'} the odds, \"{w2}\"")
 
 
@@ -217,8 +211,8 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
                    feedback=None, names=None):
     """Generate the evidence text of claim `nid` when it carries an
     evidence node (`graph["evidence"]`, see causal_graph.skeleton).
-    Returns {nid: {"source", "observation", "effect",
-    "effect_if_absent", "text"}} when it validates (two attempts; a
+    Returns {nid: {"source", "observation", "effect", "text"}} when it
+    validates (two attempts; a
     failure is absent — the pipeline reports them and healing
     retries). `used` lists the reports already written elsewhere
     ({"claim", "observation", "source"}, or bare observation texts); the
@@ -249,13 +243,9 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
         sys_lines += [f"  - {n}" for n in names]
     system = "\n".join(sys_lines)
     base = ["The claim needing its observation on file:"]
-    want_absent = {nid: ev[nid].get("factor") is None for nid in eligible}
     for nid in eligible:
         base.append(f"  - {nid}: \"{glossary[nid]}\"")
         base.append(f"      {evidence_factor_line(ev[nid])}")
-        if want_absent[nid]:
-            base.append("      (this claim's report outcome is not yet known: "
-                        "write effect_if_absent as well)")
         linked = [k for k in links.get(nid, []) if k in glossary]
         if linked:
             base.append("      other claims it must NOT lean on: "
@@ -280,18 +270,14 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
             x = got.get(nid)
             errs = (["missing entry"] if x is None else
                     _evidence_ok(x.observation, x.effect, glossary[nid],
-                                 x.effect_if_absent, want_absent=want_absent[nid],
                                  source=x.source))
             if errs:
                 bad.append(f"{nid}: " + "; ".join(errs))
             else:
-                absent = unframed(x.effect_if_absent) if want_absent[nid] else ""
                 result[nid] = {"source": normalize_clause(x.source),
                                "observation": normalize_clause(x.observation),
                                "effect": unframed(x.effect),
-                               "effect_if_absent": absent,
-                               "text": assemble_evidence(x.observation, x.effect,
-                                                         absent or None)}
+                               "text": assemble_evidence(x.observation, x.effect)}
         pending = [nid for nid in pending if nid not in result]
         if not pending:
             break

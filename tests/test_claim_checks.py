@@ -1996,3 +1996,30 @@ def test_every_exception_combination_has_its_repair_wording():
     from nl_wrapper.qc import restatement
     sentences = {s for pairs in restatement._EXCEPTIONS.values() for _t, s in pairs}
     assert set(restatement.EXCEPTION_GAPS) == sentences and len(sentences) == 4
+
+
+# ── one tie-break order for stage 2 repairs (cleanup E11, ruling Q12) ──────
+class _Ties(stage2.phases.Phases):
+    """Three claims bound to nothing: every pick is decided by the order."""
+    hyp_id = "H"
+    claims = {"a": "", "b": "", "c": "", "H": ""}
+    cidx = {"H": 0, "a": 1, "b": 2, "c": 3}
+    linked_of, relations, gate_texts, constituent_texts = {}, {}, {}, {}
+    _blast = {}
+
+
+def test_a_tie_rewrites_the_later_member_and_a_set_keeps_the_earliest():
+    d = _Ties()
+    assert d.repair_pick(["a", "b"]) == "b"
+    assert d.repair_pick(["c", "a", "b"]) == "c"
+    assert d.repair_keep(["c", "a", "b"]) == "a"
+    assert d.repair_rest(["c", "a", "b"]) == ["c", "b"]
+    # the hypothesis is never rewritten, and a set holding it keeps it
+    assert d.repair_rest(["a", "H"]) == ["a"]
+
+
+def test_the_blast_radius_leads_the_order():
+    d = _Ties()
+    d._blast = {"b": 2}
+    assert d.repair_pick(["a", "b"]) == "a"
+    assert d.repair_rest(["a", "b", "c"]) == ["a", "c"]

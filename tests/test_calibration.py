@@ -373,7 +373,7 @@ def test_screen_holds_each_text_to_its_own_band():
     gates = {("g", "a", "b"): {"if_true": "the odds stand where they are",
                                "if_false": "they ease only slightly"}}
     ev = {"a": {"observation": "a large ledger was found",
-                "effect": "the odds rise mildly", "effect_if_absent": ""}}
+                "effect": "the odds rise mildly"}}
     blurbs = {"a": "“Claim a holds”: this is very unlikely going in.",
               "b": "“Claim b holds”: as likely as not."}
     fails = qc.band_word_screen(_graph(), GL, rel, gates, ev, blurbs)

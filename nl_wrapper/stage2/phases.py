@@ -37,14 +37,17 @@ class Phases:
     the phase engine (`run_phase`) and the final judgment (`final_pass`)."""
 
     # ── which member of a flagged pair / set gets rewritten ─────────────
-    # The one whose rewrite disturbs the LEAST already-written decoration:
-    # the member with the fewest OTHER nodes bound to its current text. A
-    # proposition rewrite invalidates every text that quoted or was written
-    # against it — the claims joined to it by a link, the relation on each
-    # of its edges, the gate texts and constituent texts that name it —
-    # and those are what `_apply` rebuilds. Ties go to the LATER member in
-    # the claim order (the earlier text keeps its wording). The hypothesis
-    # is fixed input and never a candidate.
+    # The one whose rewrite disturbs the LEAST already-written decoration.
+    # `repair_cost` counts the OTHER nodes bound to a member's current text:
+    # a proposition rewrite invalidates every text that quoted or was
+    # written against it — the claims joined to it by a link, the relation
+    # on each of its edges, the gate texts and constituent texts that name
+    # it — and those are what `_apply` rebuilds. The hypothesis is fixed
+    # input and never a candidate.
+    #   ONE order decides every pick (ruling Q12, `repair_key`): the edit
+    # plan's key — blast radius, `repair_cost`, then the LATER member in the
+    # claim order (the earlier text keeps its wording), then the id. A pair
+    # rewrites the first member; a set keeps only the last.
     def repair_cost(self, nid):
         if nid == self.hyp_id or nid not in self.claims:
             return float("inf")
@@ -66,18 +69,26 @@ class Phases:
     def claim_rank(self, n):
         return self.cidx.get(n, -1)
 
+    def repair_key(self, nid):
+        """The one tie-break order (see above): lower is rewritten first."""
+        return (*self.plan_cost(("prop", nid)), nid)
+
     def repair_pick(self, nodes):
         """The member of a flagged pair/set to rewrite (see above)."""
-        return min(nodes, key=lambda n: (self.repair_cost(n), -self.claim_rank(n), n))
+        return min(nodes, key=self.repair_key)
+
+    def repair_keep(self, nodes):
+        """The member of a flagged set that keeps its text: the one
+        `repair_pick` would pick last."""
+        return max(nodes, key=self.repair_key)
 
     def repair_rest(self, nodes):
-        """For a flagged SET: every rewritable member except the one most
-        bound into the case (it keeps its text); the hypothesis is never
-        rewritten."""
+        """For a flagged SET: every rewritable member but `repair_keep`'s;
+        the hypothesis is never rewritten."""
         nodes = list(dict.fromkeys(nodes))
         if not nodes:
             return []
-        keep = max(nodes, key=lambda n: (self.repair_cost(n), self.claim_rank(n), n))
+        keep = self.repair_keep(nodes)
         return [n for n in nodes if n != keep and n in self.claims]
 
     # ── the edit plan's cost order (see edit_plan) ──────────────────────
@@ -387,10 +398,13 @@ class Phases:
         just these fids (an extra round's deferred work)."""
         planner = planner or edit_plan.EditPlanner(self.plan_cost,
                                                    self.plan_depth)
-        fixes, dropped = self.fixes(phase, res, dets, gates)
-        merged = {fx.fid: fx for fx in edit_plan.merge(fixes)}
+        # the blast radius is part of every pick's order (`repair_key`), the
+        # routes' included, so it is set before the findings are routed and
+        # cleared when the round ends
         self._blast = (self.blast_radius(gates, self.glossary)
                        if phase == "claims" else {})
+        fixes, dropped = self.fixes(phase, res, dets, gates)
+        merged = {fx.fid: fx for fx in edit_plan.merge(fixes)}
         eligible = (self.blamed(res, dets, gates) if phase == "claims" else None)
         plan = planner.plan(fixes, only=only, eligible=eligible)
         ratchet.begin_round({k for fx in merged.values()
@@ -450,6 +464,7 @@ class Phases:
                "plan": _plan_record(plan, merged, keys, modes, fallbacks, escalated)}
         if dropped:
             out["claim_items_dropped"] = dropped
+        self._blast = {}
         return out
 
     def _text_families(self):

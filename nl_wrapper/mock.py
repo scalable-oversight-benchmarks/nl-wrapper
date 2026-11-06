@@ -146,10 +146,7 @@ def _evidence(o, schema, user):
             node_id=i, source=f"the {i} archive",
             observation=f"{i} archive logs {i} report {i} filed",
             effect=f"such a report is near {e['p_if'] * 100:.0f}% "
-                   f"likely to appear if the claim holds",
-            effect_if_absent=f"such a report is near "
-                             f"{e['p_if_not'] * 100:.0f}% likely to appear "
-                             f"if it does not")
+                   f"likely to appear if the claim holds")
     return EvidenceList(evidence=[one(i) for i in ids if i in o.eev])
 
 

@@ -1969,6 +1969,40 @@ def test_the_plan_check_asks_a_gate_about_the_outcome_it_gates():
     assert fails.get("g") == []
 
 
+def test_a_gate_on_two_links_into_one_outcome_is_judged_against_each():
+    """pf lets one gate modulate two links into one outcome; the plan check
+    judges the gate once per LINK (cleanup E12, ruling Q28), not once per
+    outcome."""
+    graph = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "t", "s", "u", "g")],
+             "edges": [{"source": "t", "target": "H", "lr": 2.0},
+                       {"source": "s", "target": "t", "lr": 3.0, "gate_id": "g"},
+                       {"source": "u", "target": "t", "lr": 3.0, "gate_id": "g"}]}
+    asked = []
+
+    def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":
+            asked.append(user)
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
+        return IsolationVerdict(reasoning="r", links=[])
+
+    def slot(n, entry):
+        return {"node_id": n, "entry": entry, "if_false": f"not {n}"}
+    plan = BranchPlan(
+        branch_hints=[{"branch_id": "t", "domain": "dT",
+                       "slots": [slot("t", "relay renewals booked"),
+                                 slot("s", "a frozen district account"),
+                                 slot("u", "a tide table")]}],
+        gate_strands=[{"edge": "s->t", "gate_domain": "dG",
+                       "slots": [slot("g", "linemen posted by headquarters")]}])
+    ent = slots.check_texts(plan, "the hypothesis", "H")
+    fails, ran = qc.run_plan_isolation(LLMClient(mock=stub), graph, ent, 2, only={"g"})
+    assert ran == ["g"] and fails["g"] == []
+    # a clearing first vote settles a link (`majority`): one call per link
+    assert len(asked) == 2
+    assert sum("a frozen district account" in u for u in asked) == 1
+    assert sum("a tide table" in u for u in asked) == 1
+
+
 def test_a_gate_and_its_outcome_go_to_the_gate_with_the_gate_wording():
     """A flagged (gate, gated outcome) pair is replanned on the gate whatever
     the votes, and its line says what the gate may and may not do."""

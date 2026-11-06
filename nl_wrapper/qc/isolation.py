@@ -403,7 +403,9 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         if (only is not None and g not in only) or not all(x in entries for x in (g, s, t)):
             continue
         eff = gating.effect_of(graph, g, s, t)
-        jobs[("gate_alone", g, t)] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
+        # keyed by the LINK: one gate may gate two links into one outcome
+        # (ruling Q28), and each is judged
+        jobs[("gate_alone", g, s, t)] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
             {"check": "gate_alone", "node": g},
             lambda: check_gate_alone(client, g, s, t, entries, eff)))
     res = _pmap(jobs, workers, prime=True)

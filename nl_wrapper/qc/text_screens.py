@@ -261,9 +261,7 @@ def band_word_screen(graph, glossary, relations=None, gate_texts=None,
         if not factor:
             continue
         own = {C.factor_band(factor)}
-        f = _band_fail("evidence", [("effect", et.get("effect", ""), own),
-                                    ("effect_if_absent", et.get("effect_if_absent", ""), own)],
-                       node=nid)
+        f = _band_fail("evidence", [("effect", et.get("effect", ""), own)], node=nid)
         if f:
             fails.append(f)
     cred = {n["id"]: n.get("credence") for n in graph["nodes"]}

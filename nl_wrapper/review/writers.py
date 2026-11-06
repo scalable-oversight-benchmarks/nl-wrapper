@@ -172,8 +172,7 @@ def rewrite_effect(st, x, instruction, *, bare=False):
                           "only how far the claim's odds move, with the scale word.")
         if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):
             new = dict(ev, effect=reasons.unframed(out.effect))
-            new["text"] = reasons.assemble_evidence(new["observation"], new["effect"],
-                                                    new.get("effect_if_absent") or None)
+            new["text"] = reasons.assemble_evidence(new["observation"], new["effect"])
             d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
             return new, None
@@ -294,8 +293,7 @@ def fit_report_to_claim(st, x, instruction):
                 and not reasons.effect_clause_problem(out.effect)):
             new = dict(ev, observation=out.observation.strip(),
                        effect=reasons.unframed(out.effect))
-            new["text"] = reasons.assemble_evidence(new["observation"], new["effect"],
-                                                    new.get("effect_if_absent") or None)
+            new["text"] = reasons.assemble_evidence(new["observation"], new["effect"])
             d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
             return new, None

@@ -85,133 +85,114 @@
   "evidence_texts": {
    "A0": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "A1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "A2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "B": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "B1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "B2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "C1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "C2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "C3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "D": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "D1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "D2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "E1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "E2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "E3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "G1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "G2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "G3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "K": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
@@ -737,133 +718,114 @@
   "evidence_texts": {
    "A0": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "A1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "A2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "B": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "B1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "B2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "C1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "C2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "C3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "D": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "D1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "D2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "E1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "E2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "E3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "G1": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "G2": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "G3": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"
    },
    "K": {
     "effect": "str",
-    "effect_if_absent": "str",
     "observation": "str",
     "source": "str",
     "text": "str"

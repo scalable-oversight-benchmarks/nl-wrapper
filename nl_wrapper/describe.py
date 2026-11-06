@@ -182,8 +182,9 @@ def evidence_template(ev, claim_q):
 
 def evidence_text(ev, claim_prop, texts=None):
     """(observation proposition, fuzzy) for one evidence node. `texts` is
-    the generated {"observation", "effect", "effect_if_absent", "text"}
-    (reasons.claim_evidence); without it the template alone is returned."""
+    the generated {"observation", "effect", "text"} (reasons.claim_evidence;
+    documents written before ruling Q25 may also hold "effect_if_absent");
+    without it the template alone is returned."""
     cq = quote(claim_prop)
     tmpl = evidence_template(ev, cq)
     if not texts:

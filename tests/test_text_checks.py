@@ -796,6 +796,10 @@ class _D_wc:
     def claim_rank(n):
         return 0
 
+    @classmethod
+    def repair_keep(cls, nodes):
+        return max(nodes, key=lambda n: (cls.repair_cost(n), -cls.claim_rank(n), n))
+
 
 def _register():
     return EntityRegister(entities=[

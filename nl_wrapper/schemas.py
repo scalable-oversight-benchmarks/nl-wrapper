@@ -234,15 +234,13 @@ class NodeEvidence(BaseModel):
     """The virtual-evidence text of one claim: the OBSERVATION on file,
     stated as a FACT that is true in the case, plus one clause saying what
     that fact being true does to the claim's odds (landing the observed
-    outcome's odds factor in the factor bands). `effect_if_absent` is asked
-    for only when the report's outcome is not the known positive one."""
+    outcome's odds factor in the factor bands)."""
     node_id: str            # the CLAIM's id (the evidence node is derived)
     source: str = ""        # who or what produced the record, in plain
     #                         words ("Crann's lobster fishermen", "the
     #                         relief boat's crew") — compared across reports
     observation: str        # one sentence: the fact on file, by what instrument
     effect: str             # 8-30 words; completes "Given this, …"
-    effect_if_absent: str = ""   # 8-30 words; completes "Had it not been so, …"
 
 
 class EvidenceList(BaseModel):

@@ -32,9 +32,7 @@ def route_blurb_variety(d: RepairView, f):
     the two (the other keeps its text). An observation (key
     "<node>/evidence") routes to the evidence family, a blurb to the
     blurb family."""
-    later = min(f["nodes"], key=lambda n: (
-        d.repair_cost(d.vbase(n)),
-        -d.claim_rank(d.vbase(n)), n))
+    later = min(f["nodes"], key=lambda n: (*d.repair_key(d.vbase(n)), n))
     other = next(x for x in f["nodes"] if x != later)
     nid = d.vbase(later)
     if nid not in d.claims:
@@ -421,12 +419,12 @@ def route_constituent(d: RepairView, f):
 
 def route_entity_sources(d: RepairView, f):
     """One source behind the reports of several claims: every report but
-    the most-bound one is regenerated, each told which report keeps the
+    `repair_keep`'s (Q12) is regenerated, each told which report keeps the
     source."""
     nodes = [n for n in f["nodes"] if n in d.evidence_texts]
     if len(nodes) < 2:
         return []
-    keep = max(nodes, key=lambda n: (d.repair_cost(n), d.claim_rank(n), n))
+    keep = d.repair_keep(nodes)
     out = []
     for n in nodes:
         if n == keep or n not in d.claims:
