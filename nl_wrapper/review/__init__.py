@@ -223,7 +223,9 @@ from .writers import (  # noqa: F401  (the package's API)
 )
 
 
-def write_outputs(out, res, *, title=None):
+def write_outputs(out, res, *, title=None, log=print):
+    """The review's files into `out` (`output_files`, its QC report and its
+    pictures); `log` reports what could not be drawn."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for name, text in output_files(res["document"], res["review"], res["qc_report"],
@@ -231,11 +233,8 @@ def write_outputs(out, res, *, title=None):
         (out / name).write_text(text)
     qc = contracts.stamped(res["qc_report"], contracts.QC_REPORT_FORMAT,
                            contracts.QC_REPORT_VERSION)
-    (out / L.QC_REPORT_FILE).write_text(json.dumps(qc, indent=2, default=str))
+    (out / L.QC_REPORT_FILE).write_text(json.dumps(qc, indent=2))
     from .. import viewer
-
-    def log(m):
-        print(m, flush=True)
     viewer.write_pictures(out, res["document"], viewer=L.VIEWER_FILE,
                              title=title or out.name, log=log)
     review_issues.write_final_pictures(out, title=title or out.name, log=log)
@@ -263,5 +262,5 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False,
     else:
         res = review_rounds(d, doc, qc, rounds=rounds, out=out, resume=resume, key=key,
                             log=log, plan_from=plan, seed=seed)
-    write_outputs(out, res, title=Path(folder).name)
+    write_outputs(out, res, title=Path(folder).name, log=log)
     return res

@@ -24,6 +24,7 @@ from .ledger import counts_text, severity_counts
 from .legality import legality_text
 from .permission import describe_action
 from .prompts import (
+    case_message,
     cold_message,
     cold_system,
     confirm_system,
@@ -87,12 +88,18 @@ def _finding_lines(fs, with_action):
 
 
 def run_merge(client, doc, leg, editing, cold, earlier=""):
-    user = (review_message(doc, [], leg, earlier).split("\n\nAUTOMATED READERS")[0]
+    user = (case_message(doc, earlier)
             + "\n\nLEGALITY INDEX:\n" + legality_text(leg)
             + "\n\nTHE EDITING REVIEW'S FINDINGS:\n" + _finding_lines(editing.findings, True)
             + "\n\nTHE COLD REVIEW'S FINDINGS:\n" + _finding_lines(cold.findings, False))
     return client.structured(kind="review_merge", schema=MergeResult,
                              system=merge_system(), user=user)
+
+
+def free_id(taken):
+    """The first X<n> not in `taken`: the id of a cold-review finding whose
+    own id an editing finding already has."""
+    return next(f"X{i}" for i in range(1, len(taken) + 2) if f"X{i}" not in taken)
 
 
 def _needs_confirming(f):
@@ -129,7 +136,7 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
         res = list(ex.map(lambda f: st.d.try_(f"confirm {f.id}", lambda: judge(f), failed),
                           todo))
     out = {}
-    for f, vs in zip(todo, res):
+    for f, vs in zip(todo, res, strict=True):
         real, vs = (False, []) if vs is failed else vs
         sev = None
         if real:
@@ -259,7 +266,7 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
             taken = {f.id for f in editing.findings}
             for f in merged.added:
                 if f.id in taken:
-                    f = f.model_copy(update={"id": f"X{len(added) + 1}"})
+                    f = f.model_copy(update={"id": free_id(taken)})
                 added.append(f)
                 taken.add(f.id)
             rec["merge"] = merged.model_dump()

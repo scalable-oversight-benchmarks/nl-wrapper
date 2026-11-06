@@ -36,6 +36,13 @@ _SINK = ContextVar("nl_wrapper_internal_errors", default=None)
 _LOCK = threading.Lock()
 
 
+class InputError(ValueError):
+    """A run's input files cannot be used as given: a checkpoint of another
+    document, progress saved for other inputs, a plan file without its plan
+    (cleanup E26: library code raised SystemExit). The command line reports
+    it and exits 2."""
+
+
 def is_programming_error(e):
     return isinstance(e, PROGRAMMING_ERRORS)
 

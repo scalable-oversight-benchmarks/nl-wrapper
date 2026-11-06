@@ -5,6 +5,7 @@ final judgment (`final_pass`). Which member of a flagged pair or set is
 rewritten (`repair_pick`) is decided here too."""
 import copy
 from collections import defaultdict
+from dataclasses import replace
 
 from .. import edit_plan, errors
 from .. import qc as qc_checks
@@ -378,8 +379,7 @@ class Phases:
                     if o:
                         opts.append(o)
                 if opts:
-                    fx.options = opts
-                    kept.append(fx)
+                    kept.append(replace(fx, options=opts))
             fixes = kept
         return fixes, sorted(dropped)
 

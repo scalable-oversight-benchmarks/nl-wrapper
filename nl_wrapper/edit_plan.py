@@ -26,7 +26,7 @@ Within a round each text is either changed or held, never both. Nothing is
 given up early: a finding is repaired every round it is flagged, up to the
 phase's round cap (and the one extra round for deferred work)."""
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 @dataclass
@@ -139,10 +139,10 @@ class EditPlanner:
         for fx in merge(fixes):
             if only is not None and fx.fid not in only:
                 continue
-            if eligible is not None:
-                fx.options = [o for o in fx.options
-                              if all(k[0] != "prop" or k in eligible
-                                     for k in targets(o))]
+            if eligible is not None:          # a copy: the caller's Fix stays
+                fx = replace(fx, options=[o for o in fx.options
+                                          if all(k[0] != "prop" or k in eligible
+                                                 for k in targets(o))])
             if fx.options:
                 live[fx.fid] = fx
             else:

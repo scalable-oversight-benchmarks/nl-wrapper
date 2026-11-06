@@ -201,7 +201,7 @@ def write_run_files(out, res, log=print):
     if res.get("qc") is not None:
         qc = contracts.stamped(res["qc"], contracts.QC_REPORT_FORMAT,
                                contracts.QC_REPORT_VERSION)
-        (out / L.QC_REPORT_FILE).write_text(json.dumps(qc, indent=2, default=str))
+        (out / L.QC_REPORT_FILE).write_text(json.dumps(qc, indent=2))
         written.append(L.QC_REPORT_FILE)
     if res.get("document") is None:
         return written
@@ -392,7 +392,7 @@ def main(argv=None, *, relaunch=None):
         if cfg.run.detach:
             return detach(cfg, args, relaunch)
         summary = execute(cfg, log=lambda m: print(m, flush=True))
-    except ConfigError as e:
+    except (ConfigError, errors.InputError) as e:
         print(str(e), file=sys.stderr)
         return 2
     print(f"\n=== {summary['status']}"

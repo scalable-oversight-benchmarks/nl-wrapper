@@ -229,6 +229,29 @@ def _coerce(f, value, where):
     return value
 
 
+def toml_value(v):
+    """`v` as a TOML value (strings escaped, lists and tables inline): the
+    other side of `_parse_value`, for `section.key=value` overrides built in
+    code (cleanup E26: a path with `"` or `\\` broke an f-string)."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v)              # a JSON string is a TOML basic string
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{json.dumps(str(k))} = {toml_value(x)}"
+                               for k, x in v.items()) + "}"
+    raise TypeError(f"no TOML value for {v!r}")
+
+
+def override(key, value):
+    """A `section.key=value` override for `load`, the value serialised."""
+    return f"{key}={toml_value(value)}"
+
+
 def _parse_value(text):
     """A `--set` value: TOML syntax when it parses (numbers, booleans,
     lists, quoted strings), else the bare string."""

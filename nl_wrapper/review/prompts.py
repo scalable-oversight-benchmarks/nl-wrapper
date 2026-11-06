@@ -52,9 +52,15 @@ def cold_system():
     return rubric("A") + "\n\n" + _OUTPUT_COLD
 
 
-def review_message(doc, plist, leg, earlier=""):
+def case_message(doc, earlier=""):
+    """The case, and what earlier rounds did: the head of the editing
+    review's message and of the merge's."""
     return ("THE CASE — the decorated graph JSON:\n" + _compact(doc)
-            + (f"\n\n{earlier}" if earlier else "")
+            + (f"\n\n{earlier}" if earlier else ""))
+
+
+def review_message(doc, plist, leg, earlier=""):
+    return (case_message(doc, earlier)
             + "\n\nAUTOMATED READERS' FINDINGS (stance required on each):\n"
             + findings_list_text(plist)
             + "\n\nLEGALITY INDEX:\n" + legality_text(leg))

@@ -1,6 +1,8 @@
 """QC repair of one claim: a passage edit (only the quoted words change) or
 a whole rewrite, against the current case."""
 
+from itertools import pairwise
+
 from ..schemas import (
     NodeAnnotationWithFactors,
     PassageEdits,
@@ -60,7 +62,7 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
                           f"enough words to make it unique")
         spans.append((i, i + len(old), new))
     spans.sort()
-    if any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+    if any(a[1] > b[0] for a, b in pairwise(spans)):
         return None, "two edits overlap — merge them into one"
     replaced = sum(j - i for i, j, _n in spans)
     if replaced > max_share * len(current):

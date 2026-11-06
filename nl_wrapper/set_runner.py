@@ -112,9 +112,9 @@ def load_set(path, overrides=()):
                 errs.append(f"{where}: a name for a glob matching {len(hits)} graphs")
             items = [(g.get("name") or Path(h).stem, sc.base, h) for h in hits]
         for name, cfg_path, graph in items:
-            extra = [f'run.graph="{graph}"'] if graph else []
+            extra = [S.override("run.graph", graph)] if graph else []
             if name and sc.out:
-                extra.append(f'run.out="{Path(sc.out) / name}"')
+                extra.append(S.override("run.out", str(Path(sc.out) / name)))
             try:
                 cfg = S.load(cfg_path, [*extra, *sets, *overrides, "run.detach=false"])
             except ConfigError as e:

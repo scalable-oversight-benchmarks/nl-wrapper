@@ -74,7 +74,7 @@ def permission(st, system, units, progress=None):
     with ThreadPool(max_workers=max(1, min(8, d.workers))) as ex:
         res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}",
                                            lambda: ask_saving(p), failed), jobs))
-    for p, r in zip(jobs, res):
+    for p, r in zip(jobs, res, strict=True):
         if r is failed:
             # no verdict is no permission # D-68
             p.permission = []

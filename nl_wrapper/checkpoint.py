@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from . import calibration as C
-from . import causal_graph, pf_core
+from . import causal_graph, errors, pf_core
 from . import layout as L
 
 
@@ -223,7 +223,7 @@ def rebuild_decoration(folder, client, *, workers=8, log=print, scratch=None):
     shutil.copyfile(ck_src, ck)
     hyp_id = pf_core.hypothesis_id(graph["nodes"])
     if load_checkpoint(str(ck), graph, hyp_id) is None:
-        raise SystemExit(f"{ck_src}: the checkpoint does not match this document")
+        raise errors.InputError(f"{ck_src}: the checkpoint does not match this document")
     p = prepare(client, graph, checkpoint_path=str(ck), resume=True,
                 concurrency=workers, log=log)
     pre = p.preload or {}

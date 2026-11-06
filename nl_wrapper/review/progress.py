@@ -4,7 +4,7 @@ import copy
 import json
 from pathlib import Path
 
-from .. import contracts
+from .. import contracts, errors
 from .. import layout as L
 from .stage import refresh_numbers
 
@@ -33,8 +33,8 @@ class Progress:
         if self.json_path.exists():
             data = json.loads(self.json_path.read_text())
             if data.get("key") != key:
-                raise SystemExit(f"{self.json_path}: saved for a different input or "
-                                 f"options; run without --resume to start over")
+                raise errors.InputError(f"{self.json_path}: saved for a different input "
+                                        f"or options; run without --resume to start over")
             self.data = data
         if self.pkl_path.exists():
             import pickle
@@ -107,7 +107,7 @@ def plan_from_review(path):
     j = contracts.check_stamp(json.loads(Path(path).read_text()), contracts.REVIEW_FORMAT,
                               contracts.REVIEW_VERSION, path)
     if "step1" not in j:
-        raise SystemExit(f"{path}: no step-1 result (a review.json from before 2026-11-04 "
+        raise errors.InputError(f"{path}: no step-1 result (a review.json from before 2026-11-04 "
                          "names it round1; upgrade it first)")
     r = j["step1"]
     return {"result": {k: r[k] for k in ("verdict", "case_map_notes", "findings_list",

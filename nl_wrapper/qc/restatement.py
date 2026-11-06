@@ -284,7 +284,7 @@ def entailed_halves(edge, verdict):
     if gold is None:
         return []
     out = []
-    for (half, combo), slot in zip(_EXCEPTIONS[gold], ("a", "b")):
+    for (half, combo), slot in zip(_EXCEPTIONS[gold], ("a", "b"), strict=True):
         said, circumstance = {"a": (verdict.combination_a, verdict.circumstance_a),
                               "b": (verdict.combination_b, verdict.circumstance_b)}[slot]
         if said not in ("far-fetched", "impossible"):

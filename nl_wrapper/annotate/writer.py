@@ -157,7 +157,7 @@ def _take_pairs(ann, want_pairs, pair_ok):
             continue
         clauses = tuple(getattr(r, lab) for lab in _LABELS)
         bad = []
-        for label, clause in zip(_LABELS, clauses):
+        for label, clause in zip(_LABELS, clauses, strict=True):
             n = len(reasons.normalize_clause(clause).split())
             if not 4 <= n <= 40:
                 # stated target stays stricter than the enforced

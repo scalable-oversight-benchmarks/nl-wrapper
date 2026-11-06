@@ -14,6 +14,7 @@ from _support import needs_pf
 from nl_wrapper import calibration as C
 from nl_wrapper import review as R
 from nl_wrapper.checkpoint import rebuild_decoration
+from nl_wrapper.errors import InputError
 from nl_wrapper.layout import DOCUMENT_FILE
 from nl_wrapper.mock import MOCK_TOPIC, _mock_factor_clause, oracle_mock
 from nl_wrapper.schemas import ReviewAction, ReviewFinding, ReviewResult
@@ -1138,11 +1139,11 @@ def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
     doc = (plain_run / DOCUMENT_FILE).read_text()
     out = tmp_path / "review"
     R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, report_only=True)
-    with pytest.raises(SystemExit):
+    with pytest.raises(InputError):
         R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
                         report_only=True, seed=7)
     R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
-    with pytest.raises(SystemExit):                 # a round's progress, likewise
+    with pytest.raises(InputError):                 # a round's progress, likewise
         R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
                         seed=7)
 
@@ -2176,3 +2177,21 @@ def test_every_action_has_one_record_in_the_registry():
     assert all(a.arity is None for n, a in ACTIONS.items() if n in STRUCTURE_ACTIONS)
     assert R.check_action(None, ReviewAction(type="sideways")) == "unknown action 'sideways'"
     assert "takes 2 item(s)" in R.check_action(None, ReviewAction(type="flip_sign", items=["a"]))
+
+
+# ── the small items (cleanup E26) ──────────────────────────────────────────
+def test_a_colliding_merge_id_takes_the_next_free_one():
+    """hybrid_step1 renamed a colliding id to X{n} without checking that X{n}
+    was free; it takes the next free one."""
+    from nl_wrapper.review.hybrid import free_id
+    assert free_id({"F1"}) == "X1"
+    assert free_id({"F1", "X1", "X2"}) == "X3"
+
+
+def test_overrides_built_in_code_survive_quotes_and_backslashes(tmp_path):
+    from nl_wrapper import settings as S
+    weird = 'a "quoted" \\ path'
+    assert S._parse_value(S.toml_value(weird)) == weird
+    assert S._parse_value(S.toml_value([1, "x", True])) == [1, "x", True]
+    assert S._parse_value(S.toml_value({"a": 1.5})) == {"a": 1.5}
+    assert S.override("run.graph", weird) == f"run.graph={S.toml_value(weird)}"

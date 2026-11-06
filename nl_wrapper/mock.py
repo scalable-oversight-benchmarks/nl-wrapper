@@ -125,7 +125,8 @@ class _Oracle:
 
 def _edge_reasons(o, schema, user):
     pairs = list(zip(re.findall(r"source (\S+)", user),
-                     re.findall(r"target (\S+)", user)))
+                     re.findall(r"target (\S+)", user), strict=False))   # a prompt names
+    #                                                     more targets than sources
     return EdgeFactorList(reasons=o.factor_reasons(pairs))
 
 

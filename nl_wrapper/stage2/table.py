@@ -372,7 +372,7 @@ def judge_error(gate, k, note):
     gate errors (its `fkey` gives `k` back)."""
     f = _KEY_FIELDS[gate.name]
     k = item_key(k)
-    fields = (dict(zip(f, k)) if isinstance(f, tuple)
+    fields = (dict(zip(f, k, strict=True)) if isinstance(f, tuple)
               else {f: list(k) if isinstance(k, tuple) else k})
     return {"check": gate.report_key, **fields, "kind": "gate_error", "note": note}
 
