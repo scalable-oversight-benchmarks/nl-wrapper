@@ -45,6 +45,7 @@ clearly at construction if it is missing.
 from __future__ import annotations
 
 import contextvars
+import copy
 import csv
 import hashlib
 import os
@@ -729,3 +730,42 @@ class ModelRouter:
                 out[key] = dict(u)
         return out
 
+
+
+class JudgmentMemo:
+    """A run's client that remembers its judgments (cleanup G8). Inside a
+    judgment (`qc.judge.majority` / `balanced`), the n-th call with a
+    prompt (kind, schema, system, user) that an earlier judgment of the run
+    already made n times is answered with that judgment's n-th answer, not
+    asked again: the same text judged on the same case gets the same
+    verdict. Votes within one judgment are each still asked. Every other
+    call, and every other attribute, goes to the wrapped client.
+
+    G2 (2026-11-06): 43 of 936 calls judged an unchanged item again. Most
+    were the review's sweep re-judging what its own re-checks, or stage 2,
+    had just judged."""
+
+    def __init__(self, client):
+        self._inner = client
+        self._memo, self._lock = {}, threading.Lock()
+        self.judgments_reused = 0
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def structured(self, *, kind: str, schema, system: str, user: str):
+        from .qc.judge import judgment_index
+        key = (kind, getattr(schema, "__qualname__", str(schema)), system, user)
+        i = judgment_index(key)
+        if i is not None:
+            with self._lock:
+                hit = self._memo.get((key, i))
+                if hit is not None:
+                    self.judgments_reused += 1
+            if hit is not None:
+                return copy.deepcopy(hit)
+        out = self._inner.structured(kind=kind, schema=schema, system=system, user=user)
+        if i is not None:
+            with self._lock:
+                self._memo.setdefault((key, i), copy.deepcopy(out))
+        return out

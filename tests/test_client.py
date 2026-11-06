@@ -688,3 +688,38 @@ def test_every_call_kind_is_registered():
         used |= {row[0] for row in json.loads(f.read_text())}
     assert used - set(client.CALL_KINDS) == set()
     assert set(client.KIND_EFFORT) <= set(client.CALL_KINDS)
+
+
+def test_a_judgment_on_an_identical_prompt_is_reused_vote_by_vote():
+    """Cleanup G8: G2 judged 43 unchanged items again. The memo answers a
+    judgment it has already taken on the same prompt; votes inside one
+    judgment are still each asked, and nothing outside a judgment is
+    remembered."""
+    from nl_wrapper import qc
+    from nl_wrapper.client import JudgmentMemo
+    asked = []
+
+    class Inner:
+        notional_cost_usd = 1.5
+
+        def structured(self, *, kind, schema, system, user):
+            asked.append(user)
+            return SimpleNamespace(flag=len(asked) % 2 == 1, n=len(asked))
+
+    memo = JudgmentMemo(Inner())
+
+    def judge(i):
+        return memo.structured(kind="qc_x", schema=dict, system="s", user="u")
+    first = qc.majority(judge, lambda v: {"f"} if v.flag else set())
+    assert len(asked) == 3                    # flag, pass, then a third judgment
+    again = qc.majority(judge, lambda v: {"f"} if v.flag else set())
+    assert len(asked) == 3 and memo.judgments_reused == 3
+    assert [v.n for v in again[2]] == [v.n for v in first[2]] and again[:2] == first[:2]
+    again[2][0].n = 99                         # a copy: the memo's answer is untouched
+    assert qc.majority(judge, lambda v: {"f"} if v.flag else set())[2][0].n == 1
+    memo.structured(kind="qc_x", schema=dict, system="s", user="u")
+    memo.structured(kind="qc_x", schema=dict, system="s", user="u")
+    assert len(asked) == 5                    # outside a judgment: always asked
+    qc.majority(lambda i: memo.structured(kind="qc_x", schema=dict, system="s",
+                                          user="other"), lambda v: set())
+    assert len(asked) == 6 and memo.notional_cost_usd == 1.5

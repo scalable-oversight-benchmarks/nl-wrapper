@@ -174,7 +174,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 13,
+     "calls": 3,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -228,7 +228,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 14,
+     "calls": 4,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -258,7 +258,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 19,
+     "calls": 9,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -1115,7 +1115,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 48,
+   "calls": 39,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1274,7 +1274,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 6,
+     "calls": 2,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -1318,7 +1318,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 6,
+     "calls": 2,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -1333,7 +1333,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 4,
+     "calls": 0,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -1345,7 +1345,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 70,
+   "calls": 40,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1353,7 +1353,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 141,
+   "calls": 99,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1377,7 +1377,7 @@
   "texts": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 56,
+   "calls": 44,
    "cost": 0.0,
    "in": 0,
    "out": 0

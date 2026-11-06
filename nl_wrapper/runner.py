@@ -271,7 +271,9 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
         {"settings": cfg.to_dict(), "digest": cfg.digest(),
          "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
     apply_advanced(cfg, shared_budget)
-    client = BACKENDS[cfg.run.backend](cfg, str(out / L.LLM_LOG_FILE), doc)
+    from .client import JudgmentMemo
+    # a judgment already taken on the identical prompt is reused (G8)
+    client = JudgmentMemo(BACKENDS[cfg.run.backend](cfg, str(out / L.LLM_LOG_FILE), doc))
     summary = {"graph": cfg.run.graph, "start": cfg.run.start, "end": cfg.run.end,
                "status": "running"}
     written = []
@@ -335,6 +337,7 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
         u = client.usage_total()
         summary.update(calls=u.get("calls"), cost_usd=round(u.get("cost", 0.0), 4),
                        notional_usd=round(getattr(client, "notional_cost_usd", 0.0), 4),
+                       judgments_reused=getattr(client, "judgments_reused", 0),
                        written=written, wall_s=round(time.monotonic() - t0, 1),
                        # programming errors a real run recorded, never shown as a
                        # judge error or a failed edit (ruling Q1)

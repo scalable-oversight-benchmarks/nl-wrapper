@@ -37,7 +37,7 @@
  },
  "rounds": [
   {
-   "calls": 189,
+   "calls": 174,
    "cold_verdict": "ready",
    "committed": 6,
    "confirmed": 8,

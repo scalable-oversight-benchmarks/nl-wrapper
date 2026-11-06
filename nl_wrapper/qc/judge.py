@@ -6,8 +6,46 @@ a second; if both flag, the finding is CONFIRMED (2 calls); if they split,
 a third decides. A pass costs one call, and no single judgment ever
 repairs anything: an unconfirmed finding is reported as advisory.
 """
+import contextvars
+import threading
+from collections import Counter
+from contextlib import contextmanager
+
 from .. import errors
 from ..util import pmap
+
+#: the judgment in progress in this thread (`majority`, `balanced`): it
+#: numbers its calls by prompt, so a run's `JudgmentMemo` can replay a
+#: judgment it has already taken on the identical prompt, call by call
+_JUDGMENT = contextvars.ContextVar("nl_wrapper_judgment", default=None)
+
+
+class _Judgment:
+    def __init__(self):
+        self._n, self._lock = Counter(), threading.Lock()
+
+    def index(self, key):
+        with self._lock:
+            i = self._n[key]
+            self._n[key] += 1
+            return i
+
+
+@contextmanager
+def _one_judgment():
+    token = _JUDGMENT.set(_Judgment())
+    try:
+        yield
+    finally:
+        _JUDGMENT.reset(token)
+
+
+def judgment_index(key):
+    """The place of this call among the current judgment's calls with the
+    same prompt (`key`): 0 for its first judgment, 1 for the second, …; None
+    outside a judgment (a writer's call, a single judged call)."""
+    j = _JUDGMENT.get()
+    return None if j is None else j.index(key)
 
 
 def run_guarded(base, fn):
@@ -94,6 +132,11 @@ def majority(judge, flags):
     it too; one the second does not raise goes to a third judgment, which
     decides. Returns (confirmed, unconfirmed, verdicts): two sets of
     findings and every verdict taken, in order."""
+    with _one_judgment():
+        return _majority(judge, flags)
+
+
+def _majority(judge, flags):
     v1 = judge(0)
     f1 = set(flags(v1))
     if not f1:
@@ -113,9 +156,10 @@ def balanced(judge, decide):
     """The BALANCED vote (rulings Q14a, Q34): two judgments always, a third
     when they split. `judge(i)` -> one verdict; `decide(verdict)` -> its
     yes or no. Returns (the majority's answer, every verdict taken)."""
-    verdicts = [judge(0), judge(1)]
-    if bool(decide(verdicts[0])) != bool(decide(verdicts[1])):
-        verdicts.append(judge(2))
+    with _one_judgment():
+        verdicts = [judge(0), judge(1)]
+        if bool(decide(verdicts[0])) != bool(decide(verdicts[1])):
+            verdicts.append(judge(2))
     return sum(bool(decide(v)) for v in verdicts) * 2 > len(verdicts), verdicts
 
 

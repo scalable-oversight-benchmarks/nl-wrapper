@@ -1545,22 +1545,6 @@
  ],
  [
   "qc_evidence",
-  "review:edits",
-  "",
-  "09f5eda5b49d",
-  "570c4bfb811a",
-  "32981eeeae29"
- ],
- [
-  "qc_evidence",
-  "texts:1",
-  "",
-  "09f5eda5b49d",
-  "033ca1dc1cdd",
-  "46c09361acd8"
- ],
- [
-  "qc_evidence",
   "texts:1",
   "",
   "09f5eda5b49d",
@@ -1718,14 +1702,6 @@
   "09f5eda5b49d",
   "f851b8015422",
   "908b8d799ff5"
- ],
- [
-  "qc_factors",
-  "review:edits",
-  "",
-  "56c2f8b99fc7",
-  "a9c7fdfbc985",
-  "ff5146b03a6e"
  ],
  [
   "qc_factors",
@@ -1902,14 +1878,6 @@
   "56c2f8b99fc7",
   "a160673dfc1e",
   "0a786b1af0a6"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "56c2f8b99fc7",
-  "a9c7fdfbc985",
-  "ff5146b03a6e"
  ],
  [
   "qc_factors",
@@ -2401,14 +2369,6 @@
  ],
  [
   "qc_mechanism",
-  "review:edits",
-  "",
-  "d7277b85e3d7",
-  "c872048d4c88",
-  "0b71940e8959"
- ],
- [
-  "qc_mechanism",
   "texts:1",
   "",
   "63c7f50a843d",
@@ -2469,14 +2429,6 @@
   "",
   "63c7f50a843d",
   "c239ed51a605",
-  "0b71940e8959"
- ],
- [
-  "qc_mechanism",
-  "texts:1",
-  "",
-  "63c7f50a843d",
-  "c642fd21c3ed",
   "0b71940e8959"
  ],
  [
@@ -2916,14 +2868,6 @@
   "texts:1",
   "",
   "7ba3762d8bea",
-  "b77b8da2a1d5",
-  "a5571f70bf32"
- ],
- [
-  "qc_observation",
-  "texts:1",
-  "",
-  "7ba3762d8bea",
   "be93f4f0433e",
   "a5571f70bf32"
  ],
@@ -3221,14 +3165,6 @@
   "",
   "42c4a5a4096b",
   "d36fd95f6169",
-  "a482317dba5c"
- ],
- [
-  "qc_screening",
-  "texts:1",
-  "",
-  "42c4a5a4096b",
-  "f9327cdb8046",
   "a482317dba5c"
  ],
  [

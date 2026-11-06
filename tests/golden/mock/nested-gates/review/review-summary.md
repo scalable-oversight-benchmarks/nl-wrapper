@@ -8,7 +8,7 @@ Stopped: the cold review after the edits raised no critical or major finding tha
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 8 | 1 | 8 | 6 | ready | 0 (0) | 0 | 0 | 0.43 | 189 | $0.00 |
+| 1 | 8 | 1 | 8 | 6 | ready | 0 (0) | 0 | 0 | 0.43 | 174 | $0.00 |
 
 Plan entries replaced by the review: n4
 

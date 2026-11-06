@@ -553,14 +553,6 @@
  ],
  [
   "qc_evidence",
-  "review:edits",
-  "",
-  "09f5eda5b49d",
-  "f714c12324b8",
-  "f3d331db3e2b"
- ],
- [
-  "qc_evidence",
   "texts:1",
   "",
   "09f5eda5b49d",
@@ -680,102 +672,6 @@
   "00e62425095b"
  ],
  [
-  "qc_factors",
-  "texts:2",
-  "",
-  "0e42ebc26e4e",
-  "4a1c13f0ec61",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:2",
-  "",
-  "0e42ebc26e4e",
-  "4a1c13f0ec61",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:2",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:2",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:3",
-  "",
-  "0e42ebc26e4e",
-  "4a1c13f0ec61",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:3",
-  "",
-  "0e42ebc26e4e",
-  "4a1c13f0ec61",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:3",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:3",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:4",
-  "",
-  "0e42ebc26e4e",
-  "4a1c13f0ec61",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:4",
-  "",
-  "0e42ebc26e4e",
-  "4a1c13f0ec61",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:4",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:4",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
   "qc_gate_alone",
   "claims:end",
   "",
@@ -812,31 +708,7 @@
   "claims:end",
   "",
   "967bde13956f",
-  "028ee979f9a8",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
   "0660121955ec",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
-  "0660121955ec",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
-  "1862af3569db",
   "689bef530b99"
  ],
  [
@@ -860,22 +732,6 @@
   "claims:end",
   "",
   "967bde13956f",
-  "32a88dc59b1d",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
-  "98b3c20ce23b",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
   "98b3c20ce23b",
   "689bef530b99"
  ],
@@ -885,22 +741,6 @@
   "",
   "967bde13956f",
   "9977842c5185",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
-  "9977842c5185",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "967bde13956f",
-  "e5d37f61df9d",
   "689bef530b99"
  ],
  [
@@ -926,14 +766,6 @@
   "88ed4ed475e1",
   "5a167912942d",
   "d51c06932fff"
- ],
- [
-  "qc_mechanism",
-  "review:edits",
-  "",
-  "307b0c3085f9",
-  "58ca5f21114d",
-  "0b71940e8959"
  ],
  [
   "qc_mechanism",
@@ -1090,246 +922,6 @@
  [
   "qc_restatement",
   "claims:1",
-  "",
-  "b497c3847b6f",
-  "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "b497c3847b6f",
-  "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:2",
-  "",
-  "b497c3847b6f",
-  "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "b497c3847b6f",
-  "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:3",
-  "",
-  "b497c3847b6f",
-  "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
-  "",
-  "b497c3847b6f",
-  "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:4",
   "",
   "b497c3847b6f",
   "bd8a9f86ecb5",

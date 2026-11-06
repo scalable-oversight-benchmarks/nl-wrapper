@@ -417,14 +417,6 @@
  ],
  [
   "qc_evidence",
-  "review:edits",
-  "",
-  "09f5eda5b49d",
-  "f714c12324b8",
-  "f3d331db3e2b"
- ],
- [
-  "qc_evidence",
   "texts:1",
   "",
   "09f5eda5b49d",
@@ -556,31 +548,7 @@
   "claims:end",
   "",
   "6fccacf6140e",
-  "028ee979f9a8",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
   "0548346ac091",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
-  "0548346ac091",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
-  "0660121955ec",
   "689bef530b99"
  ],
  [
@@ -604,22 +572,6 @@
   "claims:end",
   "",
   "6fccacf6140e",
-  "1862af3569db",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
-  "32a88dc59b1d",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
   "32a88dc59b1d",
   "689bef530b99"
  ],
@@ -629,22 +581,6 @@
   "",
   "6fccacf6140e",
   "9977842c5185",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
-  "9977842c5185",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "6fccacf6140e",
-  "e5d37f61df9d",
   "689bef530b99"
  ],
  [
@@ -670,14 +606,6 @@
   "88ed4ed475e1",
   "6d181e28c6ad",
   "d51c06932fff"
- ],
- [
-  "qc_mechanism",
-  "review:edits",
-  "",
-  "4bc2943f12c9",
-  "efd20cb65df0",
-  "0b71940e8959"
  ],
  [
   "qc_mechanism",
