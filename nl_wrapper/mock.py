@@ -260,7 +260,8 @@ def _qc_factors(o, schema, user):
     nums = re.findall(r"factor ([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)",
                       user.split("Account on file:", 1)[-1])
     up, down = (float(nums[0]), float(nums[1])) if len(nums) >= 2 else (1.0, 1.0)
-    return FactorEstimate(up=up, down=down, production=True)
+    # FactorEstimate (the edge check) or GateFactorEstimate (a gate text)
+    return (schema or FactorEstimate)(up=up, down=down)
 
 
 def _qc_evidence(o, schema, user):
@@ -271,6 +272,23 @@ def _qc_evidence(o, schema, user):
 def _qc_credence(o, schema, user):
     p = re.search(r"near ([0-9.]+)%", user)
     return CredenceEstimate(probability=float(p.group(1)) / 100 if p else 0.5)
+
+
+def _qc_gate_effect(o, schema, user):
+    # the oracle names the change the gate's own effect makes, so a correct
+    # gate text passes: the gate and the cause are read off their claims
+    # ("claim <id> holds"; the hypothesis reads otherwise, so the outcome
+    # is not), the cause telling apart two links one gate gates
+    from .qc.factors import CHANGE_OF
+
+    def said(label):
+        m = re.search(rf'{label}: "claim (\S+?),? holds', user)
+        return m.group(1) if m else None
+    gid, sid = said("Gate"), said(r"X \(the cause\)")
+    mine = [g for g in o.graph.get("gates") or [] if g["node"] == gid]
+    g = next((g for g in mine if g["source"] == sid), mine[0] if mine else {})
+    return GateEffectVerdict(change=CHANGE_OF.get(g.get("effect") or "removed"),
+                             mechanism_fits=True)
 
 
 def _gates_only(o, schema, user):
@@ -308,32 +326,34 @@ _KINDS = {
     "evidence": _evidence,
     "gate_texts": _gate_texts,
     "constituent_texts": _constituent_texts,
-    "qc_definition": _fixed(DefinitionVerdict),
-    "qc_cause_order": _fixed(CauseOrderVerdict),
-    "qc_isolation": _fixed(IsolationVerdict),
-    "qc_screening": _fixed(ScreeningVerdict),
-    "qc_mechanism": _fixed(MechanismVerdict),
-    "qc_link_consistency": _fixed(LinkConsistencyVerdict),
+    # every judge verdict has a required answer field (J-09): the fixed
+    # answers give it
+    "qc_definition": _fixed(lambda: DefinitionVerdict(converse_holds=True)),
+    "qc_cause_order": _fixed(lambda: CauseOrderVerdict(pairs=[])),
+    "qc_isolation": _fixed(lambda: IsolationVerdict(links=[])),
+    "qc_screening": _fixed(lambda: ScreeningVerdict(beyond=[])),
+    "qc_mechanism": _fixed(lambda: MechanismVerdict(nearby=False)),
+    "qc_link_consistency": _fixed(lambda: LinkConsistencyVerdict(conflicts=[])),
     "qc_constituent": _qc_constituent,
     "qc_factors": _qc_factors,
     "qc_evidence": _qc_evidence,
     "qc_credence": _qc_credence,
     "prior_blurbs": _prior_blurbs,
-    "qc_restatement": _fixed(lambda: RestatementVerdict(restatement=False,
-                                                        brings_about=True)),
-    "qc_gate_effect": _fixed(lambda: GateEffectVerdict(change="", mechanism_fits=True)),
-    "entity_register": _fixed(EntityRegister),
+    # RestatementVerdict, or PartRewordingVerdict for a part-whole pair
+    "qc_restatement": lambda o, schema, user: (schema or RestatementVerdict)(
+        restatement=False),
+    "qc_gate_effect": _qc_gate_effect,
+    "entity_register": _fixed(lambda: EntityRegister(entities=[])),
     "qc_coparents": _fixed(lambda: IndependenceVerdict(independent=True)),
     "qc_gate_family": _fixed(lambda: IndependenceVerdict(independent=True)),
     "qc_coupling": _fixed(lambda: CouplingVerdict(coupled=False)),
-    "qc_cluster": _fixed(lambda: StrandScreen(reasoning="", coupled=[])),
-    "qc_observation": _fixed(lambda: ObservationIndependence(bears_beyond=False,
-                                                             restates_claim=False)),
+    "qc_cluster": _fixed(lambda: StrandScreen(coupled=[])),
+    "qc_observation": _fixed(lambda: ObservationIndependence(restates_claim=False)),
     "branches": _branches,
     "branches_replan": _branches,
     # the shape or the entry audit
     "subtopic_audit": lambda o, schema, user: schema(reasoning=""),
-    "plan_isolation": _fixed(IsolationVerdict),
+    "plan_isolation": _fixed(lambda: IsolationVerdict(links=[])),
     "plan_gate_alone": _gates_only,
     "qc_gate_alone": _gates_only,
     "annotate_repair": _annotate_repair,

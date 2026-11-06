@@ -47,8 +47,9 @@ _DEFINITION_CONVERSE_Q = {
     "and": ("Then the converse: once EVERY part is known true, is the whole "
             "then true? Answer converse_holds=false when, read plainly, the "
             "whole asserts something the parts together leave open."),
-    "or": ("Then the converse: can the whole be true when NO part is true? "
-           "Answer converse_holds=false when, read plainly, it can."),
+    "or": ("Then the converse: is the whole false whenever NO part is true? "
+           "Answer converse_holds=false when, read plainly, the whole could "
+           "be true with no part true."),
 }
 
 
@@ -87,11 +88,12 @@ whatever they share THROUGH that claim is by design, and likewise when it
 says one part leads to the other: flag such a pair only for a carrier
 other than that claim or path.
 
-Fill EVERY field of the structured output: reasoning (brief); parts (one
-entry per part — its id exactly as given, e.g. "b", holds, contradicts,
-and why in one line); converse_holds and converse_why (one line); overlaps
-(one entry per overlapping pair — both ids exactly as given, the named
-carrier, and a one-line note; empty when the parts are separate)."""
+Fill EVERY field of the structured output, in this order: parts (one
+entry per part — its id exactly as given, holds, contradicts, and why in
+one line); converse_holds and converse_why (one line); overlaps (one entry
+per overlapping pair — both ids exactly as given, the named carrier, and a
+one-line note; empty when the parts are separate); then reasoning
+(brief)."""
 
 
 def _definition_user(whole_prop, parts, shared=None, linked=None):
@@ -240,10 +242,10 @@ reveals anything about parts other than its own:
 Do NOT flag what a text says about its OWN part's standing (that the whole
 cannot hold without this part, or that this part suffices for it).
 
-Fill EVERY field of the structured output: leaks (one entry per offending
-part — its id exactly as given, the offending words quoted from its text,
-and a one-line note; empty when every text is atomic) and reasoning
-(brief)."""
+Fill EVERY field of the structured output, in this order: leaks (one
+entry per offending part — its id exactly as given, the offending words
+quoted from its text, and a one-line note; empty when every text is
+atomic), then reasoning (brief)."""
 
 
 def _constituent_user(whole_prop, parts):

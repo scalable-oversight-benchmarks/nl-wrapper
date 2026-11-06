@@ -73,6 +73,8 @@ from .geometry import (  # noqa: F401  (the package's API)
     PairGeometry,
     cause_order_pairs,
     claim_links,
+    claim_list,
+    claim_marks,
     coparent_sets,
     evidence_geometry,
     gate_families,

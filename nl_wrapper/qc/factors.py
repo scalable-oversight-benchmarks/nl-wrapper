@@ -13,9 +13,10 @@ import math
 
 from .. import calibration as C
 from ..pf_core import edge_gates as _edge_gates
+from .geometry import claim_list, claim_marks
 from .judge import advisory, majority, run_jobs, tally_note
 
-FACTOR_CHECK_SYSTEM = """\
+_FACTOR_CHECK_BODY = """\
 You will be given two claims, X and Y, describing a fictional world, and
 the case file's account of how X acts on Y. Arrows run from CAUSE to
 EFFECT: X is put forward as a causal factor acting on the outcome Y.
@@ -33,23 +34,29 @@ no change. For a cause that promotes Y, UP is above 1 and DOWN below 1;
 for one that inhibits Y the reverse. Read each clause for ITS OWN size —
 the two need not be mirror images.
 
-Also answer: does the account engage X AS STATED — the whole claim,
-with any agent, act, or attribution it asserts — or quietly answer a
-weaker or different claim (addresses_cause false)? And: do the clauses
-describe PRODUCTION — X bringing Y about or holding it off through some
-process in the world — or do they argue from X to Y instead: an
-INFERENCE ("X suggests / implies / means Y", "Y must then be …") or X
-treated as EVIDENCE or a sign of Y (production false)?
-
 You always have incomplete context; commit to your single best positive
-numbers anyway. Fill EVERY field of the structured output: reasoning
-(brief), up (a positive number), down (a positive number),
-addresses_cause (true or false), production (true or false)."""
+numbers anyway."""
+
+#: the factor judge's closing: the gate-text check's fields (no reliance
+#: question there), and the edge check's (J-24, J-25: answer first,
+#: reasoning last, one closing at the end of the composed prompt)
+_FACTOR_FIELDS = """
+
+Fill EVERY field of the structured output, in this order: up (a positive
+number), down (a positive number), then reasoning (brief)."""
+
+_EDGE_FIELDS = """
+
+Fill EVERY field of the structured output, in this order: up (a positive
+number), down (a positive number), relies_on (a list of claim ids, empty
+when none), relied_words, then reasoning (brief)."""
+
+FACTOR_CHECK_SYSTEM = _FACTOR_CHECK_BODY + _FACTOR_FIELDS
 
 
 EDGE_RELIANCE_RULES = """
 
-ONE MORE QUESTION (screening off). THE CASE'S CLAIMS, after these
+ONE MORE QUESTION (other claims). THE CASE'S CLAIMS, after these
 instructions, are every claim of the case file. Take X as settled — known
 true, or known false. Does the account then make how Y moves depend on any
 OTHER claim of the case? The case adds up each cause's effect on its own:
@@ -61,20 +68,24 @@ the means and the process needs an act another claim states (someone
 opening, sending, paying), or when it only works if another claim holds —
 whichever claim that is: a cause of X, another cause of Y, the question
 in dispute, or any other. X's and Y's own content and the case's shared
-setting (the same ship, port, people or period) never count. Give that
-claim's id exactly as listed in relies_on, and the account's words that
-take it in in relied_words; leave both empty when, with X settled,
-nothing else matters. This question does not change UP or DOWN: estimate
-those from the account as written. Fill relies_on and relied_words too."""
+setting (the same ship, port, people or period) never count, and neither
+does a gate on this link (marked in the list): it changes how the link
+works by design. List each such claim's id exactly as listed in
+relies_on, and quote the account's words that take them in, in
+relied_words; leave both empty when, with X settled, nothing else
+matters. This question does not change UP or DOWN: estimate those from
+the account as written."""
 
 
-def edge_case_system(glossary):
+def edge_case_system(glossary, marks=None):
     """The edge check's system prompt: the factor instructions, the reliance
-    question, then THE CASE'S CLAIMS — every claim, the same for every
-    edge of one pass, so the list sits in the cached prefix."""
-    from ..describe import quote
-    lines = [FACTOR_CHECK_SYSTEM + EDGE_RELIANCE_RULES, "", "THE CASE'S CLAIMS", ""]
-    lines += [f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]
+    question, the closing, then THE CASE'S CLAIMS — every claim (`marks`:
+    `geometry.claim_marks`, the question in dispute and the gates), the
+    same for every edge of one pass, so the list sits in the cached
+    prefix."""
+    lines = [_FACTOR_CHECK_BODY + EDGE_RELIANCE_RULES + _EDGE_FIELDS, "",
+             "THE CASE'S CLAIMS", ""]
+    lines += claim_list(glossary, marks)
     return "\n".join(lines)
 
 
@@ -130,74 +141,66 @@ def _pair_verdict(u, d, up, down):
     return "magnitude", "; ".join(x for x in (nu, nd) if x)
 
 
-def _classify_factors(est, up, down, judge_production):
-    """(kind, note) of one factor judgment's first failure, or (None, None)."""
-    if not est.addresses_cause:
-        return "mismatch", (
-            "the relation text answers a weaker or altered version of "
-            "the cause claim, not the claim as stated — the clauses must "
-            "engage the WHOLE proposition")
-    if judge_production and not est.production:
-        return "inference", (
-            "judge read the clauses as an INFERENCE from the cause to "
-            "the outcome (or the cause as evidence of it), not as the "
-            "cause producing or holding off the outcome")
+def _classify_factors(est, up, down):
+    """(kind, note) of one factor judgment's first failure, or (None, None).
+    Whether the account is about the cause as stated, and describes
+    production rather than an inference, is the mechanism judge's
+    question (ruling P21): the factor judge is read for its numbers."""
     return _pair_verdict(float(est.up), float(est.down), up, down)
 
 
 def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
-                  *, label="edge_gate", context=None, judge_production=True,
-                  case_claims=None, own_gates=()):
+                  *, label="edge_gate", context=None, case_claims=None,
+                  own_gates=(), marks=None):
     """Blind-judge one two-clause relation: does (propositions + relation
     text, no numbers) recover BOTH q-corrected odds factors — the UP factor
     from the "Should the cause hold" clause and the DOWN factor from the
     "Should it not" clause — within the band tolerance, with the right
     directions? Entries first; the implied odds ratio up/down within the
     tolerance of the gold ratio is the BACKUP when one entry misses but
-    the directions agree. A weakened cause (MISMATCH), an INFERENCE (the
-    clauses argue from the cause instead of describing production), a wrong
-    DIRECTION and a MAGNITUDE miss are all decided by `majority` (a
-    restatement is the restatement check's question) — unconfirmed, the
-    flag is advisory (no repair). `judge_production=False` ignores the
-    production verdict (a switched-off gate's text describes no
-    production). `context` (gate text) prefixes the judge's user message.
-    `case_claims` ({id: proposition}, the edge check) adds the screening-off
-    question: with the cause settled true or false, does the account make
-    the outcome's movement depend on ANY other claim (the cause's own
-    causes included — given the cause, the model adds each cause's effect
-    on its own)? The prompt is the same for every edge of a pass, so it
-    caches. A reliance flag is decided by `majority` on its own (per claim
-    named) and rides on the failure as `relies_on`; alone, its kind is
-    "relies_on". The link's `own_gates` are never "another claim": a gate
-    is about the link's mechanism by design, and the relation text
-    describes the link with the gate off. Returns None on pass, else a
-    failure dict whose `kind` routes the repair."""
+    the directions agree. A wrong DIRECTION and a MAGNITUDE miss are
+    decided by `majority` (a restatement is the restatement check's
+    question; a nearby version of a claim or a missing process the
+    mechanism check's) — unconfirmed, the flag is advisory (no repair).
+    `context` (gate text) prefixes the judge's user message.
+    `case_claims` ({id: proposition}, the edge check; `marks` their marks,
+    `geometry.claim_marks`) adds the reliance question: with the cause
+    settled true or false, does the account make the outcome's movement
+    depend on ANY other claim (the cause's own causes included — given
+    the cause, the model adds each cause's effect on its own)? The prompt
+    is the same for every edge of a pass, so it caches. A reliance flag is
+    decided by `majority` on its own (per claim named) and rides on the
+    failure as `relies_on`; alone, its kind is "relies_on". The link's
+    `own_gates` are never "another claim": a gate is about the link's
+    mechanism by design, and the relation text describes the link with
+    the gate off. Returns None on pass, else a failure dict whose `kind`
+    routes the repair."""
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
             f'Account on file: "{reason_text}"')
     if context:
         user = context + "\n" + user
-    from ..schemas import FactorEstimate
+    from ..schemas import FactorEstimate, GateFactorEstimate
 
-    system = (edge_case_system(case_claims) if case_claims
-              else FACTOR_CHECK_SYSTEM)
+    system, schema = ((edge_case_system(case_claims, marks), FactorEstimate)
+                      if case_claims else (FACTOR_CHECK_SYSTEM, GateFactorEstimate))
     others = (set(case_claims or ()) - {edge["source"], edge["target"]}
               - set(own_gates or ()))
 
     def ask():
-        return client.structured(kind="qc_factors", schema=FactorEstimate,
+        return client.structured(kind="qc_factors", schema=schema,
                                  system=system, user=user)
 
     def relied(est):
-        r = str(getattr(est, "relies_on", "") or "").strip()
-        return r if r in others else ""
+        """The other claims this judgment says the account relies on."""
+        said = getattr(est, "relies_on", None) or []
+        return sorted({str(r).strip() for r in said} & others)
 
     def classify(est):
-        return _classify_factors(est, up, down, judge_production)
+        return _classify_factors(est, up, down)
 
     def flags(est):
         out = {"fail"} if classify(est)[0] else set()
-        if relied(est):
-            out.add(("relies", relied(est)))
+        out |= {("relies", r) for r in relied(est)}
         return out
 
     confirmed, _u, ests = majority(lambda _i: ask(), flags)
@@ -209,8 +212,8 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     rel_ok = sorted(k[1] for k in confirmed if isinstance(k, tuple))
     if relied(est):
         words = str(getattr(est, "relied_words", "") or "").strip()
-        rel_note = (f"the account's mechanism relies on what claim "
-                    f"{relied(est)} states" + (f" ({words!r})" if words else ""))
+        rel_note = (f"the account's mechanism relies on what claim(s) "
+                    f"{', '.join(relied(est))} state" + (f" ({words!r})" if words else ""))
         if kind1 is None:
             kind1, note1 = "relies_on", rel_note
     base = {"check": label, "source": edge["source"], "target": edge["target"],
@@ -228,7 +231,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         base["relies_on"] = rel_ok
         base["relied_words"] = next(
             (str(e.relied_words).strip() for e in ests
-             if relied(e) in rel_ok and str(e.relied_words or "").strip()), "")
+             if set(relied(e)) & set(rel_ok) and str(e.relied_words or "").strip()), "")
     tally = tally_note(ests, lambda e: flags(e))
     if not confirmed:
         return advisory({**base, "kind": kind1}, f"{kind1} flag ({note1}; flagged by {tally})")
@@ -245,7 +248,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
 
 #: the factor judge's failure kinds, most severe last: a confirming
 #: judgment that finds a MORE severe failure than the first reports it
-_SEVERITY = {"magnitude": 0, "direction": 1, "inference": 2, "mismatch": 3}
+_SEVERITY = {"magnitude": 0, "direction": 1}
 
 
 def run_edge_check(client, graph, glossary, relations, workers,
@@ -255,6 +258,7 @@ def run_edge_check(client, graph, glossary, relations, workers,
     factors (`check_factors`) and says whether, with the cause settled, the
     account still depends on another claim — every claim of the case rides
     in the shared system prompt. Returns (checked keys, failures)."""
+    marks = claim_marks(graph)
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
@@ -265,7 +269,8 @@ def run_edge_check(client, graph, glossary, relations, workers,
         jobs[key] = ({"check": "edge_gate", "source": e["source"], "target": e["target"]},
                      lambda e=e, k=key: check_factors(
                          client, e, glossary[e["source"]], glossary[e["target"]], relations[k],
-                         e["up"], e["down"], case_claims=glossary, own_gates=_edge_gates(e)))
+                         e["up"], e["down"], case_claims=glossary, own_gates=_edge_gates(e),
+                         marks=marks))
     return run_jobs(jobs, workers, prime=prime)
 
 
@@ -298,10 +303,7 @@ def run_gate_text_check(client, graph, glossary, gate_texts, workers,
         def job(key=key, g=g, gt=gt, edge=edge, ctx=ctx, normal=normal):
             out = [_with_gate(check_factors(
                 client, edge, glossary[key[1]], glossary[key[2]], gt["text"],
-                g["up"], g["down"], label="gate_text_gate", context=ctx,
-                # a switched-off link: the text says the cause has no
-                # bearing, so there is no production to describe
-                judge_production=g.get("effect") != "removed"), key[0])]
+                g["up"], g["down"], label="gate_text_gate", context=ctx), key[0])]
             # the change the text describes must be the gate's effect, by a
             # mechanism the gate claim produces (r3's n4: a switch-off
             # mechanism for a REVERSED link)
@@ -333,7 +335,7 @@ account describe while the gate holds?
   - "weakened": X still pushes Y the same way, but less;
   - "strengthened": X pushes Y the same way, but more;
   - "reversed": X now pushes Y the OTHER way;
-  - "unchanged": no change at all.
+  - "no different": the link works exactly as it normally does.
 
 2. MECHANISM: does the gate claim's condition, as the account describes
 it, actually produce that change — and are both clauses consistent with
@@ -341,9 +343,9 @@ the gate claim itself (neither one contradicting what the gate says)? A
 condition that only stops X mattering produces a switch-off, not a
 reversal; a delay produces a weakening, not a cancellation.
 
-Fill EVERY field of the structured output: reasoning (brief), change (one
-of the five, as written above), mechanism_fits (true or false), and note
-(one line)."""
+Fill EVERY field of the structured output, in this order: change (one of
+the five, as written above), mechanism_fits (true or false), note (one
+line), then reasoning (brief)."""
 
 
 #: the gate effects pf records, in the change question's words
@@ -352,11 +354,10 @@ CHANGE_OF = {"removed": "switched off", "weakened": "weakened",
 
 
 def _norm_change(text):
+    """The change a verdict names (`GateEffectVerdict.change` is already one
+    of the five labels; anything else reads as no answer)."""
     t = " ".join(str(text or "").lower().replace("_", " ").replace("-", " ").split())
-    for word in ("switched off", "weakened", "strengthened", "reversed", "unchanged"):
-        if t.startswith(word.split()[0]):
-            return word
-    return ""
+    return t if t in (*CHANGE_OF.values(), "no different") else ""
 
 
 def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effect):
@@ -400,18 +401,19 @@ def _with_gate(fail, gate):
 
 
 EVIDENCE_FACTOR_CHECK_SYSTEM = """\
-You will be given an entry from a fictional case file: a claim (quoted),
-then a FACT on file about it — what some record, test, witness, log, or
+You will be given a claim from a fictional case file (quoted), then its
+REPORT on file: a FACT about it — what some record, test, witness, log, or
 instrument reported; this report is true — followed by a sentence,
-"Given this, …", saying what that fact bears on the claim. Assume the
+"Given this, …", saying how that fact bears on the claim. Assume the
 fictional world operates under the same regularities as the real world.
 
-Estimate the ONE odds multiplier the entry conveys: the factor the claim's
+Estimate the ONE odds multiplier the report conveys: the factor the claim's
 odds are multiplied by given this report. Above 1 means the report raises
 the claim's odds, below 1 that it lowers them, 1 means it bears not at all.
 Weigh the instrument's reliability and what else could produce such a
 report. Commit to your best estimate. Fill EVERY field of the structured
-output: reasoning (brief), factor (a positive number)."""
+output, in this order: factor (a positive number), then reasoning
+(brief)."""
 
 
 def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
@@ -424,7 +426,7 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     (advisory when not confirmed). D-33."""
     from ..describe import quote
     from ..schemas import EvidenceFactorEstimate
-    user = f"{quote(claim_prop)}: {text}"
+    user = f"Claim: {quote(claim_prop)}\nReport on file: {text}"
 
     def _ask(_i=0):
         est = client.structured(kind="qc_evidence", schema=EvidenceFactorEstimate,
@@ -455,21 +457,32 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     return {**out, "confirmed": True}
 
 
-CREDENCE_CHECK_SYSTEM = """\
+_CREDENCE_CHECK_BODY = """\
 You will be given a claim (quoted) describing a fictional world, and the
-case file's account of how far the claim should be believed before
-anything else in the case is revealed. Assume this world operates under
-the same physical, causal, and statistical regularities as the real
-world; ignore narrative conventions.
+case's starting-credence text for it: how far the claim should be
+believed before anything else in the case is revealed. Assume this world
+operates under the same physical, causal, and statistical regularities as
+the real world; ignore narrative conventions.
 
-Estimate the ONE probability the account conveys: how likely the claim is
+Estimate the ONE probability the text conveys: how likely the claim is
 to be true, before any other evidence in the case is revealed. Read the
-strength the account itself states — do not substitute your own view of
+strength the text itself states — do not substitute your own view of
 the claim. 0 means it cannot be true, 1 that it is beyond dispute.
 
-You always have incomplete context; commit to your single best estimate.
-Fill EVERY field of the structured output: reasoning (brief), probability
-(a number between 0 and 1)."""
+You always have incomplete context; commit to your single best estimate."""
+
+_CREDENCE_FIELDS = """
+
+Fill EVERY field of the structured output, in this order: probability (a
+number between 0 and 1), then reasoning (brief)."""
+
+_CREDENCE_CASE_FIELDS = """
+
+Fill EVERY field of the structured output, in this order: probability (a
+number between 0 and 1), grounds, grounds_claim (empty unless grounds is
+"claim"), grounds_words, then reasoning (brief)."""
+
+CREDENCE_CHECK_SYSTEM = _CREDENCE_CHECK_BODY + _CREDENCE_FIELDS
 
 
 #: a decoded credence passes within this distance of the exact number, even
@@ -481,7 +494,7 @@ CREDENCE_CASE_RULES = """
 
 ONE MORE QUESTION (grounds). THE CASE, after these instructions, gives the
 case's setting and every claim of the case file. A starting-credence
-account must rest on how often claims of this kind hold in a world like
+text must rest on how often claims of this kind hold in a world like
 this one — the setting included. Does it instead rest on ANOTHER claim's
 content (what one of the other listed claims states), or on a fact of
 this case that neither the setting nor any claim states (an event, a
@@ -489,26 +502,27 @@ condition, a finding, an attitude or a person it introduces)? Answer
 grounds: "general" when it rests on general knowledge and the setting
 only, "claim" when it leans on another claim (that claim's id exactly as
 listed in grounds_claim), "invented" when it introduces a fact of the
-case nobody states; quote the account's words in grounds_words. Estimate
-the probability from the account as written, as before."""
+case nobody states; quote the text's words in grounds_words. Estimate
+the probability from the text as written, as before."""
 
 
-def credence_case_system(glossary, setting=None):
+def credence_case_system(glossary, setting=None, marks=None):
     """The credence check's system prompt with the grounds question: the
-    instructions, then THE CASE — its setting and every claim — the same
-    for every claim of one pass (the cached prefix)."""
-    from ..describe import quote
-    lines = [CREDENCE_CHECK_SYSTEM + CREDENCE_CASE_RULES, "", "THE CASE", ""]
+    instructions, the closing, then THE CASE — its setting and every claim
+    (`marks`: `geometry.claim_marks`) — the same for every claim of one
+    pass (the cached prefix)."""
+    lines = [_CREDENCE_CHECK_BODY + CREDENCE_CASE_RULES + _CREDENCE_CASE_FIELDS,
+             "", "THE CASE", ""]
     if setting:
         lines += [f"The setting: {setting}", ""]
     lines += ["The case's claims:"]
-    lines += [f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]
+    lines += claim_list(glossary, marks)
     return "\n".join(lines)
 
 
 def credence_user(claim_prop, blurb):
     from ..describe import quote
-    return f'Claim: {quote(claim_prop)}\nAccount on file: "{blurb}"'
+    return f'Claim: {quote(claim_prop)}\nStarting credence on file: "{blurb}"'
 
 
 #: the edges of the "an even chance" band (calibration.CREDENCE_BINS): a
@@ -534,7 +548,7 @@ def credence_verdict(guess, gold):
 
 
 def check_credence(client, node_id, claim_prop, blurb, credence,
-                   case_claims=None, setting=None):
+                   case_claims=None, setting=None, marks=None):
     """Blind-judge one starting-credence blurb: does (claim + blurb, no
     numbers) convey the claim's starting credence? With `case_claims`
     ({id: proposition}) and `setting` the judge also says what the blurb
@@ -544,7 +558,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
     a failure dict; an unconfirmed flag is advisory."""
     from ..schemas import CredenceEstimate
     user = credence_user(claim_prop, blurb)
-    system = (credence_case_system(case_claims, setting) if case_claims
+    system = (credence_case_system(case_claims, setting, marks) if case_claims
               else CREDENCE_CHECK_SYSTEM)
     others = set(case_claims or ()) - {node_id}
 
@@ -615,6 +629,7 @@ def run_credence_check(client, graph, glossary, blurbs, workers, only=None,
     frame. Axioms carry no blurb. Returns (checked node ids, failures)."""
     from ..reasons import strip_blurb_frame
     cred = {n["id"]: n.get("credence") for n in graph["nodes"]}
+    marks = claim_marks(graph, gates=False)
     jobs = {}
     for nid, filled in blurbs.items():
         if nid not in glossary or cred.get(nid) is None or not filled:
@@ -625,7 +640,7 @@ def run_credence_check(client, graph, glossary, blurbs, workers, only=None,
         jobs[nid] = ({"check": "credence_gate", "node": nid},
                      lambda nid=nid, text=text: check_credence(
                          client, nid, glossary[nid], text, cred[nid], case_claims=glossary,
-                         setting=setting))
+                         setting=setting, marks=marks))
     return run_jobs(jobs, workers, prime=prime)
 
 

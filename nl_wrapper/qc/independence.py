@@ -120,13 +120,14 @@ Do NOT report a failure for:
 A failure is a relationship BETWEEN CO-PARENTS: `offending` must list at
 least TWO cause-claim ids, and the outcome is never a valid entry — a
 dependency you can only state as "this claim overlaps the outcome" is the
-intended design, not a failure. A dependent verdict that cannot name two
-co-parent ids will be discarded.
+intended design, not a failure. A dependent verdict must name at least
+two cause ids.
 
 If a failure exists, report independent = false with the offending ids and
 the one-line note naming the shared warrant, event, or mechanism. Fill EVERY
-field of the structured output: reasoning (brief), independent (true or
-false), offending (a list of ids, empty when independent), and note."""
+field of the structured output, in this order: independent (true or
+false), offending (a list of ids, empty when independent), note, then
+reasoning (brief)."""
 
 
 def check_coparents(client, target_id, target_prop, sources,
@@ -219,14 +220,14 @@ def run_coparent_check(client, graph, glossary, workers, only=None,
 
 GATE_FAMILY_SYSTEM = """\
 You will be given one causal link from a fictional case — a claim (the
-SOURCE, a cause) put forward as acting on an outcome (the TARGET); arrows
-run from cause to effect — plus one or more GATE claims. A gate argues
+CAUSE) put forward as acting on an OUTCOME; arrows run from cause to
+effect — plus one or more GATE claims. A gate argues
 neither for nor against either endpoint: it CHANGES the link itself,
 describing a condition under which the cause's influence on the outcome
 is switched off, weakened, strengthened or reversed while the gate holds
 — each claim below says which.
 
-The case treats the source claim and each gate claim as INDEPENDENT:
+The case treats the cause claim and each gate claim as INDEPENDENT:
 learning that one of them holds should not, on its own, change your
 expectation that another does. Their only intended connection is the
 link — each bears on how the cause's influence on the outcome carries.
@@ -234,9 +235,9 @@ link — each bears on how the cause's influence on the outcome carries.
 SANCTIONED OVERLAP — never report it: a gate acts on ONE specific link
 and cannot do so without naming that link's own machinery. Sharing the
 link's setting, occasion, arrangement, procedure, or session with the
-source claim is the intended design, not a dependence.
+cause claim is the intended design, not a dependence.
 
-The operative test — run it for every pair (the source with each gate,
+The operative test — run it for every pair (the cause with each gate,
 and gates with each other), with it left UNSETTLED how the link carries
 (the case never conditions on that): would learning that one claim
 holds, on its own, sharply shift your expectation that the other holds,
@@ -244,7 +245,7 @@ through anything BESIDES its bearing on how the link carries? If yes,
 NAME the carrier concretely. The shapes this takes:
   - one claim asserts, entails, presupposes, or contradicts the OTHER
     CLAIM'S OWN ASSERTED FACT (not merely its setting): if the gate can
-    only be true when the source claim is true (or only when it is
+    only be true when the cause claim is true (or only when it is
     false), the two rise and fall together;
   - a shared epistemic WARRANT: the same named record, witness, expert,
     or institution's paperwork vouching for both claims' truth;
@@ -252,13 +253,13 @@ NAME the carrier concretely. The shapes this takes:
     true (or false) together — one claim describes the other's cause,
     mechanism, component, or consequence.
 
-Also check: in the absence of the source claim, the gate ALONE must not
-make the cause itself more or less likely to hold. Changing the link
-leaves the cause exactly as likely as before; a gate that by itself makes
-the cause more (or less) expected is dependent. (The example pair below
+Also check the gate against the cause directly: learning that the gate
+holds must not, by itself, make the cause more or less likely to hold.
+Changing the link leaves the cause exactly as likely as before; a gate
+that by itself makes the cause more (or less) expected is dependent. (The example pair below
 is a switch-off gate; the same test applies to a gate that weakens,
 strengthens or reverses the link.)
-  BAD:  source "the mill's night watch was stood down for the fever
+  BAD:  cause "the mill's night watch was stood down for the fever
         season" (a cause acting on "the strongroom was entered"); a gate
         "the mill had been shuttered and emptied before the fever
         season." An emptied mill needs no watch — the gate alone already
@@ -276,9 +277,9 @@ other than the link's operation, the family passes.
 A failure is a relationship BETWEEN the listed claims: `offending` must
 name at least TWO of the listed claim ids.
 
-Fill EVERY field of the structured output: reasoning (brief), independent
-(true or false), offending (a list of ids, empty when independent), and
-note (one line naming the carrier)."""
+Fill EVERY field of the structured output, in this order: independent
+(true or false), offending (a list of ids, empty when independent), note
+(one line naming the carrier), then reasoning (brief)."""
 
 
 def gate_family_system():
@@ -303,7 +304,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
          f'forward as a cause acting on {tgt_prop!r}.', "",
          "Claims to judge:"]
         + [f'  - {nid}: "{p}"'
-           + ("   (the link's source claim — the cause)" if nid == s_id
+           + ("   (the link's cause)" if nid == s_id
               else gating.judge_role(effects.get(nid)))
            for nid, p in sources.items()])
     system = gate_family_system()
@@ -358,14 +359,17 @@ def run_gate_family_check(client, graph, glossary, workers, only=None,
 # the hypothesis and an effect of it, or two of its effects, are never
 # judged (their dependence through the hypothesis is modelled), so a
 # candidate pair either shares an outcome both strands act on, or nothing
-# joins them at all: two claims the case treats as UNRELATED. Each framing is the pair's relation to
-# the case (`_COUPLING_MEET_*`) and the operative test (`_COUPLING_TEST_*`).
+# joins them at all: two claims the case treats as UNRELATED. Each framing
+# is the pair's relation to the case (`_COUPLING_MEET_*`), the operative
+# test (`_COUPLING_TEST_*`), and what the contradiction shape and the first
+# Do-NOT bullet say of the meeting claim (`_COUPLING_CONTRA_*`,
+# `_COUPLING_NOT_*`; J-04: an unrelated pair has no meeting claim).
 _COUPLING_MEET_SHARED = (
-    "plus the single claim where those strands meet — the outcome both strands\n"
-    "eventually act on, their only intended connection. The case treats the\n"
-    "two claims as mutually uninformative except through that meeting claim:\n"
-    "revealed on its own, each claim should tell a reader nothing about whether\n"
-    "the other holds.")
+    "plus the nearest claim both of them eventually act on, their only\n"
+    "intended connection (the meeting claim). The case treats the two claims\n"
+    "as mutually uninformative except through that meeting claim: revealed\n"
+    "on its own, each claim should tell a reader nothing about whether the\n"
+    "other holds.")
 
 
 _COUPLING_TEST_SHARED = (
@@ -386,30 +390,31 @@ _COUPLING_MEET_UNRELATED = (
 
 _COUPLING_TEST_UNRELATED = (
     "The operative test: would learning that claim A holds, on its own, shift\n"
-    "your expectation that claim B does — through anything at all beyond the\n"
-    "case's central question? If yes, the pair is coupled. NAME that carrier\n"
-    "concretely.")
+    "your expectation that claim B does, through anything at all? If yes, the\n"
+    "pair is coupled. NAME that carrier concretely.")
 
 
-_COUPLING_FRAMES = {
-    "shared_outcome": (_COUPLING_MEET_SHARED, _COUPLING_TEST_SHARED),
-    "unrelated": (_COUPLING_MEET_UNRELATED, _COUPLING_TEST_UNRELATED)}
+_COUPLING_CONTRA_SHARED = (
+    "  - CONTRADICTION or mutual exclusion: the two claims cannot comfortably\n"
+    "    both hold (or one entails the other cannot), more strongly than the\n"
+    "    meeting claim alone explains.\n")
+
+_COUPLING_CONTRA_UNRELATED = (
+    "  - CONTRADICTION or mutual exclusion: the two claims cannot comfortably\n"
+    "    both hold (or one entails the other cannot).\n")
+
+_COUPLING_NOT_SHARED = (
+    "  - tension or support that runs ENTIRELY through the meeting claim (or\n"
+    "    the question in dispute): causes for and against one outcome are\n"
+    "    supposed to pull in opposite directions — that connection's only\n"
+    "    carrier is the meeting claim itself, which is the intended design;\n")
 
 
-def coupling_system(relation="shared_outcome"):
-    """The coupling check's prompt for a pair's relation: "shared_outcome"
-    (the strands meet at a claim both act on) or "unrelated" (nothing
-    joins them)."""
-    if relation not in _COUPLING_FRAMES:
-        raise ValueError(f"unknown pair relation {relation!r}")
-    meet, test = _COUPLING_FRAMES[relation]
-    return ("You will be given two claims from one fictional case, drawn from two\n"
-            "DIFFERENT causal strands (arrows in the case run from cause to effect),\n"
-            + meet + "\n\n" + test + """ The shapes
-this takes:
-  - CONTRADICTION or mutual exclusion: the two claims cannot comfortably
-    both hold (or one entails the other cannot), more strongly than the
-    meeting claim alone explains.
+#: the shapes a carrier between two strands' claims takes, after the
+#: contradiction shape: one list for the coupling judge and the strand
+#: screen (ruling P20, R-B7: the screen lacked contradiction, entailment
+#: and the temporal path)
+_CARRIER_SHAPES = """\
   - ENTAILMENT or subsumption: one claim is a general statement whose
     scope covers the other, or asserts a fact that arithmetically or
     logically fixes part of the other.
@@ -423,8 +428,8 @@ this takes:
     cargo travelled on).
   - ONE DECIDES THE OTHER: one claim's fact settles which rule, category
     or standard the other claim's fact falls under, or whether it applies
-    at all (a record that a cargo was perishable, and the customs schedule
-    the other claim says its duty was charged under).
+    at all (a cargo that was perishable, and the customs schedule the
+    other claim says its duty was charged under).
   - SHARED CONDITION: both claims state or plainly imply one and the
     same occurrence or state — name the words in EACH claim that carry it.
     A condition you must supply yourself to connect them (a prosperous
@@ -433,12 +438,29 @@ this takes:
   - TEMPORAL MECHANISM: both claims report dated events, and the earlier
     one plausibly produces, enables, or constrains the later one — a
     causal path through time the case does not model.
+"""
 
+
+_COUPLING_FRAMES = {
+    "shared_outcome": (_COUPLING_MEET_SHARED, _COUPLING_TEST_SHARED,
+                       _COUPLING_CONTRA_SHARED, _COUPLING_NOT_SHARED),
+    "unrelated": (_COUPLING_MEET_UNRELATED, _COUPLING_TEST_UNRELATED,
+                  _COUPLING_CONTRA_UNRELATED, "")}
+
+
+def coupling_system(relation="shared_outcome"):
+    """The coupling check's prompt for a pair's relation: "shared_outcome"
+    (the strands meet at a claim both act on) or "unrelated" (nothing
+    joins them)."""
+    if relation not in _COUPLING_FRAMES:
+        raise ValueError(f"unknown pair relation {relation!r}")
+    meet, test, contra, not_meet = _COUPLING_FRAMES[relation]
+    return ("You will be given two claims from one fictional case, drawn from two\n"
+            "DIFFERENT causal strands (arrows in the case run from cause to effect),\n"
+            + meet + "\n\n" + test + " The shapes\nthis takes:\n"
+            + contra + _CARRIER_SHAPES + """
 Do NOT report coupling for:
-  - tension or support that runs ENTIRELY through the meeting claim (or
-    the case's central question): causes for and against one outcome are
-    supposed to pull in opposite directions — that connection's only
-    carrier is the meeting claim itself, which is the intended design;
+""" + not_meet + """\
   - a shared setting, era, or topic (the case's furniture), or two claims
     that merely involve the same KIND of factor on different facts;
   - two claims using the same general word, scope word or unit ("every",
@@ -454,11 +476,11 @@ expectation of B through that carrier: "none", "slight" (a reader might
 nudge it) or "clear" (a reader would plainly expect B more, or less). Only
 a CLEAR shift counts: answer coupled = true only with shift = "clear".
 
-A coupled verdict that cannot name a specific carrier will be discarded —
-if you cannot name it, answer coupled = false. Fill EVERY field of the
-structured output: reasoning (brief), coupled (true or false), shift
-(none, slight or clear), carrier (the named shared thing, empty when not
-coupled), and note (one line).""")
+A coupled verdict must name a specific carrier: if you cannot name it,
+answer coupled = false. Fill EVERY field of the structured output, in this
+order: coupled (true or false), shift (none, slight or clear), carrier (the
+named shared thing, empty when not coupled), note (one line), then
+reasoning (brief).""")
 
 
 COUPLING_CHECK_SYSTEM = coupling_system("shared_outcome")
@@ -474,7 +496,7 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
     as an uncoupled vote, and so does one whose shift is not "clear"."""
     lines = [f'Claim A: "{a_prop}"', f'Claim B: "{b_prop}"', ""]
     if meet_prop:
-        lines.append(f'The claim where their strands meet: "{meet_prop}"')
+        lines.append(f'The nearest claim both of these act on: "{meet_prop}"')
         system = coupling_system("shared_outcome")
     else:
         lines.append("No claim of the case joins these two.")
@@ -510,29 +532,17 @@ shift your expectation about any claim in the other.
 
 Screen every cross-cluster pair for a violation. The carriers to look
 for:
-  - a shared WARRANT: the same named record, instrument, institution, or
-    person vouching in both clusters;
-  - ONE ACTOR'S DISCRETION: both claims read decisions of one person or
-    institution — its enforcement actions, accommodations, approvals —
-    which all flow from that actor's single underlying assessment;
-  - a CAUSAL or ARITHMETIC chain: one claim's fact produces, constrains,
-    or is computed from the other's;
-  - ONE DECIDES THE OTHER: one claim's fact settles which rule, category
-    or standard the other's fact falls under, or whether it applies;
-  - a SHARED CONDITION: both claims state or plainly imply one and the
-    same occurrence or state — in the words of EACH claim. A condition
-    you would supply yourself to connect them (a prosperous year, the size
-    of the population, the state of the local economy) is the case's
-    setting, not a carrier.
+""" + _COUPLING_CONTRA_SHARED + _CARRIER_SHAPES + """\
+  - a CAUSAL or ARITHMETIC chain, dated or not: one claim's fact
+    produces, constrains, or is computed from the other's.
 Mere shared setting or subject matter is the case's furniture, and so is
 shared wording: the same general word, scope word or unit ("every", "all",
 a season, a year) used of different things carries no information. Name
 the carrier concretely or do not flag the pair, and flag it only when
 learning one claim would CLEARLY move a careful reader's expectation of
-the other. This is a SCREEN: flag every
-pair you genuinely suspect (each flagged pair gets an independent
-confirming judgment afterwards), but a pair whose only connection runs
-through the meeting claim itself must not be flagged.
+the other. This is a SCREEN: flag every pair you genuinely suspect (each
+flag is judged again), but a pair whose only connection runs through the
+meeting claim itself must not be flagged.
 
 Each claim is tagged with its place relative to the meeting claim:
 UPSTREAM (a cause acting on it), DOWNSTREAM (an effect it produces) or
@@ -542,27 +552,34 @@ design and must never be flagged: an UPSTREAM claim and a DOWNSTREAM
 claim are joined THROUGH the meeting claim (the cause acts on it, it
 produces the effect); two DOWNSTREAM claims share it as a common cause;
 two UPSTREAM claims connect only by acting on it. Flag only a carrier
-BEYOND those designed connections — a shared warrant, one actor's
-discretion, a causal or arithmetic chain between the claims' own facts, a
-shared condition both claims state or plainly imply.
+BEYOND those designed connections: one of the carriers above, between the
+claims' own facts.
+
+The request may add NOTES from an earlier reading of the whole case, and
+a line saying that one cluster is a gate on a causal link inside the
+other. A note is a lead, not a verdict: weigh it, but judge every pair
+yourself.
 
 Return `coupled`: one entry per suspected pair — `a` (a claim id from
 the FIRST cluster), `b` (a claim id from the SECOND cluster), and the
-`carrier` named in one line. Empty list when the clusters are clean.
-Brief reasoning first."""
+`carrier` named in one line; an empty list when the clusters are clean.
+Then reasoning (brief), last."""
 
 
 _SIDE_TAG = {"cause": "UPSTREAM", "effect": "DOWNSTREAM", "aside": "ASIDE"}
 
 
 def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None,
-                      sides=None):
+                      sides=None, host_note=None):
     """One strand-pair SCREEN (single recall-oriented call — flagged
     pairs are confirmed separately). `key` = (label_a, label_b);
     `a_props`/`b_props` are {node_id: proposition}; `sides` maps node id
     -> "cause" | "effect" | "aside" relative to the meeting claim (see
-    `PairGeometry.side`), shown as a tag on each claim. Returns the
-    flagged (a, b, carrier) triples, filtered to valid cross-cluster ids."""
+    `PairGeometry.side`), shown as a tag on each claim. `hint`: notes from
+    the stage-1 audit and the entity register, labelled as hints;
+    `host_note`: the gate-strand x host-branch instruction, on its own
+    line (J-05). Returns the flagged (a, b, carrier) triples, filtered to
+    valid cross-cluster ids."""
     sides = sides or {}
 
     def _row(nid, p):
@@ -571,11 +588,14 @@ def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None,
 
     lines = []
     if hint:
-        lines += [f"The case's own planner suspected these strands "
-                  f"overlap: {hint}", ""]
-    lines += [f"FIRST cluster [{key[0]}]:"]
+        lines.append(f"NOTES on these strands (hints, not verdicts): {hint}")
+    if host_note:
+        lines.append(host_note)
+    if lines:
+        lines.append("")
+    lines += [f"FIRST cluster (strand {key[0]}):"]
     lines += [_row(nid, p) for nid, p in sorted(a_props.items())]
-    lines += ["", f"SECOND cluster [{key[1]}]:"]
+    lines += ["", f"SECOND cluster (strand {key[1]}):"]
     lines += [_row(nid, p) for nid, p in sorted(b_props.items())]
     lines += ["", f'The claim where the strands meet: "{meet_prop}"']
     v = client.structured(kind="qc_cluster", schema=StrandScreen,
@@ -603,7 +623,8 @@ def run_cluster_check(client, pairs, glossary, workers, only=None,
                      prime=True, geometry=None):
     """The judged pass over prepared strand pairs. `pairs` is a list of
     {"key": (label_a, label_b), "a": {nid: prop}, "b": {nid: prop},
-    "meet": prop, "hint": str|None, "sides": {nid: side}} (built by the
+    "meet": prop, "hint": str|None, "host_note": str|None, "sides": {nid:
+    side}} (built by the
     pipeline from the strand map). Screens run one call per strand pair;
     screen-flagged node pairs are then decided by `majority`, the screen's
     flag being the first judgment (`_confirm_screen_flag`) — unless
@@ -632,7 +653,7 @@ def run_cluster_check(client, pairs, glossary, workers, only=None,
         jobs[key] = ({"check": "cluster_gate", "strands": list(key), "nodes": []},
                      lambda sp=sp, key=key: check_strand_pair(
                          client, key, sp["a"], sp["b"], sp["meet"], hint=sp.get("hint"),
-                         sides=sp.get("sides")))
+                         sides=sp.get("sides"), host_note=sp.get("host_note")))
     res = run_guarded_jobs(jobs, workers, prime=prime)
     failures, checked = [], []
     flagged = {}

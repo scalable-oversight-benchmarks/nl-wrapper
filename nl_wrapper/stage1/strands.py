@@ -44,13 +44,14 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     at the hypothesis, so the hypothesis is the meet. A gate node strand
     with its OWN HOST branch is included too — the gate-family check judges
     only the head family (D-14) — with the
-    gated edge's TARGET as the meet and a sanctioned-engagement hint
-    (the head must engage the gated inference's machinery); such a job
-    carries `host_pair` = True, the gated link's two ends (`gated`) and
-    which cluster is the host branch (`host_side`, "a" or "b"): a flag on
-    one of those two ends is advisory: that pair is owned by the
-    gate-family and gate-alone checks (see `qc.run_cluster_check`).
-    Stage-1 audit residual notes ride along as screen hints."""
+    gated edge's TARGET as the meet and a sanctioned-engagement line
+    (`host_note`: the head must engage the gated inference's machinery);
+    such a job carries `host_pair` = True, the gated link's two ends
+    (`gated`) and which cluster is the host branch (`host_side`, "a" or
+    "b"): a flag on one of those two ends is advisory: that pair is owned
+    by the gate-family and gate-alone checks (see `qc.run_cluster_check`).
+    Stage-1 audit residual notes and the entity register's notes ride
+    along as screen hints (`hint`)."""
     strands, n2s = strand_map(graph, topic)
     members = {}
     for nid, lab in n2s.items():
@@ -82,22 +83,24 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
             meet = glossary.get(hyp_id, "")
             gate_lab = lb if host.get(lb) == la else (
                 la if host.get(la) == lb else None)
-            if gate_lab is not None:
-                # host branch x its own gate node strand: meet at the
-                # gated target; the head's engagement is sanctioned
-                meet = glossary.get(gated_tgt[gate_lab], meet)
-                note = ("the second-listed cluster gates a "
-                        "causal link inside the first; its head "
-                        "legitimately engages that link's "
-                        "machinery — flag only carriers BEYOND that "
-                        "engagement (one actor's discretion, a shared "
-                        "custodian, a causal chain between the "
-                        "clusters' own facts)")
-                hint = f"{hint}; {note}" if hint else note
             extra = {}
             if gate_lab is not None:
+                # host branch x its own gate node strand: meet at the
+                # gated target; the head's engagement is sanctioned. The
+                # gate strand is either cluster (a nested gate's host is
+                # a gate strand that may be listed later, J-34)
+                meet = glossary.get(gated_tgt[gate_lab], meet)
+                gate_c, host_c = (("SECOND", "FIRST") if gate_lab == lb
+                                  else ("FIRST", "SECOND"))
                 extra = {"gated": list(gated[gate_lab]),
-                         "host_side": "a" if gate_lab == lb else "b"}
+                         "host_side": "a" if gate_lab == lb else "b",
+                         "host_note": (
+                             f"The {gate_c} cluster is a gate on a causal link "
+                             f"inside the {host_c}: its claims may name that "
+                             f"link's own machinery by design. Flag only "
+                             f"carriers BEYOND that (one actor in both, a "
+                             f"shared custodian, a causal chain between the "
+                             f"clusters' own facts).")}
             out.append({"key": (la, lb), "a": members[la],
                         "b": members[lb], "meet": meet, "hint": hint,
                         "host_pair": gate_lab is not None, **extra,

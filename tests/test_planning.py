@@ -188,7 +188,7 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
                 return IsolationVerdict(links=[IsolationLink(
                     other="b2", inference="one ledger keeps both",
                     carrier="Karvel ledger", carrier_in="a1")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         assert kind == "subtopic_audit"
         return SubtopicAudit(reasoning="")
 
@@ -242,7 +242,7 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
                 return IsolationVerdict(links=[IsolationLink(
                     other="b2", inference="one ledger keeps both",
                     carrier="Karvel ledger", carrier_in="a1")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if kind == "subtopic_audit":
             return SubtopicAudit(reasoning="")
         raise AssertionError(kind)
@@ -294,7 +294,7 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
                     e.entry = "new " + e.entry
             return p
         if kind == "plan_isolation":
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         # every audit raises everything: each scope keeps only its own
         flags = dict(
             broken_links=[PlanFlag(where="b1", other="hypothesis",
@@ -384,7 +384,7 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
                     e.entry = "new " + e.entry
             return p
         if kind == "plan_isolation":
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if system == SHAPE_AUDIT_SYSTEM and not asks:
             return SubtopicAudit(reasoning="", one_object=[
                 PlanFlag(where="b1", note="one mill's states")])
@@ -426,7 +426,7 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
                     return IsolationVerdict(links=[IsolationLink(
                         other="b2", inference="one ledger keeps both",
                         carrier="Karvel ledger", carrier_in="a1")])
-                return IsolationVerdict()
+                return IsolationVerdict(links=[])
             return SubtopicAudit(reasoning="")
         return answer, calls
 
@@ -515,7 +515,7 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
                 e.entry = "new " + e.entry
             return p
         if kind == "plan_isolation":
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if system == SHAPE_AUDIT_SYSTEM:
             return SubtopicAudit(reasoning="", one_object=[
                 PlanFlag(where="b1", note="one mill's states")])
@@ -1050,7 +1050,7 @@ def test_audit_confirms_what_either_judgment_raises(monkeypatch):
             asks.append(user)
             return _slot_plan()
         if kind == "plan_isolation":
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         n["audit"] += 1
         if n["audit"] in (2, 3):             # the second and the third judgment
             return SubtopicAudit(reasoning="", one_object=[
@@ -1492,7 +1492,7 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
                 return IsolationVerdict(links=[IsolationLink(
                     other="b1", inference="one lamp", carrier="lighthouse lamp",
                     carrier_in="a1")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         return SubtopicAudit(reasoning="")
 
     select_branch_subtopics(LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t",
@@ -1540,7 +1540,7 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
                 return IsolationVerdict(links=[IsolationLink(
                     other="b2", inference="one ledger keeps both",
                     carrier="Karvel ledger", carrier_in="a1")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         return SubtopicAudit(reasoning="")
 
     plan, _found_, rounds = select_branch_subtopics(
@@ -1808,7 +1808,7 @@ def test_each_replan_starts_from_the_incumbent():
                                   carrier_in="a1"),
                     IsolationLink(other="b2", inference="one lamp again",
                                   carrier="lamp", carrier_in="a1")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         return SubtopicAudit(reasoning="")
 
     plan, _f, rounds = select_branch_subtopics(

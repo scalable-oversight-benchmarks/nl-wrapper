@@ -75,7 +75,7 @@ def test_gate_family_judges_independence_and_nothing_else():
     assert qc.check_gate_family(_family((True, [])), ("s", "t"), SOURCES["s"],
                                 "t", SOURCES) is None
     flat = " ".join(qc.GATE_FAMILY_SYSTEM.split())
-    assert "make the cause itself more or less likely" in flat
+    assert "by itself, make the cause more or less likely" in flat
     assert "THE GATE ALONE AND THE OUTCOME" not in flat and "moving" not in flat
 
 
@@ -140,10 +140,10 @@ FIRM = (6.3, 1 / 6.3)                       # "powerful" both ways
 @pytest.mark.parametrize("gold, effect, read, change, want", [
     # the gate-text gate shares `check_factors`' ONE band of tolerance
     # (ruling 2026-10-13): one band off passes …
-    (FIRM, None, (10.0, 0.1), "", []),
+    (FIRM, None, (10.0, 0.1), "switched off", []),
     # … two bands off fails, confirmed ("moderate" both ways vs "powerful";
     # the implied ratio 6.25 is two bands from gold's 39.7 too)
-    (FIRM, None, (2.5, 0.4), "", [("magnitude", "g")]),
+    (FIRM, None, (2.5, 0.4), "switched off", [("magnitude", "g")]),
     # the numbers land but the text describes a switch-off for a REVERSED
     # link (r3's n4)
     ((1.36, 0.73), "reversed", (1.36, 0.73), "switched off", [("effect_mismatch", "g")]),
@@ -458,7 +458,7 @@ def _judge(verdict, screen=None):
 
     def stub(kind, schema, system, user):
         if kind == "qc_screening":
-            return screen or ScreeningVerdict()
+            return screen or ScreeningVerdict(beyond=[])
         assert kind == "qc_observation"
         seen.append((system, user))
         return verdict
@@ -504,7 +504,7 @@ def test_observation_verdicts_route(verdict, expect, routes):
     screen = (ScreeningVerdict(beyond=[BeyondClaim(claim=rid, when="both",
                                                    why="shows the dispersal")])
               if rid else None)
-    c, _ = _judge(ObservationIndependence(**verdict), screen)
+    c, _ = _judge(ObservationIndependence(**{"restates_claim": False, **verdict}), screen)
     f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
                              f"The mill log records {_DENIED}.", {"v0": "H"})
     assert {k: f[k] for k in expect} == expect
@@ -516,7 +516,7 @@ def test_observation_verdicts_route(verdict, expect, routes):
 
 def test_beyond_claim_ids_outside_the_case_or_its_own_never_count():
     for rid in ("v12", "nope"):
-        c, _ = _judge(ObservationIndependence(),
+        c, _ = _judge(ObservationIndependence(restates_claim=False),
                       ScreeningVerdict(beyond=[BeyondClaim(claim=rid)]))
         assert qc.check_observation(c, "v12", "claim", "obs", {"v0": "H"}) is None
 
@@ -589,7 +589,7 @@ def test_universe_covers_every_evidence_node():
     d = FakeView(evidence_texts=texts,
                         linked_of=qc.linked_claims(graph))
     assert row.universe(d, gl) == {"a", "b"}
-    c, seen = _judge(ObservationIndependence(bears_beyond=False))
+    c, seen = _judge(ObservationIndependence(restates_claim=False))
     keys, fails = qc.run_observation_check(c, graph, gl, texts, workers=1,
                                           prime=False)
     assert sorted(keys) == ["a", "b"] and fails == []
@@ -599,7 +599,7 @@ def test_universe_covers_every_evidence_node():
           "n2": "A coat was found ashore", "n3": "No body entered the sea"}
     graph = {"nodes": [{"id": k} for k in gl], "edges": []}
     ev = {k: {"observation": f"reading {k}", "source": f"source {k}"} for k in gl}
-    c, seen = _judge(ObservationIndependence(bears_beyond=False))
+    c, seen = _judge(ObservationIndependence(restates_claim=False))
     qc.run_observation_check(c, graph, dict(gl), ev, workers=2)
     assert len(seen) == len(gl) and len({s for s, _ in seen}) == 1
     assert len({u for _, u in seen}) == len(gl)
@@ -720,9 +720,9 @@ def _obs(**verdict):
 
     def stub(kind, schema, system, user):
         if kind == "qc_screening":
-            return ScreeningVerdict()
+            return ScreeningVerdict(beyond=[])
         seen.append((system, user))
-        return ObservationIndependence(bears_beyond=False, **verdict)
+        return ObservationIndependence(**{"restates_claim": False, **verdict})
     return LLMClient(mock=stub), seen
 
 
@@ -737,7 +737,7 @@ def test_observation_gate_checks_other_claims_and_sources():
     system, user = seen[0]
     # the whole case is the cached prefix; the message names only the entry
     assert "THE CASE ON FILE" in system and "[n2] source: the creel fishermen" in system
-    assert "the report on n3" in user and "(its source: a naturalist)" in user
+    assert "THE REPORT UNDER TEST — on n3" in user and "(its source: a naturalist)" in user
     assert "creel fishermen" not in user
     client, _ = _obs(shared_source=True, source_of="n2")
     f = qc.check_observation(client, "n3", GL["n3"], "o", {}, case=case)
@@ -847,7 +847,7 @@ def test_pipeline_regenerates_a_report_whose_source_serves_another():
                 return EntityRegister(entities=[Entity(name="the mill crew", mentions=[
                     EntityMention(item=f"{i['A']}/source"),
                     EntityMention(item=f"{i['C']}/source")])])
-            return EntityRegister()
+            return EntityRegister(entities=[])
         out = base(kind=kind, schema=schema, system=system, user=user)
         if kind == "evidence" and "the same source as the report" in user:
             regen.append(user)
@@ -1005,36 +1005,44 @@ def test_the_constitutive_judge_is_told_the_definition_rule():
     assert sum(u.startswith("Rule: AND") and 'Y: "text v"' in u for u in seen) == 2
 
 
-def test_check_factors_production_majority():
-    """inference (production=false) and direction flags repair only when an
-    independent second judgment agrees; unconfirmed, they are advisory."""
+def test_check_factors_majority_reads_numbers_only():
+    """A direction flag repairs only when an independent second judgment
+    agrees; unconfirmed, it is advisory. Whether the account is about the
+    cause as stated, or argues from it, is the mechanism judge's question
+    (ruling P21): the factor judge's schema has no such field."""
     up, down = 3.0, 1 / 3
-    f = qc.check_factors(_seq_dir(FactorEstimate(up=up, down=down, production=False),
-                              FactorEstimate(up=up, down=down, production=True),
-                              FactorEstimate(up=up, down=down, production=True)),
-                         E, "X", "Y", "the relation", up, down)
-    assert f["kind"] == "inference" and f["advisory"] is True
-    assert "NOT confirmed" in f["note"]
-    f = qc.check_factors(_seq_dir(*[FactorEstimate(up=up, down=down,
-                                               production=False)] * 2),
-                         E, "X", "Y", "the relation", up, down)
-    assert f["kind"] == "inference" and f.get("confirmed") is True
-    assert f["reason_text"] == "the relation"
-    # a wrong sign is confirmed the same way
     f = qc.check_factors(_seq_dir(FactorEstimate(up=down, down=up),
                               FactorEstimate(up=up, down=down),
                               FactorEstimate(up=up, down=down)),
                          E, "X", "Y", "the relation", up, down)
     assert f["kind"] == "direction" and f["advisory"] is True
-    # a switched-off gate's text (judge_production=False) is never asked
-    # the production question
-    cl = LLMClient(mock=lambda **_: FactorEstimate(up=1.0, down=1.0,
-                                                   production=False))
-    assert qc.check_factors(cl, E, "X", "Y", "no bearing either way", 1.0, 1.0,
-                            label="gate_text_gate",
-                            judge_production=False) is None
-    assert qc.check_factors(cl, E, "X", "Y", "no bearing either way", 1.0, 1.0,
-                            label="gate_text_gate")["kind"] == "inference"
+    assert "NOT confirmed" in f["note"]
+    f = qc.check_factors(_seq_dir(*[FactorEstimate(up=down, down=up)] * 2),
+                         E, "X", "Y", "the relation", up, down)
+    assert f["kind"] == "direction" and f.get("confirmed") is True
+    assert f["reason_text"] == "the relation"
+    assert not {"addresses_cause", "production"} & set(FactorEstimate.model_fields)
+    flat = " ".join(qc.FACTOR_CHECK_SYSTEM.split())
+    assert "addresses_cause" not in flat and "PRODUCTION" not in flat
+    flat = " ".join(qc.MECHANISM_SYSTEM.split())
+    assert "a weaker version of it" in flat and "it argues from X to Y" in flat
+
+
+def test_the_gate_text_judge_is_not_asked_about_reliance():
+    """J-22: the gate-text check (no case claims) answers in a schema with
+    no reliance fields; the edge check lists every claim it relies on."""
+    from nl_wrapper.schemas import GateFactorEstimate
+    seen = []
+
+    def stub(kind, schema, system, user):
+        seen.append(schema)
+        return schema(up=3.0, down=1 / 3)
+    assert qc.check_factors(LLMClient(mock=stub), E, "X", "Y", "t", 3.0, 1 / 3,
+                            label="gate_text_gate") is None
+    assert seen == [GateFactorEstimate]
+    assert "relies_on" not in GateFactorEstimate.model_fields
+    est = FactorEstimate(up=3.0, down=1 / 3, relies_on="n4")
+    assert est.relies_on == ["n4"] and FactorEstimate(up=1, down=1, relies_on="").relies_on == []
 
 
 def test_routes_use_their_own_kinds_and_channels():
@@ -1053,14 +1061,15 @@ def test_routes_use_their_own_kinds_and_channels():
     (k1, kind1, line1), = stage2.route_restatement(
         d, {**f, "kind": "not_produced", "note": "a standing fact"})
     (k2, kind2, line2), = stage2.route_edge(
-        d, {**f, "kind": "inference", "reason_text": d.relations[key]})
+        d, {**f, "kind": "direction", "reason_text": d.relations[key],
+            "note": "judge read the odds moving down"})
     (k3, kind3, line3), = stage2.route_inference_language(
         d, {**f, "kind": "inference_language", "phrases": ["suggests"]})
     assert k1 == ("prop", "node-1") and kind1 == "not_produced:hypothesis"
-    assert k2 == ("reason", key) and kind2 == "inference"
+    assert k2 == ("reason", key) and kind2 == "direction"
     assert k3 == ("reason", key) and kind3 == "inference_language"
     assert "a standing fact" in line1 and "'suggests'" in line3
-    assert d.relations[key] in line2
+    assert "judge read the odds moving down" in line2
 
 
 # ── from test_cross_claim_checks.py ────────────────────────────────────────────────
@@ -1233,9 +1242,9 @@ def test_observation_direction_against_the_reports_number():
     def judge(*verdicts):
         seq = iter(verdicts)
         return LLMClient(mock=lambda kind, schema, system, user: (
-            ScreeningVerdict() if kind == "qc_screening" else next(seq)))
+            ScreeningVerdict(beyond=[]) if kind == "qc_screening" else next(seq)))
 
-    down = ObservationIndependence(bears_beyond=False, points="less likely",
+    down = ObservationIndependence(restates_claim=False, points="less likely",
                                    points_why="a broad slick is no thin sheen")
     f = qc.check_observation(judge(down, down), "n3", "A thin sheen", "obs", {},
                              factor=3.0)
@@ -1247,7 +1256,7 @@ def test_observation_direction_against_the_reports_number():
     assert "broad slick" in line
     # agreeing with the number passes; "neither" is recorded, never repaired
     assert qc.check_observation(judge(down), "n3", "c", "obs", {}, factor=0.3) is None
-    flat = ObservationIndependence(bears_beyond=False, points="neither")
+    flat = ObservationIndependence(restates_claim=False, points="neither")
     f = qc.check_observation(judge(flat, flat), "n3", "c", "obs", {}, factor=3.0)
     assert f["kind"] == "reads_neutral" and f["advisory"]
 
@@ -1282,7 +1291,7 @@ def test_screening_is_its_own_call_with_the_question_in_dispute_first():
 
     def stub(kind, schema, system, user):
         seen.append((kind, system, user))
-        return hit if kind == "qc_screening" else ObservationIndependence()
+        return hit if kind == "qc_screening" else ObservationIndependence(restates_claim=False)
     case = {"claims": {"h": "She forged the manifests", "n5": "N5", "n13": "N13"},
             "hypothesis": "h",
             "reports": [{"claim": "n13", "source": "Marsh", "observation": "molasses"}]}
@@ -1339,7 +1348,7 @@ def test_a_link_half_against_the_setting_is_a_mechanism_finding():
     assert "THE CASE'S SETTING: An inquiry sits on the loss." in sys_
 
     def stub(kind, schema, system, user):
-        return MechanismVerdict(setting=True,
+        return MechanismVerdict(nearby=False, setting=True,
                                 setting_why="nobody reopening it, against the inquiry")
     f = qc.check_mechanism(LLMClient(mock=stub), "a", "b", "x", "y", "rel", system=sys_)
     assert f["kind"] == "setting" and f["setting"] and f["confirmed"]
@@ -1347,6 +1356,8 @@ def test_a_link_half_against_the_setting_is_a_mechanism_finding():
     d = FakeView(emap={("a", "b"): "e1"}, must_read=lambda e: "")
     (_k, kind, line), = stage2.route_mechanism(d, f)
     assert "relies on something the case's setting says is not so" in line
+    # the repair keeps the account to its two claims (ruling P17, R-B5)
+    assert "a process of these two claims alone" in line and "the case states" not in line
 
 
 def test_an_event_the_claims_leave_free_to_come_first_is_not_produced():
@@ -1362,7 +1373,7 @@ def test_register_conflicts_read_by_the_numbers():
     should RAISE its claim (n16) stays; a conflict between two different
     claims becomes a hint for the "cannot both hold" questions."""
     from nl_wrapper.schemas import EntityConflict, EntityRegister
-    reg = EntityRegister(conflicts=[
+    reg = EntityRegister(entities=[], conflicts=[
         EntityConflict(entity="the poll papers", items=["n3", "n3/evidence"],
                        note="n3 has them gone; n3/evidence finds them sealed"),
         EntityConflict(entity="the tidewaiter", items=["n16", "n16/evidence"],
@@ -1379,22 +1390,28 @@ def test_register_conflicts_read_by_the_numbers():
         frozenset(("n7", "n8")): "the poll: proxy papers, against a polling-day hall"}
 
 
-def test_conflict_hints_reach_both_cannot_both_hold_questions():
+def test_conflict_hints_reach_the_isolation_question_only():
+    """A register conflict is a hint for isolation's "cannot both hold"
+    (`excludes`), which its system prompt explains; restatement has no
+    question it fits, so it is never sent there (ruling P24, R-B12)."""
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import IsolationVerdict, RestatementVerdict
     seen = []
 
     def stub(kind, schema, system, user):
         seen.append(user)
-        return (IsolationVerdict() if schema is IsolationVerdict else
+        return (IsolationVerdict(links=[]) if schema is IsolationVerdict else
                 RestatementVerdict(restatement=False, brings_about=True,
                                    combination_a="ordinary", combination_b="ordinary"))
     gl = {"a": "x", "b": "y", "H": "h"}
     qc.check_isolation(LLMClient(mock=stub), "a", gl, [], [], ["b"], system="s",
                        hyp_id="H", hints={"b": "the poll: proxy papers vs a hall"})
     qc.check_restatement(LLMClient(mock=stub), {"source": "a", "target": "b", "up": 2.0,
-                                                "down": 0.5}, "x", "y",
-                         hint="the poll: proxy papers vs a hall")
-    assert all("NOTE: a reading of the whole case set these two at odds" in u
-               and "Judge it yourself" in u for u in seen), seen
-    assert "a and b: the poll" in seen[0]
+                                                "down": 0.5}, "x", "y")
+    assert ("NOTE: a reading of the whole case set these two at odds" in seen[0]
+            and "Judge it yourself" in seen[0] and "a and b: the poll" in seen[0])
+    assert "NOTE" not in seen[1] and "COMBINATION A" in seen[1]
+    assert "A request may end with a NOTE" in qc.ISOLATION_CHECK_SYSTEM
+    # a link with no direction is shown no combinations (none is read)
+    qc.check_restatement(LLMClient(mock=stub), {"source": "a", "target": "b"}, "x", "y")
+    assert "COMBINATION" not in seen[2]

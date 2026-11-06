@@ -73,6 +73,37 @@ CONTRACTS = [
     ("the screening judge", lambda: [qc.SCREENING_SYSTEM],
      ["known TRUE", "known FALSE", "THE QUESTION IN"], [],
      "the focused screening-off judge (2026-10-29)"),
+    ("a gate may switch off, weaken, strengthen or reverse its link",
+     lambda: [qc.GATE_ALONE_SYSTEM],
+     ["change ONLY how X acts on Y (switch the link off, weaken, strengthen or"],
+     ["ONLY how strongly"], "G9 ruling P3 (R-B9)"),
+    ("a link account rests on its two claims alone", lambda: [qc.MECHANISM_SYSTEM],
+     ["is asked elsewhere"], ["no claim of the case states"], "G9 ruling P17 (R-B5)"),
+    ("the mechanism judge owns 'as stated' and 'production'",
+     lambda: [qc.MECHANISM_SYSTEM], ["a weaker version of it", "argues from X to Y"], [],
+     "G9 ruling P21 (R-B8)"),
+    ("the edge judge reads numbers and reliance only",
+     lambda: [qc.FACTOR_CHECK_SYSTEM, qc.edge_case_system({})],
+     [], ["addresses_cause", "PRODUCTION"], "G9 ruling P21 (R-B8)"),
+    ("a gate shares its link's machinery, in isolation and the edge check",
+     lambda: [qc.ISOLATION_CHECK_SYSTEM, qc.EDGE_RELIANCE_RULES],
+     ["(marked in the list"], [], "G9 rulings P19 (R-B6), J-22"),
+    ("the strand screen has the coupling judge's shapes, and its bar",
+     lambda: [qc.STRAND_SCREEN_SYSTEM, qc.COUPLING_CHECK_SYSTEM],
+     ["CONTRADICTION or mutual exclusion", "ENTAILMENT or subsumption",
+      "ONE ACTOR IN BOTH", "TEMPORAL MECHANISM"], [], "G9 ruling P20 (R-B7)"),
+    ("cause order compares the stronger side (D-31)", lambda: [qc.CAUSE_ORDER_SYSTEM],
+     ["at its stronger side"], ["comparing that cause turning out TRUE"],
+     "G9 ruling P22 (R-B10)"),
+    ("a NOTE is a lead, not a verdict",
+     lambda: [qc.ISOLATION_CHECK_SYSTEM, qc.STRAND_SCREEN_SYSTEM],
+     ["a lead, not a verdict"], [], "G9 ruling P24 (R-B12)"),
+    ("the gate-effect label for no change is not the writer's word",
+     lambda: [qc.GATE_EFFECT_SYSTEM], ['"no different"'], ['"unchanged"'], "G9 J-03"),
+    ("judges answer first, reason last",
+     lambda: [qc.MECHANISM_SYSTEM, qc.LINK_CONSISTENCY_SYSTEM, qc.SCREENING_SYSTEM,
+              qc.STRAND_SCREEN_SYSTEM, qc.RESTATEMENT_SYSTEM, qc.ISOLATION_CHECK_SYSTEM],
+     [], ["Brief reasoning first", "structured output: reasoning (brief)"], "G9 J-09, J-24"),
 ]
 
 
@@ -136,3 +167,27 @@ def test_the_planner_asks_for_statements_and_a_clean_worked_example():
 
 def test_the_review_prompt_starts_at_part_a():
     assert R.rubric("A").startswith("# Part A") and "Draft 1" not in R.rubric("AB")
+
+
+def test_every_judge_verdict_has_a_required_answer_and_reasons_last():
+    """G9 J-09 / MSG-31: a cut-off or empty answer must fail validation
+    (and be asked again), never read as a clean pass: every judge verdict
+    has an answer field with no default, and `reasoning` comes last."""
+    from nl_wrapper import schemas as S
+    verdicts = [S.StrandScreen, S.FactorEstimate, S.GateFactorEstimate,
+                S.EvidenceFactorEstimate, S.GateEffectVerdict, S.CredenceEstimate,
+                S.RestatementVerdict, S.PartRewordingVerdict, S.IndependenceVerdict,
+                S.CouplingVerdict, S.ObservationIndependence, S.ScreeningVerdict,
+                S.MechanismVerdict, S.ConstituentLeakVerdict, S.DefinitionVerdict,
+                S.CauseOrderVerdict, S.IsolationVerdict, S.GateAloneJudgment,
+                S.LinkConsistencyVerdict, S.EntityRegister]
+    for v in verdicts:
+        fields = v.model_fields
+        assert any(f.is_required() for f in fields.values()), v.__name__
+        if "reasoning" in fields:
+            assert list(fields)[-1] == "reasoning", v.__name__
+        try:
+            v.model_validate({"reasoning": "cut off here"})
+        except Exception:  # noqa: BLE001 — pydantic's ValidationError
+            continue
+        raise AssertionError(f"{v.__name__} validates a reasoning-only answer")

@@ -452,16 +452,9 @@ RELATION_FINDINGS = {
     "inference_language": (3.0, _suggest, None, "inference_language",
                            "inference_language",
                            ["inference language ('suggest')", "PRODUCTION"]),
-    "inference": (3.0, None, FactorEstimate(up=3.0, down=1 / 3,
-                                            production=False),
-                  "edge_gate", "inference",
-                  ["as an INFERENCE from the cause", "Should the cause hold,",
-                   "PRODUCTION"]),
-    # a relation answering a WEAKENED cause claim (the node-19 "ore
-    # shortage could also stall output" failure)
-    "mismatch": (3.0, None, FactorEstimate(up=3, down=0.3333,
-                                           addresses_cause=False),
-                 "edge_gate", "mismatch", []),
+    # (an inference, or an account of a weakened cause claim, is the
+    # mechanism check's finding since ruling P21: the edge check reads
+    # numbers and reliance only)
     "direction": (0.2, None, FactorEstimate(up=50, down=0.02),
                   "edge_gate", "direction", []),
 }

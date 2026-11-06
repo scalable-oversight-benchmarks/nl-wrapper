@@ -240,7 +240,11 @@ def test_cluster_pairs_enumeration():
     hostp = next(p for p in pairs
                  if tuple(p["key"]) == ("b1", "b1->hypothesis/gate"))
     assert hostp["meet"] == GL["hypothesis"]         # gated target is hypothesis here
-    assert "legitimately engages" in hostp["hint"]
+    # the gate strand (listed second) on a link inside the host branch:
+    # an instruction on its own line, never a hint (J-05, J-34)
+    assert hostp["hint"] is None
+    assert hostp["host_note"].startswith("The SECOND cluster is a gate on a causal "
+                                         "link inside the FIRST")
     assert hostp["host_pair"] and not next(
         p for p in pairs if tuple(p["key"]) == ("a1", "b1"))["host_pair"]
     # residual hint rides on the matching pair
@@ -253,7 +257,8 @@ def test_cluster_pairs_enumeration():
 def test_screen_filters_invalid_ids():
     def stub(kind, schema, system, user):
         assert kind == "qc_cluster"
-        assert "planner suspected" in user     # hint reaches the prompt
+        # the hint reaches the prompt, labelled as a hint (J-05, P24)
+        assert "NOTES on these strands (hints, not verdicts): planner suspected" in user
         return StrandScreen(reasoning="", coupled=[
             CoupledPair(a="a2", b="b2", carrier="one ledger"),
             CoupledPair(a="b2", b="a2", carrier="wrong sides"),
@@ -803,7 +808,7 @@ def _verdicts(*calls, seen=None):
         if seen is not None:
             seen.append(user)
         m, o = next(seq)
-        return DefinitionVerdict(parts=m, overlaps=o)
+        return DefinitionVerdict(parts=m, converse_holds=True, overlaps=o)
     return stub
 
 
@@ -931,7 +936,7 @@ def test_argumentative_entries_are_no_longer_audited():
     def stub(kind, schema, system, user):
         if kind == "plan_isolation":
             from nl_wrapper.schemas import IsolationVerdict
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if kind == "subtopic_audit":
             return SubtopicAudit(reasoning="", argumentative=[
                 ArgumentativeEntry(strand="a1", entry="sA1", note="a conclusion")])
@@ -1607,7 +1612,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
                     return IsolationVerdict(links=[IsolationLink(
                         other=o, inference="reads as one fact",
                         carrier="holds", carrier_in=a)])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if kind == "annotate_edit":
             nid = re.search(r"proposition for (\S+) currently", user).group(1)
             edits[nid] = user.split("A quality check flagged words in it:", 1)[1]
@@ -1664,7 +1669,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
                 return IsolationVerdict(links=[IsolationLink(
                     other="node-16", inference="i", carrier="holds",
                     carrier_in="node-16")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if kind == "annotate_edit":
             nid = re.search(r"proposition for (\S+) currently", user).group(1)
             calls.append(("edit", nid))
@@ -1706,7 +1711,7 @@ def test_claim_level_isolation_is_measured_never_repaired():
                 return IsolationVerdict(links=[IsolationLink(
                     other="node-13", inference="i", carrier="holds",
                     carrier_in="node-10")])
-            return IsolationVerdict()
+            return IsolationVerdict(links=[])
         if kind in ("annotate_edit", "annotate_repair"):
             calls["repairs"] += 1
         return base(kind=kind, schema=schema, system=system, user=user)

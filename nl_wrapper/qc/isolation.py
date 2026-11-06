@@ -16,7 +16,7 @@ carries it); an unconfirmed one is advisory.
 
 from .. import gating
 from .factors import CHANGE_OF
-from .geometry import gated_outcomes, hypothesis_of, isolation_contexts
+from .geometry import claim_list, claim_marks, gated_outcomes, hypothesis_of, isolation_contexts
 from .judge import (
     as_rows,
     finalize,
@@ -34,7 +34,7 @@ of the case file; one of them is the question in dispute. NONE of them is
 known to be true: each is a claim the case puts forward, which may or may
 not hold. Do not read the list as a record of what happened.
 
-Each entry names the CLAIM UNDER TEST and may name:
+Each request names the CLAIM UNDER TEST and may name:
 - HELD claims: suppose you already know whether each of these holds,
   either way — it may be true or it may be false; you know which, but
   nothing here tells you. These are what the case puts forward as
@@ -58,33 +58,46 @@ would change how they bet on the other claim — and the exact words that
 carry it. Never count what any two claims of one case share by design:
 the same setting, place, period, people, vessel or institution, the same
 subject or theme, or a connection that runs only through the held claims.
-A "little something" between two claims of one story is not a link. Most
-claims inform none of the claims to check: when in doubt, report nothing.
+A GATE claim (marked in the list with the link it changes) may name the
+objects, people and arrangements of that link's two claims: a gate acts
+through its link's own machinery by design, so sharing them is not a
+link. A "little something" between two claims of one story is not a
+link. Most claims inform none of the claims to check: when in doubt,
+report nothing.
 
-Fill EVERY field of the structured output: reasoning (brief) and links —
-one entry per claim to check that the claim under test informs or is
-informed by, each with other (that claim's id exactly as listed),
-inference (one line: what a careful reader would infer about the one from
-the other), carrier (the FEWEST words that carry it — a name, a phrase, a
-figure — quoted exactly from one of the two texts; quote a whole claim only
-when the link is that claim's whole subject, not any words in it) and
-carrier_in (the id of the claim whose text holds those words: the claim
-under test's or the other's) and excludes (true only when the two CANNOT
-BOTH HOLD — every way one holds makes the other false: a mill that stood
-idle the whole week, against flour it ground that week). Leave links empty when nothing links
-them."""
+A request may end with a NOTE from an earlier reading of the whole case
+about one pair: it is a lead, not a verdict. Judge the pair yourself.
+
+Fill EVERY field of the structured output, in this order:
+- links: one entry per claim to check that the claim under test informs
+  or is informed by, each with
+  - other: that claim's id exactly as listed;
+  - inference: one line, what a careful reader would infer about the one
+    from the other;
+  - carrier: the FEWEST words that carry it — a name, a phrase, a figure —
+    quoted exactly from one of the two texts; quote a whole claim only
+    when the link is that claim's whole subject, not any words in it;
+  - carrier_in: the id of the claim whose text holds those words (the
+    claim under test's or the other's);
+  - excludes: true only when the two CANNOT BOTH HOLD — every way one
+    holds makes the other false (a mill that stood idle the whole week,
+    against flour it ground that week).
+  Leave links empty when nothing links them.
+- reasoning (brief), last."""
 
 
-def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S CLAIMS"):
+def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S CLAIMS",
+                          marks=None):
     """The isolation check's system prompt: the instructions, then THE CASE'S
-    CLAIMS — every claim, the question in dispute marked — the same for
-    every claim of one pass (the cached prefix). `intro` / `heading`: the
-    plan check's own (PLAN_ISOLATION_SYSTEM)."""
-    from ..describe import quote
+    CLAIMS — every claim, the question in dispute marked (and, with
+    `marks` = `geometry.claim_marks`, each gate with its link) — the same
+    for every claim of one pass (the cached prefix). `intro` / `heading`:
+    the plan check's own (PLAN_ISOLATION_SYSTEM)."""
+    marks = dict(marks or {})
+    if hyp_id is not None:
+        marks[hyp_id] = " (the question in dispute)"
     lines = [intro or ISOLATION_CHECK_SYSTEM, "", heading, ""]
-    lines += [f"  - {nid}"
-              + (" (the question in dispute)" if nid == hyp_id else "")
-              + f": {quote(p)}" for nid, p in glossary.items()]
+    lines += claim_list(glossary, marks)
     return "\n".join(lines)
 
 
@@ -195,7 +208,7 @@ def run_isolation_check(client, graph, glossary, workers, only=None,
     has it. Returns (checked claims, failures)."""
     contexts = contexts if contexts is not None else isolation_contexts(graph)
     hyp = hypothesis_of(graph)
-    system = isolation_case_system(glossary, hyp)
+    system = isolation_case_system(glossary, hyp, marks=claim_marks(graph))
     jobs = {}
     for a, (held, unknown, targets) in contexts.items():
         if a not in glossary or (only is not None and a not in only):
@@ -277,8 +290,9 @@ against flour it ground that week). Leave links empty when nothing links them.""
 GATE_ALONE_SYSTEM = """\
 You check ONE GATE claim of a fictional case file. A gate sits on one
 causal link, a cause X acting on an outcome Y: while the gate holds it may
-change ONLY how strongly X brings Y about. You get X, Y, the gate claim G
-and the change G makes to the link.
+change ONLY how X acts on Y (switch the link off, weaken, strengthen or
+reverse it). You get X, Y, the gate claim G and the change G makes to the
+link.
 
 The question: APART FROM changing how X acts on Y, does G by itself make Y
 likelier or less likely? Test it this way: picture X's own subject gone
@@ -295,10 +309,10 @@ IS a tie when:
   - G is a sign of Y, a step towards it or a verdict on it.
 
   SOUND: X "the night watch was stood down", Y "the strongroom was
-  entered", G "the strongroom corridor lay outside the beat the watch
-  patrolled". G names the watch and the strongroom, but it only stops the
-  stand-down mattering; with no watch in the story, G says nothing about
-  entry.
+  entered", G "the strongroom corridor lay outside the beat the night
+  watch patrolled". G names the watch and the strongroom, but it only stops
+  the stand-down mattering; with no watch in the story, G says nothing
+  about entry.
   ACTS ALONE: G "the strongroom's lock had been broken for a month". Entry
   is likelier whatever the watch did.
 

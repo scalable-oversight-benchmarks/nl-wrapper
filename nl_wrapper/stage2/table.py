@@ -155,16 +155,13 @@ CLAIM_CHECKS = (
     # propositions only: restatement, causal direction, near-entailment
     Check("restatement", "restatement gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime,
-              hints=d.conflict_hints),
+              cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {
               (e["source"], e["target"]) for e in d.graph["edges"]
               if e["source"] in gl and e["target"] in gl}
           | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
           fkey=_pair,
-          # a register conflict hint is part of what the judgment saw
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
-                               d.conflict_hints.get(frozenset(k))),
+          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
           route=route_restatement),
     # the collider family the co-parent check cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
@@ -255,7 +252,8 @@ TEXT_CHECKS = (
     Check("mechanism", "mechanism gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_check(
               cl, gl, d.relations, d.workers, only=only, prime=prime,
-              setting=getattr(d.topic, "world", None)),
+              setting=getattr(d.topic, "world", None),
+              marks=qc_checks.claim_marks(d.graph, gates=False)),
           universe=lambda d, gl: {k for k in d.relations
                                   if k[0] in gl and k[1] in gl},
           fkey=_pair,

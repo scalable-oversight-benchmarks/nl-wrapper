@@ -44,7 +44,7 @@ from .lexical import (
 # or holds it off. These phrasings argue FROM the cause TO the outcome
 # instead (an inference, or the cause read as evidence of the outcome).
 # Deliberately conservative: only constructions that are evidential in
-# (nearly) every use. Left to the edge check's `production` question:
+# (nearly) every use. Left to the mechanism check's MISSING question:
 # "thus"/"hence"/"therefore" (also causal connectives), bare "must"
 # (as often a mechanism's necessity — "crews must buy footholds" — as an
 # inference — "material must orbit across our sightline"), "infer" /

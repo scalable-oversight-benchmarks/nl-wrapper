@@ -18,11 +18,11 @@ from .restatement import NEAR_CERTAIN_BAND
 OBSERVATION_CHECK_SYSTEM = """\
 You are checking one OBSERVATION ON FILE from a fictional case file: the
 report of the single instrument — record, test, log, witness, inspection,
-measurement — that reads on one claim (quoted at the start of the entry).
-Arrows in the case run from cause to effect. You are also given the
-claims LINKED to that claim in the case: its causes, its effects, the
-parts or whole of any definition it takes part in, and any side-condition
-gating one of its links (a claim may have none).
+measurement — that reads on one claim (quoted at the start of the
+request). Arrows in the case run from cause to effect. You are also given
+the claims LINKED to that claim in the case: its causes, its effects, the
+parts or whole of any definition it takes part in, and any gate on one of
+its links (a claim may have none).
 
 Answer these questions. (Whether the report speaks to the rest of the
 case only through its own claim is judged separately: it is not asked
@@ -53,20 +53,22 @@ neither is a reading that supports the claim.
 
 THE CASE ON FILE, after these instructions, lists every claim of the case
 and every report on file with its source (who or what produced it). It
-includes the entry under test (the message names it); questions 3 and 4
-compare the entry with the case's OTHER claims and the OTHER reports.
+includes the report under test (the message names it); questions 3 and 4
+compare that report with the case's OTHER claims and the OTHER reports.
 
 3. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
 (linked or not)? It presupposes one when it takes for granted an object or
 event that claim introduces (a ledger "examined" when another claim has the
 ledger recovered); it contradicts one when both cannot be true as written (a
 cellar "sealed and undisturbed" when another claim or report has a
-party entering it). Sharing the setting is neither.
+party entering it). Sharing the setting is neither. (A report that is
+ABOUT another claim's object is also judged elsewhere; here, flag only
+what it takes for granted or contradicts.)
 
 4. Is the observation's SOURCE, in substance, the source of another report
 on file — the same people, crew, vessel, office, ledger or witness, even
-under a different name or description ("the ferrymen" and "the Merrow
-boat crews")? A different office of the same large institution is a
+under a different name or description ("the ferrymen" and "the crossing
+company's boat crews")? A different office of the same large institution is a
 different source only when nothing ties the two reports together.
 
 5. DIRECTION. Read the observation as stated, with its own claim — the
@@ -75,15 +77,15 @@ LESS LIKELY, or NEITHER (it says nothing either way about the claim)?
 Judge only the direction, from what the observation shows; never how
 strongly.
 
-Fill EVERY field of the structured output: reasoning (brief),
-restates_claim (true or false),
-restated (the observation's words that re-assert the claim, quoted, empty
-when false), denies_claim (true or false), denied (the observation's
-words that deny the claim, quoted, empty when false), presupposes_other
-(true or false), other_claim (that claim's id exactly as given, empty when
-false), shared_source (true or false), source_of (the other report's
-claim id exactly as given, empty when false), points ("likelier", "less
-likely" or "neither"), points_why (one line), and note (one line)."""
+Fill EVERY field of the structured output, in this order: restates_claim
+(true or false), restated (the observation's words that re-assert the
+claim, quoted, empty when false), denies_claim (true or false), denied
+(the observation's words that deny the claim, quoted, empty when false),
+presupposes_other (true or false), other_claim (that claim's id exactly
+as given, empty when false), shared_source (true or false), source_of
+(the other report's claim id exactly as given, empty when false), points
+("likelier", "less likely" or "neither"), points_why (one line), note
+(one line), then reasoning (brief)."""
 
 
 def observation_case_system(case):
@@ -116,18 +118,19 @@ Do this twice. First suppose the report's own claim is known TRUE; then
 suppose it is known FALSE. Each time, read the report — its observation and
 its source — as a careful juror would, and ask: does it STILL make any other
 claim of the case likelier or less likely — above all THE QUESTION IN
-DISPUTE? It does when what it shows is also about another claim's object,
-event, quantity or people; when it shows a step of another claim's
+DISPUTE? It does when what it shows tells the reader something about
+another claim's own object, event or quantity, or about the conduct of
+the people that claim is about; when it shows a step of another claim's
 mechanism; or when it reads as evidence for or against the question in
 dispute by a route of its own — what it shows about the thing in dispute,
 about the people in it, or about their conduct. It does NOT when it bears
 on other claims only because its own claim is linked to them, nor when it
-merely shares the case's setting, people or subject matter.
+merely names the same place, people or subject the case shares.
 
 List every claim it still bears on (beyond): its id exactly as listed, the
 supposition under which it does ("true", "false" or "both"), and one line
-why. Empty when it bears on nothing beyond its own claim. When in doubt, do
-not list. Brief reasoning first."""
+why; an empty list when it bears on nothing beyond its own claim. When in
+doubt, do not list. Then reasoning (brief), last."""
 
 
 def screening_case_system(case):
@@ -237,7 +240,7 @@ def _observation_user(node_id, claim_prop, observation, linked, source):
     """The observation judgment's user prompt: the entry under test and the
     claims linked to it."""
     from ..describe import quote
-    lines = [f"THE ENTRY UNDER TEST — the report on {node_id}:",
+    lines = [f"THE REPORT UNDER TEST — on {node_id}:",
              f"{quote(claim_prop)}: {observation}"]
     if source:
         lines.append(f"(its source: {source})")

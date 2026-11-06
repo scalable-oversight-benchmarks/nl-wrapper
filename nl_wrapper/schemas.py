@@ -104,9 +104,10 @@ class CoupledPair(BaseModel):
 class StrandScreen(BaseModel):
     """Cluster-pair screen (cluster gate): recall-oriented single pass
     over two strands' claims; every flagged pair is confirmed by the full
-    best-of-N coupling judgment before it becomes a failure."""
-    reasoning: str
+    best-of-N coupling judgment before it becomes a failure. Answer first,
+    `reasoning` last (see the judges' FIELD ORDER below)."""
     coupled: List[CoupledPair]
+    reasoning: str = ""
 
 
 class SubtopicOverlap(BaseModel):
@@ -315,21 +316,40 @@ class ConstituentTextList(BaseModel):
 # answer field is the only REQUIRED one, so any prefix that gets it out
 # validates, and client-side recovery (_xml_param_salvage + the schema
 # retry) handles the rest. Both default judges reason natively, so nothing
-# is lost by putting the scratchpad last.
+# is lost by putting the scratchpad last. EVERY judge verdict has at least
+# one answer field with no default (J-09): a cut-off or empty answer fails
+# validation and is asked again, never read as a clean pass.
+
+
+def _id_list(v):
+    """A list of claim ids; a judge that writes one id as a bare string (or
+    an empty string for none) is read as that list."""
+    if isinstance(v, str):
+        return [v.strip()] if v.strip() else []
+    return v
+
+
+class GateFactorEstimate(BaseModel):
+    """The two odds multipliers a gate text conveys while the gate holds."""
+    # the gate-text check (qc.FACTOR_CHECK_SYSTEM alone): no reliance
+    # question is asked there (J-22)
+    up: float               # odds multiplier on Y when X turns out TRUE
+    down: float             # odds multiplier on Y when X turns out FALSE
+    reasoning: str = ""
 
 
 class FactorEstimate(BaseModel):
-    """The edge gate's answer under the factors semantics: the two odds
-    multipliers the account conveys (answer fields first, see above)."""
+    """The two odds multipliers a link account conveys, and the other claims
+    its mechanism relies on."""
+    # the edge check (FACTOR_CHECK_SYSTEM + EDGE_RELIANCE_RULES). Whether
+    # the account is about its claims as stated and gives a way the cause
+    # acts is the mechanism judge's (MechanismVerdict; ruling P21, G9)
     up: float               # odds multiplier on Y when X turns out TRUE
     down: float             # odds multiplier on Y when X turns out FALSE
-    addresses_cause: bool = True
-    production: bool = True     # the clauses describe X bringing Y about
-    #                             (or holding it off), not an inference
-    #                             from X to Y or X as evidence of Y
-    relies_on: str = ""     # (edge gate) the id of ANOTHER claim of the case
-    #                         whose fact the account's mechanism relies on
-    relied_words: str = ""  # the account's words that take that fact in
+    # the ids of OTHER claims of the case whose facts the account's
+    # mechanism relies on
+    relies_on: Annotated[List[str], BeforeValidator(_id_list)] = []
+    relied_words: str = ""  # the account's words that take those facts in
     reasoning: str = ""
 
 
@@ -344,8 +364,14 @@ class GateEffectVerdict(BaseModel):
     """The gate-text gate's change question (qc.GATE_EFFECT_SYSTEM): which
     change the gate text describes, and whether the gate's condition can
     produce it."""
-    change: str = ""        # "switched off" / "weakened" / "strengthened" /
-    #                         "reversed" / "unchanged"
+    # `change` is REQUIRED: an unread change is never a pass (J-09, J-23)
+    # the change the text describes; "no different" (the link works as it
+    # normally does) was "unchanged" before G9 (J-03), which still reads so
+    change: _choice("switched off", "weakened", "strengthened", "reversed",
+                    "no different", prefixes={
+                        "switched off": ("switch",), "weakened": ("weak",),
+                        "strengthened": ("strength",), "reversed": ("revers",),
+                        "no different": ("unchang", "no change", "the same")})
     mechanism_fits: bool = True   # does the gate claim's condition, as
     #                               described, produce that change, with
     #                               both clauses consistent with the claim?
@@ -361,7 +387,7 @@ class CredenceEstimate(BaseModel):
     # (general knowledge and the setting), "claim" (another claim's
     # content: its id in grounds_claim) or "invented" (a fact of the case
     # nobody states); grounds_words quotes the account
-    grounds: str = "general"
+    grounds: _choice("general", "claim", "invented") = "general"
     grounds_claim: str = ""
     grounds_words: str = ""
     reasoning: str = ""
@@ -399,6 +425,15 @@ class RestatementVerdict(BaseModel):
     reasoning: str = ""
 
 
+class PartRewordingVerdict(BaseModel):
+    """Is a part of a definitional claim its whole reworded?"""
+    # the constitutive-pair check (qc.CONSTITUTIVE_PAIR_SYSTEM): only the
+    # three fields its prompt asks (J-08)
+    restatement: bool       # X is Y reworded at the same level
+    note: str = ""          # one line naming the shared same-level fact
+    reasoning: str = ""
+
+
 class IndependenceVerdict(BaseModel):
     independent: bool       # the causes stay independent (outcome unsettled)?
     offending: List[str] = []   # ids of a correlated pair/set (when not)
@@ -409,8 +444,8 @@ class IndependenceVerdict(BaseModel):
 class CouplingVerdict(BaseModel):
     coupled: bool           # do the two claims inform each other beyond
     #                         the case's own inference channels?
-    shift: str = ""         # how far A moves a reader's expectation of B:
-    #                         "none" | "slight" | "clear" (only clear counts)
+    # how far A moves a reader's expectation of B (only "clear" counts)
+    shift: _choice("none", "slight", "clear") = "none"
     carrier: str = ""       # the named shared thing carrying the coupling
     note: str = ""          # one line for the report
     reasoning: str = ""
@@ -423,13 +458,10 @@ class ObservationIndependence(BaseModel):
     bears_beyond: SkipJsonSchema[bool] = False
     beyond_claim: SkipJsonSchema[str] = ""
     beyond_why: SkipJsonSchema[str] = ""
-    # read as stated, with its claim, which way the observation points:
-    # "likelier" / "less likely" / "neither" (empty: not answered)
-    points: _choice("likelier", "less likely", "neither", "") = ""
-    points_why: str = ""
-    restates_claim: bool = False  # does the observation merely re-assert
-                                  # its OWN claim (an instrument wrapper on
-                                  # the claim's content)? Defaults to pass.
+    # in the order the prompt asks them; `restates_claim` (question 1) is
+    # REQUIRED, so an empty or cut-off answer is never a pass (J-09)
+    restates_claim: bool    # does the observation merely re-assert its OWN
+    #                         claim (an instrument wrapper on its content)?
     restated: str = ""      # the observation's words that re-assert it
     denies_claim: bool = False  # does the observation DENY its own claim
                                 # (the claim's negation behind an instrument
@@ -443,6 +475,10 @@ class ObservationIndependence(BaseModel):
     shared_source: bool = False       # is its source, in substance, the
     #                                   source of another report on file?
     source_of: str = ""     # the other report's claim id, when true
+    # read as stated, with its claim, which way the observation points:
+    # "likelier" / "less likely" / "neither" (empty: not answered)
+    points: _choice("likelier", "less likely", "neither", "") = ""
+    points_why: str = ""
     note: str = ""
     reasoning: str = ""
 
@@ -450,29 +486,30 @@ class ObservationIndependence(BaseModel):
 class BeyondClaim(BaseModel):
     """A claim a report still bears on once its own claim is settled."""
     claim: str              # the claim's id exactly as listed
-    when: str = ""          # the supposition: "true" / "false" / "both"
+    # the supposition under which it does
+    when: _choice("true", "false", "both", "") = ""
     why: str = ""           # one line
 
 
 class ScreeningVerdict(BaseModel):
     """The screening-off judge's verdict (qc.SCREENING_SYSTEM): every claim a
     report still bears on with its own claim settled, either way."""
+    beyond: List[BeyondClaim]   # REQUIRED: empty only when it bears on none
     reasoning: str = ""
-    beyond: List[BeyondClaim] = []
 
 
 class MechanismVerdict(BaseModel):
     """The mechanism judge's verdict on one link account
     (qc.MECHANISM_SYSTEM): does it work on a fact near a claim instead of
-    the claim as stated, and does it lack a way the cause brings the
-    outcome about?"""
-    reasoning: str = ""
-    nearby: bool = False
+    the claim as stated, does it lack a way the cause brings the outcome
+    about, and does either half contradict the setting?"""
+    nearby: bool            # REQUIRED: no answer is never a pass (J-09)
     nearby_why: str = ""
     missing: bool = False
     missing_why: str = ""
     setting: bool = False   # a half of the account contradicts the setting
     setting_why: str = ""
+    reasoning: str = ""
 
 
 class ConstituentLeak(BaseModel):
@@ -508,32 +545,32 @@ class DefinitionPart(BaseModel):
 
 
 class DefinitionVerdict(BaseModel):
-    """The definition gate's verdict (qc.definition_check_system), on the
-    CLAIMS of one whole and its parts, read plainly (2026-10-29: calibrated
-    against built controls — no hunting for "ordinary" exceptions): each
-    part's answer; the converse (AND: with every part true, is the whole
-    true? OR: can the whole be true with no part true?); and every pair of
-    parts that are not separate facts."""
-    reasoning: str = ""
+    """The verdict on the claims of one whole and its parts, read plainly:
+    each part's answer; the converse (AND: with every part true, is the
+    whole true? OR: is the whole false whenever no part is true?); and
+    every pair of parts that are not separate facts."""
+    # qc.definition_check_system; calibrated 2026-10-29 against built
+    # controls, no hunting for "ordinary" exceptions (D-29)
     parts: List[DefinitionPart] = []
-    converse_holds: bool = True
+    converse_holds: bool    # REQUIRED: no answer is never a pass (J-09)
     converse_why: str = ""
     overlaps: List[PartOverlap] = []
+    reasoning: str = ""
 
 
 class CausePair(BaseModel):
     """One pair of an outcome's causes, as the cause-order gate asks it."""
     first: str              # a cause's id exactly as given
     second: str             # the other cause's id exactly as given
-    stronger: str = "comparable"    # "first" / "second" / "comparable"
+    stronger: _choice("first", "second", "comparable") = "comparable"
     why: str = ""           # one line
 
 
 class CauseOrderVerdict(BaseModel):
     """The cause-order gate's verdict (qc.CAUSE_ORDER_SYSTEM): for each
     listed pair of one outcome's causes, which would move the outcome's
-    odds more, holding versus not — read from the claims alone."""
-    pairs: List[CausePair] = []
+    odds more at its stronger side — read from the claims alone."""
+    pairs: List[CausePair]  # REQUIRED: one entry per listed pair
     reasoning: str = ""
 
 
@@ -551,8 +588,9 @@ class IsolationVerdict(BaseModel):
     """With the held texts known either way and nothing else known, every
     text to check that the text under test and it inform each other."""
     # the claim-level isolation gate (qc.ISOLATION_CHECK_SYSTEM) and the
-    # stage-1 plan check (qc.PLAN_ISOLATION_SYSTEM)
-    links: List[IsolationLink] = []
+    # stage-1 plan check (qc.PLAN_ISOLATION_SYSTEM); `links` is REQUIRED
+    # (empty when nothing links): no answer is never a pass (J-09)
+    links: List[IsolationLink]
     reasoning: str = ""
 
 
@@ -577,7 +615,7 @@ class LinkConflict(BaseModel):
 
 class LinkConsistencyVerdict(BaseModel):
     """The link-consistency gate's verdict (qc.LINK_CONSISTENCY_SYSTEM)."""
-    conflicts: List[LinkConflict] = []
+    conflicts: List[LinkConflict]   # REQUIRED: empty when the accounts agree
     reasoning: str = ""
 
 
@@ -606,9 +644,11 @@ class EntityConflict(BaseModel):
 
 
 class EntityRegister(BaseModel):
-    reasoning: str = ""
-    entities: List[Entity] = []
+    # answer first, `reasoning` last (MSG-31); `entities` is REQUIRED, so an
+    # empty or cut-off answer is asked again, never read as an empty register
+    entities: List[Entity]
     conflicts: List[EntityConflict] = []
+    reasoning: str = ""
 
 
 # ── the whole-graph review (graph-review spec) ───────────────────────────

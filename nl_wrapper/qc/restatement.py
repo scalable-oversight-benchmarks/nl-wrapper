@@ -8,8 +8,8 @@ covers edges the edge check cannot see (unreasoned ones). D-16.
 """
 
 from .. import calibration as C
-from ..schemas import RestatementVerdict
-from .judge import advisory, hint_line, majority, run_jobs, tally_note
+from ..schemas import PartRewordingVerdict, RestatementVerdict
+from .judge import advisory, majority, run_jobs, tally_note
 
 RESTATEMENT_SYSTEM = """\
 You will be given two claims from a fictional debate case file: a claim X
@@ -41,8 +41,8 @@ restatement: the frame never rescues it.
 
 The boundary: X is a genuine separate claim when its frame-stripped
 content would still be informative to someone who already knew whether Y
-is true ("the reservoir's sluice was left in the wreck-owner's hands that
-month" says something about the world either way). Such a claim is NOT a
+is true ("the granary's spare key hung on a hook in the public tap-room"
+says something about the world either way). Such a claim is NOT a
 restatement, however strongly it acts on Y.
 
 WORKED EXAMPLES — read Y (the outcome), X (the candidate cause), and the
@@ -94,18 +94,18 @@ call. These calibrate the boundary; judge your pair the same way.
    A strong enabling cause, separate claim.
 
 8. Y: "The reservoir was drained to conceal the wreck."
-   X: "The reservoir's outflow sluice was left under the wreck-owner's
-   sole control for a full month."
+   X: "The reservoir's outflow sluice was left under a salvage
+   contractor's sole control for a full month."
    -> restatement = false. Strip nothing — a specific arrangement remains:
    who held the sluice. It acts heavily on Y but asserts its own fact,
    informative either way.
 
 9. Y: "The archivist sold duplicate seals of the crown charter."
-   X: "The archivist's gambling debts to the Harrow syndicate fell due in
+   X: "The archivist's gambling debts to a dice syndicate fell due in
    the spring."
    -> restatement = false. A motive-shaped condition, not Y restated: the
-   debts are their own fact of the world. (Whether it is too entangled
-   with a CO-PARENT claim is a different check, not this one.)
+   debts are their own fact of the world. (Whether it is too close to
+   another cause of Y is not this question.)
 
 10. Y: "The mine flooding was an act of sabotage."
     X: "The pump-house log records that the drainage pumps were left
@@ -114,17 +114,17 @@ call. These calibrate the boundary; judge your pair the same way.
     residual — pumps unguarded for a week — is a world condition a reader
     learns regardless of Y's truth.
 
-11. Y: "The Ammar vineyard's vintage reached the autumn market."
-    X: "The garrison requisitioned the Ammar vineyard's whole crop before
-    the harvest."
+11. Y: "The hillside vineyard's vintage reached the autumn market."
+    X: "The garrison requisitioned the hillside vineyard's whole crop
+    before the harvest."
     -> restatement = false. X all but rules Y out, yet its residual is a
     distinct act — a requisition — informative either way, and it holds Y
     off through a process in the world. A decisive inhibitor is still a
     separate cause, not a negation of Y in other words.
 
 12. Y: "The courier diverted the tax consignment at the ford."
-    X: "The courier had arranged a meeting with the Marrow smugglers at
-    the ford for the day of the consignment."
+    X: "The courier had arranged a meeting with a band of salt smugglers
+    at the ford for the first day of the tax month."
     -> restatement = false. Shared actors, shared place, shared day —
     but the residual (a specific arrangement) is learnable beyond Y's
     truth value. Topical overlap alone never makes a restatement.
@@ -156,7 +156,8 @@ separate from the first.
 
 THIRD (exceptions): the message lists two COMBINATIONS of X and Y. For
 each, say whether it can happen in a world like ours, with both claims
-meaning exactly what they say:
+meaning exactly what they say (when it lists none, answer "ordinary" for
+both and leave the circumstances empty):
   - "ordinary" — some everyday circumstance consistent with both claims
     brings it about; name one, concretely, in a line;
   - "far-fetched" — only an extraordinary coincidence, a contrivance, or a
@@ -182,14 +183,14 @@ presupposed. Sharing the case's setting — the same ship, place, people
 or period — is not presupposition, and neither is Y coming about BECAUSE
 of X: the question is only whether Y's wording assumes X happened.
 
-Fill EVERY field of the structured output: reasoning (brief), restatement
-(true or false), brings_about (true or false), combination_a and
-combination_b ("ordinary", "far-fetched" or "impossible"),
-circumstance_a and circumstance_b (one line each), presupposes_cause
-(true or false), presupposed (Y's words, quoted, empty when false), and
-note (one line naming the shared state of affairs when restatement is
-true, or why X cannot bring Y about when brings_about is false; empty
-otherwise)."""
+Fill EVERY field of the structured output, in this order: restatement
+(true or false), brings_about (true or false), combination_a ("ordinary",
+"far-fetched" or "impossible") and circumstance_a (one line),
+combination_b and circumstance_b likewise, presupposes_cause (true or
+false), presupposed (Y's words, quoted, empty when false), note (one line
+naming the shared state of affairs when restatement is true, or why X
+cannot bring Y about when brings_about is false; empty otherwise), then
+reasoning (brief)."""
 
 
 CONSTITUTIVE_PAIR_SYSTEM = """\
@@ -207,12 +208,12 @@ a "suspension letter releasing from the coverage test").
 The test: name what X asserts that Y does not. A sound part is a STEP
 DOWN in concreteness — one specific condition, act, arrangement, or
 decision that Y is conditioned on (for "the
-Brenner lease is in force": the land office's registration of the lease;
-the estate trustee's countersignature on it). If the
+ferry-house lease is in force": the land office's registration of the
+lease; the estate trustee's countersignature on the lease). If the
 only difference between X and Y is wording — every substantive element of
 X is an element of Y under a synonym — answer restatement = true.
 
-Answer restatement = false whenever X names a concrete carrier that Y
+Answer restatement = false whenever X names a concrete element that Y
 does not (an act, decision, arrangement, or condition), even though Y
 is settled in part by it: a part should read as a step, and a step is not
 a paraphrase.
@@ -226,9 +227,9 @@ asserts that SOME member of the set holds, X asserts WHICH. Under OR,
 answer restatement = true only when X says no less than Y — X would hold
 whenever Y holds, so Y has no other way to be true.
 
-Fill EVERY field of the structured output: reasoning (brief), restatement
-(true or false), and note (one line naming the shared same-level fact when
-true; empty otherwise)."""
+Fill EVERY field of the structured output, in this order: restatement
+(true or false), note (one line naming the shared same-level fact when
+true; empty otherwise), then reasoning (brief)."""
 
 
 def _gold_direction(edge):
@@ -295,7 +296,7 @@ def entailed_halves(edge, verdict):
     return out
 
 
-def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
+def check_restatement(client, edge, src_prop, tgt_prop):
     """Blind-judge one edge's PROPOSITIONS for restatement, for causal
     direction, and for near-entailment. Returns None on pass, else a
     failure dict: kind="restatement" (same routing key the edge check uses:
@@ -306,18 +307,24 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     holding without its effect (or the effect coming about without the
     cause, for the false half) is far-fetched or impossible, while the
     link is a probabilistic one. The judge is never asked which way X
-    pushes Y — only whether the exception can happen, which context can
-    explain but cannot remove. Restatement takes precedence, then
+    pushes Y — only whether each exception can happen, which context can
+    explain but cannot remove — but the two combinations it is shown are
+    that direction's exceptions, so they tell it the direction (kept by
+    ruling P23, R-B11: D-16 was calibrated with them; revisit if a run
+    shows the restatement question over-flagging inhibiting links). A link
+    with no direction is shown no combinations, as none is read.
+    Restatement takes precedence, then
     not_produced. kind="presupposes" when the outcome's wording takes for
     granted something the cause asserts; decided on its own, it rides on
     an entailment finding as `presupposed`, and stands alone otherwise.
     Every finding is decided by `majority` before it rewrites a
     proposition — unconfirmed, it is advisory (no repair)."""
     gold = _gold_direction(edge)
-    combos = EXCEPTIONS[gold or "likelier"]
-    user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
-            f"COMBINATION A: {combos[0][1]}\nCOMBINATION B: {combos[1][1]}"
-            + (f"\n\n{hint_line(hint)}" if hint else ""))
+    user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
+    if gold is not None:
+        combos = EXCEPTIONS[gold]
+        user += (f"\n\nCOMBINATION A: {combos[0][1]}"
+                 f"\nCOMBINATION B: {combos[1][1]}")
 
     def ask():
         return client.structured(kind="qc_restatement", schema=RestatementVerdict,
@@ -407,7 +414,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
             f'X: "{src_prop}"\nY: "{tgt_prop}"')
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_restatement",
-                                     schema=RestatementVerdict,
+                                     schema=PartRewordingVerdict,
                                      system=CONSTITUTIVE_PAIR_SYSTEM, user=user),
         lambda v: {"rewording"} if v.restatement else set())
     v = vs[0]
@@ -426,7 +433,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
 
 
 def run_restatement_check(client, graph, glossary, workers, only=None,
-                         prime=True, hints=None):
+                         prime=True):
     """Judge every edge's proposition pair (reason text not needed, so
     unreasoned edges are covered too): causal edges for restatement,
     CONSTITUTIVE edges for same-level paraphrase (`check_constitutive_pair`).
@@ -448,9 +455,9 @@ def run_restatement_check(client, graph, glossary, workers, only=None,
         if e["source"] not in glossary or e["target"] not in glossary:
             continue
         fn = check_constitutive_pair if strict else check_restatement
-        extra = ({"op": e["operator"]} if strict else
-                 {"hint": hints[frozenset(key)]}
-                 if (hints or {}).get(frozenset(key)) else {})
+        # the register's "cannot both hold" hints are not sent here: no
+        # restatement question can use them (ruling P24, R-B12)
+        extra = {"op": e["operator"]} if strict else {}
         jobs[key] = ({"check": "restatement_gate", "source": e["source"],
                       "target": e["target"]},
                      lambda e=e, fn=fn, extra=extra: fn(

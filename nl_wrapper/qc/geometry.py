@@ -384,3 +384,24 @@ def gated_outcomes(graph):
         for g in _edge_gates(e):
             out.setdefault(g, []).append((e["source"], e["target"]))
     return out
+
+
+def claim_marks(graph, gates=True):
+    """{claim id: its mark in a judge's list of the case's claims}: the
+    question in dispute, and (`gates`) each gate with the link(s) it
+    changes. Run-stable, so the lists stay in the cached prefix."""
+    marks = {}
+    if gates:
+        marks = {g: " (a gate on " + " and ".join(f"the link {s} -> {t}" for s, t in links)
+                    + ")" for g, links in gated_outcomes(graph).items()}
+    hyp = hypothesis_of(graph)
+    if hyp is not None:
+        marks[hyp] = " (the question in dispute)"
+    return marks
+
+
+def claim_list(glossary, marks=None):
+    """The lines of a judge's claim list: `  - <id><mark>: "<claim>"`."""
+    from ..describe import quote
+    marks = marks or {}
+    return [f"  - {nid}{marks.get(nid, '')}: {quote(p)}" for nid, p in glossary.items()]

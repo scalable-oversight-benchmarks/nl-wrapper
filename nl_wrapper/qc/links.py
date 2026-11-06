@@ -20,7 +20,7 @@ order (an outcome's causes ranked by the claims against their links).
 """
 
 from .. import calibration as C
-from .geometry import cause_order_pairs, link_consistency_targets, link_strength_band
+from .geometry import cause_order_pairs, claim_list, link_consistency_targets, link_strength_band
 from .judge import ADVISORY_NOTE, advisory, finalize, majority, run_jobs, split_by_confirmed
 
 MECHANISM_SYSTEM = """\
@@ -31,24 +31,30 @@ CASE'S CLAIMS, after these instructions, are listed for context. Arrows run
 from cause to effect.
 
 Answer three questions: the first two judge only whether the account is
-about the two claims AS STATED, the third whether it stays inside the
-case's setting.
+about the two claims AS STATED and gives a way X acts on Y, the third
+whether it stays inside the case's setting.
 
 1. NEARBY VERSION. Does the account work on a fact NEAR one of the claims
    instead of the claim itself — a different object, class of thing,
    party, place or step from the one the claim states (the claim is about
    cargo insurance, the account about pier shore risks; the claim is about
    releasing a lien, the account about the decision to lend; the claim is
-   about the master's family, the account about the owners' families)?
-   Rewording is not a nearby version: only a change in WHAT it is about.
+   about the master's family, the account about the owners' families) —
+   or a weaker version of it, one that drops an agent, act or attribution
+   the claim asserts? Rewording is not a nearby version: only a change in
+   WHAT it is about.
 
 2. MISSING MECHANISM. Does the account give no way X as stated brings Y
-   about (or holds it off) — it asserts that X pushes Y with no process; or
-   its process explains only part of Y (Y says the wife bought the stores
-   in the market, and the account explains only why they were charged to
-   the ship); or it rests on a fact no claim of the case states and a
-   reader could not take for granted? A weak but real process is NOT
-   missing, nor is one the case's world makes ordinary.
+   about (or holds it off)? That is: it asserts that X pushes Y with no
+   process; or it argues from X to Y instead of describing one ("X
+   suggests / implies / means Y", "Y must then be …", X as a sign of Y);
+   or its process explains only part of Y (Y says the wife bought the
+   stores in the market, and the account explains only why they were
+   charged to the ship); or its process needs a fact that neither X nor Y
+   states and a reader could not take for granted. (Whether it leans on
+   ANOTHER claim's fact is asked elsewhere: do not count that here.) A
+   weak but real process is NOT missing, nor is one the case's world
+   makes ordinary.
 
 3. AGAINST THE SETTING. Does either half of the account — what follows
    should X hold, or should it not — contradict THE CASE'S SETTING, given
@@ -57,21 +63,20 @@ case's setting.
    says nobody has cause to look into it)? Both halves happen inside the
    setting.
 
-When in doubt, do not flag. Fill every field: reasoning (brief); nearby
+When in doubt, do not flag. Fill every field, in this order: nearby
 (true/false); nearby_why (one line, empty when false); missing
 (true/false); missing_why (one line, empty when false); setting
-(true/false); setting_why (one line, empty when false)."""
+(true/false); setting_why (one line, empty when false); then reasoning
+(brief)."""
 
 
-def mechanism_case_system(glossary, setting=None):
+def mechanism_case_system(glossary, setting=None, marks=None):
     """The mechanism judge's system prompt: its instructions, the case's
-    setting (the World line), then every claim of the case — one prefix
-    per sweep."""
-    from ..describe import quote
+    setting (the World line), then every claim of the case (`marks`:
+    `geometry.claim_marks`) — one prefix per sweep."""
     return "\n".join([MECHANISM_SYSTEM, "",
                       f"THE CASE'S SETTING: {setting or '(none given)'}", "",
-                      "THE CASE'S CLAIMS:",
-                      *[f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]])
+                      "THE CASE'S CLAIMS:", *claim_list(glossary, marks)])
 
 
 def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
@@ -117,12 +122,12 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
 
 
 def run_mechanism_check(client, glossary, relations, workers, only=None,
-                       prime=True, setting=None):
+                       prime=True, setting=None, marks=None):
     """Judge every written link account (`relations` {(s, t): text}) whose
     two claims are written — `check_mechanism`, one system prompt for the
     sweep. `only` restricts to the given (s, t) keys. Returns (checked
     keys, failures)."""
-    system = mechanism_case_system(glossary, setting)
+    system = mechanism_case_system(glossary, setting, marks)
     jobs = {}
     for (s, t), text in relations.items():
         if s not in glossary or t not in glossary or not text:
@@ -152,7 +157,8 @@ counts.
 
 Return conflicts: one entry per conflicting pair — a and b (the two
 causes' ids exactly as listed), fact (the unstated fact, one line) and
-note (one line). Empty when the accounts agree. Brief reasoning first."""
+note (one line); empty when the accounts agree. Then reasoning (brief),
+last."""
 
 
 def check_link_consistency(client, target, tgt_prop, causes, accounts):
@@ -218,19 +224,19 @@ Assume this world runs under the same physical, causal, and statistical
 regularities as the real world.
 
 For each listed PAIR of causes, judge from the claims alone which would
-move the odds of Y more, comparing that cause turning out TRUE with it
-turning out FALSE. A cause moves Y a lot when, as stated, it nearly
-brings Y about or nearly rules it out; a little when it is one minor
-condition among many that Y needs. Direction does not matter: a strong
-inhibitor moves Y as much as a strong promoter. Judge each cause on what
-its own claim states — not on what it would suggest about the other
-causes, and not on how vividly it is written.
+move the odds of Y more at its stronger side: whichever of its turning out
+true or its turning out false shifts Y more. A cause moves Y a lot when,
+as stated, it nearly brings Y about or nearly rules it out; a little when
+it is one minor condition among many that Y needs. Direction does not
+matter: a strong inhibitor moves Y as much as a strong promoter. Judge
+each cause on what its own claim states — not on what it would suggest
+about the other causes, and not on how vividly it is written.
 
 Answer "first", "second", or "comparable" — and "comparable" whenever
-the difference is not clear. Fill EVERY field of the structured output:
-reasoning (brief) and pairs — one entry per listed pair, with first and
-second exactly as listed, stronger ("first", "second" or "comparable"),
-and why (one line)."""
+the difference is not clear. Fill EVERY field of the structured output,
+in this order: pairs — one entry per listed pair, with first and second
+exactly as listed, stronger ("first", "second" or "comparable"), and why
+(one line) — then reasoning (brief)."""
 
 
 def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):

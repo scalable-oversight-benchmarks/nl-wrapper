@@ -53,13 +53,12 @@ def route_blurb_variety(d: RepairView, f):
 
 def route_edge(d: RepairView, f):
     """Every edge-gate finding is the RELATION's: "direction" /
-    "magnitude" / "mismatch" (the relation answers a weakened version of
-    the cause) / "inference" (the clauses argue from the cause to the
-    outcome instead of describing production) / "relies_on" (the
-    mechanism runs through a fact another claim states; it also rides on
-    the other kinds) -> regenerate it with the miss quoted. The claims are
-    never rewritten here: a restatement is the restatement check's question,
-    a near-certain pairing its near-entailment question."""
+    "magnitude" / "relies_on" (the mechanism runs through a fact another
+    claim states; it also rides on the other kinds) -> regenerate it with
+    the miss quoted. The claims are never rewritten here: a restatement is
+    the restatement check's question, a near-certain pairing its
+    near-entailment question, a nearby version of a claim or an inference
+    the mechanism check's (`route_mechanism`)."""
     key = (f["source"], f["target"])
     relies = [(("reason", key), f"relies_on:{c}",
                f"- edge {key[0]} -> {key[1]}: your clauses' mechanism relies "
@@ -73,19 +72,11 @@ def route_edge(d: RepairView, f):
               for c in f.get("relies_on") or []]
     if f.get("kind") == "relies_on":
         return relies
-    if f.get("kind") == "inference":
-        text = f.get("reason_text") or d.relations.get(key, "")
-        return [*relies, (("reason", key), "inference",
-                 f"- edge {key[0]} -> {key[1]}: a blind judge read your "
-                 f"clauses ({text!r}) as an INFERENCE from the cause to the "
-                 f"outcome, or the cause as evidence of it — {_PRODUCTION}; "
-                 f"{d.must_read(d.emap[key])}")]
     return [*relies, (("reason", key), f.get("kind", "edge"),
              f"- edge {f['source']} -> {f['target']}: {f['note']}; "
              f"{d.must_read(d.emap[key])}")]
 
 
-# the repair instruction shared by both relation-level direction failures
 def route_mechanism(d: RepairView, f):
     """A link account about a fact NEAR one of its claims, or with no way
     the cause brings the outcome about (the mechanism check) -> regenerate
@@ -110,11 +101,13 @@ def route_mechanism(d: RepairView, f):
              f"- edge {key[0]} -> {key[1]}: a blind judge read your clauses "
              f"as follows — {'; and '.join(bits)}. Rewrite them about the two "
              f"claims exactly as stated — the cause's own object, party and "
-             f"step, and every part of the outcome — through a process the "
-             f"case states or a reader can take for granted; "
+             f"step, and every part of the outcome — through a process of "
+             f"these two claims alone that a reader can take for granted in "
+             f"this world; "
              f"{d.must_read(d.emap[key])}")]
 
 
+#: the inference-language screen's repair instruction
 _PRODUCTION = ("rewrite both clauses as PRODUCTION: how the cause, holding "
                "or not, brings the outcome about or holds it off through a "
                "process in the world — never what its truth would let a "

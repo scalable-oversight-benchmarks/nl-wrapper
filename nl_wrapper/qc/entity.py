@@ -33,9 +33,10 @@ Also list CONFLICTS: one thing given incompatible names or attributes in
 different items (two home ports, two different vessel types, two ranks
 for one person).
 
-Fill EVERY field of the structured output: reasoning (brief), entities
+Fill EVERY field of the structured output, in this order: entities
 (name, kind, setting, mentions), conflicts (entity, items — the tags of
-the items in conflict, exactly as given —, note; empty when none)."""
+the items in conflict, exactly as given —, note; empty when none), then
+reasoning (brief)."""
 
 
 def build_entity_register(client, items, world="", hypothesis=""):
