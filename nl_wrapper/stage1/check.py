@@ -234,7 +234,7 @@ def check_hyp_definition(client, graph, sk, ent, judged):
                          lambda: qc_checks.check_definition(
                              client, w, ent[w], texts, op=op or "and",
                              shared=shared, linked=linked))
-    rows = r if isinstance(r, list) else ([r] if r else [])
+    rows = qc_checks.as_rows(r)
     if any(errors.no_verdict(f) for f in rows):
         return [], 0                        # no verdict: judged again next time
     mine = [f for f in rows if f.get("confirmed")]

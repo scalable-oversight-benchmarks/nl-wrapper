@@ -9,8 +9,7 @@ covers edges the edge check cannot see (unreasoned ones). D-16.
 
 from .. import calibration as C
 from ..schemas import RestatementVerdict
-from ..util import pmap as _pmap
-from .judge import hint_line, majority, run_guarded, tally_note
+from .judge import advisory, hint_line, majority, run_jobs, tally_note
 
 RESTATEMENT_SYSTEM = """\
 You will be given two claims from a fictional debate case file: a claim X
@@ -349,8 +348,7 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
         tally = tally_note(vs, lambda x: key in findings(x))
         if key in confirmed:
             return {**out, "confirmed": True, "tally": tally}
-        return {**out, "advisory": True, "tally": tally,
-                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+        return advisory({**out, "tally": tally}, out["note"])
 
     if ("restatement",) in first:
         return decided({**base, "kind": "restatement",
@@ -384,8 +382,8 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     if not keep:
         if presup is not None and presup.get("confirmed"):
             return presup
-        return {**base, "kind": "entailed", "advisory": True, "halves": halves,
-                "note": f"entailment flag NOT confirmed ({note}) — advisory only"}
+        return advisory({**base, "kind": "entailed", "halves": halves},
+                        f"entailment flag ({note})")
     out = {**base, "kind": "entailed", "confirmed": True, "halves": keep,
            "note": note}
     if presup is not None and presup.get("confirmed"):
@@ -425,8 +423,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
                              "should read as one concrete step, not a "
                              "paraphrase"}
     if not confirmed:
-        return {**out, "advisory": True,
-                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+        return advisory(out, out["note"])
     return {**out, "confirmed": True}
 
 
@@ -456,10 +453,8 @@ def run_restatement_check(client, graph, glossary, workers, only=None,
         extra = ({"op": e["operator"]} if strict else
                  {"hint": hints[frozenset(key)]}
                  if (hints or {}).get(frozenset(key)) else {})
-        jobs[key] = (lambda e=e, fn=fn, extra=extra: run_guarded(
-            {"check": "restatement_gate", "source": e["source"],
-             "target": e["target"]},
-            lambda: fn(client, e, glossary[e["source"]],
-                       glossary[e["target"]], **extra)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[key] = ({"check": "restatement_gate", "source": e["source"],
+                      "target": e["target"]},
+                     lambda e=e, fn=fn, extra=extra: fn(
+                         client, e, glossary[e["source"]], glossary[e["target"]], **extra))
+    return run_jobs(jobs, workers, prime=prime)

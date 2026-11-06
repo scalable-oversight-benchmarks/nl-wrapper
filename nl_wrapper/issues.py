@@ -137,6 +137,7 @@ class Items:
 
 _INTERNAL = [(r"\s*;?\s*CONFIRMED \(\d of \d judgments\)", ""),
              (r"advisory \(for the whole-case review\):\s*", ""),
+             (r"NOT confirmed\s*—\s*advisory only:\s*", ""),     # qc.ADVISORY_NOTE
              (r"\s*—\s*advisory only", ""), (r"NOT confirmed\s*—?\s*", ""),
              (r"\bproposition\b", "claim"), (r"\bthe edge's\b", "the link's"),
              (r"^\*\s*\w+:\s*", "")]

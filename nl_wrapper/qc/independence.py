@@ -22,9 +22,8 @@ check: D-17). O(strand-pairs) per graph.
 
 from .. import errors, gating
 from ..schemas import CouplingVerdict, IndependenceVerdict, StrandScreen
-from ..util import pmap as _pmap
 from .geometry import coparent_sets, gate_families, licensed_coparent_pairs
-from .judge import majority, run_guarded
+from .judge import advisory, majority, run_guarded_jobs, run_jobs
 
 COPARENT_CHECK_SYSTEM = """\
 You will be given an OUTCOME claim from a fictional world and several
@@ -186,9 +185,7 @@ def check_coparents(client, target_id, target_prop, sources,
            "note": raw[0][1] or
            "judge found a shared factor between co-parent channels"}
     if not confirmed:
-        return {**out, "advisory": True,
-                "note": f"single-judgment flag NOT confirmed ({out['note']}) "
-                        f"— advisory only"}
+        return advisory(out, out["note"])
     return {**out, "confirmed": True}
 
 
@@ -214,13 +211,10 @@ def run_coparent_check(client, graph, glossary, workers, only=None,
             continue
         if t not in glossary or any(s not in glossary for s in ss):
             continue
-        jobs[t] = (lambda t=t, ss=ss, ex=licensed.get(t, set()): run_guarded(
-            {"check": "coparent_gate", "target": t, "offending": []},
-            lambda: check_coparents(client, t, glossary[t],
-                                   {s: glossary[s] for s in ss},
-                                   exempt_pairs=ex)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[t] = ({"check": "coparent_gate", "target": t, "offending": []},
+                   lambda t=t, ss=ss, ex=licensed.get(t, set()): check_coparents(
+                       client, t, glossary[t], {s: glossary[s] for s in ss}, exempt_pairs=ex))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 GATE_FAMILY_SYSTEM = """\
@@ -335,9 +329,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
            "note": raw[0][1] or "judge found the gate node correlated with "
                                 "the gated edge's source"}
     if not confirmed:
-        return {**out, "advisory": True,
-                "note": f"single-judgment flag NOT confirmed ({out['note']}) "
-                        f"— advisory only"}
+        return advisory(out, out["note"])
     return {**out, "confirmed": True}
 
 
@@ -355,13 +347,11 @@ def run_gate_family_check(client, graph, glossary, workers, only=None,
         if t not in glossary or any(m not in glossary for m in members):
             continue
         effects = {uc: gating.effect_of(graph, uc, s, t) for uc in ucs}
-        jobs[key] = (lambda key=key, members=members, effects=effects: run_guarded(
-            {"check": "gate_family_gate", "edge": list(key), "offending": []},
-            lambda: check_gate_family(
-                client, key, glossary[key[0]], glossary[key[1]],
-                {m: glossary[m] for m in members}, effects=effects)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[key] = ({"check": "gate_family_gate", "edge": list(key), "offending": []},
+                     lambda key=key, members=members, effects=effects: check_gate_family(
+                         client, key, glossary[key[0]], glossary[key[1]],
+                         {m: glossary[m] for m in members}, effects=effects))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 # The two framings of a judged pair (D-28). Over the full DAG a cause of
@@ -604,11 +594,9 @@ def _confirm_screen_flag(client, a, a_prop, b, b_prop, meet_prop):
         if f:
             return {**f, "confirmed": True,
                     "votes": {"coupled": 2, "uncoupled": i - 1}}
-    return {"check": "coupling_gate", "nodes": [a, b],
-            "texts": {a: a_prop, b: b_prop}, "advisory": True,
-            "votes": {"coupled": 1, "uncoupled": 2},
-            "note": "the screen's flag was NOT confirmed (two further "
-                    "judgments named no carrier) — advisory only"}
+    return advisory({"check": "coupling_gate", "nodes": [a, b],
+                     "texts": {a: a_prop, b: b_prop}, "votes": {"coupled": 1, "uncoupled": 2}},
+                    "the screen's flag (two further judgments named no carrier)")
 
 
 def run_cluster_check(client, pairs, glossary, workers, only=None,
@@ -641,12 +629,11 @@ def run_cluster_check(client, pairs, glossary, workers, only=None,
         if only is not None and key not in only:
             continue
         by_key[key] = sp
-        jobs[key] = (lambda sp=sp, key=key: run_guarded(
-            {"check": "cluster_gate", "strands": list(key), "nodes": []},
-            lambda: check_strand_pair(client, key, sp["a"], sp["b"],
-                                      sp["meet"], hint=sp.get("hint"),
-                                      sides=sp.get("sides"))))
-    res = _pmap(jobs, workers, prime=prime)
+        jobs[key] = ({"check": "cluster_gate", "strands": list(key), "nodes": []},
+                     lambda sp=sp, key=key: check_strand_pair(
+                         client, key, sp["a"], sp["b"], sp["meet"], hint=sp.get("hint"),
+                         sides=sp.get("sides")))
+    res = run_guarded_jobs(jobs, workers, prime=prime)
     failures, checked = [], []
     flagged = {}
     for key, r in res.items():
@@ -677,12 +664,10 @@ def run_cluster_check(client, pairs, glossary, workers, only=None,
         if geometry is not None:
             m = geometry.meet(a, b)
             meet = glossary.get(m) if m else None
-        cjobs[(a, b)] = (lambda a=a, b=b, key=key, meet=meet: run_guarded(
-            {"check": "cluster_gate", "strands": list(key),
-             "nodes": [a, b]},
-            lambda: _confirm_screen_flag(client, a, glossary[a], b,
-                                         glossary[b], meet)))
-    cres = _pmap(cjobs, workers, prime=False)
+        cjobs[(a, b)] = ({"check": "cluster_gate", "strands": list(key), "nodes": [a, b]},
+                         lambda a=a, b=b, key=key, meet=meet: _confirm_screen_flag(
+                             client, a, glossary[a], b, glossary[b], meet))
+    cres = run_guarded_jobs(cjobs, workers, prime=False)
     confirmed = []
     for (a, b), f in cres.items():
         if f:

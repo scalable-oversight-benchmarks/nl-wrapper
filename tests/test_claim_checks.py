@@ -2023,3 +2023,25 @@ def test_the_blast_radius_leads_the_order():
     d._blast = {"b": 2}
     assert d.repair_pick(["a", "b"]) == "a"
     assert d.repair_rest(["a", "b", "c"]) == ["a", "c"]
+
+
+# ── the judged-check scaffold (cleanup E22) ────────────────────────────────
+def test_run_jobs_guards_each_item_and_flattens_its_rows():
+    jobs = {"a": ({"check": "x", "node": "a"}, lambda: None),
+            "b": ({"check": "x", "node": "b"}, lambda: {"node": "b", "kind": "k"}),
+            "c": ({"check": "x", "node": "c"}, lambda: [{"node": "c1"}, {"node": "c2"}]),
+            "d": ({"check": "x", "node": "d"}, lambda: (_ for _ in ()).throw(
+                RuntimeError("the API is down")))}
+    keys, rows = qc.run_jobs(jobs, 2)
+    assert keys == ["a", "b", "c", "d"]
+    assert [r["node"] for r in rows] == ["b", "c1", "c2", "d"]
+    assert rows[-1]["kind"] == "gate_error"
+
+
+def test_an_unconfirmed_flag_has_the_one_advisory_wording():
+    row = {"check": "x"}
+    assert qc.finalize(row, True, "n") == {"check": "x", "confirmed": True, "note": "n"}
+    assert qc.advisory(row, "n") == {"check": "x", "advisory": True,
+                                     "note": "NOT confirmed — advisory only: n"}
+    assert qc.split_by_confirmed([1, 2, 3], lambda x: x == 2) == [(True, [2]), (False, [1, 3])]
+    assert qc.split_by_confirmed([1], lambda x: True) == [(True, [1])]

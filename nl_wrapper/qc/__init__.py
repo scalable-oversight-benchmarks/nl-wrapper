@@ -118,10 +118,18 @@ from .isolation import (  # noqa: F401  (the package's API)
     run_plan_isolation,
 )
 from .judge import (  # noqa: F401  (the package's API)
+    ADVISORY_NOTE,
+    advisory,
+    as_rows,
     balanced,
+    finalize,
     hint_line,
     majority,
     run_guarded,
+    run_guarded_jobs,
+    run_jobs,
+    split_by_confirmed,
+    standing,
     tally_note,
 )
 from .lexical import (  # noqa: F401  (the package's API)

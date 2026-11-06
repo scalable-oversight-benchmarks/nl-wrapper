@@ -20,9 +20,8 @@ order (an outcome's causes ranked by the claims against their links).
 """
 
 from .. import calibration as C
-from ..util import pmap as _pmap
 from .geometry import cause_order_pairs, link_consistency_targets, link_strength_band
-from .judge import majority, run_guarded
+from .judge import ADVISORY_NOTE, advisory, finalize, majority, run_jobs, split_by_confirmed
 
 MECHANISM_SYSTEM = """\
 You are checking one LINK ACCOUNT from a fictional case file: a cause
@@ -113,8 +112,7 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
     out["note"] = "; ".join(x for x in (out.get("nearby_why"), out.get("missing_why"),
                                        out.get("setting_why")) if x)
     if not confirmed:
-        return {**out, "advisory": True,
-                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+        return advisory(out, out["note"])
     return {**out, "confirmed": True}
 
 
@@ -131,12 +129,10 @@ def run_mechanism_check(client, glossary, relations, workers, only=None,
             continue
         if only is not None and (s, t) not in only:
             continue
-        jobs[(s, t)] = (lambda s=s, t=t, text=text: run_guarded(
-            {"check": "mechanism_gate", "source": s, "target": t},
-            lambda: check_mechanism(client, s, t, glossary[s], glossary[t],
-                                    text, system=system)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[(s, t)] = ({"check": "mechanism_gate", "source": s, "target": t},
+                        lambda s=s, t=t, text=text: check_mechanism(
+                            client, s, t, glossary[s], glossary[t], text, system=system))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 LINK_CONSISTENCY_SYSTEM = """\
@@ -190,20 +186,13 @@ def check_link_consistency(client, target, tgt_prop, causes, accounts):
     c1 = conflicts(vs[0])
     if not c1:
         return []
-    out = []
-    for done in (True, False):
-        got = {k: v for k, v in c1.items() if (k in confirmed) == done}
-        if not got:
-            continue
-        tag = "" if done else "NOT confirmed — advisory only: "
-        out.append({"check": "link_consistency_gate", "target": target,
-                    **({"confirmed": True} if done else {"advisory": True}),
-                    "conflicts": [{"pair": list(k), "fact": f, "note": n}
-                                  for k, (f, n) in sorted(got.items())],
-                    "note": tag + "; ".join(f"{a} -> {target} and {b} -> {target} "
-                                            f"assume opposite things about: {f}"
-                                            for (a, b), (f, _n) in sorted(got.items()))})
-    return out
+    return [finalize({"check": "link_consistency_gate", "target": target,
+                      "conflicts": [{"pair": list(k), "fact": f, "note": n}
+                                    for k, (f, n) in got]}, done,
+                     "; ".join(f"{a} -> {target} and {b} -> {target} assume opposite things "
+                               f"about: {f}" for (a, b), (f, _n) in got))
+            for done, got in split_by_confirmed(sorted(c1.items()),
+                                                lambda kv: kv[0] in confirmed)]
 
 
 def run_link_consistency_check(client, graph, glossary, relations, workers,
@@ -216,15 +205,10 @@ def run_link_consistency_check(client, graph, glossary, relations, workers,
             continue
         causes = {s: glossary.get(s, "") for s in ss}
         accounts = {s: relations[(s, t)] for s in ss}
-        jobs[t] = (lambda t=t, causes=causes, accounts=accounts: run_guarded(
-            {"check": "link_consistency_gate", "target": t},
-            lambda: check_link_consistency(client, t, glossary[t], causes,
-                                           accounts)))
-    res = _pmap(jobs, workers, prime=prime)
-    fails = []
-    for r in res.values():
-        fails += r if isinstance(r, list) else ([r] if r else [])
-    return list(jobs), fails
+        jobs[t] = ({"check": "link_consistency_gate", "target": t},
+                   lambda t=t, causes=causes, accounts=accounts: check_link_consistency(
+                       client, t, glossary[t], causes, accounts))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 CAUSE_ORDER_SYSTEM = """\
@@ -301,8 +285,7 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
                          if weak in bands else "",
                          "stronger_band": C.FACTOR_BINS[bands[strong]][2]
                          if strong in bands else ""})
-        tag = ("advisory (for the whole-case review): " if done else
-               "NOT confirmed — advisory only: ")
+        tag = "advisory (for the whole-case review): " if done else ADVISORY_NOTE
         out.append({"check": "cause_order_gate", "target": target,
                     "advisory": True, **({"confirmed": True} if done else {}),
                     "inversions": rows,
@@ -332,12 +315,7 @@ def run_cause_order_check(client, graph, glossary, workers, only=None,
         if not all(x in glossary for x in ids):
             continue
         causes = {x: glossary[x] for x in bands.get(t, {}) if x in glossary}
-        jobs[t] = (lambda t=t, pairs=pairs, causes=causes: run_guarded(
-            {"check": "cause_order_gate", "target": t},
-            lambda: check_cause_order(client, t, glossary[t], causes, pairs,
-                                      bands=bands.get(t, {}))))
-    res = _pmap(jobs, workers, prime=prime)
-    fails = []
-    for r in res.values():          # a list of failures, or a gate_error dict
-        fails += r if isinstance(r, list) else ([r] if r else [])
-    return list(jobs), fails
+        jobs[t] = ({"check": "cause_order_gate", "target": t},
+                   lambda t=t, pairs=pairs, causes=causes: check_cause_order(
+                       client, t, glossary[t], causes, pairs, bands=bands.get(t, {})))
+    return run_jobs(jobs, workers, prime=prime)

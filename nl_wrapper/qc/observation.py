@@ -11,9 +11,8 @@ question, asked of every observation.
 """
 
 from .. import calibration as C
-from ..util import pmap as _pmap
 from .geometry import hypothesis_of, linked_claims
-from .judge import majority, run_guarded
+from .judge import advisory, majority, run_jobs
 from .restatement import NEAR_CERTAIN_BAND
 
 OBSERVATION_CHECK_SYSTEM = """\
@@ -344,8 +343,7 @@ def _observation_failure(node_id, claim_prop, observation, case, want, confirmed
     if kind == "reads_neutral":
         return {**out, "advisory": True, "note": f"{out['note']} — advisory only"}
     if not confirmed:
-        return {**out, "advisory": True,
-                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+        return advisory(out, out["note"])
     return {**out, "confirmed": True}
 
 
@@ -368,11 +366,8 @@ def run_observation_check(client, graph, glossary, evidence_texts, workers,
         if nid not in glossary or only is not None and nid not in only:
             continue
         lk = {k: glossary[k] for k in linked.get(nid, []) if k in glossary}
-        jobs[nid] = (lambda nid=nid, et=et, lk=lk: run_guarded(
-            {"check": "observation_gate", "node": nid},
-            lambda: check_observation(client, nid, glossary[nid],
-                                      et["observation"], lk, case=case,
-                                      source=et.get("source", ""),
-                                      factor=(ev.get(nid) or {}).get("factor"))))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[nid] = ({"check": "observation_gate", "node": nid},
+                     lambda nid=nid, et=et, lk=lk: check_observation(
+                         client, nid, glossary[nid], et["observation"], lk, case=case,
+                         source=et.get("source", ""), factor=(ev.get(nid) or {}).get("factor")))
+    return run_jobs(jobs, workers, prime=prime)

@@ -13,8 +13,7 @@ import math
 
 from .. import calibration as C
 from ..pf_core import edge_gates as _edge_gates
-from ..util import pmap as _pmap
-from .judge import majority, run_guarded, tally_note
+from .judge import advisory, majority, run_jobs, tally_note
 
 FACTOR_CHECK_SYSTEM = """\
 You will be given two claims, X and Y, describing a fictional world, and
@@ -232,9 +231,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
              if relied(e) in rel_ok and str(e.relied_words or "").strip()), "")
     tally = tally_note(ests, lambda e: flags(e))
     if not confirmed:
-        return {**base, "kind": kind1, "advisory": True, "note":
-                f"{kind1} flag NOT confirmed ({note1}; flagged by {tally}) — "
-                f"advisory only"}
+        return advisory({**base, "kind": kind1}, f"{kind1} flag ({note1}; flagged by {tally})")
     if "fail" not in confirmed:          # only the reliance is confirmed
         return {**base, "kind": "relies_on", "confirmed": True,
                 "note": f"the account's mechanism relies on what claim(s) "
@@ -265,15 +262,11 @@ def run_edge_check(client, graph, glossary, relations, workers,
             continue
         if only is not None and key not in only:
             continue
-        jobs[key] = (lambda e=e, k=key: run_guarded(
-            {"check": "edge_gate", "source": e["source"],
-             "target": e["target"]},
-            lambda: check_factors(client, e, glossary[e["source"]],
-                                  glossary[e["target"]], relations[k],
-                                  e["up"], e["down"], case_claims=glossary,
-                                  own_gates=_edge_gates(e))))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[key] = ({"check": "edge_gate", "source": e["source"], "target": e["target"]},
+                     lambda e=e, k=key: check_factors(
+                         client, e, glossary[e["source"]], glossary[e["target"]], relations[k],
+                         e["up"], e["down"], case_claims=glossary, own_gates=_edge_gates(e)))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 def run_gate_text_check(client, graph, glossary, gate_texts, workers,
@@ -320,14 +313,9 @@ def run_gate_text_check(client, graph, glossary, gate_texts, workers,
                             "target": key[2]})
             return [f for f in out if f]
 
-        jobs[key] = (lambda key=key, job=job: run_guarded(
-            {"check": "gate_text_gate", "gate": key[0], "source": key[1],
-             "target": key[2]}, job))
-    res = _pmap(jobs, workers, prime=prime)
-    fails = []
-    for r in res.values():          # a list of failures, or a gate_error dict
-        fails += r if isinstance(r, list) else ([r] if r else [])
-    return list(jobs), fails
+        jobs[key] = ({"check": "gate_text_gate", "gate": key[0], "source": key[1],
+                      "target": key[2]}, job)
+    return run_jobs(jobs, workers, prime=prime)
 
 
 GATE_EFFECT_SYSTEM = """\
@@ -401,9 +389,7 @@ def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effec
             "effect": effect, "described": got,
             "note": f"{what}" + (f" — {note}" if note else "")}
     if not confirmed:
-        return {**base, "advisory": True,
-                "note": f"single-judgment flag NOT confirmed ({base['note']}) — "
-                        f"advisory only"}
+        return advisory(base, base["note"])
     return {**base, "confirmed": True}
 
 
@@ -465,8 +451,7 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
                     f"{'raises' if g_dir == 'up' else 'lowers'} the odds by "
                     f"a {g_word} factor" + (f" — {note}" if note else ""))}
     if not confirmed:
-        return {**out, "advisory": True,
-                "note": f"NOT confirmed ({out['note']}) — advisory only"}
+        return advisory(out, out["note"])
     return {**out, "confirmed": True}
 
 
@@ -610,9 +595,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
     tally = tally_note(ests, flags)
     if not confirmed:
         what = note1 or f"the blurb rests on {grounds(ests[0])}"
-        return {**base, "advisory": True, "note":
-                f"{base['kind']} flag NOT confirmed ({what}; judgments read "
-                f"{reads}, {tally}) — advisory only"}
+        return advisory(base, f"{base['kind']} flag ({what}; judgments read {reads}, {tally})")
     if "miss" not in confirmed:
         base["kind"] = "grounds"
         return {**base, "confirmed": True, "note":
@@ -639,12 +622,11 @@ def run_credence_check(client, graph, glossary, blurbs, workers, only=None,
         if only is not None and nid not in only:
             continue
         text = strip_blurb_frame(filled, glossary[nid])
-        jobs[nid] = (lambda nid=nid, text=text: run_guarded(
-            {"check": "credence_gate", "node": nid},
-            lambda: check_credence(client, nid, glossary[nid], text, cred[nid],
-                                   case_claims=glossary, setting=setting)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[nid] = ({"check": "credence_gate", "node": nid},
+                     lambda nid=nid, text=text: check_credence(
+                         client, nid, glossary[nid], text, cred[nid], case_claims=glossary,
+                         setting=setting))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 def run_evidence_check(client, graph, glossary, evidence_texts, workers,
@@ -657,9 +639,8 @@ def run_evidence_check(client, graph, glossary, evidence_texts, workers,
             continue
         if only is not None and nid not in only:
             continue
-        jobs[nid] = (lambda nid=nid, et=et: run_guarded(
-            {"check": "evidence_gate", "node": nid},
-            lambda: check_evidence(client, nid, glossary[nid], et["text"],
-                                   ev[nid]["factor"], observed=ev[nid].get("observed"))))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+        jobs[nid] = ({"check": "evidence_gate", "node": nid},
+                     lambda nid=nid, et=et: check_evidence(
+                         client, nid, glossary[nid], et["text"], ev[nid]["factor"],
+                         observed=ev[nid].get("observed")))
+    return run_jobs(jobs, workers, prime=prime)

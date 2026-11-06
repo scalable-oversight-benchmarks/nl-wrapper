@@ -16,9 +16,8 @@ one part, not a pointer at another. The deterministic screen for it is
 import re
 import textwrap
 
-from ..util import pmap as _pmap
 from .geometry import part_geometry
-from .judge import majority, run_guarded
+from .judge import finalize, majority, run_jobs, split_by_confirmed
 
 _CONSTITUENT_RULES = {
     "and": ("AND: the whole is a different fact from each part, and it "
@@ -170,28 +169,25 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     if not (m1 or o1):
         return []
     out = []
-    for done, part in ((True, "confirmed"), (False, "advisory")):
-        mf = {k: n for k, n in m1.items() if (("m", *k) in confirmed) == done}
-        ov = {k: v for k, v in o1.items() if (("o", *k) in confirmed) == done}
-        flag = {"confirmed": True} if done else {"advisory": True}
-        tag = "" if done else "NOT confirmed — advisory only: "
+    for done in (True, False):          # the confirmed findings first
+        mf = sorted((k, n) for k, n in m1.items() if (("m", *k) in confirmed) == done)
+        ov = sorted((k, v) for k, v in o1.items() if (("o", *k) in confirmed) == done)
         if mf:
-            out.append({"check": "definition_gate", "kind": "definition_misfit",
-                        "whole": whole_id, "operator": op, **flag,
-                        "misfits": [{"part": pid, "kind": kind, "note": note,
-                                     "claim": parts.get(pid, whole_prop)}
-                                    for (pid, kind), note in sorted(mf.items())],
-                        "note": tag + "; ".join(f"{pid} {kind}: {note}"
-                                                for (pid, kind), note in sorted(mf.items()))})
+            out.append(finalize(
+                {"check": "definition_gate", "kind": "definition_misfit", "whole": whole_id,
+                 "operator": op,
+                 "misfits": [{"part": pid, "kind": kind, "note": note,
+                              "claim": parts.get(pid, whole_prop)}
+                             for (pid, kind), note in mf]}, done,
+                "; ".join(f"{pid} {kind}: {note}" for (pid, kind), note in mf)))
         if ov:
-            out.append({"check": "definition_gate", "kind": "part_overlap",
-                        "whole": whole_id, "operator": op, **flag,
-                        "overlaps": [{"parts": list(k), "carrier": c, "note": n,
-                                      "shared_upstream": [u for u, _p in
-                                                          (shared or {}).get(k, [])]}
-                                     for k, (c, n) in sorted(ov.items())],
-                        "note": tag + "; ".join(f"{a}/{b} share {c}: {n}"
-                                                for (a, b), (c, n) in sorted(ov.items()))})
+            out.append(finalize(
+                {"check": "definition_gate", "kind": "part_overlap", "whole": whole_id,
+                 "operator": op,
+                 "overlaps": [{"parts": list(k), "carrier": c, "note": n,
+                               "shared_upstream": [u for u, _p in (shared or {}).get(k, [])]}
+                              for k, (c, n) in ov]}, done,
+                "; ".join(f"{a}/{b} share {c}: {n}" for (a, b), (c, n) in ov)))
     return out
 
 
@@ -214,15 +210,10 @@ def run_definition_check(client, graph, glossary, workers, only=None,
         shared = {k: [(u, glossary.get(u, "")) for u in us]
                   for k, us in ups.items()}
         op = g.get("operator") or "and"
-        jobs[t] = (lambda t=t, parts=parts, op=op, shared=shared, linked=linked: run_guarded(
-            {"check": "definition_gate", "whole": t},
-            lambda: check_definition(client, t, glossary[t], parts, op=op,
-                                     shared=shared, linked=linked)))
-    res = _pmap(jobs, workers, prime=prime)
-    fails = []
-    for r in res.values():          # a list of failures, or a gate_error dict
-        fails += r if isinstance(r, list) else ([r] if r else [])
-    return list(jobs), fails
+        jobs[t] = ({"check": "definition_gate", "whole": t},
+                   lambda t=t, parts=parts, op=op, shared=shared, linked=linked: check_definition(
+                       client, t, glossary[t], parts, op=op, shared=shared, linked=linked))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 def constituent_check_system(op):
@@ -285,17 +276,11 @@ def check_constituents(client, whole_id, whole_prop, parts, op="and"):
         if pid in texts and pid not in flagged:
             flagged[pid] = {"part": pid, "words": x.words, "note": x.note,
                             "text": texts[pid]}
-    out = []
-    for done in (True, False):
-        ps = [p for pid, p in flagged.items() if (pid in confirmed) == done]
-        if ps:
-            out.append({"check": "constituent_gate", "kind": "structure_leak",
-                        "whole": whole_id, "parts": ps,
-                        **({"confirmed": True} if done else {"advisory": True}),
-                        "note": ("" if done else "NOT confirmed — advisory only: ")
-                        + "; ".join(f"{p['part']}: {p['note'] or p['words']}"
-                                    for p in ps)})
-    return out
+    return [finalize({"check": "constituent_gate", "kind": "structure_leak",
+                      "whole": whole_id, "parts": ps}, done,
+                     "; ".join(f"{p['part']}: {p['note'] or p['words']}" for p in ps))
+            for done, ps in split_by_confirmed(list(flagged.values()),
+                                               lambda p: p["part"] in confirmed)]
 
 
 def run_constituent_check(client, graph, glossary, constituent_texts, workers,
@@ -317,11 +302,7 @@ def run_constituent_check(client, graph, glossary, constituent_texts, workers,
         if not parts:
             continue
         op = g.get("operator") or "and"
-        jobs[t] = (lambda t=t, parts=parts, op=op: run_guarded(
-            {"check": "constituent_gate", "whole": t},
-            lambda: check_constituents(client, t, glossary[t], parts, op=op)))
-    res = _pmap(jobs, workers, prime=prime)
-    fails = []
-    for r in res.values():          # a list of failures, or a gate_error dict
-        fails += r if isinstance(r, list) else ([r] if r else [])
-    return list(jobs), fails
+        jobs[t] = ({"check": "constituent_gate", "whole": t},
+                   lambda t=t, parts=parts, op=op: check_constituents(
+                       client, t, glossary[t], parts, op=op))
+    return run_jobs(jobs, workers, prime=prime)

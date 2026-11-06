@@ -15,10 +15,17 @@ carries it); an unconfirmed one is advisory.
 """
 
 from .. import gating
-from ..util import pmap as _pmap
 from .factors import CHANGE_OF
 from .geometry import gated_outcomes, hypothesis_of, isolation_contexts
-from .judge import hint_line, majority, run_guarded
+from .judge import (
+    as_rows,
+    finalize,
+    hint_line,
+    majority,
+    run_guarded_jobs,
+    run_jobs,
+    split_by_confirmed,
+)
 
 ISOLATION_CHECK_SYSTEM = """\
 You are checking one claim of a fictional case file against the case's
@@ -171,21 +178,13 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
         # claim phase's one repair round for this measure-only check
         row["excludes"] = sum(1 for ls in every
                               if ls.get(o, {}).get("excludes")) >= 2
-    out = []
-    for done in (True, False):
-        rows = [r for o, r in sorted(first.items()) if (o in confirmed) == done]
-        if not rows:
-            continue
-        flag = {"confirmed": True} if done else {"advisory": True}
-        tag = "" if done else "NOT confirmed — advisory only: "
-        ctx = (f"with {', '.join(held)} known either way, " if held else "")
-        out.append({"check": "isolation_gate", "node": node_id,
-                    "held": list(held), "unknown": list(unknown), **flag,
-                    "links": rows,
-                    "note": tag + ctx + "; ".join(
-                        f"{node_id} informs {r['other']} ({r['inference']}): "
-                        f"{r['carrier']!r} in {r['carrier_in']}" for r in rows)})
-    return out
+    ctx = (f"with {', '.join(held)} known either way, " if held else "")
+    return [finalize({"check": "isolation_gate", "node": node_id, "held": list(held),
+                      "unknown": list(unknown), "links": rows}, done,
+                     ctx + "; ".join(f"{node_id} informs {r['other']} ({r['inference']}): "
+                                     f"{r['carrier']!r} in {r['carrier_in']}" for r in rows))
+            for done, rows in split_by_confirmed(
+                [r for _o, r in sorted(first.items())], lambda r: r["other"] in confirmed)]
 
 
 def run_isolation_check(client, graph, glossary, workers, only=None,
@@ -205,15 +204,11 @@ def run_isolation_check(client, graph, glossary, workers, only=None,
         if not targets:
             continue
         mine = {o: h for o, h in ((hints or {}).get(a) or {}).items() if o in targets}
-        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets, mine=mine: run_guarded(
-            {"check": "isolation_gate", "node": a},
-            lambda: check_isolation(client, a, glossary, held, unknown, targets,
-                                    system=system, hyp_id=hyp, hints=mine)))
-    res = _pmap(jobs, workers, prime=prime)
-    fails = []
-    for r in res.values():          # a list of failures, or a gate_error dict
-        fails += r if isinstance(r, list) else ([r] if r else [])
-    return list(jobs), fails
+        jobs[a] = ({"check": "isolation_gate", "node": a},
+                   lambda a=a, held=held, unknown=unknown, targets=targets, mine=mine:
+                   check_isolation(client, a, glossary, held, unknown, targets,
+                                   system=system, hyp_id=hyp, hints=mine))
+    return run_jobs(jobs, workers, prime=prime)
 
 
 PLAN_ISOLATION_SYSTEM = """\
@@ -335,12 +330,9 @@ def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
     row = {"other": t, "inference": first.reason.strip(),
            "carrier": first.words.strip(), "carrier_in": g,
            "votes": {g: k}, "carriers": {g: first.words.strip()}, "excludes": False}
-    flag = {"confirmed": True} if confirmed else {"advisory": True}
-    tag = "" if confirmed else "NOT confirmed — advisory only: "
-    return [{"check": "gate_alone", "node": g, "held": [], "unknown": [], **flag,
-             "links": [row],
-             "note": f"{tag}{g} gates {s} -> {t} and moves {t} by itself: "
-                     f"{first.reason.strip()}"}]
+    return [finalize({"check": "gate_alone", "node": g, "held": [], "unknown": [],
+                      "links": [row]}, bool(confirmed),
+                     f"{g} gates {s} -> {t} and moves {t} by itself: {first.reason.strip()}")]
 
 
 def run_gate_alone_check(client, graph, glossary, workers, only=None, prime=True):
@@ -357,14 +349,13 @@ def run_gate_alone_check(client, graph, glossary, workers, only=None, prime=True
                     x in glossary for x in key):
                 continue
             eff = gating.effect_of(graph, g, s, t)
-            jobs[key] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
-                {"check": "gate_alone_gate", "node": g, "key": [g, s, t]},
-                lambda: check_gate_alone(client, g, s, t, glossary, eff,
-                                         kind="qc_gate_alone")))
-    res = _pmap(jobs, workers, prime=prime)
+            jobs[key] = ({"check": "gate_alone_gate", "node": g, "key": [g, s, t]},
+                         lambda g=g, s=s, t=t, eff=eff: check_gate_alone(
+                             client, g, s, t, glossary, eff, kind="qc_gate_alone"))
+    res = run_guarded_jobs(jobs, workers, prime=prime)
     fails = []
     for (g, s, t), r in res.items():
-        for f in (r if isinstance(r, list) else ([r] if r else [])):
+        for f in as_rows(r):
             fails.append({**f, "check": "gate_alone_gate", "key": [g, s, t],
                           "gate": g, "source": s, "target": t})
     return list(jobs), fails
@@ -392,12 +383,10 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         held = [h for h in held if h in entries]
         if not targets:
             continue
-        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: run_guarded(
-            {"check": "plan_isolation", "node": a},
-            lambda: check_isolation(client, a, entries, held, unknown, targets,
-                                    system=system, hyp_id=hyp,
-                                    kind="plan_isolation", noun="entry",
-                                    quote_held=True)))
+        jobs[a] = ({"check": "plan_isolation", "node": a},
+                   lambda a=a, held=held, unknown=unknown, targets=targets: check_isolation(
+                       client, a, entries, held, unknown, targets, system=system, hyp_id=hyp,
+                       kind="plan_isolation", noun="entry", quote_held=True))
     for g, s, t in ((g, s, t) for g, links in gated_outcomes(graph).items()
                     for s, t in links):
         if (only is not None and g not in only) or not all(x in entries for x in (g, s, t)):
@@ -405,12 +394,12 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         eff = gating.effect_of(graph, g, s, t)
         # keyed by the LINK: one gate may gate two links into one outcome
         # (ruling Q28), and each is judged
-        jobs[("gate_alone", g, s, t)] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
-            {"check": "gate_alone", "node": g},
-            lambda: check_gate_alone(client, g, s, t, entries, eff)))
-    res = _pmap(jobs, workers, prime=True)
+        jobs[("gate_alone", g, s, t)] = ({"check": "gate_alone", "node": g},
+                                         lambda g=g, s=s, t=t, eff=eff: check_gate_alone(
+                                             client, g, s, t, entries, eff))
+    res = run_guarded_jobs(jobs, workers, prime=True)
     out = {}
     for a, r in res.items():
-        rows = r if isinstance(r, list) else ([r] if r else [])
+        rows = as_rows(r)
         out.setdefault(a[1] if isinstance(a, tuple) else a, []).extend(rows)
     return out, sorted({a[1] if isinstance(a, tuple) else a for a in jobs})

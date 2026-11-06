@@ -7,6 +7,7 @@ a third decides. A pass costs one call, and no single judgment ever
 repairs anything: an unconfirmed finding is reported as advisory.
 """
 from .. import errors
+from ..util import pmap
 
 
 def run_guarded(base, fn):
@@ -24,6 +25,60 @@ def run_guarded(base, fn):
                     "note": f"internal error: {type(e).__name__}"}
         return {**base, "kind": "gate_error",
                 "note": f"gate call failed: {str(e)[:200]}"}
+
+
+def run_guarded_jobs(jobs, workers, prime=True):
+    """Run {key: (base, fn)} concurrently, each guarded (`run_guarded`
+    with its `base`), in the jobs' order. Returns {key: what fn returned,
+    or the guard's record}."""
+    return pmap({k: (lambda b=b, fn=fn: run_guarded(b, fn)) for k, (b, fn) in jobs.items()},
+                workers, prime=prime)
+
+
+def as_rows(r):
+    """One judged result as failure rows: a list as it is, a record as one
+    row, nothing as none."""
+    return r if isinstance(r, list) else ([r] if r else [])
+
+
+def run_jobs(jobs, workers, prime=True):
+    """A judged check's run over its items: {key: (base, fn)} run guarded
+    and concurrently. Returns (the keys judged, every failure row)."""
+    res = run_guarded_jobs(jobs, workers, prime=prime)
+    return list(jobs), [f for r in res.values() for f in as_rows(r)]
+
+
+#: the one wording of a flag that further judgments did not confirm: it is
+#: reported, never repaired (cleanup E22: there were 18 wordings)
+ADVISORY_NOTE = "NOT confirmed — advisory only: "
+
+
+def standing(confirmed):
+    """The keys a finding carries for its standing."""
+    return {"confirmed": True} if confirmed else {"advisory": True}
+
+
+def finalize(row, confirmed, note):
+    """A finding with its standing and note: a confirmed one's note as
+    written; an unconfirmed one is advisory, its note led by
+    `ADVISORY_NOTE`."""
+    return {**row, **standing(confirmed), "note": note if confirmed else ADVISORY_NOTE + note}
+
+
+def advisory(row, note):
+    """An unconfirmed flag (`finalize`, not confirmed)."""
+    return finalize(row, False, note)
+
+
+def split_by_confirmed(items, is_confirmed):
+    """[(True, the confirmed items), (False, the rest)], a part only when it
+    has items: a check that reports both as separate findings."""
+    out = []
+    for done in (True, False):
+        part = [x for x in items if bool(is_confirmed(x)) == done]
+        if part:
+            out.append((done, part))
+    return out
 
 
 def hint_line(note):
