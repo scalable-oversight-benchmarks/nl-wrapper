@@ -45,7 +45,7 @@ class Run:
                       "or any backend registered with the runner "
                       f"[{' | '.join(BACKENDS)}]")
     model: str = _f(DEFAULT_MODEL, "the model for every call")
-    fallback_model: str = _f("claude-sonnet-5", "claude-code: a call the model refuses is "
+    fallback_model: str = _f("claude-sonnet-5-5", "claude-code: a call the model refuses is "
                              "asked once of this model ('' = none)")
     effort: str = _f("medium", "reasoning effort for every call kind without its own",
                      EFFORTS)
