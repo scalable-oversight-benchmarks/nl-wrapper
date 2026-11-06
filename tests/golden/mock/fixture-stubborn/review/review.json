@@ -962,7 +962,7 @@
  },
  "rounds": [
   {
-   "calls": 60,
+   "calls": 48,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 6,
@@ -1778,63 +1778,7 @@
     "rewrites": 0
    },
    "repair_rounds": 0,
-   "residuals": {
-    "restatement_gate": [
-     {
-      "check": "restatement_gate",
-      "confirmed": true,
-      "kind": "restatement",
-      "note": "source is the target (or its negation/verdict) in different words",
-      "source": "v0",
-      "source_text": "claim v0 holds",
-      "tally": "2 of 2 judgments",
-      "target": "v5",
-      "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
-     },
-     {
-      "check": "restatement_gate",
-      "confirmed": true,
-      "kind": "restatement",
-      "note": "source is the target (or its negation/verdict) in different words",
-      "source": "v3",
-      "source_text": "claim v3 holds",
-      "tally": "2 of 2 judgments",
-      "target": "v5",
-      "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
-     },
-     {
-      "check": "restatement_gate",
-      "confirmed": true,
-      "kind": "restatement",
-      "note": "source is the target (or its negation/verdict) in different words",
-      "source": "v5",
-      "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
-      "tally": "2 of 2 judgments",
-      "target": "v6",
-      "target_text": "claim v6 holds"
-     },
-     {
-      "check": "restatement_gate",
-      "confirmed": true,
-      "kind": "rewording",
-      "note": "the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
-      "source": "v1",
-      "source_text": "claim v1 holds",
-      "target": "v3",
-      "target_text": "claim v3 holds"
-     },
-     {
-      "check": "restatement_gate",
-      "confirmed": true,
-      "kind": "rewording",
-      "note": "the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
-      "source": "v2",
-      "source_text": "claim v2 holds",
-      "target": "v3",
-      "target_text": "claim v3 holds"
-     }
-    ]
-   },
+   "residuals": {},
    "rounds": [
     {
      "advisory": {},
@@ -1853,14 +1797,12 @@
        "out": 0
       }
      },
-     "findings": {
-      "restatement_gate": 5
-     },
+     "findings": {},
      "pass": 1,
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 19,
+      "calls": 9,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -1939,6 +1881,7 @@
       "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
      },
      {
+      "carried_over": true,
       "check": "edge_gate",
       "confirm_down": 0.9,
       "confirm_up": 1.2,
@@ -2022,6 +1965,7 @@
     "gate_errors": [],
     "remaining": [
      {
+      "carried_over": true,
       "check": "restatement_gate",
       "confirmed": true,
       "kind": "restatement",
@@ -2033,6 +1977,7 @@
       "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
      },
      {
+      "carried_over": true,
       "check": "restatement_gate",
       "confirmed": true,
       "kind": "restatement",
@@ -2044,6 +1989,7 @@
       "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
      },
      {
+      "carried_over": true,
       "check": "restatement_gate",
       "confirmed": true,
       "kind": "restatement",
@@ -2055,6 +2001,7 @@
       "target_text": "claim v6 holds"
      },
      {
+      "carried_over": true,
       "check": "restatement_gate",
       "confirmed": true,
       "kind": "rewording",
@@ -2065,6 +2012,7 @@
       "target_text": "claim v3 holds"
      },
      {
+      "carried_over": true,
       "check": "restatement_gate",
       "confirmed": true,
       "kind": "rewording",
@@ -2109,9 +2057,9 @@
      "rejudged": 0
     },
     "edge_gate": {
-     "flags_carried_over": 0,
-     "kept": 1,
-     "rejudged": 2
+     "flags_carried_over": 1,
+     "kept": 2,
+     "rejudged": 1
     },
     "evidence_gate": {
      "flags_carried_over": 0,
@@ -2154,9 +2102,9 @@
      "rejudged": 0
     },
     "restatement_gate": {
-     "flags_carried_over": 0,
-     "kept": 0,
-     "rejudged": 5
+     "flags_carried_over": 5,
+     "kept": 5,
+     "rejudged": 0
     }
    },
    "unwritten": {},
@@ -2393,10 +2341,10 @@
    },
    "edge_gate": {
     "advisory_first": 0,
-    "checked": 2,
-    "failed_first": 2,
+    "checked": 1,
+    "failed_first": 1,
     "gate_errors_first": 0,
-    "left_at_end": 2
+    "left_at_end": 1
    },
    "entity_names": {
     "checked": 0,
@@ -2504,10 +2452,10 @@
    },
    "restatement_gate": {
     "advisory_first": 0,
-    "checked": 5,
-    "failed_first": 5,
+    "checked": 0,
+    "failed_first": 0,
     "gate_errors_first": 0,
-    "left_at_end": 5
+    "left_at_end": 0
    },
    "stale_blurb_frames": {
     "checked": 7,
@@ -2564,6 +2512,7 @@
       "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
      },
      {
+      "carried_over": true,
       "check": "edge_gate",
       "confirm_down": 0.9,
       "confirm_up": 1.2,
@@ -2596,13 +2545,13 @@
     {
      "advisory": {},
      "findings": {
-      "edge_gate": 2
+      "edge_gate": 1
      },
      "pass": 1,
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 7,
+      "calls": 5,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -2614,7 +2563,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 60,
+  "calls": 48,
   "cost": 0.0,
   "in": 0,
   "out": 0

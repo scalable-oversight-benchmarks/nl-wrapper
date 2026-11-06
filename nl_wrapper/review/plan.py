@@ -8,6 +8,7 @@ from ..util import trunc as _trunc
 from .bands import band_index, current_band, report_band
 from .catalogue import (
     BAND_NAMES,
+    CLAIM_REWRITES,
     K_SHIFT_REPORT,
     LIMITS,
     RECORD_ONLY_CATEGORIES,
@@ -85,15 +86,15 @@ def prescreen(st, result):
 
 def _candidates(st, f):
     """A finding's candidate actions, in the order they are tried: its
-    action, then its fallback (a legal link before a claim rewrite), with
-    a gate-text rewrite before any gate deletion."""
+    action, then its fallback (a structure edit before a claim rewrite),
+    with a gate-text rewrite before any gate deletion."""
     cands = []
     pair = [(f.action, False), (f.fallback, True)]
-    if (f.fallback and f.fallback.type == "add_edge" and f.action
-            and f.action.type == "rewrite_claim"):
-        # a legal link is preferred over a claim rewrite: a rewrite's new
-        # words reach every claim it is held against; the rewrite stays as
-        # the runtime alternative # D-68
+    if (f.fallback and f.fallback.type in STRUCTURE_EXECUTED and f.action
+            and f.action.type in CLAIM_REWRITES):
+        # wherever a structure edit is legal it wins over a claim rewrite
+        # (ruling Q37): a rewrite's new words reach every claim it is held
+        # against; the rewrite stays as the runtime alternative # D-68
         pair.reverse()
     for a, is_fb in pair:
         if not a or not a.type:
@@ -277,7 +278,7 @@ def alternative_units(st, planned):
     """A unit that failed hands its finding to the next legal candidate,
     as a unit of its own, within what is left of the round's limits: a
     model edit's (over the impact limit, a refused text, a direction miss)
-    goes to the claim rewrite an add_edge was preferred over, or to the
+    goes to the claim rewrite a structure edit was preferred over, or to the
     text rewrite that fits the text to a number that could not move; a
     report whose bare strength sentence read off its number goes to a
     `shift_report` (the reviewer's, else one to the step the check read).

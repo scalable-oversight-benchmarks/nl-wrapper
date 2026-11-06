@@ -204,13 +204,18 @@ class Phases:
     def rejudge(self, full=(), label="review:sweep"):
         """Stage 3's sweep: every check once over the current texts, no
         repairs, on a fresh report (the run's own is put back after). A
-        check re-judges the items not signed off against their current
-        texts; the checks in `full` re-judge every item. Returns (the QC
-        report of this judgment, its unwritten texts, the enabled checks,
-        {report key: every item}, {report key: the items judged})."""
-        saved = copy.deepcopy(self.report)
+        check re-judges its `stale` items, as the final judgment does
+        (ruling H7): those whose LAST judgment, passed or failed, was not on
+        their current texts. The checks in `full` re-judge every item. The
+        sign-offs (`judged`) are put back after; `seen` keeps the sweep's
+        judgments. Returns (the QC report of this judgment, its unwritten
+        texts, the enabled checks, {report key: every item}, {report key:
+        the items judged})."""
+        saved, signed = copy.deepcopy(self.report), self.judged
+        # the phase engine judges what `judged` does not hold: here, what
+        # `seen` does not
         self.judged = {g.name: ({} if g.name in full
-                                else dict(self.judged.get(g.name) or {})) for g in CHECK_ROWS}
+                                else dict(self.seen.get(g.name) or {})) for g in CHECK_ROWS}
         self.report = {"semantics": saved.get("semantics")}
         self._rejudged = {}
         try:
@@ -228,7 +233,7 @@ class Phases:
             unwritten, rejudged = self.report["unwritten"], self._rejudged
         finally:
             self._rejudged = None
-            self.report = saved
+            self.report, self.judged = saved, signed
         return out, unwritten, live, universe, rejudged
 
     def final_pass(self):

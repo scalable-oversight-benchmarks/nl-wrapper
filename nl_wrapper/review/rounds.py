@@ -329,7 +329,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             res, history = done["res"], done["history"]
             history.of = rounds              # a resume may give a different cap
             restore_decoration(d, done["snap"], history)
-            d.restore_judgments(done["judged"])
+            d.restore_judgments(done["judged"], done.get("seen"))
             log(f"review round {k}: reused from saved progress")
         else:
             res = review_decoration(d, doc, qc, log=log, progress=progress,
@@ -342,7 +342,8 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
                 break
             if progress:
                 progress.put_state("round_done", {"res": res, "history": history,
-                                                  "snap": d.snapshot(), "judged": d.judged})
+                                                  "snap": d.snapshot(), "judged": d.judged,
+                                                  "seen": d.seen})
             if out is not None:
                 for name, text in output_files(res["document"], res["review"],
                                                res["qc_report"], res.get("markdown"),

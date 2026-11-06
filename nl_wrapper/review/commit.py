@@ -452,7 +452,8 @@ class _UnitTexts:
 
     def check_rewritten(self):
         """Every link at a rewritten claim is judged again by the edge check;
-        an additive rewrite also gets the strength re-check."""
+        a rewrite that added or substituted words also gets the strength
+        re-check (ruling Q35)."""
         st, d = self.st, self.d
         for x in self.rewritten:
             for k in links_at(d, x):
@@ -466,5 +467,5 @@ class _UnitTexts:
                     raise UnitFailed(f"after the rewrite of {x}, {k[0]}->{k[1]} reads the "
                                      f"other way from its number: "
                                      + _trunc(bad[0].get("note", ""), 200))
-            if (st.claim_checks.get(x) or {}).get("kind") == "additive":
+            if (st.claim_checks.get(x) or {}).get("kind") in ("additive", "substitutive"):
                 check_strength_after_rewrite(st, x)

@@ -688,6 +688,22 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
 
 
 @needs_pf
+@pytest.mark.parametrize("rewrite", ["rewrite_claim", "replace_fact"])
+def test_a_legal_structure_edit_wins_over_any_claim_rewrite(plain_run, tmp_path, rewrite):
+    """Ruling Q37 (cleanup E20): an executed structure edit (here a
+    `delete_node` fallback) is tried before a claim rewrite, which stays the
+    runtime alternative."""
+    st = _state(plain_run, tmp_path)
+    nodes = [n["id"] for n in st.d.graph["nodes"]]
+    b = _legal(st, "delete_node", [(x,) for x in nodes])
+    other = next(n for n in nodes if n not in (b.items[0], st.d.hyp_id))
+    f = _finding(1, "major", ReviewAction(type=rewrite, items=[other]), fallback=b)
+    _units, planned = _run(st, f)
+    assert planned[0].action.type == "delete_node" and planned[0].fallback_used
+    assert [a.type for a, _fb in planned[0].alts] == [rewrite]
+
+
+@needs_pf
 def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp_path):
     from nl_wrapper import causal_graph as cg
     st = _state(plain_run, tmp_path)
@@ -812,19 +828,23 @@ def test_a_claim_rewrites_new_words_are_checked(plain_run, tmp_path, monkeypatch
         assert ok and chk["kind"] == verdict["kind"]
         if verdict["kind"] == "additive":
             assert chk["new_content"] == "a second ferry"
-            # the links at K and its report are held to their numbers
-            assert "evidence" in rechecked or "K" not in st.d.evidence_texts
+        # the links at K and its report are held to their numbers (an
+        # additive rewrite, and a substitutive one since ruling Q35)
+        assert "evidence" in rechecked or "K" not in st.d.evidence_texts
     else:
         assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
 
 
 @needs_pf
+@pytest.mark.parametrize("kind", ["additive", "substitutive"])
 @pytest.mark.parametrize("flagged, why", [
     ("edge", "no longer reads at its number (magnitude)"),
     ("evidence", "its report reads at 9x"),
 ])
-def test_an_additive_claim_rewrite_is_undone_when_a_link_or_report_moves(
-        plain_run, tmp_path, monkeypatch, flagged, why):
+def test_a_claim_rewrite_with_new_words_is_undone_when_a_link_or_report_moves(
+        plain_run, tmp_path, monkeypatch, flagged, why, kind):
+    """The strength re-check after an additive rewrite, and after a
+    substitutive one (ruling Q35, cleanup E19)."""
     from nl_wrapper.schemas import ClaimEditCheck
     st = _state(plain_run, tmp_path)
     x = next(n for n in st.d.glossary if n in st.d.evidence_texts
@@ -832,7 +852,7 @@ def test_an_additive_claim_rewrite_is_undone_when_a_link_or_report_moves(
              and n != st.d.hyp_id and not any(n in k for k in st.d.gate_keys)
              and n not in st.d.parts_of and R.whole_of(st.d, n) is None)
     gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
-    _claim_edit_verdict(st, ClaimEditCheck(kind="additive", new_content="a second ferry"))
+    _claim_edit_verdict(st, ClaimEditCheck(kind=kind, new_content="a second ferry"))
 
     def recheck(st_, g, k):
         if g == flagged == "edge":
@@ -1168,6 +1188,29 @@ def test_the_sweep_rejudges_only_what_changed_and_isolation_everywhere(plain_run
     carried = [f for f in out["final"]["edge_gate"]["advisory"] if f.get("carried_over")]
     assert [(f["source"], f["target"]) for f in carried] == [other]
     assert counts["credence_gate"]["rejudged"] == 0      # no claim or starting text changed
+
+
+@needs_pf
+def test_the_sweep_does_not_rejudge_an_unchanged_flagged_item(plain_run, tmp_path):
+    """Ruling H7: the sweep re-judges what changed since each item's LAST
+    judgment, passed or failed, as the final judgment does. A flag the
+    pipeline left on an unchanged link is carried over, not judged again."""
+    st = _state(plain_run, tmp_path)
+    from nl_wrapper.stage2 import CHECK_BY_KEY
+    g = CHECK_BY_KEY["edge_gate"]
+    k = next(kk for kk in sorted(st.d.relations) if kk in st.d.seen[g.name])
+    st.pre_final = {}
+    issues0 = R.sweep(st)["final"]["issues"]
+    st.d.judged[g.name].pop(k, None)                # flagged: not signed off
+    judged0 = {n: dict(v) for n, v in st.d.judged.items()}
+    st.pre_final = {"edge_gate": {"advisory": [], "remaining": [
+        {"source": k[0], "target": k[1], "kind": "magnitude", "note": "old flag"}]}}
+    out = R.sweep(st)
+    assert out["final"]["sweep"]["edge_gate"]["rejudged"] == 0
+    (f,) = out["final"]["edge_gate"]["remaining"]
+    assert f["carried_over"] and f["note"] == "old flag"
+    assert out["final"]["issues"] == issues0 + 1    # a carried finding counts
+    assert st.d.judged == judged0                   # the sign-offs are put back
 
 
 # ── the Junction 9 editing test's fixes (2026-11-02) ────────────────────────
@@ -1968,9 +2011,9 @@ def test_a_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path, m
 
 
 @needs_pf
-def test_a_link_moves_at_most_three_steps_over_every_round(plain_run, tmp_path):
-    """A shift is at most 2 steps, and the link at most 3 steps from its band
-    before the review, every round together (user, 2026-11-05)."""
+def test_a_link_moves_at_most_four_steps_over_every_round(plain_run, tmp_path):
+    """A shift is at most 2 steps, and the link at most 4 steps from its band
+    before the review, every round together (ruling Q17, cleanup E18)."""
     st = _state(plain_run, tmp_path)
     k = next(k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None
              and 1 <= R.link_band(st.d.emap[k]) <= len(R.BAND_NAMES) - 2)
@@ -1980,13 +2023,34 @@ def test_a_link_moves_at_most_three_steps_over_every_round(plain_run, tmp_path):
     a = ReviewAction(type="shift_weight", items=list(k), to_band=R.BAND_NAMES[b + step])
     assert R.check_action(st, a) is None
     assert st.history.bands0[("w", *k)] == b
-    # as if earlier rounds had moved it 3 steps already: one more is refused
-    st.history.bands0[("w", *k)] = b - 3 * step
+    # as if earlier rounds had moved it 4 steps already: one more is refused
+    st.history.bands0[("w", *k)] = b - 4 * step
     reason = R.check_action(st, a)
-    assert reason and "at most 3 over every round" in reason
+    assert reason and "at most 4 over every round" in reason
+    # 3 steps already: one more is legal
+    st.history.bands0[("w", *k)] = b - 3 * step
+    assert R.check_action(st, a) is None
     # back toward where it started stays legal (the undo rule is separate)
     st.history.bands0[("w", *k)] = b + 2 * step
     assert R.check_action(st, a) is None
+
+
+@needs_pf
+def test_a_report_moves_at_most_four_steps_over_every_round(plain_run, tmp_path):
+    """Reports had no total over the rounds (4 steps per edit, so 8 over two
+    rounds); now the same 4-step total as links (ruling Q17)."""
+    st = _state(plain_run, tmp_path)
+    top = len(R.BAND_NAMES) - 1
+    x, b = next((n, R.report_band(causal_graph_lr(st, n))[1])
+                for n in sorted(st.d.evidence_texts)
+                if 1 <= R.report_band(causal_graph_lr(st, n))[1] <= top - 1)
+    step = 1 if top - b >= b else -1
+    a = ReviewAction(type="shift_report", items=[x], to_band=R.BAND_NAMES[b + step])
+    assert R.check_action(st, a) is None
+    assert st.history.bands0[("r", x)] == b
+    st.history.bands0[("r", x)] = b - 4 * step
+    reason = R.check_action(st, a)
+    assert reason and f"the report of {x} would end 5 steps" in reason
 
 
 def test_sweep_judge_failures_go_in_the_report_not_the_issues():

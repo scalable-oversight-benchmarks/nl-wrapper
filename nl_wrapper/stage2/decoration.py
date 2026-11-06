@@ -304,10 +304,12 @@ class Decoration(Phases, Texts):
         self.stage1 = stage1
         self.planned = stage1.entries
 
-    def restore_judgments(self, judged):
-        """Each check's sign-offs as a saved state holds them (a resumed
-        review round)."""
+    def restore_judgments(self, judged, seen=None):
+        """Each check's sign-offs and last judgments as a saved state holds
+        them (a resumed review round; a state saved before ruling H7 has no
+        `seen`, and its sign-offs stand in)."""
         self.judged = judged
+        self.seen = seen if seen is not None else copy.deepcopy(judged)
 
     def detach_checkpoint(self):
         """Never write the run's checkpoint again (stage 3 edits a copy)."""

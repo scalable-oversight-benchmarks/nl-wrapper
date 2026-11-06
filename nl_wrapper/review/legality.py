@@ -96,7 +96,8 @@ def legality_text(leg):
               if lk.get("align_with") else "")
         out.append(f"  {s}->{t}: {lk['direction']}, {lk['band']}{sw}{al}{gt}")
     out.append(f"REPORTS (shift_report / flip_report on every one; shift_report at most "
-               f"{K_SHIFT_REPORT} steps):")
+               f"{K_SHIFT_REPORT} steps, and at most {K_SHIFT_TOTAL} from the report's band "
+               f"before the review over every round):")
     for nid, r in leg["reports"].items():
         out.append(f"  report of {nid}: {r['direction']}, {r['band']}")
     if leg["definitions"]:
@@ -208,13 +209,14 @@ def _across_rounds(st, a):
             return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
                     f"(at most {REWRITE_CAP})")
     for q in touch_keys(st, a)[1]:
-        if q[0] == "w" and (q[1], q[2]) in st.d.emap:
+        if (q[0] == "w" and (q[1], q[2]) in st.d.emap) or (q[0] == "r" and _has_report(st, q[1])):
             h.bands0.setdefault(q, current_band(st, q))
     for q, to in _band_targets(st, a).items():
         b0 = h.bands0.get(q)
         if b0 is not None and abs(to - b0) > K_SHIFT_TOTAL:
-            return (f"{q[1]}->{q[2]} would end {abs(to - b0)} steps from its band before the "
-                    f"review ({BAND_NAMES[b0]}); at most {K_SHIFT_TOTAL} over every round")
+            return (f"{_quantity_label(q)} would end {abs(to - b0)} steps from its band "
+                    f"before the review ({BAND_NAMES[b0]}); at most {K_SHIFT_TOTAL} over "
+                    f"every round")
     for q, t in touch_keys(st, a)[1].items():
         for r, t0, s0, pair in h.moves.get(q) or []:
             if t == t0 and t in ("flip_sign", "flip_report"):
@@ -229,19 +231,30 @@ def _across_rounds(st, a):
 
 
 def _band_targets(st, a):
-    """{("w", x, y): the band the action leaves the link at}, for the links
-    whose band it changes: a shift's target, each swapped link's partner's
-    band."""
+    """{quantity: the band the action leaves it at}, for the links
+    ("w", x, y) and reports ("r", x) whose band it changes: a shift's
+    target, each swapped link's partner's band."""
     d, it = st.d, list(a.items)
     if a.type == "shift_weight" and len(it) == 2 and tuple(it) in d.emap:
         bi = band_index(a.to_band)
         return {} if bi is None else {("w", it[0], it[1]): bi}
+    if a.type == "shift_report" and len(it) == 1 and _has_report(st, it[0]):
+        bi = band_index(a.to_band)
+        return {} if bi is None else {("r", it[0]): bi}
     if a.type == "swap_weights" and len(it) == 3:
         y, x1, x2 = it
         if (x1, y) in d.emap and (x2, y) in d.emap:
             return {("w", x1, y): current_band(st, ("w", x2, y)),
                     ("w", x2, y): current_band(st, ("w", x1, y))}
     return {}
+
+
+def _has_report(st, x):
+    return ((st.d.graph.get("evidence") or {}).get(x) or {}).get("lr_plus") is not None
+
+
+def _quantity_label(q):
+    return f"{q[1]}->{q[2]}" if q[0] == "w" else f"the report of {q[1]}"
 
 
 def edit_sig(a):

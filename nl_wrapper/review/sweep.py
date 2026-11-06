@@ -18,12 +18,12 @@ SWEEP_FULL_CHECKS = ("isolation",)
 
 def sweep(st):
     """Every pipeline check ONCE over the new graph, no repairs —
-    INCREMENTAL (D-71): a check re-judges only the items whose
-    inputs changed since the pipeline signed them off (each check's own
-    fingerprint: the item's text and the texts its judgment reads), and
-    items the pipeline left flagged; isolation (`SWEEP_FULL_CHECKS`) re-judges
-    every claim. An item not re-judged keeps the pipeline's verdict: its
-    advisory flags are carried into the result, marked `carried_over`.
+    INCREMENTAL (D-71): a check re-judges only the items whose inputs
+    changed since their last judgment, passed or failed (each check's own
+    fingerprint: the item's text and the texts its judgment reads; the
+    final judgment's rule, H7); isolation (`SWEEP_FULL_CHECKS`) re-judges
+    every claim. An item not re-judged keeps its last verdict: its findings
+    and advisory flags are carried into the result, marked `carried_over`.
     Returns the structured report (the pipeline's `final` shape under
     "final", with `sweep`: per check, how many items were re-judged and
     how many carried over); the pipeline's own report is left as it was."""
@@ -47,6 +47,8 @@ def sweep(st):
                     final.setdefault(rk, {}).setdefault(lst, []).append(
                         {**f, "carried_over": True})
                     carried += 1
+                    if lst == "remaining":       # a carried finding is an issue
+                        final["issues"] = final.get("issues", 0) + 1
         counts[rk] = {"rejudged": len(rejudge.get(rk, ())), "kept": len(kept),
                       "flags_carried_over": carried}
     final["sweep"] = counts

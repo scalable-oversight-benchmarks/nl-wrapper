@@ -37,6 +37,11 @@ ALL_ACTIONS = (*NUMBER_ACTIONS, *EDGE_TEXT_ACTIONS, *RESTRICTED_ACTIONS,
 STRUCTURE_EXECUTED = ("add_edge", "delete_node")
 
 
+#: the edits that rewrite a claim's own words: a legal executed structure
+#: edit is tried before any of them (ruling Q37) # D-68
+CLAIM_REWRITES = ("rewrite_claim", "replace_fact", "rewrite_definition")
+
+
 LIMITS = {"number": 10, "restricted": 5, "structure": 2}
 
 
@@ -74,13 +79,14 @@ RECORD_ONLY_CATEGORIES = ("era", "insinuation")
 K_SHIFT = 2                       # a link's target band at most 2 steps away
 
 
-#: and at most 3 steps from the pipeline's band, every round together # D-57
-K_SHIFT_TOTAL = 3
-
-
-#: a report's: at most 4; a report's reading follows its observation, not
-#: its scale word # D-57
+#: a report's: at most 4 in one edit; a report's reading follows its
+#: observation, not its scale word # D-57
 K_SHIFT_REPORT = 4
+
+
+#: a link or a report ends at most 4 steps from its band before the review,
+#: every round together (ruling Q17) # D-57
+K_SHIFT_TOTAL = 4
 
 
 SIZE_CAP = 50                     # claims; reports do not count

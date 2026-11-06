@@ -660,22 +660,6 @@
   "texts:1",
   "",
   "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0e42ebc26e4e",
-  "b86de411ba4d",
-  "00e62425095b"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0e42ebc26e4e",
   "bb5e767ef866",
   "00e62425095b"
  ],
@@ -1052,38 +1036,6 @@
   "claims:1",
   "",
   "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "5f9b7c084281",
-  "25900ad3bc46",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "5f9b7c084281",
-  "3501ab148951",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "5f9b7c084281",
   "3501ab148951",
   "20d02db8aeb9"
  ],
@@ -1109,38 +1061,6 @@
   "",
   "b497c3847b6f",
   "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "b497c3847b6f",
-  "46d22db77945",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "b497c3847b6f",
-  "9f379784eca2",
   "20d02db8aeb9"
  ],
  [
@@ -1173,22 +1093,6 @@
   "",
   "b497c3847b6f",
   "bd8a9f86ecb5",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "b497c3847b6f",
-  "c56622f37abe",
-  "20d02db8aeb9"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "b497c3847b6f",
-  "c56622f37abe",
   "20d02db8aeb9"
  ],
  [
@@ -1484,7 +1388,7 @@
   "review:1",
   "",
   "671156e32571",
-  "b822e4638ba0",
+  "8a8b141dd1f2",
   "01aac0d629c9"
  ],
  [

@@ -95,7 +95,7 @@ def check_claim_edit(st, x, before, *, replacing=False):
     only removed words passes; one whose new words tie the claim to another
     beyond the case's links fails the unit (confirmed by `qc.majority`; no
     verdict is a failure). New content alone no longer fails it: an
-    additive rewrite is held instead to the two
+    additive or substitutive rewrite is held instead to the two
     risks the refusal guarded — this ties check, and after the cascade the
     strength check on every link at the claim and on its report
     (`check_strength_after_rewrite`). `replacing` (`replace_fact`) is
@@ -142,12 +142,13 @@ def check_claim_edit(st, x, before, *, replacing=False):
 
 
 def check_strength_after_rewrite(st, x):
-    """An additive claim rewrite (D-65) changed what x states,
-    so every link at x and x's report may now read stronger or weaker than
-    its number, though each was rewritten for its number: the edge check
-    (direction AND magnitude) on each link, the report check on its report.
-    A confirmed miss, or no verdict, fails the unit. (Every claim rewrite
-    gets the direction re-check; only an additive one gets this.)"""
+    """An additive or substitutive claim rewrite (D-65, ruling Q35) changed
+    what x states, so every link at x and x's report may now read stronger
+    or weaker than its number, though each was rewritten for its number:
+    the edge check (direction AND magnitude) on each link, the report check
+    on its report. A confirmed miss, or no verdict, fails the unit. (Every
+    claim rewrite gets the direction re-check; a removal-only one, or a
+    `replace_fact` with its own checks, does not get this.)"""
     d = st.d
     for k in links_at(d, x):
         if k not in d.relations:
