@@ -13,6 +13,7 @@ env/
 
 # Run outputs
 out/
+runs/
 # the 6-aug smoketest pack: kept locally, out of the repo (2026-10-14)
 smoketest-6-aug/
 *.png
