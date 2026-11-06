@@ -31,7 +31,8 @@ def _view(**kw):
 
 def _band_finding(item, **f):
     return {"check": "band_words", "item": item, "note": "n",
-            "clauses": [{"words": ["overwhelmingly"]}], **f}
+            "clauses": [{"clause": "if_true", "band": "weak",
+                         "words": ["overwhelmingly"]}], **f}
 
 
 # ── band and necessity words: every text family ────────────────────────────
@@ -39,15 +40,18 @@ def test_band_words_route_each_text_family_to_its_own_rewrite():
     d = _view()
     (rel,) = route_band_words(d, _band_finding("relation", source="s", target="t"))
     assert rel[0] == ("reason", ("s", "t")) and "MUST-READ" in rel[2]
+    # each clause named once, with its band (G9 MSG-26)
+    assert "your if_true clause (weak band) says “overwhelmingly”" in rel[2]
+    assert rel[2].count("overwhelmingly") == 1
     (gate,) = route_band_words(d, _band_finding("gate_text", gate="g", source="s",
                                                 target="t"))
     assert gate[0] == ("gate_text", ("g", "s", "t"))
     assert "while the gate holds the cause" in gate[2]
     assert C.factor_phrase(1.0, 1.0, "the outcome") in gate[2]
     (ev,) = route_band_words(d, _band_finding("evidence", node="s"))
-    assert ev[0] == ("evidence", "s") and "effect sentence" in ev[2]
+    assert ev[0] == ("evidence", "s") and "your report for s" in ev[2]
     (bl,) = route_band_words(d, _band_finding("blurb", node="t"))
-    assert bl[0] == ("blurb", "t") and "likelihood word(s)" in bl[2]
+    assert bl[0] == ("blurb", "t") and "likelihood word" in bl[2]
 
 
 def test_band_words_route_nothing_for_an_item_that_is_not_the_runs():
@@ -61,7 +65,8 @@ def test_band_words_route_nothing_for_an_item_that_is_not_the_runs():
 
 def test_necessity_words_route_each_text_family():
     d = _view()
-    f = {"check": "necessity_words", "note": "n", "clauses": [{"words": ["guarantees"]}]}
+    f = {"check": "necessity_words", "note": "n",
+         "clauses": [{"clause": "if_false", "band": "moderate", "words": ["guarantees"]}]}
     (rel,) = route_necessity_words(d, {**f, "item": "relation", "source": "s", "target": "t"})
     assert rel[0] == ("reason", ("s", "t")) and "near-certainty" in rel[2]
     (gate,) = route_necessity_words(d, {**f, "item": "gate_text", "gate": "g",
@@ -82,7 +87,7 @@ def test_a_duplicate_claim_is_rewritten_naming_the_claim_it_repeats():
 
 def test_a_claim_that_builds_in_an_inference_states_the_fact_alone():
     (item,) = route_claim_inference(_view(), {"node": "t", "phrase": "a sign of"})
-    assert item[:2] == (("prop", "t"), "claim_inference") and "'a sign of'" in item[2]
+    assert item[:2] == (("prop", "t"), "claim_inference") and "“a sign of”" in item[2]
 
 
 def test_shared_wording_rewrites_the_claim_repair_pick_picks():
@@ -130,3 +135,106 @@ def test_a_link_with_no_narrating_claim_of_the_run_offers_no_rewrite():
          "conflicts": [{"pair": ["s", "g"], "fact": "f", "note": "n"}]}
     (fx,) = fixes_of(d, "link_consistency", route_link_consistency, f)
     assert [o[0][0] for o in fx.options] == [("reason", ("s", "t"))]
+
+
+# ── G9 messages: what a repair line tells the writer ───────────────────────
+def test_a_misread_link_names_each_clause_in_band_words():
+    """P14 (D-118): the line is built from the finding's fields — which
+    clause a blind reader misread, as what, and which read right — never a
+    multiplier, "gold", a tally or the judge's own note."""
+    from nl_wrapper.stage2 import route_edge, route_evidence, route_gate_text
+    d = _view()
+    e = d.emap[("s", "t")]
+    f = {"source": "s", "target": "t", "kind": "magnitude",
+         "note": "judge landed 2 bands from gold (weak vs powerful); CONFIRMED (2 of 2)",
+         "gold_up": e["up"], "gold_down": e["down"],
+         "guessed_up": 1.0, "guessed_down": e["down"],
+         "judgments": [[1.0, e["down"]], [1.0, e["down"]]]}
+    ((_k, _kind, line),) = route_edge(d, f)
+    assert "your if_true clause as saying" in line and "Your if_false clause read" in line
+    for word in ("gold", "CONFIRMED", "judge", "x)", "2 of 2"):
+        assert word not in line, word
+    ((_k, _kind, ev),) = route_evidence(
+        _view(claims={"s": "c1"}),
+        {"node": "s", "gold_factor": 4.0, "graded_factor": 1.3,
+         "note": "evidence text graded at 1.3x (2 of 2 judgments off)"})
+    assert "took it to raise the claim's odds by a faint factor (too weak)" in ev
+    assert "it must raise the claim's odds by a substantial factor" in ev
+    assert "1.3" not in ev and "graded" not in ev
+    gate = d.gate_keys[("g", "s", "t")]
+    ((_k, _kind, gl),) = route_gate_text(d, {
+        "gate": "g", "source": "s", "target": "t", "kind": "effect_mismatch",
+        "effect": "removed", "described": "weakened",
+        "note": "the text describes the link as weakened, but the gate leaves it "
+                "switched off — the sluice only slows the flow"})
+    assert "describe the link as weakened" in gl and "leaves it switched off" in gl
+    assert "(the sluice only slows the flow)" in gl and "removed" not in gl
+    assert C.factor_phrase(gate["up"], gate["down"], "the outcome") in gl
+
+
+def test_report_lines_quote_their_own_flag_and_name_the_partner():
+    """G9 MSG-27: each observation line quotes its own flag's fields, never
+    the judgment's one note; MSG-28: a variety partner is "the report on"
+    or "the blurb for" a claim, never its internal key."""
+    from nl_wrapper.stage2 import route_blurb_variety, route_observation
+    d = _view(repair_key=lambda n: (0,), vbase=lambda k: k.split("/")[0])
+    lines = [ln for _k, _kind, ln in route_observation(d, {
+        "node": "s", "restates_claim": True, "restated": "the weir was open",
+        "presupposes_other": True, "other_claim": "t",
+        "note": "the observation re-asserts its own claim"})]
+    assert "“the weir was open”" in lines[0]
+    assert "re-asserts its own claim" not in lines[1] and "claim t" in lines[1]
+    ((_k, _kind, ln),) = route_blurb_variety(d, {"nodes": ["t/evidence", "s"],
+                                                 "phrase": "the toll board"})
+    assert "with the report on t" in ln and "t/evidence" not in ln
+
+
+def test_an_isolation_alternative_quotes_its_own_claims_words():
+    """G9 MSG-07: the alternative that rewrites the claim WITHOUT the
+    carrier quotes the words a judgment found in it, else names the
+    carrier as the partner's words."""
+    from nl_wrapper.stage2.routes import isolation_item
+    d = _view()
+    f = {"node": "s", "held": []}
+    x = {"other": "t", "inference": "a payoff", "carrier": "the toll",
+         "carrier_in": "t", "carriers": {"t": "the toll"}}
+    own = isolation_item(d, f, x, "t")[2]
+    assert "carried by “the toll”. " in own and "the words that carry it" in own
+    other = isolation_item(d, f, x, "s")[2]
+    assert "carried by “the toll” in t's claim" in other
+    assert "the words of YOUR claim that let a reader draw it" in other
+    x["carriers"]["s"] = "the weir"
+    assert "carried by “the weir”. " in isolation_item(d, f, x, "s")[2]
+
+
+def test_a_restatement_repair_states_no_strength():
+    """P13 (D-75): the claim writer is strength-neutral, so the entailed
+    line says the link is probabilistic and names no band."""
+    from nl_wrapper import qc
+    from nl_wrapper.stage2 import route_restatement
+    d = _view(nrole=lambda s, t: (s, t, "the outcome it acts on"))
+    ((_k, _kind, line),) = route_restatement(d, {
+        "source": "s", "target": "t", "kind": "entailed", "note": "n",
+        "halves": [{"combination": next(iter(qc.EXCEPTION_GAPS))}]})
+    assert "probabilistic, not certain" in line
+    assert "MUST-READ" not in line and "factor" not in line
+
+
+def test_a_part_told_to_fit_a_whole_that_did_not_change_gets_the_plain_line():
+    """G9 MSG-46: a part's "fit the whole's NEW wording" line falls back to
+    the plain misfit line when the whole's rewrite failed."""
+    from nl_wrapper.stage2 import route_definition
+    from nl_wrapper.stage2.texts import Texts
+    d = _view(claims={"w": "c1", "a": "c1", "b": "c1"},
+              glossary={"w": "the deed was void", "a": "A", "b": "B"},
+              parts_of={"w": ("a", "b")}, conj_pairs={("a", "w"), ("b", "w")},
+              nrole=lambda p, t: (p, t, "the whole it is a part of"), after_whole={})
+    items = route_definition(d, {"whole": "w", "operator": "and", "misfits": [
+        {"part": "a", "kind": "not_necessary", "note": "n"}]})
+    part = next(ln for k, _kind, ln in items if k == ("prop", "a"))
+    assert "NEW wording" in part
+    t = Texts()
+    t.after_whole, t.glossary_now = d.after_whole, lambda: {"w": "the deed was void"}
+    plain = t._after_whole_fallback(part, {"w": "the deed was void"})
+    assert "NEW wording" not in plain and "do not fit the definition" in plain
+    assert t._after_whole_fallback(part, {"w": "an older wording"}) == part

@@ -9,6 +9,19 @@ def norm_text(s):
     return " ".join(s.lower().split())
 
 
+def q(s):
+    """A claim, text or quoted phrase in a repair line, in the case's own
+    quote marks (`describe.quote`), with any quote marks a judge already put
+    around it stripped (G9 MSG-29: never a Python repr)."""
+    from ..describe import quote
+    return quote(str(s or "").strip().strip("\"'“”‘’").strip())
+
+
+def qs(words):
+    """Several quoted phrases, comma-joined."""
+    return ", ".join(q(w) for w in words)
+
+
 def point(phase, event):
     """A check phase's checkpoint label — a run's start / end point
     (docs/master-config-plan.md §6): `stage2.claims.round2` after round 2's

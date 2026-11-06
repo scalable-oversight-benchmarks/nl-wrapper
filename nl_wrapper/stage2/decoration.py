@@ -71,6 +71,10 @@ class Decoration(Phases, Texts):
         # each claim's blast radius in the current claim repair round
         # (`Phases._repair_round`, read by `plan_cost`)
         self._blast = {}
+        # a part's "fit the whole's new wording" repair line -> (the whole,
+        # the plain misfit line it falls back to when the whole's rewrite
+        # fails), for `Texts.repair_claims` (G9 MSG-46)
+        self.after_whole = {}
         # the items each check judges in a sweep (`rejudge`), else None
         self._rejudged = None
         # the case's entity register (read in the text phase, re-read only
@@ -345,7 +349,7 @@ class Decoration(Phases, Texts):
     def must_read(self, e):
         """The strength an edge's relation must land, in BAND WORDS only
         (no writer-facing text names a magnitude)."""
-        return ("the pair must read so that the cause "
+        return ("the two clauses must read so that the cause "
                 + C.factor_phrase(e["up"], e["down"], "the outcome"))
 
     def repair_anchor(self, nid, how):
@@ -427,7 +431,7 @@ class Decoration(Phases, Texts):
         n = self.repair_pick([s, t])
         if (s, t) in self.conj_pairs:
             return ((s, t, "the whole it is a part of") if n == s
-                    else (t, s, "the part that helps define it"))
+                    else (t, s, "its part, a condition of it"))
         return ((s, t, "the outcome it acts on") if n == s
                 else (t, s, "the cause it is an effect of"))
 

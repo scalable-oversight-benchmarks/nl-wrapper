@@ -257,6 +257,49 @@ def repair_structured(schema: Type, err: Exception):
     return _xml_param_salvage(schema, raw)
 
 
+def _bad_fields(schema: Type, raw):
+    """The fields of `raw` (the rejected payload) that are missing or
+    invalid under `schema`, as dotted paths ("reasons[0].if_true")."""
+    import json as _json
+
+    from pydantic import ValidationError
+    if isinstance(raw, str):
+        try:
+            raw = _json.loads(raw)
+        except Exception:
+            return []
+    if not isinstance(raw, dict):
+        return []
+    try:
+        schema.model_validate(raw)
+    except ValidationError as ve:
+        out = []
+        for err in ve.errors():
+            path = ""
+            for p in err.get("loc") or ():
+                path += f"[{p}]" if isinstance(p, int) else (f".{p}" if path else str(p))
+            if path and path not in out:
+                out.append(path)
+        return out
+    except Exception:
+        return []
+    return []
+
+
+def schema_retry_line(schema: Type, err: Exception):
+    """The API path's re-ask after a rejected structured reply (P18, D-120):
+    the fields that were missing or invalid, by name — never the
+    validator's own text."""
+    fields = _bad_fields(schema, getattr(err, "raw", None))
+    if fields:
+        return (f"YOUR PREVIOUS REPLY was missing, or had an invalid value "
+                f"for: {', '.join(fields)}. Return the COMPLETE object, with "
+                f"every field filled with your single best committed value.")
+    return ("YOUR PREVIOUS REPLY could not be read as the requested object. "
+            "Return the COMPLETE object, with every field filled with your "
+            "single best committed value.")
+
+
 # Amended re-asks after a rejected structured payload (per call; the
 # transport-level max_retries is separate). ONE re-ask: the drift fault is
 # window-correlated, so a second immediate retry mostly pays to fail —
@@ -517,11 +560,7 @@ class LLMClient:
                 prev = holder.get("agent")
                 if prev is not None:
                     self._accrue(prev)          # failed call still cost money
-                amended = (f"{user}\n\nYOUR PREVIOUS STRUCTURED REPLY was "
-                           f"rejected by the schema validator: "
-                           f"{str(e)[:400]}\nReturn the COMPLETE object — "
-                           f"fill EVERY required field with your single "
-                           f"best committed value.")
+                amended = f"{user}\n\n{schema_retry_line(schema, e)}"
                 try:
                     out = _attempt(amended)
                     mode = "api-schema-retry"

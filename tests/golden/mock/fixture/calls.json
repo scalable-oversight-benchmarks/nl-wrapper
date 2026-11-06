@@ -20,14 +20,6 @@
   "annotate",
   "",
   "d1572073a7c1",
-  "838eee113428",
-  "9383b651eefe"
- ],
- [
-  "annotate_edges",
-  "annotate",
-  "",
-  "d1572073a7c1",
   "83e563e66dbc",
   "97b7f5a03360"
  ],
@@ -38,6 +30,14 @@
   "d1572073a7c1",
   "85bf354baf82",
   "3e5056f8aa49"
+ ],
+ [
+  "annotate_edges",
+  "annotate",
+  "",
+  "d1572073a7c1",
+  "dbbbcaefaf6e",
+  "9383b651eefe"
  ],
  [
   "annotate_edges",
@@ -68,7 +68,7 @@
   "review:edits",
   "",
   "8876e90c1af1",
-  "f1582bc1a2dc",
+  "7106c7f2806e",
   "e16787853b04"
  ],
  [
@@ -156,7 +156,7 @@
   "review:edits",
   "",
   "c06b4e016bd1",
-  "9229a5b18510",
+  "66b32cf6b5d7",
   "f87fb38f6a39"
  ],
  [
@@ -532,7 +532,7 @@
   "claims:1",
   "",
   "615ecd149cc8",
-  "461f2d0e4844",
+  "c31f2eefedf9",
   "35c4dbff7e2a"
  ],
  [
@@ -908,6 +908,14 @@
   "review:edits",
   "",
   "226236cf24a0",
+  "2b430339e78a",
+  "0902bc093a78"
+ ],
+ [
+  "review_edit",
+  "review:edits",
+  "",
+  "226236cf24a0",
   "589dcdc2a07e",
   "789c695c77a8"
  ],
@@ -916,16 +924,8 @@
   "review:edits",
   "",
   "226236cf24a0",
-  "af5a0e31162f",
+  "860876dcd2ea",
   "ec343afb4c10"
- ],
- [
-  "review_edit",
-  "review:edits",
-  "",
-  "226236cf24a0",
-  "f89fc2a74573",
-  "0902bc093a78"
  ],
  [
   "review_permission",

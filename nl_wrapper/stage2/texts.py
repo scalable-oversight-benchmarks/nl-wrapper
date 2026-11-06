@@ -27,35 +27,48 @@ class Texts:
         "passage"} marks the claims repaired by a passage edit
         (`fallbacks` collects those rewritten whole when the edit
         failed)."""
+        before = self.glossary_now()
         for nid in annotate.repair_order(self.graph, fb_by_claim, self.claim_order):
             if nid == self.hyp_id or nid not in self.annotations:
                 continue
+            fb = self._after_whole_fallback(fb_by_claim[nid], before)
             new = self.try_(f"repair of {nid}",
-                            lambda nid=nid: self.reannotate(
-                                nid, fb_by_claim[nid], self.glossary_now(),
+                            lambda nid=nid, fb=fb: self.reannotate(
+                                nid, fb, self.glossary_now(),
                                 dict(self.relations),
                                 mode=(modes or {}).get(nid), fallbacks=fallbacks))
             if new is not None:
                 self.annotations[nid] = new
         self.glossary = self.glossary_now()
 
+    def _after_whole_fallback(self, fb, before):
+        """A part's feedback with each "fit the whole's new wording" line
+        replaced by its plain misfit line when that whole's rewrite did not
+        change it (G9 MSG-46): the case still shows the judged wording."""
+        now = self.glossary_now()
+        for line, (whole, plain) in (getattr(self, "after_whole", None) or {}).items():
+            if line in fb and now.get(whole) == before.get(whole):
+                fb = fb.replace(line, plain)
+        return fb
+
     def write_relations(self, nid, keys, feedback=None, gl=None,
-                        case_block=None, desc="relation regen"):
+                        case_block=None, desc="relation regen", previous=None):
         """Write the relations `keys` claim `nid` narrates (one call), then hold
         every new text to the inference-language screen BEFORE it is
         stored: a text that argues from the cause to the outcome ("means
-        that", "suggests", …) is rewritten once with its phrases quoted.
-        A retry that still uses them is kept — the text phase's screen
-        reports it."""
+        that", "suggests", …) is rewritten once with its phrases quoted
+        (and the text just written as its previous text). A retry that
+        still uses them is kept — the text phase's screen reports it.
+        `previous` ({key: text}): the flagged links' current texts (P15)."""
         gl = gl if gl is not None else self.glossary
 
-        def _write(ks, fb, cb):
+        def _write(ks, fb, cb, prev):
             return reasons.claim_relations(
                 self.client, self.graph, nid, gl, self.topic,
-                only=ks, feedback=fb, case_block=cb)
+                only=ks, feedback=fb, case_block=cb, previous=prev)
 
         got = _write(keys, feedback, case_block if case_block is not None
-                     else self.case_block(exclude_edges=keys))
+                     else self.case_block(exclude_edges=keys), previous)
         hits = qc_checks.inference_language(
             {k: v for k, v in got.items() if reasons.is_framed_relation(v)})
         routed = [r for f in hits for r in route_inference_language(self, f)]
@@ -66,7 +79,7 @@ class Texts:
         self.lines.append(f"{desc}: {len(ks)} relation(s) used inference "
                           f"language — rewritten before storage")
         retry = _write(ks, "\n".join([*(feedback or "").splitlines(), *lines]),
-                       self.case_block(exclude_edges=ks))
+                       self.case_block(exclude_edges=ks), {k: got[k] for k in ks})
         return {**got, **{k: v for k, v in retry.items() if k in ks}}
 
     #: the labels of one regeneration path's calls (the run's log and
@@ -74,7 +87,8 @@ class Texts:
     REGEN_LABELS = {"reason": "relation regen", "gate_text": "gate text regen",
                     "constituent": "constituent text regen"}
 
-    def regen_texts(self, fb, only, *, parallel=True, labels=None, case_block=None):
+    def regen_texts(self, fb, only, *, parallel=True, labels=None, case_block=None,
+                    previous=None):
         """The ONE regeneration path for link accounts ("reason"), gate texts
         ("gate_text") and part texts ("constituent"), in the claim phase,
         the text phase and generation (cleanup E24). `fb` {group: {owner:
@@ -87,8 +101,14 @@ class Texts:
         before it). An account outside the two-clause frame is a failed
         generation: the edge's old text goes too, so the edge is unreasoned
         and healing retries it. `labels` {group: label} name the calls;
-        `case_block`: one case ledger for every account (generation)."""
+        `case_block`: one case ledger for every account (generation).
+        `previous` {group: {item: its current text}}: the flagged items'
+        texts, shown to their writer (`previous_of`, P15)."""
         labels = {**self.REGEN_LABELS, **(labels or {})}
+        prev = previous or {}
+
+        def mine(group, ks):
+            return {k: v for k, v in (prev.get(group) or {}).items() if k in ks}
         jobs = {}
         for cid, v in (fb.get("reason") or {}).items():
             ks, note = only["reason"][cid], "\n".join(dict.fromkeys(v)) or None
@@ -96,14 +116,16 @@ class Texts:
                 f"{labels['reason']} for {cid}",
                 lambda: self.write_relations(cid, ks, feedback=note,
                                              case_block=case_block,
-                                             desc=f"{labels['reason']} for {cid}"), {}))
+                                             desc=f"{labels['reason']} for {cid}",
+                                             previous=mine("reason", ks)), {}))
         for cid, v in (fb.get("gate_text") or {}).items():
             ks, note = only["gate_text"][cid], "\n".join(dict.fromkeys(v)) or None
             jobs[("gate_text", cid)] = (lambda cid=cid, ks=ks, note=note: self.try_(
                 f"{labels['gate_text']} for {cid}",
                 lambda: reasons.claim_gate_texts(self.client, self.graph, cid, self.glossary,
                                                  self.topic, feedback=note, only=ks,
-                                                 relations=self.relations), {}))
+                                                 relations=self.relations,
+                                                 previous=mine("gate_text", ks)), {}))
         for t, v in (fb.get("constituent") or {}).items():
             if t not in self.claims:
                 continue
@@ -112,7 +134,8 @@ class Texts:
                 f"{labels['constituent']} for {t}",
                 lambda: reasons.whole_constituent_texts(self.client, self.graph, t,
                                                         self.glossary, self.topic,
-                                                        feedback=note, only=ks), {}))
+                                                        feedback=note, only=ks,
+                                                        previous=mine("constituent", ks)), {}))
         if not parallel:
             for key, job in jobs.items():
                 self.store_regen(key, job(), labels)
@@ -133,10 +156,11 @@ class Texts:
         else:
             self.constituent_texts.update(got)
 
-    def regen_blurbs(self, fb_by_claim):
+    def regen_blurbs(self, fb_by_claim, previous=None):
         """Regenerate the blurbs of the flagged claims ({claim: feedback
         lines}), one call each in the claim order; every other blurb (the
-        ones rewritten before it included) is the used-source context."""
+        ones rewritten before it included) is the used-source context.
+        `previous` {claim: blurb}: the flagged ones' texts (P15)."""
         internal = reasons.internal_ids(self.graph)
         for nid in sorted(fb_by_claim, key=self.claim_rank):
             fb = fb_by_claim[nid]
@@ -147,7 +171,8 @@ class Texts:
                 reasons.claim_blurb(
                     self.client, self.graph, nid, self.glossary,
                     self.topic, internal=internal, used=other,
-                    feedback="\n".join(dict.fromkeys(fb))), {}))
+                    feedback="\n".join(dict.fromkeys(fb)),
+                    previous=(previous or {}).get(nid)), {}))
 
     def used_reports(self, exclude=()):
         """Every written report as the evidence writer's ALREADY-USED
@@ -156,10 +181,11 @@ class Texts:
                  "source": v.get("source", "")}
                 for nid, v in self.evidence_texts.items() if nid not in exclude]
 
-    def regen_evidence(self, fb_by_claim):
+    def regen_evidence(self, fb_by_claim, previous=None):
         """Regenerate the evidence text of the flagged claims ({claim:
         feedback lines}), one call each in the claim order, with every
-        other report (and its source) as context."""
+        other report (and its source) as context. `previous` {claim:
+        report}: the flagged ones' reports (P15)."""
         for nid in sorted(fb_by_claim, key=self.claim_rank):
             fb = fb_by_claim[nid]
             other = self.used_reports(exclude={nid})
@@ -169,7 +195,8 @@ class Texts:
                 reasons.claim_evidence(self.client, self.graph, nid,
                                        self.glossary, self.topic, used=other,
                                        feedback="\n".join(dict.fromkeys(fb)),
-                                       names=self.register_names()), {}))
+                                       names=self.register_names(),
+                                       previous=(previous or {}).get(nid)), {}))
 
     def constituent_snapshot(self, t):
         """The whole `t`'s current part texts ({part: text}), or None."""
@@ -185,6 +212,23 @@ class Texts:
         if group == "reason":
             return self.narr[ident]
         return ident[0] if group == "gate_text" else ident
+
+    def previous_of(self, items):
+        """{group: {item: its current text}} for the text items that carry
+        feedback lines — the texts their writers are told to fix (P15); a
+        whole's part texts by (part, whole)."""
+        out = defaultdict(dict)
+        for (group, ident), lines in items:
+            if group == "prop" or not lines:
+                continue
+            cur = self.text_of((group, ident))
+            if not cur:
+                continue
+            if group == "constituent":
+                out[group].update({(s, ident): v for s, v in cur.items()})
+            else:
+                out[group][ident] = cur
+        return dict(out)
 
     def group_items(self, items, groups):
         """Repair items ((group, ident), feedback lines) by group and owner:
@@ -234,7 +278,8 @@ class Texts:
                 only["reason"][cid].add((s, t))
         if fb["reason"]:
             self.regen_texts({"reason": fb["reason"]}, only, parallel=False,
-                             labels={"reason": "edge-reason regen"})
+                             labels={"reason": "edge-reason regen"},
+                             previous=self.previous_of(items))
         return {"changed": changed,
                 "repaired_claims": sorted(fb["prop"]),
                 "reason_regen_claims": sorted(fb["reason"]),
@@ -257,7 +302,9 @@ class Texts:
         IN PARALLEL; starting-credence texts and reports keep their serial
         order (each sees what the others already wrote). Edges with no
         relation text at all are (re)generated in the same wave."""
-        fb, only = self.group_items([x for x in items if x[0][0] != "prop"], ITEM_GROUPS)
+        items = [x for x in items if x[0][0] != "prop"]
+        fb, only = self.group_items(items, ITEM_GROUPS)
+        previous = self.previous_of(items)
         gen_missing = 0
         for s, t in self.unreasoned():
             cid = self.narr[(s, t)]
@@ -283,11 +330,11 @@ class Texts:
         # a whole's part texts are written together: every part of it
         for t in fb["constituent"]:
             only["constituent"][t] = {(s, t) for s in self.parts_of.get(t, ())}
-        self.regen_texts(fb, only)
+        self.regen_texts(fb, only, previous=previous)
         if fb["blurb"]:
-            self.regen_blurbs(fb["blurb"])
+            self.regen_blurbs(fb["blurb"], previous.get("blurb"))
         if fb["evidence"]:
-            self.regen_evidence(fb["evidence"])
+            self.regen_evidence(fb["evidence"], previous.get("evidence"))
         return {"reason_regen_claims": sorted(fb["reason"]),
                 "reason_generated": gen_missing,
                 "unwritten_generated": n_unwritten,

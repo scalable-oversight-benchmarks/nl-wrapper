@@ -222,11 +222,30 @@ CONTRACTS = [
      ["The legality index lists what each allows"], "G9 REV-17"),
     ("the merge and the stances call each say what they return",
      lambda: [R.prompts.MERGE_TASK], ["Return only `duplicates`"], [], "G9 REV-05"),
+    ("a text writer is shown the text it is told to fix",
+     lambda: ["\n".join(reasons.assembly.revision_lines("- x", ["  - b: “t”"]))],
+     ["YOUR PREVIOUS TEXT\n  - b: “t”", "WHAT TO FIX\n- x"],
+     ["a quality check flagged your previous entries", "a blind judge misread"],
+     "G9 ruling P15 (R-B3), MSG-09"),
+    ("the schema re-ask names the fields, not the validator's text",
+     lambda: [_schema_retry()], ["missing, or had an invalid value for: up, down"],
+     ["validation error", "Field required", "schema validator"], "G9 ruling P18 (R-B16)"),
     ("a cross-branch entry takes any claim edit, a definition's included",
      lambda: _flat(R.rubric("AB")),
      ["An entry marked \"compares whole branches\" is edited only by a claim edit"], [],
      "G9 REV-08, D-68"),
 ]
+
+
+def _schema_retry():
+    """The API path's re-ask after a reply missing two required fields."""
+    from orchestral.llm.base.structured import StructuredOutputError
+
+    from nl_wrapper.client import schema_retry_line
+    from nl_wrapper.schemas import FactorEstimate
+    err = StructuredOutputError("1 validation error for FactorEstimate\nup\n  Field required",
+                                raw={"reasoning": "strong"})
+    return schema_retry_line(FactorEstimate, err)
 
 
 def _definition_lines():
@@ -390,3 +409,13 @@ def test_a_bare_sentence_is_told_every_word_it_is_refused_for():
     for w in W.REASONING_WORDS:
         assert f"'{w}'" in W.BARE_STRENGTH and f"'{w}'" in W.BARE_CURRENT, w
         assert W.REASONING_RE.search(f"x {w} y"), w
+
+
+def test_a_refused_minimal_edit_is_told_what_failed():
+    """G9 MSG-19: the review's effect re-asks name the failing check — the
+    word count or the missing subject — never "malformed; fix it"."""
+    from nl_wrapper.review.writers import effect_retry
+    assert "Your previous effect was 2 words: return 4-12 words" in effect_retry("too short",
+                                                                                 "4-12")
+    line = effect_retry("raises the claim's odds by a weak factor", "8-30")
+    assert "has no subject" in line and "malformed" not in line

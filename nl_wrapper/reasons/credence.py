@@ -4,7 +4,14 @@
 from .. import calibration as C
 from .. import describe
 from ..schemas import BlurbList
-from .assembly import blurb_eligible, blurb_ok, blurb_problems, fill_blurb, strip_blurb_frame
+from .assembly import (
+    blurb_eligible,
+    blurb_ok,
+    blurb_problems,
+    fill_blurb,
+    revision_lines,
+    strip_blurb_frame,
+)
 from .relations import LIKELIHOOD_WORDS, ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_CREDENCE_RULE
 
 CREDENCE_SYSTEM = """\
@@ -63,10 +70,12 @@ Return the text keyed to the listed claim id."""
 
 
 def claim_blurb(client, graph, nid, glossary, topic, *,
-                internal, used=None, feedback=None):
+                internal, used=None, feedback=None, previous=None):
     """Generate the blurb of claim `nid` (none for an axiom). `internal`
     is the set of node ids with incoming edges; `used` is the list of
-    blurbs already written for the case's other claims (variety context).
+    blurbs already written for the case's other claims (variety context);
+    `previous`, its current text, is printed under the feedback's YOUR
+    PREVIOUS TEXT (P15).
     Returns {nid: FILLED blurb} — placeholder already substituted, or {}
     when the claim takes no blurb. A persistent failure falls back to the
     rung template."""
@@ -104,10 +113,9 @@ def claim_blurb(client, graph, nid, glossary, topic, *,
                      "case — vary the framing and colour; never reuse a "
                      "framing sentence:")
         lines.extend(f"  - {_core(u, glossary)}" for u in used)
-    if feedback:
-        lines.append("\nREVISION FEEDBACK — a quality check flagged your "
-                     "previous text as follows; fix exactly this:\n"
-                     + feedback)
+    lines += revision_lines(feedback, [
+        f"  - {k}: {describe.quote(strip_blurb_frame(previous, glossary[k]))}"
+        for k in eligible if previous])
     base_user = "\n".join(lines)
 
     want = set(eligible)
@@ -122,7 +130,7 @@ def claim_blurb(client, graph, nid, glossary, topic, *,
             problems = blurb_problems(blurb, glossary[nid])
             if problems:
                 bad.append(f"{nid}: " + "; ".join(problems)
-                           + f" (got: {blurb!r})")
+                           + f" (got: “{blurb}”)")
         if not bad:
             break
         user = (base_user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n" +

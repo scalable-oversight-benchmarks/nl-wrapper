@@ -12,14 +12,6 @@
   "annotate",
   "",
   "d6629ebd70b5",
-  "0238de113b7a",
-  "9383b651eefe"
- ],
- [
-  "annotate_edges",
-  "annotate",
-  "",
-  "d6629ebd70b5",
   "25c138df2d49",
   "750c8db3dd9a"
  ],
@@ -44,6 +36,14 @@
   "annotate",
   "",
   "d6629ebd70b5",
+  "b5f081f02992",
+  "9383b651eefe"
+ ],
+ [
+  "annotate_edges",
+  "annotate",
+  "",
+  "d6629ebd70b5",
   "bc8d9733bbee",
   "54b49092173e"
  ],
@@ -52,7 +52,7 @@
   "claims:repair-1",
   "",
   "d6629ebd70b5",
-  "bbcdd295bc90",
+  "a3b41a29e454",
   "bbab19c75931"
  ],
  [
@@ -84,7 +84,7 @@
   "review:edits",
   "",
   "567f56f49e5a",
-  "4c3a0b2b6c60",
+  "3e7915f0a4af",
   "e16787853b04"
  ],
  [
@@ -92,7 +92,7 @@
   "texts:repair-1",
   "",
   "567f56f49e5a",
-  "8182aaa9323d",
+  "3ecd2e1d0e82",
   "9f07b12aead1"
  ],
  [
@@ -100,7 +100,7 @@
   "texts:repair-1",
   "",
   "567f56f49e5a",
-  "bdeab68c96e6",
+  "8a04a39b41f3",
   "e16787853b04"
  ],
  [
@@ -196,7 +196,7 @@
   "review:edits",
   "",
   "b974ad17ace0",
-  "83c9246e0dce",
+  "144cf1b28121",
   "f87fb38f6a39"
  ],
  [
@@ -628,7 +628,7 @@
   "claims:1",
   "",
   "615ecd149cc8",
-  "17e68fd4757d",
+  "c7ae75185c94",
   "35c4dbff7e2a"
  ],
  [
@@ -636,7 +636,7 @@
   "claims:2",
   "",
   "615ecd149cc8",
-  "7e09171b459c",
+  "782fb8841549",
   "35c4dbff7e2a"
  ],
  [
@@ -1044,8 +1044,16 @@
   "review:edits",
   "",
   "1c5e50c38e8f",
-  "2c28bc949afe",
+  "422c306b4cd1",
   "ec343afb4c10"
+ ],
+ [
+  "review_edit",
+  "review:edits",
+  "",
+  "1c5e50c38e8f",
+  "5337c633e836",
+  "0902bc093a78"
  ],
  [
   "review_edit",
@@ -1054,14 +1062,6 @@
   "1c5e50c38e8f",
   "589dcdc2a07e",
   "789c695c77a8"
- ],
- [
-  "review_edit",
-  "review:edits",
-  "",
-  "1c5e50c38e8f",
-  "be5533402a03",
-  "0902bc093a78"
  ],
  [
   "review_edit",

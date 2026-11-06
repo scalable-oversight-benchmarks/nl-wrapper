@@ -114,12 +114,12 @@ def blurb_problems(blurb, proposition=None):
         out.append(f"it is {n} words (want at most 30)")
     if re.search(r"\bthis\b", blurb, re.IGNORECASE) is None:
         out.append('it never uses the word "this" for the claim or its kind '
-                   '(e.g. "this kind of …", "…, which makes this <the '
-                   'claim\'s band word>")')
+                   '(e.g. "this kind of …"): refer to the claim as "this" '
+                   'somewhere in the text')
     if "{P}" in blurb or "**" in blurb:
-        out.append("it uses a {P} placeholder or bold text")
+        out.append("it uses a placeholder or bold text")
     if _FRAME_MARKER in " ".join(str(blurb).split()).lower():
-        out.append("it adds a closing sentence about debaters and evidence")
+        out.append("it adds a sentence about the debate or its evidence")
     if proposition is not None and restates_its_claim(blurb, proposition):
         out.append("it copies a run of the claim's own words")
     return out
@@ -183,3 +183,30 @@ def internal_ids(graph):
     ids = {e["target"] for e in graph["edges"]}
     ids |= {c["target"] for c in graph.get("conjunctions") or []}
     return ids
+
+
+def revision_lines(feedback, previous=(), *, keep=""):
+    """The REVISION FEEDBACK block a text writer's message ends with (P15,
+    D-119): the header, YOUR PREVIOUS TEXT — each flagged entry's text as
+    it stands (`previous`: its lines, "  - <label>: …"), so the writer sees
+    what it is told to fix — and the check's lines under WHAT TO FIX. `keep`
+    ends the header's instruction (the relation writer's "keeping the
+    direction and strength …"). [] without feedback."""
+    if not feedback:
+        return []
+    previous = [p for p in previous if p]
+    head = ("\nREVISION FEEDBACK — a check flagged your previous text, shown "
+            "under YOUR PREVIOUS TEXT. Write each flagged entry again so it "
+            "fixes exactly what the lines under WHAT TO FIX say" if previous else
+            "\nREVISION FEEDBACK — write each entry so it fixes exactly what "
+            "the lines under WHAT TO FIX say")
+    out = [head + keep + "."]
+    if previous:
+        out += ["YOUR PREVIOUS TEXT", *previous]
+    return out + ["WHAT TO FIX", feedback]
+
+
+def clause_pair_line(label, if_true, if_false):
+    """One YOUR PREVIOUS TEXT line for a two-clause text."""
+    return (f"  - {label}: if_true {describe.quote(unframed(if_true))}; "
+            f"if_false {describe.quote(unframed(if_false))}")

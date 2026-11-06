@@ -103,10 +103,8 @@ class CoupledPair(BaseModel):
 
 
 class StrandScreen(BaseModel):
-    """Cluster-pair screen (cluster gate): recall-oriented single pass
-    over two strands' claims; every flagged pair is confirmed by the full
-    best-of-N coupling judgment before it becomes a failure. Answer first,
-    `reasoning` last (see the judges' FIELD ORDER below)."""
+    """The pairs of claims, one from each strand, that read as depending
+    on each other, each with the shared thing that carries it."""
     coupled: List[CoupledPair]
     reasoning: str = ""
 
@@ -360,16 +358,14 @@ class FactorEstimate(BaseModel):
 
 
 class EvidenceFactorEstimate(BaseModel):
-    """The evidence gate's answer for a report ON FILE (observed): the one
-    odds multiplier the text conveys the fact applies to the claim."""
+    """The one odds multiplier a report on file applies to its claim."""
     factor: float           # > 1 raises the claim's odds, < 1 lowers them
     reasoning: str = ""
 
 
 class GateEffectVerdict(BaseModel):
-    """The gate-text gate's change question (qc.GATE_EFFECT_SYSTEM): which
-    change the gate text describes, and whether the gate's condition can
-    produce it."""
+    """Which change a gate text describes, and whether the gate's
+    condition can produce it."""
     # `change` is REQUIRED: an unread change is never a pass (J-09, J-23)
     # the change the text describes; "no different" (the link works as it
     # normally does) was "unchanged" before G9 (J-03), which still reads so
@@ -386,8 +382,8 @@ class GateEffectVerdict(BaseModel):
 
 
 class CredenceEstimate(BaseModel):
-    """The credence gate's answer (qc.CREDENCE_CHECK_SYSTEM): the one
-    probability a starting-credence blurb conveys for its claim."""
+    """The one probability a starting-credence text conveys for its
+    claim."""
     probability: float      # P(claim) before anything else is revealed
     # (credence gate, with the case) what the account rests on: "general"
     # (general knowledge and the setting), "claim" (another claim's
@@ -400,8 +396,7 @@ class CredenceEstimate(BaseModel):
 
 
 class LinkRanking(BaseModel):
-    """The ranking judge's answer (ranking.RANKING_SYSTEM): one claim's
-    links, by label, strongest first."""
+    """One claim's links, by label, strongest first."""
     order: List[str]
     reasoning: str = ""
 
@@ -409,8 +404,7 @@ class LinkRanking(BaseModel):
 
 
 class RestatementVerdict(BaseModel):
-    """Split-out restatement check (propositions only, no reason text) —
-    run on a stronger judge model than the numeric gates."""
+    """The verdict on one pair of claims, read without any link text."""
     restatement: bool       # X is Y (or its negation/verdict) in disguise
     brings_about: bool = True   # (causal pairs) Y is something X can bring
     #                             about or hold off — not a standing fact,
@@ -458,9 +452,9 @@ class CouplingVerdict(BaseModel):
 
 
 class ObservationIndependence(BaseModel):
-    """The observation gate's verdict (qc.OBSERVATION_CHECK_SYSTEM). Screening
-    off is the focused SCREENING judge's (`ScreeningVerdict`, 2026-10-29):
-    the three fields below are kept out of the schema the judge fills."""
+    """The verdict on one report's observation, read beside its claim."""
+    # screening off is the screening judge's (`ScreeningVerdict`): the three
+    # fields below are kept out of the schema this judge fills
     bears_beyond: SkipJsonSchema[bool] = False
     beyond_claim: SkipJsonSchema[str] = ""
     beyond_why: SkipJsonSchema[str] = ""
@@ -498,17 +492,17 @@ class BeyondClaim(BaseModel):
 
 
 class ScreeningVerdict(BaseModel):
-    """The screening-off judge's verdict (qc.SCREENING_SYSTEM): every claim a
-    report still bears on with its own claim settled, either way."""
+    """Every claim a report still bears on with its own claim settled,
+    either way."""
     beyond: List[BeyondClaim]   # REQUIRED: empty only when it bears on none
     reasoning: str = ""
 
 
 class MechanismVerdict(BaseModel):
-    """The mechanism judge's verdict on one link account
-    (qc.MECHANISM_SYSTEM): does it work on a fact near a claim instead of
-    the claim as stated, does it lack a way the cause brings the outcome
-    about, and does either half contradict the setting?"""
+    """The verdict on one link account: does it work on a fact near a
+    claim instead of the claim as stated, does it lack a way the cause
+    brings the outcome about, and does either half contradict the
+    setting?"""
     nearby: bool            # REQUIRED: no answer is never a pass (J-09)
     nearby_why: str = ""
     missing: bool = False
@@ -519,15 +513,15 @@ class MechanismVerdict(BaseModel):
 
 
 class ConstituentLeak(BaseModel):
-    """One part whose constituent text points at the whole's other parts."""
+    """One part whose text points at the whole's other parts."""
     part: str               # the part's id exactly as given
     words: str = ""         # the offending words, quoted from its text
     note: str = ""          # one line
 
 
 class ConstituentLeakVerdict(BaseModel):
-    """The constituent gate's verdict (qc.constituent_check_system): every
-    part of one whole whose text reveals anything about the other parts."""
+    """Every part of one whole whose text reveals anything about the other
+    parts."""
     leaks: List[ConstituentLeak]
     reasoning: str = ""
 
@@ -541,7 +535,7 @@ class PartOverlap(BaseModel):
 
 
 class DefinitionPart(BaseModel):
-    """The definition gate's answer for one part, read plainly: AND — is the
+    """The answer for one part, read plainly: AND — is the
     whole true only when this part is true? OR — is the whole true whenever
     this part is true?"""
     part: str               # the part's id exactly as given
@@ -573,9 +567,9 @@ class CausePair(BaseModel):
 
 
 class CauseOrderVerdict(BaseModel):
-    """The cause-order gate's verdict (qc.CAUSE_ORDER_SYSTEM): for each
-    listed pair of one outcome's causes, which would move the outcome's
-    odds more at its stronger side — read from the claims alone."""
+    """For each listed pair of one outcome's causes, which would move the
+    outcome's odds more at its stronger side — read from the claims
+    alone."""
     pairs: List[CausePair]  # REQUIRED: one entry per listed pair
     reasoning: str = ""
 
@@ -601,10 +595,9 @@ class IsolationVerdict(BaseModel):
 
 
 class GateAloneJudgment(BaseModel):
-    """A gate against the outcome of the link it gates (qc.GATE_ALONE_SYSTEM,
-    stage 1's plan check): apart from changing how the link's cause acts,
-    does the gate move the outcome by itself? Every field REQUIRED: no
-    answer is never a pass."""
+    """A gate against the outcome of the link it gates: apart from changing
+    how the link's cause acts, does the gate move the outcome by itself?"""
+    # every field REQUIRED: no answer is never a pass
     acts_alone: bool
     words: str              # the fewest words of the gate carrying the tie
     reason: str
@@ -620,7 +613,8 @@ class LinkConflict(BaseModel):
 
 
 class LinkConsistencyVerdict(BaseModel):
-    """The link-consistency gate's verdict (qc.LINK_CONSISTENCY_SYSTEM)."""
+    """Pairs of one outcome's link accounts that assume opposite things
+    about the same unstated fact."""
     conflicts: List[LinkConflict]   # REQUIRED: empty when the accounts agree
     reasoning: str = ""
 

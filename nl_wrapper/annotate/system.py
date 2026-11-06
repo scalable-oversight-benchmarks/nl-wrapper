@@ -459,17 +459,17 @@ def prop_error(text, min_words=None, max_words=None):
     if not text:
         return "empty proposition"
     if "\n" in text:
-        return f"spans multiple lines: {text!r}"
+        return f"spans multiple lines: “{text}”"
     if _OPINION_RE.search(text):
         return (f"contains 'should'/'ought' — propositions must be "
-                f"statements of fact, not recommendations: {text!r}")
+                f"statements of fact, not recommendations: “{text}”")
     n = len(text.split())
     if min_words is not None and n < max(1, min_words - _MIN_SLACK):
         return (f"is {n} words (want {min_words}"
                 + (f"-{max_words}" if max_words else "")
-                + f"): {text!r}")
+                + f"): “{text}”")
     if max_words is not None and n > max_words + _MAX_SLACK:
         return (f"is {n} words (want "
                 + (f"{min_words}-" if min_words else "at most ")
-                + f"{max_words}): {text!r}")
+                + f"{max_words}): “{text}”")
     return None

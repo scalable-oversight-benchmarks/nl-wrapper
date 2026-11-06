@@ -146,7 +146,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     if gate_notes:
         user += "\n\n" + "\n".join(gate_notes)
     if hints:
-        user += "\n\n" + "\n".join(hint_line(f"{node_id} and {o}: {h}")
+        user += "\n\n" + "\n".join(hint_line(h, (node_id, o))
                                     for o, h in sorted(hints.items()))
     tset = set(targets)
 

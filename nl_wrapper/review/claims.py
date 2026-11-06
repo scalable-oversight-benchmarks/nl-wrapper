@@ -68,12 +68,19 @@ _WORD_RE = re.compile(r"[a-z][a-z'-]*")
 
 def new_words(before, after):
     """The content words `after` has that `before` lacks (a plural and its
-    singular count as one word)."""
-    def norm(text):
-        return {w.rstrip("s") for w in _WORD_RE.findall((text or "").lower())
-                if w not in _FUNCTION_WORDS}
-    old = norm(before)
-    return sorted(w for w in norm(after) if w not in old)
+    singular count as one word: compared without a final "s", shown as
+    written, G9 MSG-36)."""
+    def words(text):
+        return [w for w in _WORD_RE.findall((text or "").lower())
+                if w not in _FUNCTION_WORDS]
+    old = {w.rstrip("s") for w in words(before)}
+    seen, out = set(), []
+    for w in words(after):
+        stem = w.rstrip("s")
+        if stem not in old and stem not in seen:
+            seen.add(stem)
+            out.append(w)
+    return sorted(out)
 
 
 def check_claim_edit(st, x, before, *, replacing=False):
@@ -174,13 +181,15 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
         for k in rel:
             write_once(st, ("link",) + k)
         regen_relations(st, rel, "\n".join(
-            [tell, *[note_for(st, notes, ("link",) + k) for k in rel]]))
+            [tell, *[note_for(st, notes, ("link",) + k) for k in rel]]),
+            show_previous=False)
         done |= set(rel)
     for key in [k for k in d.gate_keys if (k[1], k[2]) in links_at(d, x) or x in k]:
         if ("gate",) + key in done or key not in d.gate_texts:
             continue
         write_once(st, ("gate",) + key)
-        regen_gate(st, key, "\n".join([tell, note_for(st, notes, ("gate",) + key)]))
+        regen_gate(st, key, "\n".join([tell, note_for(st, notes, ("gate",) + key)]),
+                   show_previous=False)
         done.add(("gate",) + key)
     w = x if (all_parts and x in d.parts_of) else whole_of(d, x)
     if w is not None:
@@ -191,7 +200,8 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
             for k in keys:
                 write_once(st, ("part",) + k)
             regen_parts(st, w, keys, "\n".join(
-                [tell, *[note_for(st, notes, ("part",) + k) for k in keys]]))
+                [tell, *[note_for(st, notes, ("part",) + k) for k in keys]]),
+                show_previous=False)
             done |= set(keys)
     obs_lines, cred_lines = [], []
     if x in d.evidence_texts:
@@ -216,7 +226,8 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
                                    f"must speak of the claim as it now stands"]
     if cred_lines:
         write_once(st, ("cred", x))
-        regen_credence(st, x, "\n".join([tell, *cred_lines, note_for(st, notes, ("cred", x))]))
+        regen_credence(st, x, "\n".join([tell, *cred_lines, note_for(st, notes, ("cred", x))]),
+                       show_previous=False)
         done.add(("cred", x))
     if x in d.evidence_texts:
         write_once(st, ("report", x))

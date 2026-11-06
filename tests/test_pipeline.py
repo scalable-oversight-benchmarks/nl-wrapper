@@ -273,7 +273,7 @@ def test_dangling_observation_is_anchored_by_its_own_claim():
                         claims={"b": "c"})
     assert det.check(d, claims) == fails
     (item, key, msg), = stage2.route_dangling_observation(d, fails[0])
-    assert item == ("evidence", "b") and "'for that year'" in msg
+    assert item == ("evidence", "b") and "“for that year”" in msg
     assert issue_targets("dangling_observation", fails[0]) == [("evidence", "b")]
 
 
@@ -451,12 +451,16 @@ RELATION_FINDINGS = {
     #  check, kind, lines the regeneration feedback must carry)
     "inference_language": (3.0, _suggest, None, "inference_language",
                            "inference_language",
-                           ["inference language ('suggest')", "PRODUCTION"]),
+                           ["inference language (“suggest”)", "PRODUCTION",
+                            "YOUR PREVIOUS TEXT\n  - link "]),
     # (an inference, or an account of a weakened cause claim, is the
     # mechanism check's finding since ruling P21: the edge check reads
     # numbers and reliance only)
+    # P14: the clause misread, in band words, with the previous text shown
     "direction": (0.2, None, FactorEstimate(up=50, down=0.02),
-                  "edge_gate", "direction", []),
+                  "edge_gate", "direction",
+                  ["a blind reader took your if_true clause as saying",
+                   "(the wrong direction)", "YOUR PREVIOUS TEXT\n  - link "]),
 }
 
 
@@ -495,6 +499,8 @@ def test_relation_finding_regenerates_the_relation(case):
     fb = reason_calls[0].split("REVISION FEEDBACK", 1)[1]
     for line in lines:
         assert line in fb, line
+    # never a multiplier, "gold" or a tally (P14)
+    assert "gold" not in fb and "CONFIRMED" not in fb and "x)" not in fb
     assert res["glossary"]["node-1"] == "claim node-1 holds"
     assert res["qc"]["final"]["issues"] == 0
 
@@ -1238,7 +1244,7 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
             return RestatementVerdict(restatement=bool(hit),
                                       note="the part just restates the whole"
                                       if hit else "")
-        if kind == "annotate_repair" and "one concrete condition of the whole" in user:
+        if kind == "annotate_repair" and "write the part as a DIFFERENT fact" in user:
             repair_fb.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 

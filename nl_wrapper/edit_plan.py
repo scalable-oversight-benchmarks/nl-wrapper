@@ -51,8 +51,10 @@ def targets(option):
 
 
 def _also(line, fx):
-    gist = f": {fx.note}" if fx.note else ""
-    return f"{line} Also flagged by the {fx.source} check{gist}."
+    """A line another check also raised: the second check's gist, never its
+    name (G9 MSG-22)."""
+    gist = f" ({fx.note})" if fx.note else ""
+    return f"{line} A second check found the same{gist}."
 
 
 def merge(fixes):

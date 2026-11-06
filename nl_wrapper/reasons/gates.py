@@ -3,7 +3,7 @@ the gate holds."""
 
 from .. import calibration as C
 from .. import describe, gating
-from .assembly import unframed
+from .assembly import clause_pair_line, revision_lines, unframed
 from .relations import (
     ONE_WORLD_RULE,
     PLAIN_LANGUAGE_RULE,
@@ -81,13 +81,15 @@ def assemble_gate_relation(cause_q, if_true, if_false, gate_q=None):
 
 
 def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
-                     only=None, relations=None):
+                     only=None, relations=None, previous=None):
     """Generate the gate text for every gate whose GATE NODE is claim
     `nid` (`graph["gates"]`: {node, source, target, up, down, effect}), all
     of them or the `only` (gate, source, target) keys. `relations`
     ({(source, target): text}) gives each gate entry its link's own text.
-    Returns {(gate, source, target): {"if_true", "if_false", "text"}} for
-    every entry that validates."""
+    `previous` ({key: its current entry}): the flagged entries, printed
+    under the feedback's YOUR PREVIOUS TEXT (P15). Returns {(gate, source,
+    target): {"if_true", "if_false", "text"}} for every entry that
+    validates."""
     from ..schemas import GateTextList
     jobs = [g for g in graph.get("gates") or []
             if g["node"] == nid and g["source"] in glossary
@@ -96,6 +98,7 @@ def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
     if not jobs:
         return {}
     system = GATE_SYSTEM + f"\n\nWorld: {topic.world}"
+    keys = {(g["node"], g["source"], g["target"]) for g in jobs}
     base = [f"Gates ({len(jobs)}):"]
     for g in jobs:
         ungated = next((e for e in graph["edges"] if e["source"] == g["source"]
@@ -117,12 +120,12 @@ def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
         base.append("      " + gating.mechanism_line(
             g.get("effect"), g["up"], g["down"],
             *((ungated["up"], ungated["down"]) if ungated is not None else (None, None))))
-    if feedback:
-        base.append("\nREVISION FEEDBACK — a quality check flagged your "
-                    "previous entries as follows; fix exactly this:\n"
-                    + feedback)
+    base += revision_lines(feedback, [
+        clause_pair_line(f"gate {k[0]} on {k[1]} -> {k[2]}",
+                         previous[k].get("if_true", ""), previous[k].get("if_false", ""))
+        for k in sorted(previous or {}) if k in keys and previous[k]])
     user, result = "\n".join(base), {}
-    pending = {(g["node"], g["source"], g["target"]) for g in jobs}
+    pending = set(keys)
     for _attempt in range(2):
         out = client.structured(kind="gate_texts", schema=GateTextList,
                                 system=system, user=user)
@@ -130,7 +133,8 @@ def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
         bad = []
         for key in sorted(pending):
             x = got.get(key)
-            errs = (["missing entry"] if x is None else
+            errs = ([f"no clauses for gate {key[0]} on {key[1]} -> {key[2]}"]
+                    if x is None else
                     clause_errors(key, (("if_true", x.if_true),
                                          ("if_false", x.if_false))))
             if errs:

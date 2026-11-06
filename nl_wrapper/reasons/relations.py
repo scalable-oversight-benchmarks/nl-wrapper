@@ -5,8 +5,15 @@ and the generation of each claim's link accounts (`claim_relations`)."""
 import textwrap
 
 from .. import calibration as C
+from .. import describe
 from ..stage1 import structure
-from .assembly import assemble_factor_relation, normalize_clause
+from .assembly import (
+    assemble_factor_relation,
+    clause_pair_line,
+    normalize_clause,
+    revision_lines,
+    split_factor_relation,
+)
 
 LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1])
 
@@ -307,7 +314,7 @@ another link text's mechanism or invented specifics:"""
 
 
 def claim_relations(client, graph, nid, glossary, topic, *,
-                    feedback=None, only=None, case_block=None):
+                    feedback=None, only=None, case_block=None, previous=None):
     """Generate relations for the causal edges claim `nid` NARRATES
     (structure.narrators: the source on the cause side, the target on the
     effect side) — all of them, or just the `only` (source, target) keys.
@@ -323,7 +330,10 @@ def claim_relations(client, graph, nid, glossary, topic, *,
 
     NO DIRECTION SPLIT: promoting and inhibiting edges go in one call
     under EDGE_FACTORS_SYSTEM (schema `EdgeFactorList`); every pair is
-    assembled into the two-clause frame by `assemble_factor_relation`."""
+    assembled into the two-clause frame by `assemble_factor_relation`.
+
+    `previous` ({(source, target): its current text}): the flagged links'
+    texts, printed under the feedback's YOUR PREVIOUS TEXT (P15)."""
     narr = structure.narrators(graph)
     edges = [e for e in graph["edges"]
              if narr[(e["source"], e["target"])] == nid]
@@ -335,7 +345,8 @@ def claim_relations(client, graph, nid, glossary, topic, *,
     system = EDGE_FACTORS_SYSTEM + f"\n\nWorld: {topic.world}"
     credence = {n["id"]: n.get("credence") for n in graph["nodes"]}
     return _generate_factor_pairs(client, edges, glossary, system,
-                                  feedback, case_block, credence=credence)
+                                  feedback, case_block, credence=credence,
+                                  previous=previous)
 
 
 def clause_errors(key, pairs):
@@ -349,12 +360,20 @@ def clause_errors(key, pairs):
         if not 4 <= n <= 40:
             # the stated target stays STRICTER than the enforced 4-40 slack
             errs.append(f"{label} for {what} is {n} words "
-                        f"(want 8-30): {clause!r}")
+                        f"(want 8-30): “{clause}”")
     return errs
 
 
+def _previous_link(key, text):
+    """One YOUR PREVIOUS TEXT line for a link's text."""
+    parts = split_factor_relation(text or "")
+    label = f"link {key[0]} -> {key[1]}"
+    return (clause_pair_line(label, *parts) if parts
+            else f"  - {label}: {describe.quote(text)}" if text else "")
+
+
 def _generate_factor_pairs(client, edges, glossary, system, feedback,
-                           case_block=None, credence=None):
+                           case_block=None, credence=None, previous=None):
     """The factors-semantics analogue of `_generate_pairs`: one call for
     every listed edge (no direction split — each edge's two clauses carry
     their own direction), per-edge validate, one retry of the failures."""
@@ -376,12 +395,12 @@ def _generate_factor_pairs(client, edges, glossary, system, feedback,
         lines.append("")
         lines.append("Return if_true and if_false for each link, using the "
                      "source/target ids exactly as given.")
-        if feedback:
-            lines.append(
-                "\nREVISION FEEDBACK — a check flagged your previous clauses "
-                "for these links; rewrite each pair to fix exactly what its "
-                "lines say, keeping the direction and strength its link line "
-                "states:\n" + feedback)
+        prev = [_previous_link(k, (previous or {}).get(k)) for k in keys
+                if (previous or {}).get(k)]
+        lines += revision_lines(
+            feedback, prev, keep=", keeping the direction and strength its "
+            "link line states" + ("; write every other listed link as asked "
+                                  "above" if prev and len(prev) < len(keys) else ""))
         if errors:
             lines.append(
                 "\nYOUR PREVIOUS ATTEMPT FAILED validation for the "

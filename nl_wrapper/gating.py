@@ -172,11 +172,9 @@ def phrasing(effect):
 def head_line(edge, eid, effect):
     """The YOUR NODE line for the gate's own call."""
     s, t = edge["source"], edge["target"]
-    effect = effect or "removed"
-    return (f"  - it GATES edge {eid} [{s} -> {t}] ({effect}: while it "
-            f"holds it {verb(effect)} that link) — the causal link and "
-            f"its relation text appear in the case above: "
-            f"{phrasing(effect)}")
+    return (f"  - it GATES edge {eid} [{s} -> {t}] (while it holds it "
+            f"{verb(effect)} that link) — the causal link and its relation "
+            f"text appear in the case above: {phrasing(effect)}")
 
 
 def notice(eid, s, t, gate_node, status, effect):
@@ -187,18 +185,25 @@ def notice(eid, s, t, gate_node, status, effect):
             f"({status})")
 
 
-def repair_line(nid, s, t, note, effect):
-    """The gate-gate repair feedback for a dependent gate head."""
-    effect = effect or "removed"
+def repair_line(nid, s, t, note, effect, others=()):
+    """The gate-family repair line for one member of a gated link's
+    family: a gate, or the link's cause (G9 MSG-24), correlated with the
+    `others` beyond the shared machinery. The change is named in the
+    change question's words, never pf's "removed" (G9 MSG-15)."""
+    who = " and ".join(others) if others else "another claim of that family"
+    apart = ("they all hold or fail independently" if len(others) > 1
+             else "the two hold or fail independently")
+    if nid == s:
+        return (f"- your claim {s}, the cause of the gated link {s} -> {t}, "
+                f"reads as correlated with {who} beyond the shared machinery "
+                f"({note}); remove what ties it to {who}, so {apart}.")
     do = {"removed": "switch the link off", "weakened": "damp the link",
           "strengthened": "amplify the link",
-          "reversed": "reverse the link"}[effect]
-    return (f"- {nid} gates the {s} -> {t} causal link ({effect}: it "
-            f"{verb(effect)} the link while it holds) but reads as "
-            f"correlated with another claim in that link's family "
-            f"beyond the shared machinery ({note}); remove what ties it "
-            f"to that claim, so its truth would not rise or fall with that "
-            f"claim's — it must still {do}.")
+          "reversed": "reverse the link"}.get(effect or "removed", "switch the link off")
+    return (f"- your claim {nid} gates the link {s} -> {t} (while it holds "
+            f"it {verb(effect)} the link) but reads as correlated with {who} "
+            f"beyond the shared machinery ({note}); remove what ties it to "
+            f"{who}, so {apart} — it must still {do}.")
 
 
 def judge_role(effect):

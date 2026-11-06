@@ -365,9 +365,11 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
     assert cg["remaining"] == [], cg
     fb = [u for u in blurb_users if "REVISION FEEDBACK" in u]
     assert len(fb) == 1
-    line = fb[0].split("REVISION FEEDBACK", 1)[1]
-    assert "reads as 'very likely'" in line
-    assert not any(ch.isdigit() for ch in line.split(target, 1)[1])   # band words only
+    # the blurb as it stood, then the line (P15): band words only
+    head, line = fb[0].split("REVISION FEEDBACK", 1)[1].split("\nWHAT TO FIX\n", 1)
+    assert f"YOUR PREVIOUS TEXT\n  - {target}: “" in head
+    assert "took your blurb for" in line and "as “very likely”" in line
+    assert not any(ch.isdigit() for ch in line.split(target, 1)[1])
     assert res["qc"]["final"]["coverage"]["credence_gate"]["unjudged_final"] == []
 
 
@@ -670,7 +672,7 @@ def test_overlap_det_row_splits_levels(level):
             FakeView(claims={"v12": "c"}),
             next(f for f in got if f["node"] == "v12"))
         assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
-        assert "'bellamy'" in routed[0][2]
+        assert "“bellamy”" in routed[0][2]
 
 
 # ── from test_whole_case.py ────────────────────────────────────────────────────────
@@ -1079,14 +1081,21 @@ def test_routes_use_their_own_kinds_and_channels():
         d, {**f, "kind": "not_produced", "note": "a standing fact"})
     (k2, kind2, line2), = stage2.route_edge(
         d, {**f, "kind": "direction", "reason_text": d.relations[key],
-            "note": "judge read the odds moving down"})
+            "note": "judge read the odds moving down (0.5x), gold moves them up",
+            "gold_up": 3.0, "gold_down": 0.3333, "guessed_up": 0.5,
+            "guessed_down": 0.3333, "judgments": [[0.5, 0.3333], [0.5, 0.3333]]})
     (k3, kind3, line3), = stage2.route_inference_language(
         d, {**f, "kind": "inference_language", "phrases": ["suggests"]})
     assert k1 == ("prop", "node-1") and kind1 == "not_produced:hypothesis"
     assert k2 == ("reason", key) and kind2 == "direction"
     assert k3 == ("reason", key) and kind3 == "inference_language"
-    assert "a standing fact" in line1 and "'suggests'" in line3
-    assert "judge read the odds moving down" in line2
+    assert "a standing fact" in line1 and "“suggests”" in line3
+    # P14: the misread clause in band words, never the judge's note
+    assert ("a blind reader took your if_true clause as saying that the cause "
+            "turning out true divides the outcome's odds by a weak factor "
+            "(the wrong direction)") in line2
+    assert "Your if_false clause read as it must: keep its account" in line2
+    assert "gold" not in line2 and "0.5x" not in line2 and "judge" not in line2
 
 
 # ── from test_cross_claim_checks.py ────────────────────────────────────────────────
@@ -1121,7 +1130,7 @@ def test_edge_reliance_on_another_claim_is_confirmed_and_routed():
     assert GL_xc["h"] not in seen[0][2]
     ((item, kind, line),) = route_edge(_D_xc, f)
     assert item == ("reason", ("x", "y")) and kind == "relies_on:h"
-    assert "'one handwheel'" in line and GL_xc["h"] in line
+    assert "“one handwheel”" in line and GL_xc["h"] in line
     # one cached prompt for every edge: nothing per-edge beyond X, Y and
     # the account rides in the message
     assert seen[0][2].count("\n") == 2
@@ -1143,7 +1152,7 @@ def test_presupposed_cause_rewrites_the_outcome_claim():
     assert f["kind"] == "presupposes" and f["confirmed"]
     ((item, kind, line),) = route_restatement(_D_xc, f)
     assert item == ("prop", "y") and kind == "presupposes:x"
-    assert "'sailed from the yard'" in line
+    assert "“sailed from the yard”" in line
     # flagged once, then cleared: advisory, never repaired
     clean = RestatementVerdict(restatement=False)
     f = qc.check_restatement(scripted_client(v, clean, clean), EDGE_xc, GL_xc["x"], GL_xc["y"])
@@ -1425,8 +1434,8 @@ def test_conflict_hints_reach_the_isolation_question_only():
                        hyp_id="H", hints={"b": "the poll: proxy papers vs a hall"})
     qc.check_restatement(LLMClient(mock=stub), {"source": "a", "target": "b", "up": 2.0,
                                                 "down": 0.5}, "x", "y")
-    assert ("NOTE: a reading of the whole case set these two at odds" in seen[0]
-            and "Judge it yourself" in seen[0] and "a and b: the poll" in seen[0])
+    assert ("NOTE: a reading of the whole case set a and b at odds" in seen[0]
+            and "Judge it yourself" in seen[0] and "at odds (the poll" in seen[0])
     assert "NOTE" not in seen[1] and "COMBINATION A" in seen[1]
     assert "A request may end with a NOTE" in qc.ISOLATION_CHECK_SYSTEM
     # a link with no direction is shown no combinations (none is read)

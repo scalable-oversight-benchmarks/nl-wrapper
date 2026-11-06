@@ -7,7 +7,7 @@ tests read; `edit_plan` chooses among a finding's alternatives here.
 """
 
 from .. import edit_plan
-from .common import pkey
+from .common import pkey, q
 from .routes import (
     cluster_item,
     coparent_item,
@@ -97,7 +97,7 @@ def _fixes_cluster(d: RepairView, f):
                           _pair_options(d, (a, b),
                                         lambda n, o: cluster_item(d, f, n, o)),
                           claim_items((a, b)), source="cluster",
-                          note=f"coupled through {f.get('carrier', 'a shared factor')!r}")]
+                          note=f"coupled through {q(f.get('carrier', 'a shared factor'))}")]
 
 
 def _fixes_prop_variety(d: RepairView, f):
@@ -106,7 +106,7 @@ def _fixes_prop_variety(d: RepairView, f):
                           _pair_options(d, (a, b),
                                         lambda n, o: prop_variety_item(d, f, n, o)),
                           claim_items((a, b)), source="prop-variety",
-                          note=f"the two share {f.get('phrase', '')!r}")]
+                          note=f"the two share {q(f.get('phrase', ''))}")]
 
 
 def _fixes_coparent(d: RepairView, f):
@@ -130,7 +130,7 @@ def _fixes_definition(d: RepairView, f):
             _pair_fid(*o["parts"][:2]),
             _pair_options(d, o["parts"][:2],
                           lambda n, k, o=o: overlap_item(d, f, o, n, k)), ctx,
-            source="definition", note=f"they share {o.get('carrier')!r}")
+            source="definition", note=f"they share {q(o.get('carrier'))}")
             for o in f.get("overlaps") or []]
     # a misfit: the whole and its parts are ONE group edit
     items = route_misfit(d, f)
@@ -159,7 +159,7 @@ def fixes_isolation(d: RepairView, f):
         votes = {frozenset({("prop", n)}): v for n, v in raw.items()}
         out.append(edit_plan.Fix(_pair_fid(a, o), opts, claim_items({a, o, *held}),
                                  votes, source="isolation",
-                                 note=f"carried by {x.get('carrier', '')!r}"))
+                                 note=f"carried by {q(x.get('carrier', ''))}"))
     return out
 
 

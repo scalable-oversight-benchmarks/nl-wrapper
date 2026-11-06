@@ -102,8 +102,9 @@ class _FakeAgent:
         if step == "clean":
             assert "rejected" not in user
         else:
-            assert "YOUR PREVIOUS STRUCTURED REPLY was rejected" in user
-            assert "Field required" in user
+            # the missing fields by name, never the validator's text (P18)
+            assert "YOUR PREVIOUS REPLY was missing" in user
+            assert "up, down" in user and "Field required" not in user
         return FactorEstimate(up=3.0, down=0.33)
 
     def get_total_cost(self):

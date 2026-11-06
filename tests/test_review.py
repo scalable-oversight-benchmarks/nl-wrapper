@@ -540,8 +540,9 @@ def test_a_minor_recorded_finding_reaches_the_rewrite_of_its_element(plain_run, 
     monkeypatch.setattr(st.d, "write_relations", spy)
     assert R.execute_unit(st, units[0])
     fb = seen[0]
-    assert "[MAJOR]" in fb and "name the mill" in fb
-    assert "[MINOR]" in fb and "though" in fb
+    # the reviewer's reason and what to change, never the severity (P14)
+    assert "name the mill" in fb and "though" in fb
+    assert "[MAJOR]" not in fb and "[MINOR]" not in fb
 
 
 @needs_pf
@@ -563,7 +564,8 @@ def test_a_flip_and_its_gate_rewrite_share_one_unit_and_one_write(plain_run, tmp
     _patch(monkeypatch, "fix_gate_direction",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("second write")))
     assert R.execute_unit(st, units[0])
-    assert len(gate_writes) == 1 and "[CRITICAL]" in gate_writes[0]
+    assert len(gate_writes) == 1 and "a review of the whole case found" in gate_writes[0]
+    assert "[CRITICAL]" not in gate_writes[0]
 
 
 @needs_pf
@@ -1805,7 +1807,8 @@ def test_a_claim_rewrite_fits_the_reports_observation_to_the_words_it_lost(
     before = st.d.glossary[x] + " fitted with long-travel buffers"
     st.d.evidence_texts[x] = dict(st.d.evidence_texts[x])
     R.claim_cascade(st, x, {}, before=before)
-    assert seen and "no longer says: buffer, fitted, long-travel" in seen[0]
+    # the words as written, never stripped of their "s" (G9 MSG-36)
+    assert seen and "no longer says: buffers, fitted, long-travel" in seen[0]
     seen.clear()
     st.written.clear()
     R.claim_cascade(st, x, {}, before=st.d.glossary[x])    # nothing lost: effect only

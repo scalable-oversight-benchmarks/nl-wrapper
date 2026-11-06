@@ -300,8 +300,8 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
     s_id = edge[0]
     effects = effects or {}
     user = "\n".join(
-        [f'The gated causal link: the claim {src_prop!r} is put '
-         f'forward as a cause acting on {tgt_prop!r}.', "",
+        [f'The gated causal link: the claim “{src_prop}” is put '
+         f'forward as a cause acting on “{tgt_prop}”.', "",
          "Claims to judge:"]
         + [f'  - {nid}: "{p}"'
            + ("   (the link's cause)" if nid == s_id

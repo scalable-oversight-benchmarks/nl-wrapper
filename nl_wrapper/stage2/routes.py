@@ -13,7 +13,7 @@ across its rounds.
 
 from .. import gating
 from .. import qc as qc_checks
-from .common import case_fp
+from .common import case_fp, q
 from .view import RepairView
 
 #: the smallest-change instruction every claim repair carries — except a
@@ -28,8 +28,8 @@ def route_negation(d: RepairView, f):
     if nn not in d.claims:
         return []
     return [(("prop", nn), f"negation:{o}",
-             f"- your proposition for {nn} is a near-{f['kind']} of {rel} "
-             f"({d.glossary[o]!r}) — "
+             f"- your claim {nn} is a near-{f['kind']} of {rel} "
+             f"({q(d.glossary[o])}) — "
              + ("a cause must be a separate condition, act, or event; "
                 "write a genuinely different cause instead"
                 if nn == f["source"] else
@@ -43,9 +43,9 @@ def route_duplicate(d: RepairView, f):
     if nid not in d.claims:
         return []
     return [(("prop", nid), "duplicate",
-             f"- your proposition for {nid} repeats another claim of the "
-             f"case word for word ({d.glossary.get(f['same_as'], '')!r}) — "
-             f"write genuinely different substance for this node (different "
+             f"- your claim {nid} repeats another claim of the "
+             f"case word for word ({q(d.glossary.get(f['same_as'], ''))}) — "
+             f"write genuinely different substance for this claim (different "
              f"wording AND meaning).")]
 
 
@@ -54,10 +54,10 @@ def route_dangling(d: RepairView, f):
     if nid not in d.claims:
         return []
     return [(("prop", nid), f"dangling:{f['phrase']}",
-             f"- your proposition for {nid} contains {f['phrase']!r} — a "
+             f"- your claim {nid} contains {q(f['phrase'])} — a "
              f"reference a reader cannot resolve from this claim alone "
              f"(claims are revealed in isolation); name the referent inside "
-             f"the proposition itself (a named event, place, record, or "
+             f"the claim itself (a named event, place, record, or "
              f"actor) instead of pointing at it.{KEEP}")]
 
 
@@ -66,10 +66,10 @@ def route_verdict(d: RepairView, f):
     if nid not in d.claims:
         return []
     return [(("prop", nid), f"verdict:{f['phrase']}",
-             f"- your proposition for {nid} rules on a causal question "
-             f"({f['phrase']!r}) — a verdict, not a cause; state the "
+             f"- your claim {nid} rules on a causal question "
+             f"({q(f['phrase'])}) — a verdict, not a cause; state the "
              f"condition, act, or event itself and leave what it does to the "
-             f"outcome to the edge's relation.{KEEP}")]
+             f"outcome to the link's text.{KEEP}")]
 
 
 def route_claim_inference(d: RepairView, f):
@@ -77,8 +77,8 @@ def route_claim_inference(d: RepairView, f):
     if nid not in d.claims:
         return []
     return [(("prop", nid), "claim_inference",
-             f"- your proposition for {nid} builds in an inference "
-             f"({f['phrase']!r}): it says what its fact is a sign of, marks "
+             f"- your claim {nid} builds in an inference "
+             f"({q(f['phrase'])}): it says what its fact is a sign of, marks "
              f"or points to; state the fact alone, plainly, and leave what it "
              f"bears on to the relations.{KEEP}")]
 
@@ -109,9 +109,9 @@ def shared_invention(d: RepairView, nid):
 def prop_variety_item(d: RepairView, f, nid, other):
     what = "the entity" if f["kind"] == "shared_entity" else "the wording"
     return (("prop", nid), "prop_variety",
-            f"- your proposition for {nid} shares {what} {f['phrase']!r} "
+            f"- your claim {nid} shares {what} {q(f['phrase'])} "
             f"with an UNRELATED claim in another part of the case "
-            f"({d.glossary.get(other, '')!r}) — the two strands must be "
+            f"({q(d.glossary.get(other, ''))}) — the two strands must be "
             f"independent; replace that shared {what[4:]} with this claim's "
             f"own — {shared_invention(d, nid)}.{KEEP}")
 
@@ -125,11 +125,13 @@ def route_prop_variety(d: RepairView, f):
 
 
 def coparent_item(d: RepairView, f, nid):
+    others = [o for o in f.get("offending") or [] if o != nid]
+    who = (f"{' and '.join(others)}, {'another cause' if len(others) == 1 else 'other causes'}"
+           if others else "another cause")
     return (("prop", nid), f"coparent:{f.get('target')}",
-            f"- {nid} reads as correlated with a co-parent cause of the "
-            f"same outcome ({f['note']}); remove what ties it to that "
-            f"cause — the shared thing named — so the two causes hold or "
-            f"fail independently.{KEEP}")
+            f"- your claim {nid} reads as correlated with {who} of "
+            f"{f.get('target')} ({f['note']}); remove the shared thing that "
+            f"ties them, so the causes hold or fail independently.{KEEP}")
 
 
 def route_coparent(d: RepairView, f):
@@ -145,7 +147,9 @@ def route_gate_family(d: RepairView, f):
     # source, which the main chain is written against)
     out = [(("prop", nid), f"gate_family:{s}->{t}",
             gating.repair_line(nid, s, t, f["note"],
-                               gating.effect_of(d.graph, nid, s, t))
+                               gating.effect_of(d.graph, nid, s, t),
+                               others=[o for o in f.get("offending") or []
+                                       if o != nid])
             + KEEP)
            for nid in (d.repair_rest(f["offending"]) if f.get("offending") else [])
            if nid in d.claims]
@@ -154,12 +158,12 @@ def route_gate_family(d: RepairView, f):
 
 def cluster_item(d: RepairView, f, late, keep):
     return (("prop", late), f"cluster:{keep}",
-            f"- {late} reads as coupled with a claim in the independent "
-            f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
-            f"through {f.get('carrier', 'a shared factor')!r} "
-            f"({f['note']}); remove that shared thing so nothing but the "
-            f"case's central question connects the two — "
-            f"{shared_invention(d, late)}.{KEEP}")
+            f"- your claim {late} reads as coupled with claim {keep} "
+            f"({q(d.glossary.get(keep, ''))}), a claim of another strand, "
+            f"through {q(f.get('carrier') or 'a shared factor')} "
+            f"({f['note']}); remove that shared thing, so the two say "
+            f"nothing about each other except through the claims that link "
+            f"them — {shared_invention(d, late)}.{KEEP}")
 
 
 def route_cluster(d: RepairView, f):
@@ -178,13 +182,32 @@ def route_presupposition(d: RepairView, f):
     if t not in d.claims:
         return []
     said = f.get("presupposed") or ""
-    words = f" (your words: {said!r})" if said else ""
+    words = f" (your words: {q(said)})" if said else ""
     return [(("prop", t), f"presupposes:{s}",
-             f"- your proposition for {t} takes for granted what its cause "
-             f"{s} asserts ({d.glossary.get(s, '')!r}){words}: it could not "
+             f"- your claim {t} takes for granted what its cause "
+             f"{s} asserts ({q(d.glossary.get(s, ''))}){words}: it could not "
              f"be stated if {s} were false, and its own truth would vouch "
              f"for {s}. Write it so that it stands whether or not {s} "
              f"holds — drop or replace only the words that assume it.{KEEP}")]
+
+
+#: a restated part's repair, per operator (G9 MSG-43): AND names the
+#: condition the whole needs (never one way of meeting it, `_PART_NOTE`),
+#: OR one kind that settles the whole on its own
+_PART_AS = {
+    "and": ("one condition the whole cannot hold without, stated at its own "
+            "level — the condition the whole needs, never one particular way "
+            "of meeting it"),
+    "or": ("one condition that on its own makes the whole hold, stated "
+           "concretely at its own level"),
+}
+
+
+def _operator(d: RepairView, whole):
+    """The operator ("and" / "or") of the definition whose whole is `whole`."""
+    op = next((c.get("operator") for c in d.graph.get("conjunctions") or []
+               if c["target"] == whole), None)
+    return op if op in ("and", "or") else "and"
 
 
 def route_restatement(d: RepairView, f):
@@ -198,15 +221,15 @@ def route_restatement(d: RepairView, f):
         # causal direction: the target is not something the source can
         # bring about (a standing fact, a sign of it, independent of it)
         if nn == f["source"]:
-            line = (f"- your proposition for {nn} cannot bring about {rel} "
-                    f"({d.glossary[o]!r}) — {note}; an outcome must be "
+            line = (f"- your claim {nn} cannot bring about {rel} "
+                    f"({q(d.glossary[o])}) — {note}; an outcome must be "
                     f"something its cause brings about or holds off, so "
                     f"write a cause that acts on it through a process in "
                     f"the world: a condition, act, or event upstream of it, "
                     f"never a sign, record, or consequence of it.")
         else:
-            line = (f"- your proposition for {nn} is not something {rel} "
-                    f"({d.glossary[o]!r}) can bring about — {note}; an "
+            line = (f"- your claim {nn} is not something {rel} "
+                    f"({q(d.glossary[o])}) can bring about — {note}; an "
                     f"effect must be something its cause brings about or "
                     f"holds off — a later act or event, or a lasting change "
                     f"in the world, that comes about BECAUSE the cause holds "
@@ -218,33 +241,31 @@ def route_restatement(d: RepairView, f):
     if f.get("kind") == "entailed":
         # the two claims leave a half of a probabilistic link no ordinary
         # exception: loosen the narrated claim, keeping its facts
-        e = d.emap.get((f["source"], f["target"]))
-        if e is None:
+        if (f["source"], f["target"]) not in d.emap:
             return []
         gaps = "; ".join(qc_checks.EXCEPTION_GAPS[h["combination"]]
                          for h in f.get("halves") or [])
-        line = (f"- your proposition for {nn} and {rel} ({d.glossary[o]!r}) "
-                f"leave the link no room to fail ({note}). The case gives it "
-                f"a probabilistic strength — {d.must_read(e)} — so an "
-                f"ordinary circumstance must exist in which {gaps}. Keep your "
+        # no strength here: the claims are strength-neutral (P13, D-121; D-75)
+        line = (f"- your claim {nn} and {rel} ({q(d.glossary[o])}) "
+                f"leave the link no room to fail ({note}). The link between "
+                f"them is probabilistic, not certain, so an ordinary "
+                f"circumstance must exist in which {gaps}. Keep your "
                 f"claim's facts, actors and records; change only what makes "
                 f"the link certain (an absolute, an 'only', a built-in "
-                f"guarantee, a definition that settles the other claim)."
-                f"")
+                f"guarantee, a definition that settles the other claim).")
         extra = route_presupposition(d, f) if f.get("presupposed") else []
         return [(("prop", nn), f"entailed:{o}", line), *extra]
     if (f["source"], f["target"]) in d.conj_pairs:
-        line = (f"- your proposition for {nn} merely REWORDS {rel} "
-                f"({d.glossary[o]!r}) — {note}; "
-                + ("write the part as a DIFFERENT fact that is one concrete "
-                   "condition of the whole (necessary under AND, sufficient "
-                   "under OR), more specific than the whole and never a "
-                   "rewording of it" if nn == f["source"] else
+        op = _operator(d, f["target"])
+        line = (f"- your claim {nn} merely REWORDS {rel} "
+                f"({q(d.glossary[o])}) — {note}; "
+                + (f"write the part as a DIFFERENT fact: {_PART_AS[op]}, and "
+                   f"never a rewording of the whole" if nn == f["source"] else
                    "write the whole as ONE fact of its own, tied to its "
                    "parts as conditions, without restating any part") + ".")
     else:
-        line = (f"- your proposition for {nn} is essentially a restatement, "
-                f"negation, or verdict on {rel} ({d.glossary[o]!r}) — "
+        line = (f"- your claim {nn} is essentially a restatement, "
+                f"negation, or verdict on {rel} ({q(d.glossary[o])}) — "
                 f"{note}; write a genuinely different "
                 f"{'cause' if nn == f['source'] else 'effect'} (different "
                 f"condition, actor, mechanism).")
@@ -272,21 +293,16 @@ _WHOLE_MISFITS = {"not_necessary", "not_sufficient", "not_settled"}
 
 #: the two forms of a definition that passed both the definition judge and
 #: the part-whole restatement check, per operator, for the whole's repair
-#: line # D-45
+#: line # D-45. The worked examples are YOUR NODE's (`_WHOLE_RULE`, in the
+#: same message), so the line points at them (G9 MSG-33)
 _DEF_FORM = {
-    "and": ("Name the concept its parts' combination makes, one level up from "
-            "them, by what it does — a window, its two ends set by others "
-            "(\"Barges reaching the wharf could be worked there only between "
-            "first light and midday\", over the lock keeper's first-light "
-            "opening and the crane driver's noon stand-down) — never their "
-            "own particulars strung together, and never a wider umbrella "
-            "something else could also make true"),
-    "or": ("Name what happened under a CLOSED set of kinds whose members are "
-           "exactly its parts, each part a separate event (\"In 1890 the "
-           "chain ferry broke one of the river act's two passenger rules: "
-           "its licensed number or its daylight hours\", over an overloaded "
-           "crossing and a crossing after dark) — never a wider umbrella "
-           "(\"at least one of some wider sort\") something else could also "
+    "and": ("Use the AND form YOUR NODE shows: the concept the parts' "
+            "combination makes, one level up from them, named by what it "
+            "does — never their own particulars strung together, and never a "
+            "wider umbrella something else could also make true"),
+    "or": ("Use the OR form YOUR NODE shows: what happened, under a CLOSED "
+           "set of kinds whose members are exactly its parts, each part a "
+           "separate event — never a wider umbrella something else could also "
            "make true, and never the parts' own particulars strung together"),
 }
 
@@ -312,7 +328,7 @@ def _whole_line(d: RepairView, t, op, m):
     parts = sorted(d.parts_of.get(t, ()))
     each = ("each one a condition it cannot hold without" if op == "and"
             else "each one enough on its own to make it hold")
-    return (f"- your proposition for {t} is the definitional claim over "
+    return (f"- your claim {t} is the definitional claim over "
             f"{', '.join(parts)} ({op.upper()}), and its parts do not fit it: "
             f"{MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
             f"it as one fact its parts settle fully, {each}, and that asserts "
@@ -338,7 +354,7 @@ def _part_after_whole_line(d: RepairView, nn, t, op, m):
     gap = (MISFIT.get(m["kind"], m["kind"]) if m["part"] != "*" else
            "with every part holding, the whole could still fail" if op == "and"
            else "with every part failing, the whole could still hold")
-    return (f"- your proposition for {nn} is a part of the definitional claim "
+    return (f"- your claim {nn} is a part of the definitional claim "
             f"{t}, and they did not fit: {gap} (judged against {t}'s old "
             f"wording: {m.get('note', '')}). {t} is rewritten just before you "
             f"to settle this: fit your part to its NEW wording in THE CASE SO "
@@ -373,42 +389,63 @@ def route_misfit(d: RepairView, f):
             nn = d.repair_pick(list(d.parts_of.get(t, ())))
             if nn not in d.claims:
                 continue
-            if with_whole:
-                out.append((("prop", nn), f"definition:*:{m['kind']}",
-                            _part_after_whole_line(d, nn, t, op, m)))
-                continue
-            gap = ("with every part holding, the whole could still fail"
-                   if op == "and" else
-                   "with every part failing, the whole could still hold")
+            plain = _unsettled_line(d, nn, t, op, m)
             out.append((("prop", nn), f"definition:*:{m['kind']}",
-                        f"- your proposition for {nn} is a part of the "
-                        f"definitional claim {t} ({d.glossary.get(t, '')!r}), "
-                        f"and {gap} ({m.get('note', '')}). Joined by "
-                        f"{op.upper()}, the parts must settle the whole fully: "
-                        f"rewrite this part so that, with its fellow parts, it "
-                        f"leaves nothing the whole asserts open — "
-                        f"{_PART_FORM.get(op, _PART_FORM['and'])}."))
+                        _after_whole(d, nn, t, op, m, plain) if with_whole
+                        else plain))
             continue
         nn, o, _rel = d.nrole(p, t)
         if with_whole:
             # the whole is already rewritten above: the part follows it
             if p in d.claims:
                 out.append((("prop", p), f"definition:{p}:{m['kind']}",
-                            _part_after_whole_line(d, p, t, op, m)))
+                            _after_whole(d, p, t, op, m,
+                                         _misfit_line(d, p, t, t, op, m))))
             continue
         if nn not in d.claims:
             continue
-        role = (f"the definitional claim {t}" if o == t
-                else f"its part {p}")
         out.append((("prop", nn), f"definition:{p}:{m['kind']}",
-                    f"- your proposition for {nn} and {role} "
-                    f"({d.glossary.get(o, '')!r}) do not fit the definition: "
-                    f"{MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}); "
-                    f"rewrite it so that the part is a genuine "
-                    f"{'necessary' if op == 'and' else 'sufficient'} "
-                    f"condition of the whole — two different facts, neither "
-                    f"presupposing nor contradicting the other.{KEEP}"))
+                    _misfit_line(d, nn, o, t, op, m)))
     return out
+
+
+def _misfit_line(d: RepairView, nn, o, t, op, m):
+    """A part and its whole that do not fit the definition's rule, told to
+    claim `nn` (the part or the whole; `o` the other)."""
+    role = f"the definitional claim {t}" if o == t else f"its part {m['part']}"
+    return (f"- your claim {nn} and {role} "
+            f"({q(d.glossary.get(o, ''))}) do not fit the definition: "
+            f"{MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}); "
+            f"rewrite it so that the part is a genuine "
+            f"{'necessary' if op == 'and' else 'sufficient'} "
+            f"condition of the whole — two different facts, neither "
+            f"presupposing nor contradicting the other.{KEEP}")
+
+
+def _unsettled_line(d: RepairView, nn, t, op, m):
+    """The parts together do not settle the whole: told to the part
+    written last."""
+    gap = ("with every part holding, the whole could still fail"
+           if op == "and" else
+           "with every part failing, the whole could still hold")
+    return (f"- your claim {nn} is a part of the "
+            f"definitional claim {t} ({q(d.glossary.get(t, ''))}), "
+            f"and {gap} ({m.get('note', '')}). Joined by "
+            f"{op.upper()}, the parts must settle the whole fully: "
+            f"rewrite this part so that, with its fellow parts, it "
+            f"leaves nothing the whole asserts open — "
+            f"{_PART_FORM.get(op, _PART_FORM['and'])}.")
+
+
+def _after_whole(d: RepairView, nn, t, op, m, plain):
+    """`_part_after_whole_line`, with `plain` registered as its fallback:
+    when the whole's rewrite fails, the part is told the misfit against
+    the wording that stands (`Texts.repair_claims`, G9 MSG-46)."""
+    line = _part_after_whole_line(d, nn, t, op, m)
+    fallbacks = getattr(d, "after_whole", None)
+    if fallbacks is not None:
+        fallbacks[line] = (t, plain)
+    return line
 
 
 def route_overlap(d: RepairView, f):
@@ -431,9 +468,9 @@ def overlap_item(d: RepairView, f, o, late, keep):
                 f"{', '.join(o['shared_upstream'])} is by design and may "
                 f"stay)" if o.get("shared_upstream") else "")
     return (("prop", late), f"overlap:{keep}",
-            f"- your proposition for {late} and the other part {keep} "
-            f"of the definition {t} ({d.glossary.get(keep, '')!r}) are "
-            f"not separate facts: they share {o.get('carrier')!r} "
+            f"- your claim {late} and the other part {keep} "
+            f"of the definition {t} ({q(d.glossary.get(keep, ''))}) are "
+            f"not separate facts: they share {q(o.get('carrier'))} "
             f"({o.get('note', '')}){designed}. The parts of a "
             f"definition hold or fail independently; change only that "
             f"shared thing — keep your claim's other facts, actors and "
@@ -477,26 +514,42 @@ def isolation_carrier(d: RepairView, f, x):
     return nn
 
 
+def _carried(x, nn, partner):
+    """Where a link's carrier sits, for the repair of claim `nn`: the words a
+    judgment quoted from `nn`'s own text, else the carrier as the partner's
+    words, with the change asked of `nn`'s own (G9 MSG-07)."""
+    own = ((x.get("carriers") or {}).get(nn)
+           or (x.get("carrier") if x.get("carrier_in", nn) == nn else None))
+    if own:
+        return f"carried by {q(own)}. ", "the words that carry it"
+    return (f"carried by {q(x.get('carrier', ''))} in {partner}'s claim. ",
+            f"the words of YOUR claim that let a reader draw it (the facts it "
+            f"shares with {partner}'s)")
+
+
 def isolation_item(d: RepairView, f, x, nn):
     a, held = f["node"], list(f.get("held") or ())
     partner = x["other"] if nn == a else a
+    carried, words = _carried(x, nn, partner)
+    own = words == "the words that carry it"
     if x.get("excludes"):
         return (("prop", nn), f"exclusion:{partner}",
-                f"- your proposition for {nn} and the one for {partner} "
-                f"({d.glossary.get(partner, '')!r}) cannot both hold: "
-                f"{x.get('inference', '')} — carried by {x.get('carrier', '')!r}. "
-                f"The case lets both hold together; change only the words that "
-                f"rule the other out, so the two can both be true.{KEEP}")
+                f"- your claim {nn} and claim {partner} "
+                f"({q(d.glossary.get(partner, ''))}) cannot both hold: "
+                f"{x.get('inference', '')} — {carried}"
+                f"The case lets both hold together; change only "
+                f"{'the words that rule the other out' if own else words}, "
+                f"so the two can both be true.{KEEP}")
     known = (f"with whether {', '.join(held)} "
              f"{'holds' if len(held) == 1 else 'hold'} already known "
              f"(either way), " if held else "even with nothing else known, ")
     return (("prop", nn), f"isolation:{partner}",
-            f"- {known}your proposition for {nn} still tells a "
+            f"- {known}your claim {nn} still tells a "
             f"reader something about {partner} "
-            f"({d.glossary.get(partner, '')!r}): {x.get('inference', '')} "
-            f"— carried by {x.get('carrier', '')!r}. The case links "
+            f"({q(d.glossary.get(partner, ''))}): {x.get('inference', '')} "
+            f"— {carried}The case links "
             f"the two only through the claims around them; change only "
-            f"the words that carry it, so your claim says nothing about "
+            f"{words}, so your claim says nothing about "
             f"{partner} beyond that.{KEEP}")
 
 

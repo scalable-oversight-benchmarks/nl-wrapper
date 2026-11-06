@@ -1,7 +1,7 @@
 """Annotation, the loop: every claim written one at a time in the claim
 order, against the case so far (`annotate_claims`)."""
 
-from .. import reasons
+from .. import describe, reasons
 from .context import CASE_HEADER, Geometry, case_ledger_lines, neighbourhood_lines, strand_lines
 from .system import combined_system_prompt, prop_error, run_context
 
@@ -60,7 +60,7 @@ def annotate_claims(client, graph, order, topic, *,
                  if geo.other(e, nid) in case]
         user = _claim_user(graph, nid, case, case_lr, geo, topic, pairs)
         want_pairs = {(e["source"], e["target"]): e for e in pairs}
-        pair_ok, prop_err = {}, "no attempt"
+        pair_ok, prop_err, base_user = {}, "no attempt", user
         for _attempt in range(2):
             ann = client.structured(kind="annotate_edges",
                                     schema=NodeAnnotationWithFactors,
@@ -71,14 +71,14 @@ def annotate_claims(client, graph, order, topic, *,
                                              min_words, max_words)
                 if nid not in kept:
                     errs.append(f"the proposition for {nid}: {prop_err}")
+                    # clauses written for a refused proposition are not
+                    # kept: they would describe a claim never stored (G9
+                    # MSG-11)
+                    pair_ok.clear()
             errs += _take_pairs(ann, want_pairs, pair_ok)
             if not errs:
                 break
-            user = (user + "\n\nYOUR PREVIOUS ATTEMPT was rejected:\n"
-                    + "\n".join(f"  - {m}" for m in errs)
-                    + "\nReturn the corrected output for this node again "
-                      "— the proposition (keyed to exactly the id) and "
-                      "the two clauses for each edge under YOUR EDGES.")
+            user = base_user + _retry_note(nid, kept.get(nid), errs)
         if nid not in kept:
             raise ValueError(f"annotation failed for {nid} ({prop_err})")
         case[nid] = kept[nid].proposition
@@ -87,6 +87,22 @@ def annotate_claims(client, graph, order, topic, *,
         if on_claim is not None:
             on_claim(nid, case[nid], pair_ok)
     return {n: kept[n].proposition for n in order if n in kept}, lr_texts
+
+
+def _retry_note(nid, kept, errs):
+    """The re-ask after a rejected attempt. A proposition already kept is
+    shown and must come back unchanged, with the clauses still missing;
+    otherwise the whole output is asked again (G9 MSG-11)."""
+    listed = "\n".join(f"  - {m}" for m in errs)
+    if kept is not None:
+        return ("\n\nYOUR PREVIOUS ATTEMPT was rejected for these edges only:\n"
+                f"{listed}\nYour proposition for {nid} stands as written: "
+                f"{describe.quote(kept.proposition)}. Return it unchanged, and "
+                "the two clauses for each edge listed above.")
+    return ("\n\nYOUR PREVIOUS ATTEMPT was rejected:\n"
+            f"{listed}\nReturn the whole output for this claim again — the "
+            "proposition (keyed to exactly the id) and the two clauses for "
+            "each edge under YOUR EDGES, written for that proposition.")
 
 
 #: the relation contract: the two clauses' labels, and how they are asked for
@@ -163,7 +179,7 @@ def _take_pairs(ann, want_pairs, pair_ok):
                 # stated target stays stricter than the enforced
                 # slack, same as the split reason path
                 bad.append(f"{label} for edge {pk[0]} -> {pk[1]} "
-                           f"is {n} words (want 8-30): {clause!r}")
+                           f"is {n} words (want 8-30): “{clause}”")
         if bad:
             errs.append("; ".join(bad))
         else:

@@ -293,7 +293,7 @@ class _UnitTexts:
                 regen_relations(st, keys, "\n".join([
                     f"- the accounts of {x1} -> {y} and {x2} -> {y} took opposite views of a "
                     f"fact the case never states. Both now take this as given: "
-                    f"{p.action.shared_fact.strip()!r}. Write each account so it holds with "
+                    f"“{p.action.shared_fact.strip()}”. Write each account so it holds with "
                     "that fact true and says nothing against it; keep its mechanism, and "
                     "keep its strength words for its number",
                     *[note_for(st, notes, ("link",) + k) for k in keys]]))

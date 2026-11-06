@@ -2,8 +2,9 @@
 it does to the claim's odds), and its assembly and checks."""
 
 from .. import calibration as C
+from .. import describe
 from ..qc.geometry import claim_marks, linked_claims
-from .assembly import normalize_clause, restates_its_claim, unframed
+from .assembly import normalize_clause, restates_its_claim, revision_lines, unframed
 from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_FACTOR_RULE, necessity_rule
 
 EVIDENCE_FRAME_EFFECT = "Given this, "            # the report on file is TRUE
@@ -216,7 +217,7 @@ def _used_line(u):
 
 
 def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
-                   feedback=None, names=None):
+                   feedback=None, names=None, previous=None):
     """Generate the evidence text of claim `nid` when it carries an
     evidence node (`graph["evidence"]`, see causal_graph.skeleton).
     Returns {nid: {"source", "observation", "effect", "text"}} when it
@@ -226,7 +227,9 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
     ({"claim", "observation", "source"}, or bare observation texts); the
     writer is also shown every claim of the case (`glossary`) and `names`,
     the case's named things under their canonical names (the entity
-    register)."""
+    register). `previous` ({"source", "observation", "effect"}), the
+    report as it stands, is printed under the feedback's YOUR PREVIOUS TEXT
+    (P15)."""
     from ..schemas import EvidenceList
     ev = graph.get("evidence") or {}
     # the claims the observation check holds the observation against: causes,
@@ -264,10 +267,11 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
                     "clearly different source (see ONE SOURCE, ONE REPORT), "
                     "and contradict none of them:")
         base.extend(_used_line(u) for u in used)
-    if feedback:
-        base.append("\nREVISION FEEDBACK — a quality check flagged your "
-                    "previous entries as follows; fix exactly this:\n"
-                    + feedback)
+    base += revision_lines(feedback, [
+        f"  - {k}: source {describe.quote(previous.get('source', ''))}; observation "
+        f"{describe.quote(previous.get('observation', ''))}; effect "
+        f"{describe.quote(previous.get('effect', ''))}"
+        for k in eligible if previous])
     user, result, pending = "\n".join(base), {}, list(eligible)
     for _attempt in range(2):
         out = client.structured(kind="evidence", schema=EvidenceList,
@@ -276,7 +280,7 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
         bad = []
         for nid in pending:
             x = got.get(nid)
-            errs = (["missing entry"] if x is None else
+            errs = (["no report returned"] if x is None else
                     evidence_ok(x.observation, x.effect, glossary[nid],
                                  source=x.source))
             if errs:

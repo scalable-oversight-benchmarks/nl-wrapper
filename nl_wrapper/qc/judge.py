@@ -119,9 +119,11 @@ def split_by_confirmed(items, is_confirmed):
     return out
 
 
-def hint_line(note):
-    """A register conflict handed to a judge as a hint, never a verdict."""
-    return (f"NOTE: a reading of the whole case set these two at odds — {note}. "
+def hint_line(note, pair=None):
+    """A register conflict handed to a judge as a hint, never a verdict;
+    `pair` names the two claims (G9 MSG-38)."""
+    who = f"{pair[0]} and {pair[1]}" if pair else "these two"
+    return (f"NOTE: a reading of the whole case set {who} at odds ({note}). "
             f"Judge it yourself: it may be a misreading.")
 
 

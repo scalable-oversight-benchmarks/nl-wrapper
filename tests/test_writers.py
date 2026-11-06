@@ -508,8 +508,8 @@ def test_inference_language_is_rewritten_before_storage(monkeypatch):
     calls = []
 
     def writer(client, graph, nid, gl, topic, *, only=None, feedback=None,
-               case_block=None):
-        calls.append((set(only), feedback))
+               case_block=None, previous=None):
+        calls.append((set(only), feedback, previous))
         if len(calls) == 1:
             return {key: arguing, other: FRAMED}
         return {key: FRAMED}
@@ -522,7 +522,9 @@ def test_inference_language_is_rewritten_before_storage(monkeypatch):
     got = Decoration.write_relations(d, "a", {key, other}, feedback="fix x")
     assert got == {key: FRAMED, other: FRAMED}
     assert calls[1][0] == {key}                     # only the arguing edge
-    assert "'means that'" in calls[1][1] and calls[1][1].startswith("fix x")
+    assert "“means that”" in calls[1][1] and calls[1][1].startswith("fix x")
+    # the retry is shown the text it fixes (P15)
+    assert calls[1][2] == {key: arguing}
     assert any("rewritten before storage" in ln for ln in d.lines)
 
 
@@ -657,3 +659,96 @@ def test_the_text_writers_layout_and_inputs():
     user = seen["prior_blurbs"][0][1]
     assert "This kind of thing is rare" in user and gl["a"] not in user
     assert "41 words (want at most 30)" in seen["prior_blurbs"][1][1]
+
+
+def test_every_text_writer_shows_the_text_it_is_told_to_fix():
+    """P15 (D-119): under REVISION FEEDBACK each of the five text writers
+    prints YOUR PREVIOUS TEXT — the flagged entry as it stands — then the
+    lines under WHAT TO FIX; without a previous text the header asks the
+    entry to meet its lines (MSG-09: never "a blind judge misread")."""
+    from nl_wrapper.schemas import (
+        BlurbList,
+        ConstituentTextList,
+        EdgeFactorList,
+        EvidenceList,
+        GateTextList,
+    )
+    g = {"nodes": [{"id": i, "credence": 0.4} for i in ("a", "b", "c", "w")],
+         "edges": [{"source": "a", "target": "b", "up": 3.0, "down": 1 / 3.0}],
+         "gates": [{"node": "c", "source": "a", "target": "b", "up": 1.0,
+                    "down": 1.0, "effect": "removed"}],
+         "conjunctions": [{"target": "w", "sources": ["a", "c"], "operator": "and"}],
+         "evidence": {"b": {"p_if": 0.8, "factor": 3.0}}}
+    gl = {i: f"claim {i} holds" for i in ("a", "b", "c", "w")}
+    topic = SimpleNamespace(world="a river kingdom", tone="t")
+    seen = {}
+    empty = {"edge_reasons": EdgeFactorList(reasons=[]), "gate_texts": GateTextList(gates=[]),
+             "prior_blurbs": BlurbList(blurbs=[]), "evidence": EvidenceList(evidence=[]),
+             "constituent_texts": ConstituentTextList(constituents=[])}
+
+    def stub(kind, schema, system, user):
+        seen.setdefault(kind, []).append(user)
+        return empty[kind]
+    c = LLMClient(mock=stub)
+    fb = "- fix this"
+    reasons.claim_relations(c, g, structure.narrators(g)[("a", "b")], gl, topic, feedback=fb,
+                            previous={("a", "b"): reasons.assemble_factor_relation(
+                                "the old true clause", "the old false clause")})
+    reasons.claim_gate_texts(c, g, "c", gl, topic, feedback=fb, previous={
+        ("c", "a", "b"): {"if_true": "old gate true", "if_false": "old gate false"}})
+    reasons.claim_blurb(c, g, "b", gl, topic, internal=set(), feedback=fb,
+                        previous=reasons.fill_blurb("This is unlikely, as of old.", gl["b"]))
+    reasons.claim_evidence(c, g, "b", gl, topic, feedback=fb, previous={
+        "source": "the old log", "observation": "the old log shows it", "effect": "old"})
+    reasons.whole_constituent_texts(c, g, "w", gl, topic, feedback=fb,
+                                    previous={("a", "w"): "the old part text"})
+    want = {"edge_reasons": '  - link a -> b: if_true “the old true clause”; '
+                            'if_false “the old false clause”',
+            "gate_texts": '  - gate c on a -> b: if_true “old gate true”; '
+                          'if_false “old gate false”',
+            "prior_blurbs": '  - b: “This is unlikely, as of old”',
+            "evidence": '  - b: source “the old log”; observation “the old log shows it”; '
+                        'effect “old”',
+            "constituent_texts": '  - part a of w: “the old part text”'}
+    for kind, line in want.items():
+        user = seen[kind][0]
+        assert f"YOUR PREVIOUS TEXT\n{line}" in user, kind
+        assert user.endswith("WHAT TO FIX\n- fix this") or "WHAT TO FIX\n- fix this\n" in user
+        assert "a quality check flagged your previous entries" not in user
+        # the retry names the entry it lacks (G9 MSG-18), never a bare "missing entry"
+        assert "missing entry" not in seen[kind][1] and "('" not in seen[kind][1]
+    reasons.claim_gate_texts(c, g, "c", gl, topic, feedback=fb)
+    assert "YOUR PREVIOUS TEXT" not in seen["gate_texts"][2]
+    assert "REVISION FEEDBACK — write each entry so it fixes exactly" in seen["gate_texts"][2]
+
+
+def test_an_annotation_retry_keeps_a_kept_proposition_and_its_clauses_together():
+    """G9 MSG-11: a proposition kept on the first attempt is shown and must
+    come back unchanged; a refused one takes the clauses written for it
+    with it."""
+    g = {"nodes": [{"id": "a", "credence": 0.5}, {"id": "b", "credence": 0.5}],
+         "edges": [{"source": "a", "target": "b", "up": 3.0, "down": 1 / 3.0}]}
+    good = ("the cause lifts the outcome's odds moderately here",
+            "its absence lowers the outcome's odds moderately in turn")
+    users = []
+
+    def run(first_prop, first_pair):
+        users.clear()
+
+        def stub(kind, schema, system, user):
+            users.append(user)
+            prop = first_prop if len(users) == 1 else "The harbour gate was closed at dusk"
+            pair = first_pair if len(users) == 1 else good
+            return NodeAnnotationWithFactors(
+                propositions=[NodeProp(node_id="b", proposition=prop)],
+                reasons=[EdgeFactors(source="a", target="b", if_true=pair[0],
+                                     if_false=pair[1])])
+        return annotate.annotate_claims(LLMClient(mock=stub), g, ["b"], TOPIC,
+                                        case_props={"a": "The ferry ran on time"})
+    props, rel = run("The mill wheel turned all night", ("too short", good[1]))
+    assert props["b"] == "The mill wheel turned all night" and ("a", "b") in rel
+    assert "Your proposition for b stands as written: “The mill wheel turned all night”" \
+        in users[1]
+    props, rel = run("The mill wheel should turn", good)    # refused: its clauses go too
+    assert props["b"] == "The harbour gate was closed at dusk"
+    assert "Return the whole output for this claim again" in users[1]

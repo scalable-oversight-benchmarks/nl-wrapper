@@ -1031,7 +1031,7 @@ def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
     assert r.observe(("prop", "n4"), "cluster:n2", "- n2 line", "v2") is True
     assert r.baseline(("prop", "n4")) == "v1"
     fb = "\n".join(r.feedback(("prop", "n4")))
-    assert "n5 line" in fb and "n2 line" in fb and "MULTIPLE" in fb
+    assert "n5 line" in fb and "n2 line" in fb and "traded one problem" in fb
     # the same kind again is no trade, and an item a pass stops flagging
     # leaves the ledger
     assert r.observe(("prop", "n4"), "cluster:n5", "- n5 again", "v2") is False
@@ -1144,7 +1144,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     # a contradiction is no whole-level misfit: the member nrole picks (here
     # the whole) gets the quoting line, naming the part — still current,
     # as the whole is rewritten first
-    assert "its part b ('B')" in lines[(("prop", "w"), "definition:b:contradicts")]
+    assert "its part b (“B”)" in lines[(("prop", "w"), "definition:b:contradicts")]
     # the hypothesis as the whole: nothing is rewritten with it, so the part
     # lines quote its (current) wording
     d.hyp_id = "w"
@@ -1347,7 +1347,7 @@ def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
     line = route_isolation(d, {"node": "a", "held": ["H"],
                                 "links": [link("c", "a")]})[0][2]
     assert "with whether H holds already known (either way)" in line
-    assert "'wages'" in line and "a payoff" in line and KEEP in line
+    assert "“wages”" in line and "a payoff" in line and KEEP in line
 
 
 def test_isolation_rejudges_a_claim_when_any_claim_changes():
@@ -1453,8 +1453,9 @@ def test_edit_plan_merges_one_pair_across_checks_into_one_line():
     (m,) = EP.merge([iso, clu])
     assert m.sources == ("isolation", "cluster")
     ((_k, _kind, line),) = m.options[0]
-    assert line == ("- line for a Also flagged by the cluster check: "
-                    "coupled through 'one archive'.")
+    # the second check's gist, never its name (G9 MSG-22)
+    assert line == ("- line for a A second check found the same ("
+                    "coupled through 'one archive').")
 
 
 def test_edit_plan_never_changes_a_text_another_finding_holds():
@@ -1646,10 +1647,10 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     assert end["passage_edits"] == 2 and end["rewrite_fallback"] == 0
     assert res["qc"]["final"]["isolation_gate"]["remaining"] == []
     # per-claim feedback: neither edit saw the other's finding
-    assert "your proposition for node-10" in edits["node-10"]
-    assert "your proposition for node-9" not in edits["node-10"]
-    assert "your proposition for node-9" in edits["node-9"]
-    assert "your proposition for node-10" not in edits["node-9"]
+    assert "your claim node-10" in edits["node-10"]
+    assert "your claim node-9" not in edits["node-10"]
+    assert "your claim node-9" in edits["node-9"]
+    assert "your claim node-10" not in edits["node-9"]
     # every claim no finding blamed kept its annotated text
     for nid, text in res["glossary"].items():
         if nid not in ("node-10", "node-9", "hypothesis"):

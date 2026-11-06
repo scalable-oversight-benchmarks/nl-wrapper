@@ -188,6 +188,17 @@ REASONING_RE = re.compile(r"\b(" + "|".join(w.replace(" ", r"\s+") for w in REAS
                           + r")\b", re.I)
 
 
+def effect_retry(effect, want):
+    """The retry line for an effect clause a minimal edit refused: its word
+    count or its missing subject, never a bare "malformed" (G9 MSG-19)."""
+    n = len(str(effect or "").split())
+    if not 4 <= n <= 40:
+        return (f"\n\nYour previous effect was {n} words: return {want} words, "
+                "starting lowercase, with its own subject.")
+    return (f"\n\nYour previous effect {reasons.effect_clause_problem(effect)}; "
+            "keep its strength.")
+
+
 def rewrite_effect(st, x, instruction, *, bare=False):
     """Rewrite only the "Given this, …" clause of x's report (its
     observation fixed). `bare`: the clause carries the strength and nothing
@@ -219,19 +230,27 @@ def rewrite_effect(st, x, instruction, *, bare=False):
             d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
             return new, None
-        return None, "\n\nYour previous answer was malformed; fix it."
+        return None, effect_retry(out.effect, "4-12" if bare else "8-30")
     return _edit_with_retries(st, "effect", user, accept,
                               f"the effect clause of {x} failed validation",
                               tries=3 if bare else 2)
 
 
-def regen_relations(st, keys, note):
+#: the review's text regenerations show the writer the text being fixed
+#: (P15) — except after a claim rewrite (`claim_cascade`), whose texts are
+#: written for the claim's new wording, not mended
+
+
+def regen_relations(st, keys, note, *, show_previous=True):
     d = st.d
     by_claim = {}
     for k in keys:
         by_claim.setdefault(d.narr[k], set()).add(k)
     for cid, ks in by_claim.items():
-        got = d.write_relations(cid, ks, feedback=note, desc=f"review relation regen for {cid}")
+        prev = ({k: d.relations[k] for k in ks if d.relations.get(k)}
+                if show_previous else None)
+        got = d.write_relations(cid, ks, feedback=note, previous=prev,
+                                desc=f"review relation regen for {cid}")
         ok = d.framed(got, "review relation regen")
         missing = ks - set(ok)
         if missing:
@@ -243,21 +262,26 @@ def regen_relations(st, keys, note):
         st._unit_links |= set(ks)
 
 
-def regen_gate(st, key, note):
+def regen_gate(st, key, note, *, show_previous=True):
     d = st.d
+    prev = d.gate_texts.get(key) if show_previous else None
     got = reasons.claim_gate_texts(st.client, d.graph, key[0], d.glossary,
                                    d.topic, feedback=note, only={key},
-                                   relations=d.relations)
+                                   relations=d.relations,
+                                   previous={key: prev} if prev else None)
     if key not in got:
         raise UnitFailed(f"gate text of {key[0]} not written")
     d.set_text(("gate_text", key), got[key])
     st.edited.add(("edge", (key[0], key[2])))
 
 
-def regen_parts(st, whole, keys, note):
+def regen_parts(st, whole, keys, note, *, show_previous=True):
     d = st.d
+    prev = ({k: d.constituent_texts[k] for k in keys if d.constituent_texts.get(k)}
+            if show_previous else None)
     got = reasons.whole_constituent_texts(st.client, d.graph, whole,
-                                          d.glossary, d.topic, feedback=note, only=set(keys))
+                                          d.glossary, d.topic, feedback=note, only=set(keys),
+                                          previous=prev)
     missing = set(keys) - set(got)
     if missing:
         raise UnitFailed("part text not written: " + ", ".join(f"{s}->{t}" for s, t in missing))
@@ -266,12 +290,13 @@ def regen_parts(st, whole, keys, note):
     st.edited |= {("edge", k) for k in keys}
 
 
-def regen_credence(st, x, note):
+def regen_credence(st, x, note, *, show_previous=True):
     d = st.d
     other = [b for nid, b in d.blurbs.items() if nid != x]
     got = reasons.claim_blurb(st.client, d.graph, x, d.glossary, d.topic,
                               internal=reasons.internal_ids(d.graph), used=other,
-                              feedback=note)
+                              feedback=note,
+                              previous=d.blurbs.get(x) if show_previous else None)
     if x not in got:
         raise UnitFailed(f"starting-credence text of {x} not written")
     d.set_text(("blurb", x), got[x])
@@ -282,7 +307,8 @@ def regen_observation(st, x, note):
     d = st.d
     got = reasons.claim_evidence(st.client, d.graph, x, d.glossary,
                                  d.topic, used=d.used_reports(exclude={x}), feedback=note,
-                                 names=d.register_names())
+                                 names=d.register_names(),
+                                 previous=d.evidence_texts.get(x) or None)
     if x not in got:
         raise UnitFailed(f"report of {x} not written")
     d.set_text(("evidence", x), got[x])
@@ -344,6 +370,9 @@ def fit_report_to_claim(st, x, instruction):
             d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
             return new, None
-        return None, "\n\nYour previous answer was malformed; fix it."
+        if not out.observation.strip():
+            return None, ("\n\nYour previous answer had no observation: return the "
+                          "same record's observation and the effect.")
+        return None, effect_retry(out.effect, "8-30")
     return _edit_with_retries(st, "report", user, accept,
                               f"the report of {x} could not be fitted to its reworded claim")

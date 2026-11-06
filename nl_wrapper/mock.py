@@ -188,7 +188,7 @@ def _annotate_repair(o, schema, user):
     nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
     # a repair asked for by the whole-graph review gets a visibly different
     # text (the review refuses a rewrite that changed nothing)
-    text = (f"claim {nid} holds, as revised" if "whole-case review" in user
+    text = (f"claim {nid} holds, as revised" if "a review of the whole case" in user
             else o.prop(nid))
     return NodeAnnotationWithFactors(
         propositions=[NodeProp(node_id=nid, proposition=text)], reasons=[])

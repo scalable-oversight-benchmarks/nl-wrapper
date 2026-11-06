@@ -558,7 +558,7 @@ def test_constituent_leak_regenerates_the_whole(via):
     regen = stub.users["constituent_texts"][1]
     assert "REVISION FEEDBACK" in regen
     if via == "screen":
-        assert "'also, its other'" in regen
+        assert "“also, its other”" in regen
     else:
         assert "alludes to the C part" in regen and f"part {i['D']}" in regen
     assert p1["remaining"] == []

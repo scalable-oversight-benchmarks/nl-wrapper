@@ -2,7 +2,8 @@
 operator, speaking of its own part and the whole only."""
 import textwrap
 
-from .assembly import normalize_clause
+from .. import describe
+from .assembly import normalize_clause, revision_lines
 from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE
 
 _CONSTITUENT_ROLE = {
@@ -87,12 +88,13 @@ CONSTITUENT_SYSTEM = constituent_system("and")
 
 
 def whole_constituent_texts(client, graph, nid, glossary, topic, *,
-                            feedback=None, only=None):
+                            feedback=None, only=None, previous=None):
     """Generate the constituent text of the definition whose WHOLE is
     claim `nid` (`graph["conjunctions"]` entries carrying an `operator`):
     ONE CALL, every part of the whole together (`only` restricts to the
-    given (source, target) keys; a repair passes its `feedback`). Returns
-    {(source, target): text}."""
+    given (source, target) keys; a repair passes its `feedback`, and
+    `previous` {(source, target): text}, the flagged parts' texts printed
+    under its YOUR PREVIOUS TEXT, P15). Returns {(source, target): text}."""
     groups = [g for g in graph.get("conjunctions") or []
               if g.get("operator") and g["target"] == nid
               and g["target"] in glossary]
@@ -103,11 +105,12 @@ def whole_constituent_texts(client, graph, nid, glossary, topic, *,
         if not keys:
             continue
         result.update(_constituent_texts_whole(client, g, keys, glossary,
-                                               topic, feedback))
+                                               topic, feedback, previous))
     return result
 
 
-def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
+def _constituent_texts_whole(client, g, keys, glossary, topic, feedback,
+                             previous=None):
     """One call: the constituent text of the parts `keys` of the whole `g`."""
     from ..schemas import ConstituentTextList
     t = g["target"]
@@ -119,10 +122,9 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
     base = [f"The whole {t}: \"{glossary[t]}\" — rule \"{rule}\"",
             f"Its parts to write ({len(keys)}):"]
     base += [f"  - part {s}: \"{glossary[s]}\"" for s, _ in keys]
-    if feedback:
-        base.append("\nREVISION FEEDBACK — a quality check flagged your "
-                    "previous entries as follows; fix exactly this:\n"
-                    + feedback)
+    base += revision_lines(feedback, [
+        f"  - part {s} of {t}: {describe.quote(previous[(s, t)])}"
+        for s, _ in keys if (previous or {}).get((s, t))])
     user, result, pending = "\n".join(base), {}, set(keys)
     for _attempt in range(2):
         out = client.structured(kind="constituent_texts",
@@ -134,9 +136,10 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
             x = got.get(key)
             n = len(normalize_clause(x.text).split()) if x is not None else 0
             if x is None:
-                bad.append(f"missing entry for {key}")
+                bad.append(f"no text for part {key[0]} of {key[1]}")
             elif not 4 <= n <= 40:
-                bad.append(f"text for {key} is {n} words (want 8-30)")
+                bad.append(f"the text for part {key[0]} of {key[1]} is {n} "
+                           f"words (want 8-30)")
             else:
                 txt = normalize_clause(x.text)
                 result[key] = txt[0].upper() + txt[1:] + "."

@@ -151,7 +151,8 @@ def test_blurb_problems_name_the_broken_rule():
     assert reasons.blurb_problems("Keepers rarely do; this is unlikely going in.",
                                   "The salary line was struck") == []
     (p,) = reasons.blurb_problems("probably not, going in", "The salary line was struck")
-    assert '"this"' in p and "band word" in p
+    # no stock ending suggested (G9 MSG-35)
+    assert '"this"' in p and "band word" not in p
     assert reasons.blurb_problems("", "x") == ["no starting-credence text was returned"]
     claim = "The relief tender filled the station oil cask to its gauged mark"
     assert any("copies" in p for p in reasons.blurb_problems(

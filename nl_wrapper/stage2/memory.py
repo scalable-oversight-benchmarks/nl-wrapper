@@ -102,8 +102,8 @@ class Ratchet:
         notes = [it["notes"][kind] for kind in self.kinds(key, exclude)]
         if len(notes) <= 1 or not it.get("reverted"):
             return notes
-        return (["- this item has been flagged for MULTIPLE distinct "
-                 "problems across repair attempts (its text has been "
-                 "reverted to the original version) — write a version that "
-                 "avoids ALL of the following at once:"]
+        return (["- earlier rewrites traded one problem for another, so "
+                 "this text is back to its first version; write one that "
+                 "avoids ALL of the following at once (a line may quote "
+                 "words a rewrite took out):"]
                 + ["  " + n for n in notes])

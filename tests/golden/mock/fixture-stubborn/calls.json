@@ -4,6 +4,14 @@
   "annotate",
   "",
   "d6629ebd70b5",
+  "07e27639eb50",
+  "9383b651eefe"
+ ],
+ [
+  "annotate_edges",
+  "annotate",
+  "",
+  "d6629ebd70b5",
   "37bc2b40cfb3",
   "06a1a3e045c1"
  ],
@@ -28,14 +36,6 @@
   "annotate",
   "",
   "d6629ebd70b5",
-  "7bf1dd16ca82",
-  "9383b651eefe"
- ],
- [
-  "annotate_edges",
-  "annotate",
-  "",
-  "d6629ebd70b5",
   "b843c3b2a124",
   "3d8cbaf21e41"
  ],
@@ -52,23 +52,7 @@
   "claims:repair-1",
   "",
   "d6629ebd70b5",
-  "808c72bcf9d2",
-  "97b7f5a03360"
- ],
- [
-  "annotate_repair",
-  "claims:repair-1",
-  "",
-  "d6629ebd70b5",
-  "aba001774f66",
-  "60e014757b27"
- ],
- [
-  "annotate_repair",
-  "claims:repair-1",
-  "",
-  "d6629ebd70b5",
-  "b4c6cf19dad2",
+  "1cb176c2d4ac",
   "a4f4dba4e9b4"
  ],
  [
@@ -76,7 +60,39 @@
   "claims:repair-1",
   "",
   "d6629ebd70b5",
-  "bbcdd295bc90",
+  "9ab5bcc2f748",
+  "97b7f5a03360"
+ ],
+ [
+  "annotate_repair",
+  "claims:repair-1",
+  "",
+  "d6629ebd70b5",
+  "a3b41a29e454",
+  "375851f23a77"
+ ],
+ [
+  "annotate_repair",
+  "claims:repair-1",
+  "",
+  "d6629ebd70b5",
+  "bf8ed9e75788",
+  "60e014757b27"
+ ],
+ [
+  "annotate_repair",
+  "claims:repair-2",
+  "",
+  "d6629ebd70b5",
+  "1cb176c2d4ac",
+  "a4f4dba4e9b4"
+ ],
+ [
+  "annotate_repair",
+  "claims:repair-2",
+  "",
+  "d6629ebd70b5",
+  "a3b41a29e454",
   "375851f23a77"
  ],
  [
@@ -84,31 +100,23 @@
   "claims:repair-2",
   "",
   "d6629ebd70b5",
-  "acf0c9b381ec",
+  "f13431019dfa",
   "1cb73eb3914c"
  ],
  [
   "annotate_repair",
-  "claims:repair-2",
+  "claims:repair-3",
   "",
   "d6629ebd70b5",
-  "b4c6cf19dad2",
+  "1cb176c2d4ac",
   "a4f4dba4e9b4"
- ],
- [
-  "annotate_repair",
-  "claims:repair-2",
-  "",
-  "d6629ebd70b5",
-  "bbcdd295bc90",
-  "375851f23a77"
  ],
  [
   "annotate_repair",
   "claims:repair-3",
   "",
   "d6629ebd70b5",
-  "808c72bcf9d2",
+  "9ab5bcc2f748",
   "97b7f5a03360"
  ],
  [
@@ -116,24 +124,16 @@
   "claims:repair-3",
   "",
   "d6629ebd70b5",
-  "aba001774f66",
-  "60e014757b27"
- ],
- [
-  "annotate_repair",
-  "claims:repair-3",
-  "",
-  "d6629ebd70b5",
-  "b4c6cf19dad2",
-  "a4f4dba4e9b4"
- ],
- [
-  "annotate_repair",
-  "claims:repair-3",
-  "",
-  "d6629ebd70b5",
-  "bbcdd295bc90",
+  "a3b41a29e454",
   "375851f23a77"
+ ],
+ [
+  "annotate_repair",
+  "claims:repair-3",
+  "",
+  "d6629ebd70b5",
+  "bf8ed9e75788",
+  "60e014757b27"
  ],
  [
   "branches",
@@ -156,7 +156,7 @@
   "review:edits",
   "",
   "567f56f49e5a",
-  "28ddc7b45a4c",
+  "eee288b4430d",
   "e16787853b04"
  ],
  [
@@ -164,7 +164,7 @@
   "texts:repair-1",
   "",
   "567f56f49e5a",
-  "7c189e95b2c1",
+  "81dafaa6d783",
   "95f8fb136f71"
  ],
  [
@@ -172,7 +172,7 @@
   "texts:repair-1",
   "",
   "567f56f49e5a",
-  "f997a2af1387",
+  "93ae25d0bcab",
   "e16787853b04"
  ],
  [
@@ -180,7 +180,7 @@
   "texts:repair-2",
   "",
   "567f56f49e5a",
-  "7c189e95b2c1",
+  "81dafaa6d783",
   "95f8fb136f71"
  ],
  [
@@ -188,7 +188,7 @@
   "texts:repair-2",
   "",
   "567f56f49e5a",
-  "f997a2af1387",
+  "93ae25d0bcab",
   "e16787853b04"
  ],
  [
@@ -196,7 +196,7 @@
   "texts:repair-3",
   "",
   "567f56f49e5a",
-  "7c189e95b2c1",
+  "81dafaa6d783",
   "95f8fb136f71"
  ],
  [
@@ -204,7 +204,7 @@
   "texts:repair-3",
   "",
   "567f56f49e5a",
-  "f997a2af1387",
+  "93ae25d0bcab",
   "e16787853b04"
  ],
  [
@@ -292,7 +292,7 @@
   "review:edits",
   "",
   "b974ad17ace0",
-  "418197259b43",
+  "2703e84c62cd",
   "f87fb38f6a39"
  ],
  [
@@ -692,7 +692,7 @@
   "claims:1",
   "",
   "615ecd149cc8",
-  "17e68fd4757d",
+  "c7ae75185c94",
   "35c4dbff7e2a"
  ],
  [
@@ -1108,6 +1108,14 @@
   "review:edits",
   "",
   "1c5e50c38e8f",
+  "5337c633e836",
+  "0902bc093a78"
+ ],
+ [
+  "review_edit",
+  "review:edits",
+  "",
+  "1c5e50c38e8f",
   "589dcdc2a07e",
   "789c695c77a8"
  ],
@@ -1116,16 +1124,8 @@
   "review:edits",
   "",
   "1c5e50c38e8f",
-  "614519a6e6b8",
+  "c91cc487c211",
   "ec343afb4c10"
- ],
- [
-  "review_edit",
-  "review:edits",
-  "",
-  "1c5e50c38e8f",
-  "be5533402a03",
-  "0902bc093a78"
  ],
  [
   "review_permission",

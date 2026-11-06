@@ -99,10 +99,11 @@ def apply_structure(st, new_doc, recs):
 
 
 def unit_feedback(p):
+    """One finding as its writer reads it: the reviewer's reason, the words
+    at fault and what to change — never its severity (P14, D-118)."""
     f = p.finding
     why = (p.action.rationale if p.action is not None else "") or ""
-    return (f"- [{(f.severity or 'minor').upper()}] the whole-case review found: "
-            f"{f.why_it_misleads}"
+    return (f"- a review of the whole case found: {f.why_it_misleads}"
             + (f" (the words at fault: \"{f.quote}\")" if f.quote else "")
             + (f"\n  what to change: {why}" if why else ""))
 

@@ -1024,11 +1024,11 @@ GATE_COMMON = ("speaks only to HOW the cause's influence",
 
 
 @pytest.mark.parametrize("nid, kind, wants", [
-    ("G1", "gate", ["it GATES edge e1 [A -> H] (removed", "SWITCHES"]),
-    ("G2", "gate", ["it GATES edge e2 [C -> H] (strengthened", "AMPLIFIES",
+    ("G1", "gate", ["it GATES edge e1 [A -> H] (while it holds it switches off", "SWITCHES"]),
+    ("G2", "gate", ["it GATES edge e2 [C -> H] (while it holds it strengthens", "AMPLIFIES",
                     # a gate with its own weight is also a plain cause
                     "it is a CAUSE of H (edge e3"]),
-    ("G3", "gate", ["it GATES edge e4 [H -> E] (reversed", "REVERSES"]),
+    ("G3", "gate", ["it GATES edge e4 [H -> E] (while it holds it reverses", "REVERSES"]),
     # the endpoints see the gate by its effect (E writes H -> E)
     ("A", "main", ["the edge e1 [A -> H] is GATED by G1: a separate claim that "
                    "switches off this link while it holds"]),
@@ -1051,7 +1051,11 @@ def test_gating_helpers_follow_the_effect():
     assert gating.gate_effect({"gate": {"effect": "bogus"}}) == "removed"
     assert gating.judge_role("reversed") == "   (gate — reverses the link while it holds)"
     rep = gating.repair_line("G3", "H", "E", "shares a witness", "reversed")
-    assert "gates the H -> E causal link (reversed" in rep
+    # the change in the gate prompts' words, never pf's effect name (MSG-15)
+    assert "gates the link H -> E (while it holds it reverses the link)" in rep
+    cause = gating.repair_line("H", "H", "E", "shares a witness", "reversed", others=["G3"])
+    assert cause.startswith("- your claim H, the cause of the gated link H -> E")
+    assert "G3" in cause and "gates" not in cause      # MSG-24
     assert "it must still reverse the link" in rep and "remove what ties it" in rep
 
 

@@ -57,10 +57,10 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
             return None, "an edit has an empty passage to replace"
         i = current.find(old)
         if i < 0:
-            return None, (f"the passage {old!r} is not in the current text — "
+            return None, (f"the passage “{old}” is not in the current text — "
                           f"copy each passage verbatim")
         if current.find(old, i + 1) >= 0:
-            return None, (f"the passage {old!r} occurs more than once — quote "
+            return None, (f"the passage “{old}” occurs more than once — quote "
                           f"enough words to make it unique")
         spans.append((i, i + len(old), new))
     spans.sort()
