@@ -11,13 +11,12 @@ from ..stage1 import structure
 CASE_RULES = """\
 THE CASE SO FAR. Each message shows THE CASE SO FAR: every claim already
 written, and every relation once written, in the order written. It is
-fixed: nothing in it can be changed, rewritten or contradicted. Add NEW
-text that stands on its own: a claim different in wording AND meaning
-from every claim in it (never a rephrasing of any of them), grounded in
-different facts, actors and records than every claim it is not linked
-to; and clauses that do not reuse the mechanisms, sources or invented
-specifics of the relations in it, and never take as so what another
-relation of the same outcome takes as not so. A TARGETED REPAIR or
+fixed: never change or contradict it. Add NEW text: a claim different in
+wording AND meaning from every claim in it, grounded in different facts,
+actors and records than every claim it is not linked to; and clauses
+that reuse none of its relations' mechanisms, sources or invented
+specifics, and never take as so what another relation of the same
+outcome takes as not so. A TARGETED REPAIR or
 PASSAGE EDIT message shows the case without the claim being repaired;
 the same rules hold."""
 

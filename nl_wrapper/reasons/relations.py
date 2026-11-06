@@ -165,25 +165,20 @@ _SHARED_TAIL = PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FAC
 COMBINED_FACTOR_BLOCK = """
 
 Rules for relations:
-  - CAUSE AND OUTCOME. Every link's RELATION — its link text, two clauses
-    — reads from its CAUSE X to its OUTCOME Y, whichever of the two you
-    write in this call; the other is already FIXED. A link line under YOUR
-    EDGES may add where the outcome then stands ("So, …"): that is context
-    for the register, never a size to state — land the bands the link
-    line gives.
-  - CAUSAL DIRECTION. X sits UPSTREAM of Y in the story world — a
-    condition, decision, act or event that brings Y about or holds it off
-    — never a sign, symptom, trace, measurement or record OF Y (the test
-    in CAUSAL LINKS above). Below the question in dispute too, the clauses
-    say what the fixed cause DOES to bring the outcome about, not what its
-    truth would let a reader conclude.
+  - CAUSE AND OUTCOME. Every link's RELATION (its two clauses) reads from
+    its CAUSE X to its OUTCOME Y, whichever of the two you write in this
+    call; the other is FIXED. A link line under YOUR EDGES may add where
+    the outcome then stands ("So, …"): context for the register, never a
+    size to state — land the bands the link line gives.
+  - CAUSAL DIRECTION. X sits UPSTREAM of Y, never a sign or record OF Y
+    (the test in CAUSAL LINKS above). Below the question in dispute too,
+    the clauses say what the fixed cause DOES to bring the outcome about,
+    not what its truth would let a reader conclude.
 """ + _PRODUCTION_RULE + "\n" + _TWO_CLAUSES + "\n" + _OWN_BAND + """
   - DIVISION OF LABOR. Specifics live in the CLAIM; mechanisms live in
-    the RELATION. A claim states one checkable fact of the story world
-    and stops; a clause explains what that fact does to the outcome, in
-    general dispositions of the world, never with a fresh name, figure,
-    date or test. The claims are strength-neutral, so the clauses carry
-    all of the link's direction and strength.
+    the RELATION: a clause says what the claim's fact does to the outcome,
+    never with a fresh name, figure, date or test, and carries all of the
+    link's direction and strength.
   - WORKED SPLIT. FIXED outcome Y: "The fire that destroyed the cooperage
     was started deliberately." Cause X: "The cooperage's owner renewed its
     fire policy at a fresh valuation that spring." (if true: multiplies
@@ -198,13 +193,10 @@ Rules for relations:
           lessens the pull toward arson"
       BAD if_true: "the fire inquiry found the owner had bought lamp oil"
           (a fresh specific — a claim's job)
-      BAD if_true: "such a renewal suggests the owner planned the fire"
-          (an inference from X, not what X does to bring Y about)
-      BAD if_false: "it is unclear what follows" (no direction, no size)
 """ + "\n".join([_AS_STATED, _FORM, _TWO_CLAIMS, _VARY, _NEVER_SETTLE,
                  _NEAR_CERTAINTY, _ONE_CASE, RESERVED_FACTOR_RULE]) + """
-  - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
-    so the claim and its links' relations are coherent.
+  - WRITTEN TOGETHER. Choose the claim and its links' clauses jointly, so
+    they cohere.
 
 Rules for every text you write, claims and relations alike:
 """ + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE
