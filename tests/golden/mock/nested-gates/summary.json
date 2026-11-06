@@ -3,6 +3,7 @@
  "cost_usd": 0.0,
  "end": "stage3.end",
  "graph": "<REPO>/examples/nested-gates-20.causal-graph.json",
+ "internal_errors": [],
  "issues": 0,
  "judge_failures": {},
  "notional_usd": 0.0,

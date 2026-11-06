@@ -3,7 +3,7 @@ repairs (`Decoration.rejudge`), the pipeline's verdicts carried over for
 what was not re-judged; and the documents a cold review reads."""
 import json
 
-from .. import causal_graph, describe
+from .. import causal_graph, describe, errors
 from ..stage2 import (
     CHECK_ROWS,
     item_key,
@@ -41,7 +41,8 @@ def sweep(st):
             for f in (pre.get(rk) or {}).get(lst) or []:
                 try:
                     k = item_key(g.fkey(f))
-                except Exception:  # noqa: BLE001 — a malformed entry is not carried
+                except Exception as e:  # noqa: BLE001 — a malformed entry is not carried
+                    errors.internal(e, f"carrying {rk}")      # a bug raises when strict
                     continue
                 if k in kept:
                     final.setdefault(rk, {}).setdefault(lst, []).append(
@@ -68,7 +69,8 @@ def sweep_judge_failures(final):
         for f in errs:
             try:
                 item = item_name(g.fkey(f))
-            except Exception:  # noqa: BLE001 — a malformed entry is still a failure
+            except Exception as e:  # noqa: BLE001 — a malformed entry is still a failure
+                errors.internal(e, f"a judge failure of {g.report_key}")
                 item = "?"
             rows.append({"item": item, "error": f.get("note") or f.get("error") or ""})
         if rows:

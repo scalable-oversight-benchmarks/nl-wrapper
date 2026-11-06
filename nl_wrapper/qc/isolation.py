@@ -142,7 +142,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
                          else node_id)
             out.setdefault(o, {"other": o, "inference": x.inference.strip(),
                                "carrier": carrier, "carrier_in": where,
-                               "excludes": bool(getattr(x, "excludes", False))})
+                               "excludes": x.excludes})
         return out
 
     confirmed, _u, vs = majority(

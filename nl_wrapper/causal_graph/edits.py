@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import math
 
+from .. import errors
 from .reading import q_of
 from .records import logit2, pf_api, reveal_of, sigmoid2, starting_credence
 
@@ -233,7 +234,9 @@ def check_document(graph):
     if check_reveal_legal is not None:
         try:                       # raises on any rule the game needs
             check_reveal_legal(pf.CausalGraph.from_json(text))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — pf's own rule errors
+            if errors.is_programming_error(exc):
+                raise
             raise ValueError(f"reveal-illegal after the edit: {exc}") from exc
     return text
 

@@ -15,6 +15,7 @@ the checkpoint, `run-config.json` (the resolved settings) and
 `summary.json`; stage 3 writes into `<out>/review/`. Every point the run
 passes is kept as a snapshot under `<out>/checkpoints/` — a later run can
 start there (`run.start`, with `run.from` naming this folder)."""
+import contextlib
 import json
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import errors
 from . import layout as L
 from . import settings as S
 from .settings import ConfigError
@@ -58,6 +60,11 @@ def _mock_client(_cfg, log_path, doc):
 
 register_backend("api", _api_client)
 register_backend("mock", _mock_client)
+
+#: the backends that answer with a model: a programming error in their runs
+#: is recorded (summary.json `internal_errors`); in any other run (the mock,
+#: a test's backend) it raises (`errors`, ruling Q1)
+MODEL_BACKENDS = ("api", "claude-code")
 
 
 class StopAtPoint(Exception):
@@ -251,6 +258,9 @@ def execute(cfg, log=print, shared_budget=False):
                "status": "running"}
     written = []
     end_rank = S.point_rank(cfg.run.end)
+    stack = contextlib.ExitStack()
+    internal_errors = stack.enter_context(
+        errors.collecting(strict=cfg.run.backend not in MODEL_BACKENDS))
 
     def on_point(point):
         """Keep the point's snapshot; stop at the end point — or at the
@@ -302,10 +312,17 @@ def execute(cfg, log=print, shared_budget=False):
         summary.update(status="failed", error=f"{type(e).__name__}: {e}")
         raise
     finally:
+        stack.close()
         u = client.usage_total()
         summary.update(calls=u.get("calls"), cost_usd=round(u.get("cost", 0.0), 4),
                        notional_usd=round(getattr(client, "notional_cost_usd", 0.0), 4),
-                       written=written, wall_s=round(time.monotonic() - t0, 1))
+                       written=written, wall_s=round(time.monotonic() - t0, 1),
+                       # programming errors a real run recorded, never shown as a
+                       # judge error or a failed edit (ruling Q1)
+                       internal_errors=list(internal_errors))
+        if internal_errors:
+            log(f"WARNING: {len(internal_errors)} internal error(s), by type: "
+                f"{errors.by_type(internal_errors)} (summary.json internal_errors)")
         (out / L.SUMMARY_FILE).write_text(json.dumps(summary, indent=1, default=str))
     return summary
 

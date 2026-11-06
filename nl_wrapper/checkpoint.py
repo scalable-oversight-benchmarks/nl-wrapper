@@ -160,7 +160,7 @@ def load_checkpoint(path, graph, hyp_id):
     regenerates)."""
     try:
         data = json.loads(Path(path).read_text())
-    except Exception:
+    except (OSError, ValueError):            # absent, or not JSON: no resume
         return None
     if data.get("version") != CHECKPOINT_VERSION:
         return None

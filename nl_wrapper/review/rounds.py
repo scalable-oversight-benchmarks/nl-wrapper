@@ -3,7 +3,7 @@ with its stop rule (`review_rounds`), and the last cold read."""
 import hashlib
 from pathlib import Path
 
-from .. import causal_graph, review_issues
+from .. import causal_graph, errors, review_issues
 from ..schemas import (
     ColdReviewResult,
     ReviewResult,
@@ -239,6 +239,8 @@ def _record_dead_ends(st, planned):
     for p in planned:
         if p.action is None or p.finding.id in fixed:
             continue
+        if p.status == "carry_over" and (p.reason or "").startswith("internal error"):
+            continue                         # a bug, not a dead end (ruling Q1)
         if p.status == "carry_over" or (p.status == "refused"
                                         and p.reason.startswith("permission refused")):
             st.history.dead_ends.setdefault(edit_sig(p.action), []).append(
@@ -274,9 +276,9 @@ def confirmed_open(res, cold_conf):
     major."""
     cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
     cm = ("critical", "major")
-    return [f for f in cold.findings if (f.severity or "").lower() in cm
+    return [f for f in cold.findings if f.severity in cm
             and (cold_conf.get(f.id) or {}).get("real")
-            and ((cold_conf[f.id].get("severity") or f.severity or "").lower() in cm)]
+            and (cold_conf[f.id].get("severity") or f.severity) in cm]
 
 
 def stop_reason(history, res, k, rounds, cold_conf):
@@ -416,6 +418,7 @@ def _close_review(d, document, qc_report, results, table, history, stopped, cold
             cold=last["review"]["cold_review"]["findings"], cold_confirmation=cold_conf,
             rounds=history.rounds)
     except Exception as e:  # noqa: BLE001 — the outsider file never fails a review
+        errors.internal(e, "the outsider issues file")   # a bug raises when strict
         log(f"review: the outsider issues file failed: {e!r}")
         review["final_issues_error"] = repr(e)
     md = [f"# Whole-graph review: {len(results)} round(s)", "",
@@ -436,7 +439,7 @@ def confirm_last_cold(d, res, progress=None, log=print):
         log("review: the cold review's confirmation reused from saved progress")
         return progress.state["cold_confirmed"]
     cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
-    todo = [f for f in cold.findings if (f.severity or "").lower() in ("critical", "major")]
+    todo = [f for f in cold.findings if f.severity in ("critical", "major")]
     out = {}
     if todo:
         d.ctx("review:confirm-cold")

@@ -1,6 +1,7 @@
 """The re-check of one edited item by the pipeline check that owns it
 (`run_recheck`, `ReviewState.recheck` is its seam)."""
 
+from .. import errors
 from ..stage2 import (
     CHECK_ROWS,
 )
@@ -27,7 +28,7 @@ def recheck_item(st, gate_name, key):
     _ks, fails = g.run(d, st.client, d.glossary, {key}, False)
     lines, found, errored = [], [], False
     for f in fails:
-        if f.get("kind") == "gate_error":
+        if errors.no_verdict(f):
             errored = True
             continue
         if f.get("advisory"):

@@ -624,7 +624,17 @@ rounds done count against the cap, and the phase's repair memory and edit
 plan come with the snapshot.
 
 Every run folder gets `run-config.json` (the resolved settings and their
-digest) and `summary.json` (status, calls, cost, the end reached).
+digest) and `summary.json` (status, calls, cost, the end reached, and
+`internal_errors`).
+
+A failed model call (API, transport, timeout) or an answer that does not
+validate never stops a run: it is reported where it happened (a judge
+failure, a text not written, an edit not made). A programming error (a
+`KeyError`, an `AttributeError`, …) is a bug. It raises in a mock run and
+in the tests. In a run on a model backend (`api`, `claude-code`) it is
+recorded by type in `summary.json`'s `internal_errors`, and the work it hit
+is left undone, never reported as a judge failure or a failed edit
+(`nl_wrapper.errors`).
 
 Word limits for generated text: 8–30 words stated to the writer, 4–40
 enforced (starting-credence texts: about 30). Every text is written and

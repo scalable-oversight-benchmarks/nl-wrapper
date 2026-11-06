@@ -163,14 +163,14 @@ def check_screening(client, node_id, claim_prop, observation, known,
     system = screening_case_system(case or {})
 
     def flags(v):
-        return {str(b.claim).strip() for b in getattr(v, "beyond", None) or []
+        return {str(b.claim).strip() for b in v.beyond
                 if str(b.claim).strip() in known}
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_screening", schema=ScreeningVerdict,
                                      system=system, user=user), flags)
     why = {}
     for v in vs:
-        for b in getattr(v, "beyond", None) or []:
+        for b in v.beyond:
             c = str(b.claim).strip()
             if c in known and c not in why and str(b.why or "").strip():
                 why[c] = (f"[if {node_id} is {b.when}] " if b.when else "") + str(b.why).strip()
@@ -249,8 +249,7 @@ def _observation_user(node_id, claim_prop, observation, linked, source):
 
 
 def _observation_points(v):
-    p = " ".join(str(getattr(v, "points", "") or "").lower().replace("_", " ").split())
-    return p if p in ("likelier", "less likely", "neither") else ""
+    return v.points
 
 
 def _observation_flags(v, want, dramatic, known, other_reports):
@@ -263,13 +262,13 @@ def _observation_flags(v, want, dramatic, known, other_reports):
         out.add(("direction", p))
     if v.restates_claim:
         out.add("restates")
-    if getattr(v, "denies_claim", False) and not dramatic:
+    if v.denies_claim and not dramatic:
         out.add("denies")
-    other = str(getattr(v, "other_claim", "") or "").strip()
-    if getattr(v, "presupposes_other", False) and other in known:
+    other = v.other_claim.strip()
+    if v.presupposes_other and other in known:
         out.add(("presup", other))
-    src_of = str(getattr(v, "source_of", "") or "").strip()
-    if getattr(v, "shared_source", False) and src_of in other_reports:
+    src_of = v.source_of.strip()
+    if v.shared_source and src_of in other_reports:
         out.add(("shared", src_of))
     return out
 
@@ -305,8 +304,8 @@ def _observation_failure(node_id, claim_prop, observation, case, want, confirmed
     if direction or neutral:
         out["points"] = direction or "neither"
         out["number_points"] = want
-        out["points_why"] = next((str(x.points_why).strip() for x in vs
-                                  if str(getattr(x, "points_why", "") or "").strip()), "")
+        out["points_why"] = next((x.points_why.strip() for x in vs
+                                  if x.points_why.strip()), "")
     if direction:
         out["direction_mismatch"] = True
     if beyond:

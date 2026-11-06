@@ -382,10 +382,8 @@ def _check_static(st, a):
 
 def action_direction(a):
     """An added link's direction, "promotes" or "inhibits" ("promoting",
-    "raises", … read the same way); "" when neither."""
-    w = (a.direction or "").strip().lower()
-    return ("promotes" if w.startswith(("promot", "rais", "increas", "+")) else
-            "inhibits" if w.startswith(("inhibit", "lower", "decreas", "-")) else "")
+    "raises", … are read the same way by the schema); "" when neither."""
+    return a.direction
 
 
 def _parts_joined(d, edges):

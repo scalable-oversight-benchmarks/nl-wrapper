@@ -10,7 +10,7 @@ for a run (the topic's plan notes and overlap notes) are left out.
 """
 from dataclasses import dataclass, field
 
-from .. import catalogue, reasons
+from .. import catalogue, errors, reasons
 from .. import qc as qc_checks
 from ..stage1 import strands
 from .common import case_fp, duplicate_claims
@@ -399,7 +399,7 @@ def measure_only(g, f):
     row repairs at the end of its phase (`_Check.end_repair`: isolation's two
     claims that CANNOT BOTH HOLD), which stay a finding of kind "exclusion":
     a case that allows both is incoherent (D-38)."""
-    if f.get("kind") == "gate_error" or f.get("advisory"):
+    if errors.no_verdict(f) or f.get("advisory"):
         return [f]
     ex = [x for x in f.get("links") or () if g.end_repair(x)]
     rest = [x for x in f.get("links") or () if not g.end_repair(x)]

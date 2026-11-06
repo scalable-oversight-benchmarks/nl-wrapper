@@ -2,6 +2,7 @@
 and the layered layout of its nodes."""
 
 from .. import calibration as C
+from .. import errors
 
 CELL_W, ROW_H = 190, 130          # node grid
 
@@ -106,5 +107,6 @@ def _beliefs(document):
                if isinstance(v, Evidence) and v.is_observed}
         return ({v.id: p for v, p in rec.items() if p is not None},
                 {v.id: p for v, p in none.items() if p is not None}, obs)
-    except Exception:            # noqa: BLE001 — beliefs are a convenience
+    except Exception as e:       # noqa: BLE001 — beliefs are a convenience
+        errors.internal(e, "the viewer's beliefs")
         return {}, {}, {}

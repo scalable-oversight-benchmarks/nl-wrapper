@@ -1,10 +1,36 @@
 """Pydantic schemas for the structured LLM stages (used with the client's
 structured() / orchestral Agent.structured). Kept simple — no numeric/length
 constraints, which structured outputs don't support."""
-from typing import Dict, List
+import re
+from typing import Annotated, Dict, List, Literal
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, BaseModel, BeforeValidator, Field
 from pydantic.json_schema import SkipJsonSchema
+
+
+def _choice(*values, prefixes=None, other=None):
+    """A string the model picks from `values` (cleanup E14, §E4): the JSON
+    schema lists them, and an answer that differs only in case, spaces,
+    hyphens or underscores ("Major", "not ready", "less_likely") is read as
+    the value it names, as is one starting with one of a value's
+    `prefixes` ({value: (prefix, …)}). Anything else is `other` when one is
+    given, else it fails validation (the client asks again)."""
+    def key(s):
+        return re.sub(r"[\s_-]+", "", s.lower())
+    by_key = {key(v): v for v in values}
+
+    def canon(v):
+        if not isinstance(v, str):
+            return v
+        if key(v) in by_key:
+            return by_key[key(v)]
+        low = v.strip().lower()
+        return next((w for w, ps in (prefixes or {}).items() if low.startswith(ps)),
+                    v if other is None else other)
+    return Annotated[Literal[values], BeforeValidator(canon)]
+
+
+Severity = _choice("critical", "major", "minor")
 
 
 # ── Stage 1: topic / world ────────────────────────────────────────────────
@@ -44,13 +70,6 @@ class GateHint(BaseModel):
     gate_domain: SkipJsonSchema[str] = ""
 
 
-class BranchPlan(BaseModel):
-    """The plan, written as a whole: one entry per slot of every strand
-    and every gate strand."""
-    branch_hints: List[BranchHint]
-    gate_strands: List[GateHint] = []
-
-
 class EntryEdit(BaseModel):
     """One passage edit of a slot's entry in a replan: `old`, copied
     verbatim from the current entry, is replaced by `new`; every other word
@@ -60,6 +79,13 @@ class EntryEdit(BaseModel):
     old: str
     new: str
     if_false: str = ""
+
+
+class BranchPlan(BaseModel):
+    """The plan, written as a whole: one entry per slot of every strand
+    and every gate strand."""
+    branch_hints: List[BranchHint]
+    gate_strands: List[GateHint] = []
 
 
 class BranchReplan(BranchPlan):
@@ -133,6 +159,10 @@ class ShapeAudit(BaseModel):
     # kind "subtopic_audit" (SHAPE_AUDIT_SYSTEM), the shape phase only
     reasoning: str
     one_object: List[PlanFlag] = []
+    # never asked here (EntryAudit's): present so both audits read alike
+    cross_refs: SkipJsonSchema[List[PlanFlag]] = []
+    broken_links: SkipJsonSchema[List[PlanFlag]] = []
+    borrowed: SkipJsonSchema[List[PlanFlag]] = []
 
 
 class EntryAudit(BaseModel):
@@ -144,6 +174,8 @@ class EntryAudit(BaseModel):
     cross_refs: List[PlanFlag] = []
     broken_links: List[PlanFlag] = []
     borrowed: List[PlanFlag] = []
+    # never asked here (ShapeAudit's): present so both audits read alike
+    one_object: SkipJsonSchema[List[PlanFlag]] = []
 
 
 class Topic(BaseModel):
@@ -362,9 +394,9 @@ class RestatementVerdict(BaseModel):
     # (causal pairs) can each listed COMBINATION of X and Y happen —
     # "ordinary" / "far-fetched" / "impossible" — and one concrete
     # circumstance for it (qc.entailed_halves)
-    combination_a: str = "ordinary"
+    combination_a: _choice("ordinary", "far-fetched", "impossible") = "ordinary"
     circumstance_a: str = ""
-    combination_b: str = "ordinary"
+    combination_b: _choice("ordinary", "far-fetched", "impossible") = "ordinary"
     circumstance_b: str = ""
     # (causal pairs) does Y's wording take for granted an event, act,
     # object or arrangement that X asserts?
@@ -401,7 +433,7 @@ class ObservationIndependence(BaseModel):
     beyond_why: SkipJsonSchema[str] = ""
     # read as stated, with its claim, which way the observation points:
     # "likelier" / "less likely" / "neither" (empty: not answered)
-    points: str = ""
+    points: _choice("likelier", "less likely", "neither", "") = ""
     points_why: str = ""
     restates_claim: bool = False  # does the observation merely re-assert
                                   # its OWN claim (an instrument wrapper on
@@ -602,7 +634,11 @@ class ReviewAction(BaseModel):
     items: List[str] = []
     to_band: str = ""       # shift_weight / shift_report / add_edge: the
     #                         target scale word (faint … overwhelming)
-    direction: str = ""     # add_edge: "promotes" or "inhibits"
+    # add_edge: "promoting", "raises", "+" … read the same way; any other
+    # word is no direction (the edit is then refused, never the review)
+    direction: _choice("promotes", "inhibits", "", other="", prefixes={
+        "promotes": ("promot", "rais", "increas", "+"),
+        "inhibits": ("inhibit", "lower", "decreas", "-")}) = ""
     shared_fact: str = ""   # align_links: the one fact both link accounts
     #                         take as given (a sentence about the case's world)
     also_resolves: List[str] = []   # structure proposals: other finding ids
@@ -611,7 +647,7 @@ class ReviewAction(BaseModel):
 
 class ReviewFinding(BaseModel):
     id: str
-    severity: str           # critical / major / minor
+    severity: Severity
     category: str = "other"
     items: List[str] = []   # claim ids and "x->y" links
     quote: str = ""
@@ -624,13 +660,13 @@ class ReviewFinding(BaseModel):
 
 class FindingStance(BaseModel):
     ref: str                # "P3"
-    stance: str             # endorse / dismiss
+    stance: _choice("endorse", "dismiss")
     reason: str = ""
 
 
 class ReviewResult(BaseModel):
     """The editing review (step 1)."""
-    verdict: str            # ready / not_ready
+    verdict: _choice("ready", "not_ready")
     case_map_notes: str = ""
     findings_list: List[FindingStance] = []
     findings: List[ReviewFinding] = []
@@ -638,7 +674,7 @@ class ReviewResult(BaseModel):
 
 class ColdReviewFinding(BaseModel):
     id: str
-    severity: str
+    severity: Severity
     category: str = "other"
     items: List[str] = []
     quote: str = ""
@@ -669,14 +705,14 @@ class ConfirmVerdict(BaseModel):
     `real` is REQUIRED: a missing answer must never read as a confirmed
     defect."""
     real: bool
-    severity: str = ""      # critical / major / minor, when real
+    severity: _choice("critical", "major", "minor", "") = ""   # when real
     reason: str = ""
 
 
 class ColdReviewResult(BaseModel):
     """A cold review: rubric Part A, no pipeline findings, judging only —
     beside the editing review, and after each round's edits."""
-    verdict: str
+    verdict: _choice("ready", "not_ready")
     case_map_notes: str = ""
     findings: List[ColdReviewFinding] = []
 
@@ -696,7 +732,7 @@ class ClaimEditCheck(BaseModel):
     2026-10-28): what kind of edit it is, and which claims the new words tie
     it to beyond the case's links. `kind` is REQUIRED: a missing answer must
     never read as a harmless edit."""
-    kind: str                          # subtractive / substitutive / additive
+    kind: _choice("subtractive", "substitutive", "additive")
     new_content: str = ""              # additive: what the new words add
     ties: List[str] = []               # claim ids
     reason: str = ""

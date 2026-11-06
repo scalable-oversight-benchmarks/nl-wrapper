@@ -3,6 +3,7 @@ entries' wording, and the plan check (per-slot isolation, gate-alone and
 the hypothesis's definition, judged in parallel)."""
 import re
 
+from .. import errors
 from ..schemas import EntryAudit, ShapeAudit
 from ..util import ThreadPool
 from . import slots
@@ -76,15 +77,15 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
                      or x.other in sk["children"].get(x.where, ())))
 
     def keys(a):
-        return ({("obj", x.where) for x in getattr(a, "one_object", None) or []
+        return ({("obj", x.where) for x in a.one_object
                    if shape and x.where in apart}
                 | {("xref", x.where, x.other)
-                   for x in getattr(a, "cross_refs", None) or []
+                   for x in a.cross_refs
                    if not shape and x.where in ids and x.other in ids}
                 | {("link", x.where, x.other)
-                   for x in getattr(a, "broken_links", None) or [] if drawn(x)}
+                   for x in a.broken_links if drawn(x)}
                 | {("borrow", x.where, x.other)
-                   for x in getattr(a, "borrowed", None) or [] if drawn(x)})
+                   for x in a.borrowed if drawn(x)})
 
     known = labels | ids | {sk["hyp"]}
     # a one-object strand needs two slots the sketch keeps apart: a strand
@@ -97,15 +98,15 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
                               system=system, user=user)
         # a judgment often names a strand the way the plan shows it,
         # bracketed or with more words after it (`plain_label`) # D-08
-        for x in ((getattr(a, "one_object", None) or [])
-                  + (getattr(a, "cross_refs", None) or [])
-                  + (getattr(a, "broken_links", None) or [])
-                  + (getattr(a, "borrowed", None) or [])):
+        for x in (a.one_object
+                  + a.cross_refs
+                  + a.broken_links
+                  + a.borrowed):
             x.where, x.other = plain_label(x.where, known), plain_label(x.other, known)
-        for x in getattr(a, "borrowed", None) or []:
+        for x in a.borrowed:
             x.kind = "borrowed"
-        for x in ((getattr(a, "broken_links", None) or [])
-                  + (getattr(a, "borrowed", None) or [])):
+        for x in (a.broken_links
+                  + a.borrowed):
             if x.where == sk["hyp"]:      # the hypothesis is fixed: its end changes
                 x.where, x.other = x.other, x.where
         return a
@@ -113,18 +114,18 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
     # each confirmed finding as the first judgment that raised it worded it
     seen, arg, obj, xref, links = set(), [], [], [], []
     for a in audits:
-        for x in getattr(a, "one_object", None) or []:
+        for x in a.one_object:
             k = ("obj", x.where)
             if k in confirmed and k not in seen:
                 seen.add(k)
                 obj.append(x)
-        for x in getattr(a, "cross_refs", None) or []:
+        for x in a.cross_refs:
             k = ("xref", x.where, x.other)
             if k in confirmed and k not in seen:
                 seen.add(k)
                 xref.append(x)
-        for x in ((getattr(a, "broken_links", None) or [])
-                  + (getattr(a, "borrowed", None) or [])):
+        for x in (a.broken_links
+                  + a.borrowed):
             k = ("borrow" if x.kind == "borrowed" else "link", x.where, x.other)
             if k in confirmed and k not in seen:
                 seen.add(k)
@@ -182,7 +183,7 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     pairs, flagged_in = {}, set()
     for a in ran:
         rows = fails.get(a, [])
-        if any(f.get("kind") == "gate_error" for f in rows):
+        if any(errors.no_verdict(f) for f in rows):
             continue                          # no verdict: judged again next time
         found = [f for f in rows if f.get("confirmed")]
         unconf += sum(len(f.get("links") or []) for f in rows if f.get("advisory"))
@@ -234,7 +235,7 @@ def check_hyp_definition(client, graph, sk, ent, judged):
                              client, w, ent[w], texts, op=op or "and",
                              shared=shared, linked=linked))
     rows = r if isinstance(r, list) else ([r] if r else [])
-    if any(f.get("kind") == "gate_error" for f in rows):
+    if any(errors.no_verdict(f) for f in rows):
         return [], 0                        # no verdict: judged again next time
     mine = [f for f in rows if f.get("confirmed")]
     unconf = sum(len(f.get("misfits") or []) + len(f.get("overlaps") or [])

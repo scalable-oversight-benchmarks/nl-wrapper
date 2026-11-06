@@ -6,7 +6,7 @@ operations its check rows share; its check phases (`Phases`) and its texts
 import copy
 import json
 
-from .. import annotate, reasons
+from .. import annotate, errors, reasons
 from .. import calibration as C
 from .. import qc as qc_checks
 from ..stage1 import strands, structure
@@ -189,7 +189,15 @@ class Decoration(Phases, Texts):
         template-only fuzzy for the affected pieces)."""
         try:
             return fn()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — classified: a bug raises in a strict run
+            if errors.internal(e, desc):
+                # the text is missing all the same (a unit fails on it), but
+                # the cause is a bug, recorded in summary.json, not a failure
+                self.gen_errors.append({"stage": desc, "error": f"internal error: "
+                                        f"{type(e).__name__}", "internal": True})
+                self.lines.append(f"WARNING: {desc}: internal error "
+                                  f"({type(e).__name__}), recorded")
+                return default
             self.gen_errors.append({"stage": desc, "error": str(e)[:300]})
             self.lines.append(f"WARNING: {desc} failed — {_trunc(str(e), 110)}")
             return default

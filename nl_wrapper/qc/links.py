@@ -86,8 +86,13 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
             f"THE ACCOUNT: {relation}")
     system = system or MECHANISM_SYSTEM
 
+    def said(v):
+        """{kind: (raised, why)} of one judgment, field by field."""
+        return {"nearby": (v.nearby, v.nearby_why), "missing": (v.missing, v.missing_why),
+                "setting": (v.setting, v.setting_why)}
+
     def flags(v):
-        return {k for k in ("nearby", "missing", "setting") if getattr(v, k, False)}
+        return {k for k, (raised, _w) in said(v).items() if raised}
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_mechanism", schema=MechanismVerdict,
                                      system=system, user=user), flags)
@@ -97,8 +102,8 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
     on = confirmed or first
 
     def why(k):
-        return next((str(getattr(v, f"{k}_why", "") or "").strip() for v in vs
-                     if getattr(v, k, False) and str(getattr(v, f"{k}_why", "") or "").strip()), "")
+        return next((said(v)[k][1].strip() for v in vs
+                     if said(v)[k][0] and said(v)[k][1].strip()), "")
     out = {"check": "mechanism_gate", "source": s, "target": t,
            "kind": next(k for k in ("nearby", "missing", "setting") if k in on),
            "relation": relation, **{k: k in on for k in ("nearby", "missing", "setting")}}

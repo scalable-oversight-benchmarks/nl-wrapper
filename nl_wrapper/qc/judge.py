@@ -6,17 +6,22 @@ a second; if both flag, the finding is CONFIRMED (2 calls); if they split,
 a third decides. A pass costs one call, and no single judgment ever
 repairs anything: an unconfirmed finding is reported as advisory.
 """
-
-
+from .. import errors
 
 
 def run_guarded(base, fn):
     """Run one gate check. A judge-call failure (malformed structured output,
     API error) must never kill the decoration — the gate is advisory. It is
-    recorded as kind='gate_error' (reported, never repaired) instead."""
+    recorded as kind='gate_error' (reported, never repaired) instead. A
+    programming error raises in a strict run; in a real one it is recorded
+    (`errors.internal`) and the item is left unjudged (kind
+    'internal_error')."""
     try:
         return fn()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — classified below
+        if errors.internal(e, f"{base.get('check', 'check')} judgment"):
+            return {**base, "kind": errors.INTERNAL_ERROR,
+                    "note": f"internal error: {type(e).__name__}"}
         return {**base, "kind": "gate_error",
                 "note": f"gate call failed: {str(e)[:200]}"}
 

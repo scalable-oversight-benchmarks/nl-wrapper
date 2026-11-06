@@ -44,7 +44,7 @@ def _finding_keys(findings):
     for x in findings["cross_refs"]:
         out[("xref", x.where, x.other)] = x
     for x in findings.get("broken_links") or []:
-        kind = "borrow" if getattr(x, "kind", "") == "borrowed" else "link"
+        kind = "borrow" if x.kind == "borrowed" else "link"
         out[(kind, x.where, x.other)] = x
     for k, x in def_items(findings):
         out[k] = x

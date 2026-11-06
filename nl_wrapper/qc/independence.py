@@ -20,7 +20,7 @@ screen flags is confirmed by the coupling judge (no standalone coupling
 check: D-17). O(strand-pairs) per graph.
 """
 
-from .. import gating
+from .. import errors, gating
 from ..schemas import CouplingVerdict, IndependenceVerdict, StrandScreen
 from ..util import pmap as _pmap
 from .geometry import coparent_sets, gate_families, licensed_coparent_pairs
@@ -650,8 +650,9 @@ def run_cluster_check(client, pairs, glossary, workers, only=None,
     failures, checked = [], []
     flagged = {}
     for key, r in res.items():
-        if isinstance(r, dict) and r.get("kind") == "gate_error":
-            failures.append(r)
+        if errors.no_verdict(r):
+            if r.get("kind") == "gate_error":
+                failures.append(r)
             continue
         checked.append(key)
         for a, b, carrier in (r or []):

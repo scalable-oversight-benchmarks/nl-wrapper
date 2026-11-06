@@ -54,7 +54,7 @@ def def_line(sk, x):
 
 def n_links(findings, borrowed):
     """How many of a check's broken links are borrowed facts (or are not)."""
-    return sum((getattr(x, "kind", "") == "borrowed") == borrowed
+    return sum((x.kind == "borrowed") == borrowed
                for x in findings.get("broken_links") or ())
 
 
@@ -86,7 +86,7 @@ def link_line(sk, x):
     def name(n):
         return "the hypothesis" if n == sk["hyp"] else n
     a, b = x.where, x.other
-    if getattr(x, "kind", "") == "borrowed":
+    if x.kind == "borrowed":
         return (f"{name(a)}'s entry takes for granted what {name(b)}'s asserts: "
                 f"{x.note} — {name(a)}'s entry must still read as possible were "
                 f"{name(b)}'s to fail; write it so it does not presuppose it")

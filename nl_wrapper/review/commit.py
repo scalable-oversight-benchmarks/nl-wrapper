@@ -1,7 +1,7 @@
 """Executing one unit of edits (`execute_unit`): stage, write, check, and
 commit or undo, with the plan following the edited claims."""
 
-from .. import causal_graph
+from .. import causal_graph, errors
 from ..util import trunc as _trunc
 from .claims import (
     CLAIM_EDITS,
@@ -84,7 +84,11 @@ def execute_unit(st, unit):
         errs = d.gen_errors[snap["gen_errors"]:]
         if errs:
             raise UnitFailed("writer errors: " + "; ".join(e["error"] for e in errs)[:600])
-    except Exception as exc:             # nothing half-done is committed
+    except Exception as exc:  # noqa: BLE001 — nothing half-done is committed
+        # a programming error raises in a strict run; in a real one it is
+        # recorded and the unit reads "internal error", never a failed edit
+        bug = (errors.internal(exc, f"review unit {unit[0].finding.id}")
+               or any(e.get("internal") for e in d.gen_errors[snap["gen_errors"]:]))
         log = [f"{type(exc).__name__}: {exc}",
                *(f"writer error: {e['stage']}: {e['error']}"
                  for e in d.gen_errors[snap["gen_errors"]:])]
@@ -92,7 +96,7 @@ def execute_unit(st, unit):
         st.edited, st.fitted = edited0, fitted0
         for p in unit:
             p.status = "carry_over"
-            p.reason = "unit failed: " + _trunc(log[0], 300)
+            p.reason = ("internal error: " if bug else "unit failed: ") + _trunc(log[0], 300)
             p.failure_log = log
         return False
     st.doc = new_doc

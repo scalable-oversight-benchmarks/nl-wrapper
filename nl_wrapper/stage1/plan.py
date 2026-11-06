@@ -108,7 +108,8 @@ def ask_plan(client, sk, hypothesis, world, tone,
         answers.append(ans)
         good = _slots_ok(ans, todo, edit & todo, previous, first)
         base = apply_edits(merge_replan(base, ans, sk, good - edit),
-                           getattr(ans, "edits", None) or [], good & edit)
+                           ans.edits if isinstance(ans, BranchReplan) else [],
+                           good & edit)
         if first:
             _carry_strand_fields(base, ans)
         todo -= good
@@ -201,7 +202,7 @@ def _edits_ok(plan, edit, previous):
     (each `old` found in it) and change it."""
     cur = slots.entries_of(previous) if previous is not None else {}
     by = {}
-    for e in getattr(plan, "edits", None) or []:
+    for e in (plan.edits if isinstance(plan, BranchReplan) else []):
         by.setdefault(e.node_id.strip(), []).append(e)
     ok = set()
     for n in edit:

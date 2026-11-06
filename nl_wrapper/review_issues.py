@@ -230,6 +230,7 @@ def _review_issue(f, kind, items, status, severity, judgments, history, rnd, rea
 
 
 _REASONS = [(r"^unit failed:\s*(?:UnitFailed:\s*)?", "The edit was made, then undone: "),
+            (r"^internal error:\s*", "The edit could not be made (an internal error): "),
             (r"^permission refused:\s*", "The edit was refused on a second reading: "),
             (r"^refused:\s*", "The edit was refused: ")]
 

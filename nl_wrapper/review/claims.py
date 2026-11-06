@@ -121,7 +121,7 @@ def check_claim_edit(st, x, before, *, replacing=False):
                                     system=CLAIM_EDIT_SYSTEM, user=user)
 
     def flags(v):
-        out = {"additive"} if (v.kind or "").strip().lower() == "additive" else set()
+        out = {"additive"} if v.kind == "additive" else set()
         return out | {("tie", t) for t in v.ties if t in others}
     res = d.try_(f"claim-edit check {x}", lambda: qc_checks.majority(judge, flags))
     if res is None:
@@ -303,7 +303,7 @@ CLAIM_EDITS = ("rewrite_claim", "rewrite_definition", "replace_fact")
 
 def subtract_only(p):
     """A `rewrite_claim` of a minor finding only removes words (D-65)."""
-    return p.action.type == "rewrite_claim" and (p.finding.severity or "").lower() == "minor"
+    return p.action.type == "rewrite_claim" and p.finding.severity == "minor"
 
 
 #: the instruction every review claim edit carries (claims and definition

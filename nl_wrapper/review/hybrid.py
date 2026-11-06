@@ -97,7 +97,7 @@ def run_merge(client, doc, leg, editing, cold, earlier=""):
 
 def _needs_confirming(f):
     edits = [a for a in (f.action, f.fallback) if a and a.type and a.type != "record"]
-    return (f.severity or "").lower() in ("critical", "major") and bool(edits)
+    return f.severity in ("critical", "major") and bool(edits)
 
 
 def confirm_findings(st, doc, findings, workers=8, *, only=False):
@@ -133,8 +133,7 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
         real, vs = (False, []) if vs is failed else vs
         sev = None
         if real:
-            sevs = [(v.severity or "").lower() for v in vs if v.real
-                    and (v.severity or "").lower() in rank]
+            sevs = [v.severity for v in vs if v.real and v.severity in rank]
             if sevs:
                 best = max(sevs.count(s) for s in set(sevs))
                 sev = min((s for s in set(sevs) if sevs.count(s) == best), key=rank.get)
@@ -195,10 +194,10 @@ def _escalate(editing, cold, merged):
             continue
         if severity_rank(c.severity) >= severity_rank(e.severity):
             continue
-        out[e.id] = {"cold_id": c.id, "cold": c.severity.lower(), "editing": e.severity,
+        out[e.id] = {"cold_id": c.id, "cold": c.severity, "editing": e.severity,
                      "action_before": e.action.model_dump(),
                      "fallback_before": e.fallback.model_dump()}
-        e.severity = c.severity.lower()
+        e.severity = c.severity
         if not (e.action.type and e.action.type != "record") and link.action.type:
             e.action, e.fallback = link.action, link.fallback
     return out

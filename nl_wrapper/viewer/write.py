@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .. import errors
 from .. import layout as L
 from .layout import layout, prepare
 from .page import build_html
@@ -127,12 +128,14 @@ def write_pictures(out, document, *, png=None, viewer=None, title=None, log=prin
             causal_graph.render_png(document, out / png, title=title or "")
             written.append(png)
         except Exception as e:  # noqa: BLE001 — a picture of the graph
+            errors.internal(e, png)
             log(f"({png} skipped: {e!r})")
     if viewer:
         try:
             write_viewer(document, out / viewer, title=title or None, **viewer_kw)
             written.append(viewer)
         except Exception as e:  # noqa: BLE001
+            errors.internal(e, viewer)
             log(f"({viewer} skipped: {e!r})")
     return written
 

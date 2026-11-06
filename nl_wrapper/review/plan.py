@@ -149,7 +149,7 @@ def _choose(st, f, i, cands, planned):
 def _why_not_structure(st, f, a):
     """Why an executable structure edit is refused for finding `f`, or None."""
     why = check_proposal(st, a)
-    if why is None and (f.severity or "").lower() not in ("critical", "major"):
+    if why is None and f.severity not in ("critical", "major"):
         why = "structure edits need a critical or major finding"
     if why is None and (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
         why = f"{f.category} findings are recorded only (advisory for now)"
@@ -163,7 +163,7 @@ def _why_not_edit(st, f, a, k):
     None."""
     why = check_action(st, a)
     if why is None and k in ("restricted", "number") and \
-            (f.severity or "").lower() not in ("critical", "major") and \
+            f.severity not in ("critical", "major") and \
             a.type != "rewrite_claim":
         # a minor finding changes nothing a judge concludes: the model
         # never moves for prose; a claim edit that only REMOVES words is the
@@ -307,8 +307,7 @@ def alternative_units(st, planned):
             k = action_kind(a)
             if check_action(st, a) is not None or k == "record":
                 continue
-            if k == "number" and (p.finding.severity or "").lower() not in ("critical",
-                                                                             "major"):
+            if k == "number" and p.finding.severity not in ("critical", "major"):
                 continue
             if k in used and used[k] >= LIMITS[k]:
                 continue

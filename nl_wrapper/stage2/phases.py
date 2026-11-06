@@ -6,7 +6,7 @@ rewritten (`repair_pick`) is decided here too."""
 import copy
 from collections import defaultdict
 
-from .. import edit_plan
+from .. import edit_plan, errors
 from .. import qc as qc_checks
 from ..client import SharedSlots
 from ..util import ThreadPool
@@ -144,7 +144,7 @@ class Phases:
         if self._rejudged is not None:      # a sweep records what it judged
             self._rejudged.setdefault(gate.report_key, set()).update(
                 item_key(k) for k in keys)
-        errored = {gate.fkey(f) for f in fails if f.get("kind") == "gate_error"}
+        errored = {gate.fkey(f) for f in fails if errors.no_verdict(f)}
         skip = set(errored)
         if passed_only:        # an advisory flag counts as judged
             skip |= {gate.fkey(f) for f in fails if not f.get("advisory")}
@@ -174,7 +174,11 @@ class Phases:
         reported rather than left unjudged in silence)."""
         try:
             return g.run(self, slots, gl, only, False)
-        except Exception as e:  # noqa: BLE001 — the run must go on
+        except Exception as e:  # noqa: BLE001 — the run must go on (classified)
+            if errors.internal(e, f"{g.title}{' (final judgment)' if final else ''}"):
+                ks = sorted(g.universe(self, gl) if only is None else only, key=str)
+                return ks, [{**judge_error(g, k, ""), "kind": errors.INTERNAL_ERROR}
+                            for k in ks]
             note = f"the check failed: {_trunc(str(e), 200)}"
             if final:
                 ks = sorted(only, key=str)

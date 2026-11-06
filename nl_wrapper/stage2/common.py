@@ -2,7 +2,7 @@
 for reports, the split of judge errors and advisory flags off a check's
 findings, and the case fingerprint."""
 
-
+from .. import errors
 
 
 def norm_text(s):
@@ -59,9 +59,11 @@ def pkey(key):
 
 def split_judge_errors(fails):
     """Judge-call failures (kind='gate_error') are reported, never
-    repaired — they say nothing about the text under test."""
+    repaired — they say nothing about the text under test. An item a
+    programming error hit (`errors.INTERNAL_ERROR`) is neither: it is in
+    the run's `internal_errors`, and dropped here."""
     errs = [f for f in fails if f.get("kind") == "gate_error"]
-    return [f for f in fails if f.get("kind") != "gate_error"], errs
+    return [f for f in fails if not errors.no_verdict(f)], errs
 
 
 def split_advisory(fails):

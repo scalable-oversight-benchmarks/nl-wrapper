@@ -286,18 +286,15 @@ def entailed_halves(edge, verdict):
         return []
     out = []
     for (half, combo), slot in zip(_EXCEPTIONS[gold], ("a", "b")):
-        said = " ".join(str(getattr(verdict, f"combination_{slot}", "") or "")
-                        .lower().replace("_", "-").split())
-        if not (said.startswith("far") or said.startswith("impossib")):
+        said, circumstance = {"a": (verdict.combination_a, verdict.circumstance_a),
+                              "b": (verdict.combination_b, verdict.circumstance_b)}[slot]
+        if said not in ("far-fetched", "impossible"):
             continue
         band = C.factor_band(edge["up"] if half == "true" else edge["down"])
         if band is not None and band >= NEAR_CERTAIN_BAND:
             continue
         out.append({"half": half, "combination": combo,
-                    "verdict": "impossible" if said.startswith("impossib")
-                    else "far-fetched",
-                    "circumstance": str(getattr(verdict, f"circumstance_{slot}",
-                                                "") or "")})
+                    "verdict": said, "circumstance": circumstance})
     return out
 
 

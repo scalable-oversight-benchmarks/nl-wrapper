@@ -3,6 +3,7 @@
  "cost_usd": 0.0,
  "end": "stage3.end",
  "graph": "<REPO>/examples/causal-graph-fixture.json",
+ "internal_errors": [],
  "issues": 7,
  "judge_failures": {},
  "notional_usd": 0.0,

@@ -279,6 +279,8 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
     PLANNED MATERIAL; the planned gate strand becomes the topic's gate hint
     (annotation names no strand)."""
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind in ("branches", "branches_replan"):
             return _slot_plan()
         if kind == "plan_isolation":
@@ -324,6 +326,8 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
     asks, calls = [], []
 
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         calls.append(kind)
         if kind in ("branches", "branches_replan"):
             asks.append(user)
@@ -414,6 +418,8 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
     asks = []
 
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind == "branches":
             return _slot_plan()
         if kind == "branches_replan":
@@ -544,6 +550,8 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
     calls = []
 
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         calls.append(kind)
         if kind == "branches":
             return _slot_plan()
@@ -1082,6 +1090,8 @@ def test_audit_confirms_what_either_judgment_raises(monkeypatch):
     asks, n = [], {"audit": 0}
 
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind in ("branches", "branches_replan"):
             asks.append(user)
             return _slot_plan()
@@ -1514,6 +1524,8 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
     asks = []
 
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind in ("branches", "branches_replan"):
             asks.append(user)
             return _slot_plan(["the Karvel ledger", "a lighthouse lamp",
@@ -1839,6 +1851,8 @@ def test_each_replan_starts_from_the_incumbent():
     asks = []
 
     def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind in ("branches", "branches_replan"):
             asks.append(user)
             return _slot_plan(["the Karvel ledger", "a lighthouse lamp",
