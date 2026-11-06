@@ -324,7 +324,9 @@ def test_the_planner_asks_for_statements_and_a_clean_worked_example():
 
 
 def test_the_review_prompt_starts_at_part_a():
-    assert R.rubric("A").startswith("# Part A") and "Draft 1" not in R.rubric("AB")
+    # the heading itself, not a stray "# Part A" quoted in the draft note
+    assert R.rubric("A").startswith("# Part A — Judging the case")
+    assert "Draft 1" not in R.rubric("AB")
 
 
 def test_every_judge_verdict_has_a_required_answer_and_reasons_last():
