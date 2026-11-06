@@ -309,7 +309,7 @@ def test_a_blurb_call_writes_its_own_claim_only():
         LLMClient(mock=stub), g, "node-2", gl, topic,
         internal=set(), used=["existing blurb of node-1"])
     assert set(out) == {"node-2"}               # the other claim untouched
-    assert "The claim needing a blurb" in prompts[0]
+    assert "The claim needing a starting-credence text" in prompts[0]
     assert "node-1 (" not in prompts[0]
     assert "existing blurb of node-1" in prompts[0]   # visible as used
 
@@ -662,7 +662,7 @@ def test_writer_rules():
         assert system.count("PLAIN LANGUAGE") == 1
     c = reasons.CREDENCE_SYSTEM
     assert "NEVER CONDITION ON ANOTHER EVENT" in c and "NEVER ECHO ANOTHER CLAIM" in c
-    assert "at most ~30 words" in c                          # unchanged
+    assert "at most 30 words" in c                  # G9 P27: stated and enforced
     assert "VARY THE SHAPE" in reasons.combined_edge_block()
     for op in ("and", "or"):
         assert "8-30 words" in reasons.constituent_system(op)

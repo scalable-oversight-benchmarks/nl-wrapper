@@ -236,9 +236,9 @@ def test_prior_blurb_stable_context_lives_in_system():
                         used=["blurb one"], feedback="- fix it")
     (s1, u1), (s2, u2) = calls
     assert s1 == s2                       # byte-identical cacheable prefix
-    for marker in ("STARTING-CREDENCE", "World: a river kingdom"):
+    for marker in ("You are writing the starting-credence text", "World: a river kingdom"):
         assert marker in s1 and marker not in u1, marker
-    assert u1.startswith("The claim needing a blurb")
+    assert u1.startswith("The claim needing a starting-credence text")
     # per-call material stays in the user message
     assert "blurb one" in u2 and "fix it" in u2
 

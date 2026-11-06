@@ -83,6 +83,7 @@ from .gates import (  # noqa: F401  (the package's API)
     claim_gate_texts,
 )
 from .parts import (  # noqa: F401  (the package's API)
+    CONDITION_FORM,
     CONSTITUENT_SYSTEM,
     constituent_system,
     whole_constituent_texts,
@@ -92,8 +93,10 @@ from .relations import (  # noqa: F401  (the package's API)
     EDGE_FACTORS_SYSTEM,
     LIKELIHOOD_WORDS,
     NECESSITY_RULE,
+    NECESSITY_WORDS,
     ONE_WORLD_RULE,
     PLAIN_LANGUAGE_RULE,
+    RELATION_CASE_HEADER,
     RESERVED_CREDENCE_RULE,
     RESERVED_FACTOR_RULE,
     claim_relations,
@@ -104,6 +107,7 @@ from .relations import (  # noqa: F401  (the package's API)
     edge_case_line,
     edge_id,
     edge_number_phrase,
+    necessity_rule,
 )
 
 # ── the FACTORS-semantics relation contract (probability-flow 1.x) ─────────

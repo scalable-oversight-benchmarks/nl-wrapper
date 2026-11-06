@@ -102,7 +102,8 @@ class Texts:
             jobs[("gate_text", cid)] = (lambda cid=cid, ks=ks, note=note: self.try_(
                 f"{labels['gate_text']} for {cid}",
                 lambda: reasons.claim_gate_texts(self.client, self.graph, cid, self.glossary,
-                                                 self.topic, feedback=note, only=ks), {}))
+                                                 self.topic, feedback=note, only=ks,
+                                                 relations=self.relations), {}))
         for t, v in (fb.get("constituent") or {}).items():
             if t not in self.claims:
                 continue

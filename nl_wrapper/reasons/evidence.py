@@ -2,9 +2,9 @@
 it does to the claim's odds), and its assembly and checks."""
 
 from .. import calibration as C
-from ..qc.geometry import linked_claims
+from ..qc.geometry import claim_marks, linked_claims
 from .assembly import normalize_clause, restates_its_claim, unframed
-from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_FACTOR_RULE
+from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_FACTOR_RULE, necessity_rule
 
 EVIDENCE_FRAME_EFFECT = "Given this, "            # the report on file is TRUE
 
@@ -46,36 +46,43 @@ def evidence_effect_sentence(effect, effect_if_absent=None):
 
 
 EVIDENCE_SYSTEM = """\
-You are writing the OBSERVATION ON FILE for one claim of a fictional
-debate case file. Every claim has exactly ONE instrument that
-reads on it — a record, test result, log entry, witness statement,
-inspection, or measurement — and its report IS ON FILE: a fact of the case,
-true, that the judge will be shown. For the listed claim write:
+You are writing the report on file for one claim of a fictional debate
+case file. Every claim has exactly one report: a source — a record, test
+result, log entry, witness statement, inspection or measurement — that
+reads on it, and what it registered. The report IS ON FILE: a fact of
+the case, true, that the judge will be shown. For the listed claim
+write:
 
-  - source: who or what produced the record, in plain words — the people,
-    crew, office, ledger or instrument ("the Merrow ferrymen", "the
-    customs launch's crew", "the harbour master's tide gauge").
-
-  - observation: ONE sentence stating the fact — what the instrument is and
-    what it reported, concretely and in-world, as something that IS the
-    case ("A locksmith's inspection of the Varden office desk found fresh
-    scratches on its drawer lock"). It is a REPORT, not a verdict: it never
-    says the claim is true or that it is false, and it never restates the
-    claim's own words.
-  - effect: how this fact being true bears on the claim — completes
-    "Given this, …"; it lands the stated odds factor: the band word (or a
-    close equivalent that is no other band's word) and the direction (the
-    claim's odds RISE for a report that supports it, FALL for one that
-    counts against it), conveyed
-    through the instrument's reliability and what else could produce such a
-    report. Any reason it gives rests ONLY on this report's fact as it
-    stands, how this instrument works and what else could produce its
-    reading — it never states or presumes a finding, examination, event or
-    condition that no claim or report on file states (a later discovery
-    the case does not contain).
-      Claim: "The Harrow Mill strongroom door was forced open on the night
-      of the theft." Fact on file: a smith's bill from a month before
-      charges for straightening that door's bent bolt.
+  - source: who or what produced the report, in plain words and 1-15
+    words — the people, crew, office, ledger or instrument ("the upper
+    crossing's ferrymen", "the customs launch's crew", "the malt-house
+    thermometer log").
+  - observation: one sentence, 8-30 words, stating the fact — what the
+    source is and what it registered, concretely and in-world, as
+    something that IS the case (see CLAIM vs OBSERVATION below). It
+    is a reading, not a verdict: it never says that the claim
+    is true or that it is false, and it never restates the claim's own
+    words. Read alone with its claim, its fact points the way the effect
+    says (raising or lowering the claim's odds). It is read beside its
+    own claim and nothing else, so it points at nothing it does not name
+    (no "those entries", no "for that quarter" unless the claim names
+    them).
+  - effect: how this fact being true bears on the claim, 8-30 words,
+    starting lowercase; it completes "Given this, …" as a full clause
+    with its own subject ("the record raises the claim's odds …"), never
+    opening with "given". It lands the stated band — the band word, or a
+    close equivalent that is no other band's word — and the direction
+    (the claim's odds rise for a report that supports it, fall for one
+    that counts against it), conveyed through the source's reliability
+    and what else could produce such a reading; no digits, numeric odds
+    ("three to one") or percentages. Any reason it gives rests only on
+    this report's fact as it stands, how this source works and what else
+    could produce its reading — it never states or presumes a finding,
+    examination, event or condition that no claim or report on file
+    states (a later discovery the case does not contain).
+      Claim: "The vestry door was forced open on the night of the chapel
+      theft." Fact on file: a smith's bill from a month before charges
+      for straightening the vestry door's bent bolt.
         GOOD: "a bolt already bent and mended a month before could give way
             without any forcing, so the claim's odds fall weakly"
         BAD:  "the bent bolt is as readily put down to the earlier damage"
@@ -89,21 +96,26 @@ Rules:
     would come out this way if the claim held and differently if not. It
     identifies its subject but never re-asserts the claim's content (its
     condition, its quantity, its conclusion), however reworded; when the
-    claim itself says what a record shows, read a DIFFERENT instrument,
+    claim itself says what a record shows, read a different source,
     never that record again.
-    Claim: "The Harrow Mill waterwheel stood jammed for the whole of the
-    autumn quarter."
-      GOOD: "The Harrow millpond's gauge-post chalk marks climb week after
-          week through the autumn quarter, with no drawdown"
-      BAD:  "The miller's day-book records the waterwheel standing jammed
-          on every day of the autumn quarter" (the claim again behind
-          "records")
-  - The instrument reads on THIS claim only. It must not cite, presuppose,
-    or lean on any OTHER claim of the case — in particular none of the
-    claims listed against it (its causes and effects, the parts or whole
-    of a definition it belongs to, the gates on its links) — and must not
-    be an instrument another claim's observation already uses (see
-    ALREADY-USED): one source never attests twice.
+    Claim: "The tithe barn's grain spoiled in the damp over the winter."
+      GOOD: "Miller Ysolde Brack's intake ledger turns away eleven sacks
+          from the tithe barn as musty at the March grinding"
+      BAD:  "The reeve's barn book records the tithe grain spoiling in the
+          damp all winter" (the claim again behind "records")
+  - THIS CLAIM ONLY. The report reads on this claim alone: it never cites,
+    presupposes or leans on any other claim of the case — above all none
+    of the claims listed against it (its causes and effects, the parts or
+    whole of a definition it belongs to, the gates on its links).
+  - SETTLED-CLAIM TEST. Suppose the claim is known true, then known false:
+    either way your report tells a reader nothing more about any other
+    claim — above all the question in dispute (marked in the list of the
+    case's claims) — nor about another claim's object, event, people or
+    step.
+  - NAMES. When the report mentions an arrangement, institution or
+    apparatus of this claim, it uses the exact name the claim uses —
+    never a bare definite. It mentions no other claim's things. The
+    source you add is new: give it its own keeper and place.
   - THE WHOLE CASE. You are shown every claim of the case and every
     report already on file. Your observation must not presuppose an
     object or event another claim introduces (a ledger "examined" when
@@ -111,23 +123,16 @@ Rules:
     report (a cellar "sealed" when another report has a party enter
     there), and must not reword one.
   - ONE SOURCE, ONE REPORT. Never use as your source anyone or anything
-    already serving as the source of another report — the same people,
-    crew, vessel, office, ledger or witness, even under a different name
-    or description ("the ferrymen" and "the Merrow boat crews" are one
-    source). And the witness of a claim must never belong to the people
-    the claim itself has observing: a claim about what a party found is
-    never confirmed by a member of that party.
-  - 8-30 words per effect clause, starting lowercase; the observation is
-    8-30 words.
-  - Convey the size through the band word; no digits, odds, or
-    percentages.
+    another claim names or that already serves as the source of another
+    report — the same people, crew, vessel, office, register, district
+    authority, ledger or witness, even under a different name or
+    description ("the toll-keepers" and "the bridge-gate men" are one
+    source). And the witness of a claim never belongs to the people the
+    claim itself has observing: a claim about what a party found is never
+    confirmed by a member of that party.
+""" + necessity_rule("report", "the claim") + """
 """ + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
-  - Name any arrangement, institution, or apparatus of THIS claim (or of
-    a claim linked to it) with the exact name that claim uses — never a
-    bare definite. The instrument you add is new: give it its own keeper
-    and place, and never reuse an office, register, district authority or
-    person that another claim or another claim's observation names.
-Return the entry keyed to the listed node id."""
+Return the entry keyed to the listed claim id."""
 
 
 #: verbs an effect clause opens with when it has lost its subject ("Given
@@ -170,7 +175,7 @@ def effect_clause_problem(clause):
 def evidence_ok(obs, effect, prop, *, source=None):
     errs = []
     if source is not None and not 1 <= len(normalize_clause(source).split()) <= 15:
-        errs.append("source must name who or what produced the record in "
+        errs.append("source must name who or what produced the report in "
                     "1-15 words")
     no = len(normalize_clause(obs).split())
     if not 4 <= no <= 40:
@@ -187,25 +192,18 @@ def evidence_ok(obs, effect, prop, *, source=None):
 
 
 def evidence_factor_line(ev):
-    """The number an evidence text must land, in words: the odds factor the
+    """The band an evidence text must land, in words: the odds factor the
     observed outcome applies to the claim (`factor`, from the skeleton:
-    LR+ for a report on file, LR- for a negative one), or — for a report
-    whose outcome is not yet known — both outcomes' factors."""
+    LR+ for a report on file, LR- for a negative one). A report without a
+    factor cannot occur on pf 1.x (D-83), so one is a programming error."""
     fac = ev.get("factor")
-    if fac is not None:
-        d, word = C.factor_to_phrase(fac)
-        verb = {"up": "RAISES", "down": "LOWERS"}.get(d, "leaves unchanged")
-        return f"effect band: the report {verb} the claim's odds — \"{word}\""
-    p1, p0 = ev.get("p_if"), ev.get("p_if_not")
-    if p1 is None or p0 is None:
-        return "effect band: unknown"
-    lr_plus = p1 / p0 if p0 else float("inf")
-    lr_minus = (1 - p1) / (1 - p0) if p0 < 1 else float("inf")
-    d1, w1 = C.factor_to_phrase(lr_plus)
-    d2, w2 = C.factor_to_phrase(lr_minus)
-    return (f"effect band (report found): {'RAISES' if d1 == 'up' else 'LOWERS'} the "
-            f"odds, \"{w1}\"; effect band (report not found): "
-            f"{'RAISES' if d2 == 'up' else 'LOWERS'} the odds, \"{w2}\"")
+    if fac is None:
+        raise LookupError("a report with no factor (pf 1.x always records one, D-83)")
+    d, word = C.factor_to_phrase(fac)
+    if d == "none":
+        return "effect: the report leaves the claim's odds where they are (no band word)"
+    verb = "RAISES" if d == "up" else "LOWERS"
+    return f"effect band: the report {verb} the claim's odds — \"{word}\""
 
 
 def _used_line(u):
@@ -238,21 +236,17 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
                          and ev[nid].get("p_if") is not None) else []
     if not eligible:
         return {}
-    # the run-stable context — World, every claim, the named things — ends
-    # the (cached) system prompt; each message carries only its own claims
-    # and the reports written so far
+    # the run-stable context — World, every claim — ends the (cached)
+    # system prompt; each message carries its own claim, the named things
+    # (they change with the register) and the reports written so far # D-76
+    marks = claim_marks(graph, gates=False)
     sys_lines = [EVIDENCE_SYSTEM, "", f"World: {topic.world}", "",
-                 "THE CASE'S CLAIMS (the ones you write for included) — "
+                 "THE CASE'S CLAIMS (the one you write for included) — "
                  "never presuppose, contradict or reword any claim other than "
                  "the one a report reads on:"]
-    sys_lines += [f"  - {k}: \"{glossary[k]}\"" for k in glossary]
-    if names:
-        sys_lines += ["", "NAMED THINGS ALREADY IN THE CASE — when you mention "
-                          "one of them, use exactly this name; never give one "
-                          "of them a second name or place:"]
-        sys_lines += [f"  - {n}" for n in names]
+    sys_lines += [f"  - {k}{marks.get(k, '')}: \"{glossary[k]}\"" for k in glossary]
     system = "\n".join(sys_lines)
-    base = ["The claim needing its observation on file:"]
+    base = ["The claim needing its report on file:"]
     for nid in eligible:
         base.append(f"  - {nid}: \"{glossary[nid]}\"")
         base.append(f"      {evidence_factor_line(ev[nid])}")
@@ -260,11 +254,15 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
         if linked:
             base.append("      other claims it must NOT lean on: "
                         + "; ".join(f"\"{glossary[k]}\"" for k in linked))
+    if names:
+        base.append("\nNAMED THINGS ALREADY IN THE CASE — your report mentions "
+                    "only this claim's, by exactly the name below, and never "
+                    "gives one of them a second name or place:")
+        base.extend(f"  - {n}" for n in names)
     if used:
         base.append("\nALREADY-USED reports elsewhere in this case — use a "
-                    "clearly different instrument and SOURCE (never the same "
-                    "people, crew, vessel, office or ledger under another "
-                    "name), and contradict none of them:")
+                    "clearly different source (see ONE SOURCE, ONE REPORT), "
+                    "and contradict none of them:")
         base.extend(_used_line(u) for u in used)
     if feedback:
         base.append("\nREVISION FEEDBACK — a quality check flagged your "

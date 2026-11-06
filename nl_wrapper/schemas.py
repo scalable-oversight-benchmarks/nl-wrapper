@@ -212,14 +212,12 @@ class NodeProp(BaseModel):
 
 
 
+# The relation of one edge X -> Y under the factors semantics (pf 1.x):
+# `if_true` lands the edge's UP factor, `if_false` its DOWN factor; the
+# docstring below is sent to the model as the schema's description.
 class EdgeFactors(BaseModel):
-    """The RELATION text of one edge X -> Y under the FACTORS semantics
-    (probability-flow 1.x documents): two clauses indexed by the CAUSE's
-    truth. `if_true` says what X turning out TRUE does to the odds of Y
-    (landing the edge's UP factor), `if_false` what X turning out FALSE
-    does to them (landing the DOWN factor). Assembled as "Should the cause
-    hold, {if_true}. Should it not, {if_false}." Neither clause names the
-    implicit prior or the raw odds ratio."""
+    """One link's two clauses: if_true completes "Should the cause hold,
+    …", if_false completes "Should it not, …"."""
     source: str             # the cause's node id
     target: str             # the outcome's node id
     if_true: str            # 8-30 words; completes "Should the cause hold, …"
@@ -263,15 +261,16 @@ class BlurbList(BaseModel):
 
 
 # ── probability-flow 1.x documents: evidence, gates, constituents ──────────
+# The virtual-evidence text of one claim: the observation on file, a fact
+# true in the case, and one clause landing the observed outcome's odds
+# factor. The docstring below is sent as the schema's description.
 class NodeEvidence(BaseModel):
-    """The virtual-evidence text of one claim: the OBSERVATION on file,
-    stated as a FACT that is true in the case, plus one clause saying what
-    that fact being true does to the claim's odds (landing the observed
-    outcome's odds factor in the factor bands)."""
+    """One claim's report: who produced it, the observation (one sentence)
+    and the effect clause after "Given this, …"."""
     node_id: str            # the CLAIM's id (the evidence node is derived)
-    source: str = ""        # who or what produced the record, in plain
-    #                         words ("Crann's lobster fishermen", "the
-    #                         relief boat's crew") — compared across reports
+    source: str = ""        # who or what produced the report, in plain
+    #                         words, 1-15 ("the customs launch's crew") —
+    #                         compared across reports
     observation: str        # one sentence: the fact on file, by what instrument
     effect: str             # 8-30 words; completes "Given this, …"
 
@@ -280,10 +279,10 @@ class EvidenceList(BaseModel):
     evidence: List[NodeEvidence]
 
 
+# A gate's clauses land the GATED up and down factors, indexed by the
+# cause's truth. The docstring below is sent as the schema's description.
 class GateText(BaseModel):
-    """What a gate node does to the edge it modulates while it holds: two
-    clauses indexed by the modulated cause's truth, landing the GATED up
-    and down factors."""
+    """One gate's two clauses for the link while the gate holds."""
     gate: str               # the gate node's id
     source: str             # the modulated cause's id
     target: str             # the outcome's id
@@ -295,9 +294,10 @@ class GateTextList(BaseModel):
     gates: List[GateText]
 
 
+# a part is a condition of its whole, never a piece of its meaning # D-78
 class ConstituentText(BaseModel):
-    """One constitutive edge S -> X: the part's role in what the whole
-    means (required under `and`, sufficient under `or`)."""
+    """One part's text: the condition this part is for its whole
+    (necessary under AND, sufficient under OR)."""
     source: str
     target: str
     text: str               # one sentence, 8-30 words

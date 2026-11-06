@@ -101,7 +101,14 @@ def test_dependent_gate_is_rewritten_never_the_source():
 
 def test_mechanism_lines():
     rev = gating.mechanism_line("reversed", 1.36, 0.73, 0.65, 1.53)
-    assert "only SLIGHTLY" in rev and "switch-off, not a reversal" in rev
+    assert "only faintly" in rev and "switch-off, not a reversal" in rev
+    # G9 T-09: a weak reversal is told its own band's word; no line hands
+    # the writer another band's word or a near-certainty phrase
+    weak = gating.mechanism_line("reversed", 1.6, 0.6, 0.3, 3.0)
+    assert "only weakly" in weak
+    for line in (rev, weak, gating.mechanism_line("weakened", 1.04, 0.96, 2.1, 0.48)):
+        assert "SLIGHTLY" not in line and "dramatic" not in line
+        assert not qc.necessity_phrases(line), line
     assert "almost to nothing" in gating.mechanism_line("weakened", 1.04, 0.96, 2.1, 0.48)
     assert "almost to nothing" not in gating.mechanism_line("weakened", 1.6, 0.6, 3.0, 0.3)
     assert "stops mattering" in gating.mechanism_line("removed", 1.0, 1.0)
@@ -705,11 +712,12 @@ def test_evidence_writer_sees_the_whole_case_and_names_a_source():
                "observation": "Creel fishermen logged a coat at the cove"}],
         names=["Crann tower", "the relief boat Teallach"])
     system, user = calls[0]
-    # run-stable context (every claim, the named things) ends the cached
-    # system prompt; the message carries its own claims and the used reports
+    # run-stable context (every claim) ends the cached system prompt; the
+    # message carries its own claim, the named things (they change with the
+    # register: G9 P31) and the used reports
     assert "THE CASE'S CLAIMS" in system and '"No body entered the sea"' in system
-    assert "NAMED THINGS ALREADY IN THE CASE" in system and "Teallach" in system
-    assert "No body entered the sea" not in user and "Teallach" not in user
+    assert "NAMED THINGS ALREADY IN THE CASE" in user and "Teallach" in user
+    assert "No body entered the sea" not in user and "Teallach" not in system
     assert "[n2] source: the creel fishermen — Creel fishermen logged" in user
     assert "source must name" in calls[1][1]                # retried for its source
     assert out["n1"]["source"] == "the harbour master's tide gauge"

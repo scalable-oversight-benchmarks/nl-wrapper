@@ -100,6 +100,25 @@ CONTRACTS = [
      ["a lead, not a verdict"], [], "G9 ruling P24 (R-B12)"),
     ("the gate-effect label for no change is not the writer's word",
      lambda: [qc.GATE_EFFECT_SYSTEM], ['"no different"'], ['"unchanged"'], "G9 J-03"),
+    ("a report names its own claim's things only", lambda: [reasons.EVIDENCE_SYSTEM],
+     ["It mentions no other claim's things", "SETTLED-CLAIM TEST"],
+     ["a claim linked to it"], "G9 ruling P10 (R-15)"),
+    ("the relation writer's worked split is strength-neutral",
+     lambda: [reasons.combined_edge_block()],
+     ["renewed its\n    fire policy at a fresh valuation", "a dramatic spur to arson"],
+     ["Halvard", "triple", "brings no gain", "would name an insurance arrangement"],
+     "G9 ruling P12 (R-11)"),
+    ("a starting-credence text's stated length", lambda: [reasons.CREDENCE_SYSTEM],
+     ["at most 30 words"], ["~30"], "G9 ruling P27 (R-10): stated and enforced"),
+    ("the gate writer reads its link's text", lambda: [reasons.GATE_SYSTEM],
+     ["the link's own text"], [], "G9 ruling P28 (R-16)"),
+    ("an unchanged factor's clause",
+     lambda: [reasons.EDGE_FACTORS_SYSTEM, reasons.combined_edge_block()],
+     ["the link line calls", "with no band word"], ["move the OTHER way"], "G9 T-01"),
+    ("every writer the necessity screen reads is told the rule",
+     lambda: [reasons.EDGE_FACTORS_SYSTEM, reasons.combined_edge_block(),
+              reasons.GATE_SYSTEM, reasons.EVIDENCE_SYSTEM],
+     ["NEAR-CERTAINTY WORDS", '"leaves only"'], [], "G9 T-02, T-19 (D-35)"),
     ("judges answer first, reason last",
      lambda: [qc.MECHANISM_SYSTEM, qc.LINK_CONSISTENCY_SYSTEM, qc.SCREENING_SYSTEM,
               qc.STRAND_SCREEN_SYSTEM, qc.RESTATEMENT_SYSTEM, qc.ISOLATION_CHECK_SYSTEM],
@@ -191,3 +210,24 @@ def test_every_judge_verdict_has_a_required_answer_and_reasons_last():
         except Exception:  # noqa: BLE001 — pydantic's ValidationError
             continue
         raise AssertionError(f"{v.__name__} validates a reasoning-only answer")
+
+
+def test_the_stated_necessity_words_are_the_screens():
+    """G9 T-19: every near-certainty word the writers are told is one the
+    necessity screen fails, and a bare "only" (which it passes) is not
+    among them."""
+    words = [w.strip(' "') for w in re.split(r'",\s*"', reasons.NECESSITY_WORDS)]
+    assert "only" not in words
+    for w in words:
+        for one in w.replace("(ly)", "").split(" / "):
+            phrase = one if one.startswith("no ") or " " not in w else "no " + one
+            assert qc.necessity_phrases(f"x {phrase} to y"), (w, phrase)
+
+
+def test_each_part_prompt_offers_only_its_own_condition_form():
+    """G9 T-17: an AND part could not have happened without its part; an
+    OR part on its own guarantees the whole — each prompt offers its own."""
+    a, o = reasons.constituent_system("and"), reasons.constituent_system("or")
+    assert "could not have happened unless" in a and "on its own guarantees …" not in a
+    assert "on its own guarantees" in o and "could not have happened unless" not in o
+

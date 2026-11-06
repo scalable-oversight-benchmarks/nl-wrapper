@@ -152,7 +152,7 @@ def test_blurb_problems_name_the_broken_rule():
                                   "The salary line was struck") == []
     (p,) = reasons.blurb_problems("probably not, going in", "The salary line was struck")
     assert '"this"' in p and "band word" in p
-    assert reasons.blurb_problems("", "x") == ["no blurb was returned"]
+    assert reasons.blurb_problems("", "x") == ["no starting-credence text was returned"]
     claim = "The relief tender filled the station oil cask to its gauged mark"
     assert any("copies" in p for p in reasons.blurb_problems(
         "this — the relief tender filled the station oil cask to its gauged mark", claim))

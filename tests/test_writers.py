@@ -601,3 +601,59 @@ def test_planner_and_claim_writer_leave_classes_open():
         flat = " ".join(text.split())
         assert "NO CLOSING WORDS" in flat
         assert "drawn no wider than" in flat
+
+
+def test_the_text_writers_layout_and_inputs():
+    """G9 (D-98..D-100): the link-text writer's World line ends its system
+    prompt and its ledger has the relation header; the gate writer sees
+    its link's text and the change by its name; the starting-credence
+    writer sees the other texts without the claims they quote, and a text
+    over 40 words is re-asked."""
+    from nl_wrapper.schemas import (
+        BlurbList,
+        EdgeFactorList,
+        GateText,
+        GateTextList,
+        NodeBlurb,
+    )
+    g = {"nodes": [{"id": "a", "credence": 0.4}, {"id": "b", "credence": 0.3},
+                   {"id": "c", "credence": 0.5}],
+         "edges": [{"source": "a", "target": "b", "up": 3.0, "down": 1 / 3.0}],
+         "gates": [{"node": "c", "source": "a", "target": "b", "up": 1.0,
+                    "down": 1.0, "effect": "removed"}]}
+    gl = {"a": "claim a holds", "b": "claim b holds", "c": "claim c holds"}
+    topic = SimpleNamespace(world="a river kingdom", tone="t")
+    seen = {}
+
+    def stub(kind, schema, system, user):
+        seen.setdefault(kind, []).append((system, user))
+        if kind == "edge_reasons":
+            return EdgeFactorList(reasons=[EdgeFactors(
+                source="a", target="b",
+                if_true="the cause lifts the outcome's odds moderately here",
+                if_false="its absence lowers the outcome's odds moderately in turn")])
+        if kind == "gate_texts":
+            return GateTextList(gates=[GateText(
+                gate="c", source="a", target="b",
+                if_true="the outcome's odds stay where they are for now",
+                if_false="the outcome's odds stay where they are all the same")])
+        return BlurbList(blurbs=[NodeBlurb(node_id="b", blurb=" ".join(["this"] * 41))])
+
+    c = LLMClient(mock=stub)
+    block = annotate.render_case_block(g, {"a": gl["a"]}, header=reasons.RELATION_CASE_HEADER)
+    reasons.claim_relations(c, g, structure.narrators(g)[("a", "b")], gl, topic,
+                            case_block=block)
+    system, user = seen["edge_reasons"][0]
+    assert system.endswith("World: a river kingdom") and "World:" not in user
+    assert user.startswith(reasons.RELATION_CASE_HEADER)
+    reasons.claim_gate_texts(c, g, "c", gl, topic,
+                             relations={("a", "b"): "Should the cause hold, x. Should it not, y."})
+    user = seen["gate_texts"][0][1]
+    assert "the link's own text: \"Should the cause hold, x." in user
+    assert "(switched off)" in user and "(removed)" not in user
+    reasons.claim_blurb(c, g, "b", gl, topic, internal=set(),
+                        used=[reasons.fill_blurb("This kind of thing is rare, so it is "
+                                                 "unlikely.", gl["a"])])
+    user = seen["prior_blurbs"][0][1]
+    assert "This kind of thing is rare" in user and gl["a"] not in user
+    assert "41 words (want at most 30)" in seen["prior_blurbs"][1][1]

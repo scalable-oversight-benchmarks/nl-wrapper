@@ -67,13 +67,13 @@ def case_ledger_lines(graph, case_props, case_reasons=None):
     return lines
 
 
-def render_case_block(graph, case_props, case_reasons=None):
+def render_case_block(graph, case_props, case_reasons=None, header=None):
     """The repair-time full-visibility block (combined mode): the case
-    ledger under an immutability/independence header. None when there is
-    nothing to show."""
+    ledger under an immutability/independence header (`header`, the claim
+    writer's by default). None when there is nothing to show."""
     if not case_props:
         return None
-    return "\n".join([_REPAIR_CASE_HEADER]
+    return "\n".join([header or _REPAIR_CASE_HEADER]
                      + case_ledger_lines(graph, case_props, case_reasons))
 
 

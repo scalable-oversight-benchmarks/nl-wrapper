@@ -100,17 +100,22 @@ def restates_its_claim(blurb, proposition, run=8):
 
 def blurb_problems(blurb, proposition=None):
     """The format contract, one plain-language problem per broken rule
-    (empty = valid): the blurb is non-empty, contains the word "this"
-    standing for the claim, uses neither the retired {P} placeholder nor a
-    bolded restatement, does not embed the retired closing boilerplate
-    sentence, and (when the proposition is supplied) does not copy a run of
-    the claim's own words (`restates_its_claim`)."""
+    (empty = valid): the blurb is non-empty, at most 30 words as stated
+    (4-40 enforced, D-77's slack), contains the word "this" standing for
+    the claim, uses neither the retired {P} placeholder nor a bolded
+    restatement, does not embed the retired closing boilerplate sentence,
+    and (when the proposition is supplied) does not copy a run of the
+    claim's own words (`restates_its_claim`)."""
     if not str(blurb or "").strip():
-        return ["no blurb was returned"]
+        return ["no starting-credence text was returned"]
     out = []
+    n = len(normalize_clause(blurb).split())
+    if not 4 <= n <= 40:
+        out.append(f"it is {n} words (want at most 30)")
     if re.search(r"\bthis\b", blurb, re.IGNORECASE) is None:
-        out.append('it never uses the word "this" for the claim — say it '
-                   'as "…; this is <the claim\'s band word> from the outset"')
+        out.append('it never uses the word "this" for the claim or its kind '
+                   '(e.g. "this kind of …", "…, which makes this <the '
+                   'claim\'s band word>")')
     if "{P}" in blurb or "**" in blurb:
         out.append("it uses a {P} placeholder or bold text")
     if _FRAME_MARKER in " ".join(str(blurb).split()).lower():

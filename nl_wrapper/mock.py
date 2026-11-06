@@ -175,7 +175,7 @@ def _constituent_texts(o, schema, user):
 
 
 def _prior_blurbs(o, schema, user):
-    ids = re.findall(r"- (\S+) \((?:INTERNAL|ROOT)", user)
+    ids = re.findall(r"- (\S+) \(starting credence ", user)
     return BlurbList(blurbs=[NodeBlurb(
         node_id=i, blurb=mock_blurb(i, o.nmap[i].get("credence", 0.5)))
         for i in ids])

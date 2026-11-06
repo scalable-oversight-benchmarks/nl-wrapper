@@ -20,6 +20,11 @@ EFFECTS = ("removed", "weakened", "strengthened", "reversed")
 _VERB = {"removed": "switches off", "weakened": "weakens",
          "strengthened": "strengthens", "reversed": "reverses"}
 
+# what the gate does to the link, as the change the gate writer and the
+# gate-effect judge name it (qc.factors.CHANGE_OF)
+_CHANGE = {"removed": "switched off", "weakened": "weakened",
+           "strengthened": "strengthened", "reversed": "reversed"}
+
 # the mechanism to invent, per effect
 _PHRASING = {
     "removed": (
@@ -126,23 +131,32 @@ _MECHANISM = {
 
 def mechanism_line(effect, gated_up=None, gated_down=None, up=None, down=None):
     """The gate writer's MECHANISM line for one gate: what its condition
-    must do to the link, with the faint cases spelled out (a faint reversal
-    is a small tip the other way; a link weakened to faint keeps only a
-    trace)."""
+    must do to the link, with the faint and weak cases spelled out (a faint
+    or weak reversal is a small push the other way; a link weakened to
+    faint keeps a trace). Its own words keep to the gate's band: "faintly"
+    and "weakly" are those bands' words, and nothing here claims
+    near-certainty (G9 T-09)."""
     from . import calibration as C
     effect = effect if effect in _MECHANISM else "removed"
     line = f"MECHANISM — {_MECHANISM[effect]}"
     gband = (max(C.factor_band(gated_up) or 0, C.factor_band(gated_down) or 0)
              if gated_up is not None and gated_down is not None else None)
     if effect == "reversed" and gband is not None and gband <= 1:
-        line += (", and only SLIGHTLY: a small tip the other way, not a "
-                 "dramatic flip. A condition that merely stops the cause "
-                 "mattering describes a switch-off, not a reversal")
+        how = "faintly: a small tip" if gband == 0 else "weakly: a small push"
+        line += (f", and only {how} the other way, not a full flip. A "
+                 f"condition that merely stops the cause mattering describes "
+                 f"a switch-off, not a reversal")
     elif effect == "weakened" and gband == 0 and up is not None and down is not None \
             and max(C.factor_band(up) or 0, C.factor_band(down) or 0) >= 1:
-        line += (" — here almost to nothing: a condition that leaves only a "
-                 "trace of the cause's effect, not one that merely delays it")
-    return line + ". Both clauses must stay consistent with the gate claim."
+        line += (" — here almost to nothing: a condition that leaves the "
+                 "cause a trace of its effect, not one that merely delays it")
+    return line + ". Both clauses stay consistent with the gate claim."
+
+
+def change_word(effect):
+    """'switched off' / 'weakened' / 'strengthened' / 'reversed': the
+    change as the gate writer's message names it (never pf's "removed")."""
+    return _CHANGE.get(effect, _CHANGE["removed"])
 
 
 def verb(effect):

@@ -444,7 +444,8 @@ class Decoration(Phases, Texts):
         case = {k: v for k, v in self.glossary.items() if k not in ex_n}
         lr = {k: v for k, v in self.relations.items()
               if k not in ex_e and k[0] not in ex_n and k[1] not in ex_n}
-        return annotate.render_case_block(self.graph, case, lr)
+        return annotate.render_case_block(self.graph, case, lr,
+                                          header=reasons.RELATION_CASE_HEADER)
 
     def register_items(self, gl=None):
         """The texts the entity register reads, by tag: claims [n3],

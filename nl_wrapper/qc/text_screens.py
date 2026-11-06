@@ -191,7 +191,8 @@ def necessity_screen(graph, relations=None, gate_texts=None, evidence_texts=None
                 "note": "; ".join(f"{c['clause']} ({c['band']}) says "
                                   + ", ".join(repr(w) for w in c["words"])
                                   for c in found)
-                        + " — near-certainty wording under a weak link"}
+                        + " — near-certainty wording under a faint, weak or "
+                          "moderate band"}
     out = []
     E = {(e["source"], e["target"]): e for e in graph["edges"]}
     for (s, t), text in sorted((relations or {}).items()):

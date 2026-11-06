@@ -235,7 +235,8 @@ def regen_relations(st, keys, note):
 def regen_gate(st, key, note):
     d = st.d
     got = reasons.claim_gate_texts(st.client, d.graph, key[0], d.glossary,
-                                   d.topic, feedback=note, only={key})
+                                   d.topic, feedback=note, only={key},
+                                   relations=d.relations)
     if key not in got:
         raise UnitFailed(f"gate text of {key[0]} not written")
     d.set_text(("gate_text", key), got[key])

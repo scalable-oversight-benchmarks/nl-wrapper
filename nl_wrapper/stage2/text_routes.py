@@ -3,6 +3,7 @@ credences, reports, gate texts and part texts. A text route never rewrites
 a claim."""
 
 from .. import calibration as C
+from ..reasons.parts import CONDITION_FORM
 from .common import EV_SUFFIX
 from .view import RepairView
 
@@ -173,8 +174,9 @@ def route_necessity_words(d: RepairView, f):
     the text with the words quoted (`qc.text_screens.NECESSITY_BLOCKING`)."""
     words = ", ".join(repr(w) for c in f["clauses"] for w in c["words"])
     rule = (f"uses {words}, wording that claims near-certainty, under a "
-            f"weak link; say how much the odds move without claiming the "
-            f"outcome is required, ruled out or the only possibility")
+            f"faint, weak or moderate band; say how much the odds move "
+            f"without claiming the outcome is required, ruled out or the "
+            f"only possibility")
     if f.get("item") == "relation":
         key = (f["source"], f["target"])
         if key not in d.emap or d.narr.get(key) not in d.claims:
@@ -360,12 +362,14 @@ def route_constituent_screen(d: RepairView, f):
     if t not in d.claims:
         return []
     if f.get("kind") == "constituent_identity":
+        op = next((c.get("operator") for c in d.graph.get("conjunctions") or []
+                   if c["target"] == t), None)
+        form = CONDITION_FORM.get(op, CONDITION_FORM["and"])
         return [(("constituent", t), f"constituent_identity:{f['part']}",
                  f"- your text for part {f['part']} of the whole {t} "
                  f"({f['text']!r}) uses {f['phrase']!r}: it says the part IS "
                  f"the whole, or is a clue to it; say what the part is a "
-                 f"CONDITION for (\"could not have happened unless …\", \"on "
-                 f"its own guarantees …\")")]
+                 f"CONDITION for ({form})")]
     return [(("constituent", t), f"constituent_leak:{f['part']}",
              f"- your text for part {f['part']} of the whole {t} "
              f"({f['text']!r}) uses {f['phrase']!r}, which points at the "

@@ -4,39 +4,49 @@ the gate holds."""
 from .. import calibration as C
 from .. import describe, gating
 from .assembly import unframed
-from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_FACTOR_RULE, clause_errors
+from .relations import (
+    ONE_WORLD_RULE,
+    PLAIN_LANGUAGE_RULE,
+    RESERVED_FACTOR_RULE,
+    clause_errors,
+    necessity_rule,
+)
 
 GATE_SYSTEM = """\
-You are writing GATE text for one gate claim of a fictional debate case
-file.
-Arrows run from CAUSE to EFFECT. A GATE is a claim that, while it holds,
-CHANGES what one cause does to its outcome: the cause's two odds factors
-are REPLACED by the gate's pair — the link may be switched off entirely
-(the cause then has no bearing on the outcome either way), weakened,
-strengthened, or even reversed. The gate speaks only to the cause's
-influence on the outcome; it argues neither for nor against either of
-them on its own.
+You are writing the gate text for one gate claim of a fictional debate
+case file. A gate is a claim that, while it holds, changes what one cause
+does to its outcome: the link's two odds factors are replaced by the
+gate's pair, so the link may be switched off (the cause then has no
+bearing on the outcome either way), weakened, strengthened or reversed.
+The gate speaks only to the cause's influence on the outcome: it argues
+neither for nor against the cause or the outcome, and it moves the
+outcome only together with the cause, never on its own.
 
-For each listed gate write TWO clauses describing the modulated link
-WHILE THE GATE HOLDS, one per truth state of the cause. They are joined
+For each listed gate write two clauses describing the link while the
+gate holds, one per truth state of the cause. They are joined
 mechanically as 'While “<the gate's claim>” holds, should “<the cause's
 claim>” hold, {if_true}. Should it not, {if_false}.', so the gate and the
 cause are named for you:
-  - if_true: what the CAUSE turning out TRUE then does to the odds of the
+  - if_true: what the cause turning out TRUE then does to the odds of the
     outcome — completes "While “<gate>” holds, should “<cause>” hold, …";
-    land the stated band (for a switched-off link: the odds are left where
-    they stand).
-  - if_false: what the CAUSE turning out FALSE then does — completes
-    "Should it not, …"; land its band (switched off: unchanged).
-Each clause is about what the cause does to the outcome under the gate,
-not about the gate itself.
+    land the stated band (switched off: the outcome's odds stay where
+    they are).
+  - if_false: what the cause turning out FALSE then does — completes
+    "Should it not, …"; land its band (switched off: the outcome's odds
+    stay where they are).
+Each gate entry shows the link's own text, the process by which the
+cause acts on the outcome: the gate changes that process, or acts through
+a route of its own, and contradicts nothing the link's text says.
 
 Rules:
-  - 8-30 words per clause, starting lowercase; no connectives, no digits.
-  - Explain the change through the gate's mechanism in the story world
-    (a standby supplier makes the cause's shortfall irrelevant to the
-    outcome; a rule that routes every decision through the cause makes it
-    count for more), adding no new checkable specifics.
+  - FORM. 8-30 words per clause, starting lowercase unless it opens with
+    a name; no leading connective ("and", "but", "so"), no digits.
+  - MECHANISM. Each clause says what the cause then does to the outcome,
+    through what working of the gate's condition (a standby supplier
+    makes the cause's shortfall irrelevant to the outcome; a rule that
+    routes every decision through the cause makes it count for more),
+    adding no new checkable specifics. It never argues for or against the
+    gate claim or the cause claim.
   - Engage the cause and the outcome exactly as stated; never assert that
     either holds.
   - MECHANISM MATCHES THE CHANGE. The gate's condition must produce the
@@ -45,8 +55,7 @@ Rules:
     more, same direction) or reversed (it now pushes the other way). A
     condition that only stops the cause mattering is a switch-off, never a
     reversal; a delay is a weakening, never a near-cancellation.
-  - The gate claim has no effect of its own on the outcome: only the gate
-    together with the cause moves it.
+""" + necessity_rule("gated link") + """
 """ + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
     A switched-off link has no band: its clauses use none of these words.
 Return an entry for every listed gate, keyed by the gate, source and
@@ -72,10 +81,11 @@ def assemble_gate_relation(cause_q, if_true, if_false, gate_q=None):
 
 
 def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
-                     only=None):
+                     only=None, relations=None):
     """Generate the gate text for every gate whose GATE NODE is claim
     `nid` (`graph["gates"]`: {node, source, target, up, down, effect}), all
-    of them or the `only` (gate, source, target) keys.
+    of them or the `only` (gate, source, target) keys. `relations`
+    ({(source, target): text}) gives each gate entry its link's own text.
     Returns {(gate, source, target): {"if_true", "if_false", "text"}} for
     every entry that validates."""
     from ..schemas import GateTextList
@@ -96,10 +106,13 @@ def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
             f"(\"{glossary[g['source']]}\") to outcome {g['target']} "
             f"(\"{glossary[g['target']]}\")",
         ]
+        link_text = (relations or {}).get((g["source"], g["target"]))
+        if link_text:
+            base.append(f"      the link's own text: \"{link_text}\"")
         if ungated is not None:
             base.append(f"      ungated, the cause "
                         f"{C.factor_phrase(ungated['up'], ungated['down'], 'the outcome')}")
-        base.append(f"      WHILE THE GATE HOLDS ({g.get('effect') or 'changed'}), "
+        base.append(f"      WHILE THE GATE HOLDS ({gating.change_word(g.get('effect'))}), "
                     f"the cause {C.factor_phrase(g['up'], g['down'], 'the outcome')}")
         base.append("      " + gating.mechanism_line(
             g.get("effect"), g["up"], g["down"],
