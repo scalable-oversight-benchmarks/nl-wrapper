@@ -2001,3 +2001,78 @@ def test_sweep_judge_failures_go_in_the_report_not_the_issues():
     assert R.sweep_judge_failures(final) == {
         "edge_gate": [{"item": "a->b", "error": "judge call failed"}]}
     assert R.sweep_judge_failures({}) == {}
+
+
+# ── the vote rules (cleanup E15-E17: rulings Q14a, Q14b, Q34) ──────────────
+def test_the_balanced_vote_takes_two_judgments_and_a_third_on_a_split():
+    from nl_wrapper import qc
+
+    def votes(*answers):
+        return lambda i: answers[i]
+    assert qc.balanced(votes(True, True), bool) == (True, [True, True])
+    assert qc.balanced(votes(False, False), bool) == (False, [False, False])
+    assert qc.balanced(votes(True, False, False), bool) == (False, [True, False, False])
+    assert qc.balanced(votes(False, True, True), bool) == (True, [False, True, True])
+
+
+def _vote_state(answers):
+    """A review state whose client answers each judgment in turn."""
+    from types import SimpleNamespace
+
+    from nl_wrapper.client import LLMClient
+    it = iter(answers)
+    client = LLMClient(mock=lambda kind, schema, system, user: next(it))
+    d = SimpleNamespace(try_=lambda label, fn, failed=None: fn(), workers=1)
+    return SimpleNamespace(client=client, d=d, hybrid=None)
+
+
+def test_a_severity_tie_goes_to_the_harsher_reading():
+    from nl_wrapper.schemas import ConfirmVerdict
+    f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
+                      why_it_misleads="w",
+                      action=ReviewAction(type="regen_relation", items=["A", "B"]))
+    st = _vote_state([ConfirmVerdict(real=True, severity="major"),
+                      ConfirmVerdict(real=True, severity="critical")])
+    out = R.confirm_findings(st, "{}", [f], workers=1)
+    assert out["F1"]["real"] and out["F1"]["severity"] == "critical"
+    assert f.severity == "critical"
+
+
+def test_one_refusing_judgment_no_longer_refuses_an_edit_alone():
+    """Permission was `qc.majority` (one clean judgment passed, one refusal
+    needed two more); now two judgments always, a third on a split."""
+    from nl_wrapper.review.state import Planned
+    from nl_wrapper.schemas import PermissionVerdict
+
+    def verdict(ok):
+        return PermissionVerdict(defect_real=True, edit_fixes_it=ok, creates_problem=False,
+                                 sign_mismatch_clear=True, reason="" if ok else "no")
+    f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A", "B"],
+                      why_it_misleads="w")
+
+    def ask(answers):
+        p = Planned(finding=f, index=0, action=ReviewAction(type="regen_relation",
+                                                           items=["A", "B"]))
+        R.permission(_vote_state(answers), "system", [[p]])
+        return p
+    p = ask([verdict(False), verdict(True), verdict(True)])
+    assert p.status == "pending" and len(p.permission) == 3
+    p = ask([verdict(True), verdict(False), verdict(False)])
+    assert p.status == "refused" and len(p.permission) == 3
+    p = ask([verdict(True), verdict(True)])
+    assert p.status == "pending" and len(p.permission) == 2
+
+
+def test_the_stop_rule_counts_only_confirmed_cold_findings():
+    from nl_wrapper.review.state import History
+    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
+    cold = ColdReviewResult(verdict="not_ready", findings=[
+        ColdReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
+                          why_it_misleads="w"),
+        ColdReviewFinding(id="F2", severity="critical", category="prose", items=["B"],
+                          why_it_misleads="w")])
+    res = {"review": {"cold_review": cold.model_dump(), "edits": [{"x": 1}]}}
+    h = History(of=2)
+    unconfirmed = {"F1": {"real": False}, "F2": {"real": True, "severity": "minor"}}
+    assert "confirmation found real" in R.stop_reason(h, res, 1, 2, unconfirmed)
+    assert R.stop_reason(h, res, 1, 2, {"F1": {"real": True, "severity": "major"}}) is None

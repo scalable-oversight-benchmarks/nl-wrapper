@@ -268,13 +268,26 @@ def _settled(history, f):
     return False
 
 
-def stop_reason(history, res, k, rounds):
-    """Why the review stops after round k (None: run another round)."""
+def confirmed_open(res, cold_conf):
+    """The cold review's critical and major findings after round k that its
+    confirmation (`confirm_last_cold`) found real and still critical or
+    major."""
+    cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
+    cm = ("critical", "major")
+    return [f for f in cold.findings if (f.severity or "").lower() in cm
+            and (cold_conf.get(f.id) or {}).get("real")
+            and ((cold_conf[f.id].get("severity") or f.severity or "").lower() in cm)]
+
+
+def stop_reason(history, res, k, rounds, cold_conf):
+    """Why the review stops after round k (None: run another round). Only
+    the cold read's CONFIRMED critical and major findings count (ruling
+    Q34: two judgments, a third on a split, `cold_conf`)."""
     review = res["review"]
-    cold = ColdReviewResult.model_validate(review["cold_review"])
-    open_cm = [f for f in cold.findings if (f.severity or "").lower() in ("critical", "major")]
+    open_cm = confirmed_open(res, cold_conf)
     if not open_cm:
-        return "the cold review after the edits raised no critical or major finding"
+        return ("the cold review after the edits raised no critical or major finding "
+                "that its confirmation found real")
     if not review.get("edits"):
         return f"round {k} committed no edit"
     if all(_settled(history, f) for f in open_cm):
@@ -301,6 +314,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     edit."""
     history = History(of=rounds)
     doc, qc, cold, results, table, stopped = document, qc_report, None, [], [], None
+    cold_conf, conf_usage = {}, []
     for k in range(1, rounds + 1):
         history.round = k
         log(f"=== review round {k} (at most {rounds}) ===")
@@ -335,11 +349,18 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
                                                round_no=k).items():
                     (Path(out) / f"round-{k}" / name).write_text(text)
         results.append(res)
-        table.append(round_row(k, res, history, d.hyp_id))
+        # the cold read's critical and major findings, confirmed before the
+        # stop decision (Q34); the last round's are the outsider file's
+        u0 = d.client.usage_total()
+        cold_conf = confirm_last_cold(d, res, progress, log=log)
+        conf_usage.append(_usage_delta(u0, d.client.usage_total()))
+        table.append({**round_row(k, res, history, d.hyp_id),
+                      "confirmed_open": len(confirmed_open(res, cold_conf))})
         log(f"review round {k}: {table[-1]['committed']} edit(s) committed, "
-            f"{table[-1]['open_critical_major']} critical/major left in the cold review, "
+            f"{table[-1]['open_critical_major']} critical/major left in the cold review "
+            f"({table[-1]['confirmed_open']} confirmed), "
             f"{table[-1]['total_shift_bits']:.2f} bits moved in all")
-        stopped = stop_reason(history, res, k, rounds)
+        stopped = stop_reason(history, res, k, rounds, cold_conf)
         if stopped:
             break
         doc = res["next_document"]
@@ -350,18 +371,20 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     if "next_document" not in last:
         return last
     return _close_review(d, document, qc_report, results, table, history, stopped,
-                         progress, log)
+                         cold_conf, sum_usage(conf_usage), log)
 
 
-def _close_review(d, document, qc_report, results, table, history, stopped, progress, log):
-    """After the last round: its cold read's findings confirmed, every
-    round's record joined into one, and the outsider issues file built."""
+def _usage_delta(u0, u1):
+    return {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+            if isinstance(u1.get(k), (int, float))}
+
+
+def _close_review(d, document, qc_report, results, table, history, stopped, cold_conf,
+                  conf_usage, log):
+    """After the last round (its cold read's findings confirmed in the
+    loop): every round's record joined into one, and the outsider issues
+    file built. `conf_usage`: what every round's confirmation cost."""
     last = results[-1]
-    u0 = d.client.usage_total()
-    cold_conf = confirm_last_cold(d, last, progress, log=log)
-    u1 = d.client.usage_total()
-    conf_usage = {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
-                  if isinstance(u1.get(k), (int, float))}
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
               "plan_entries": history.plan_edits,
               "earlier_rounds": [r["review"] for r in results[:-1]],
@@ -403,13 +426,13 @@ def _close_review(d, document, qc_report, results, table, history, stopped, prog
 
 
 def confirm_last_cold(d, res, progress=None, log=print):
-    """The last cold review's critical and major findings, confirmed as the
+    """A round's cold review's critical and major findings, confirmed as the
     review's step 1 confirms (`confirm_findings`: two judgments, a third on
-    a split, the majority's severity) before the outsider issues file is
-    written (D-74). Returns {cold id: record};
-    saved in the last round's progress."""
+    a split, the majority's severity): before the stop decision (Q34), and
+    the last round's before the outsider issues file is written (D-74).
+    Returns {cold id: record}; saved in the round's progress."""
     if progress is not None and "cold_confirmed" in progress.state:
-        log("review: the last cold review's confirmation reused from saved progress")
+        log("review: the cold review's confirmation reused from saved progress")
         return progress.state["cold_confirmed"]
     cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
     todo = [f for f in cold.findings if (f.severity or "").lower() in ("critical", "major")]
@@ -419,7 +442,7 @@ def confirm_last_cold(d, res, progress=None, log=print):
         ctx = ReviewState(d=d, doc=res["next_document"], log=log)
         out = confirm_findings(ctx, strip_for_cold(res["next_document"]), todo,
                                workers=d.workers, only=True)
-        log(f"review: the last cold review's {len(todo)} critical/major finding(s): "
+        log(f"review: the cold review's {len(todo)} critical/major finding(s): "
             f"{sum(c['real'] for c in out.values())} confirmed")
     if progress is not None:
         progress.put_state("cold_confirmed", out)

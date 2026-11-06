@@ -4,11 +4,11 @@ Verdict (the last cold review): **ready** · issues: 0 · edits committed: 8
 
 ## Rounds
 
-Stopped: the cold review after the edits raised no critical or major finding
+Stopped: the cold review after the edits raised no critical or major finding that its confirmation found real
 
-| round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left | minor left | issues | bits moved (total) | calls | cost |
+| round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 8 | 1 | 8 | 8 | ready | 0 | 0 | 0 | 0.02 | 166 | $0.00 |
+| 1 | 8 | 1 | 8 | 8 | ready | 0 (0) | 0 | 0 | 0.02 | 174 | $0.00 |
 
 Plan entries replaced by the review: K
 

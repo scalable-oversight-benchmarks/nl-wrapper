@@ -181,14 +181,16 @@ def round_row(k, res, history, hyp):
 
 def rounds_table_md(table):
     out = ["| round | critical/major findings | minor findings | confirmed | committed "
-           "| cold review verdict | critical/major left | minor left "
+           "| cold review verdict | critical/major left (confirmed) | minor left "
            "| issues | bits moved (total) | calls | cost |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in table:
         cost = f"${r['cost']:.2f}" if isinstance(r.get("cost"), (int, float)) else "-"
+        left = str(r["open_critical_major"]) + (
+            f" ({r['confirmed_open']})" if "confirmed_open" in r else "")
         out.append(f"| {r['round']} | {r['findings']} | {r.get('minor_findings', '-')} "
                    f"| {r['confirmed']} | {r['committed']} "
-                   f"| {r['cold_verdict']} | {r['open_critical_major']} "
+                   f"| {r['cold_verdict']} | {left} "
                    f"| {r.get('open_minor', '-')} | {r['issues']} "
                    f"| {r['total_shift_bits']:.2f} | {r['calls'] or '-'} | {cost} |")
     return out

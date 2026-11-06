@@ -37,10 +37,11 @@
  },
  "rounds": [
   {
-   "calls": 177,
+   "calls": 186,
    "cold_verdict": "ready",
    "committed": 6,
    "confirmed": 8,
+   "confirmed_open": 0,
    "cost": 0.0,
    "findings": 8,
    "issues": 0,
@@ -105,7 +106,7 @@
    "status": "record"
   }
  ],
- "stopped": "the cold review after the edits raised no critical or major finding",
+ "stopped": "the cold review after the edits raised no critical or major finding that its confirmation found real",
  "structure_proposals": [
   {
    "action": "delete_gate",

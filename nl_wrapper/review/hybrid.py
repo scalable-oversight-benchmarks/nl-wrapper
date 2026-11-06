@@ -9,6 +9,7 @@ One call merges them, and every critical or major finding that proposes an
 edit is confirmed by separate judgments before any edit is planned.
 """
 
+from .. import qc as qc_checks
 from ..schemas import (
     ColdReviewResult,
     ConfirmVerdict,
@@ -18,7 +19,7 @@ from ..schemas import (
 )
 from ..util import ThreadPool
 from ..util import trunc as _trunc
-from .catalogue import SEVERITY_RANK
+from .catalogue import SEVERITY_RANK, severity_rank
 from .ledger import counts_text, severity_counts
 from .legality import legality_text
 from .permission import describe_action
@@ -101,9 +102,10 @@ def _needs_confirming(f):
 
 def confirm_findings(st, doc, findings, workers=8, *, only=False):
     """Each critical or major finding that proposes an edit, judged on its
-    own: two judgments, a third when they split on whether it is real. A
-    finding confirmed real takes the severity most of its confirming
-    judgments gave (the milder on a tie); one not confirmed is recorded,
+    own: two judgments, a third when they split on whether it is real
+    (`qc.balanced`). A finding confirmed real takes the severity most of its
+    confirming judgments gave (the HARSHER on a tie, ruling Q14b); one not
+    confirmed is recorded,
     never edited. Returns {finding id: record}; findings are changed in
     place (severity, or action and fallback set to record). `only`: judge
     exactly `findings` (proposing an edit or not, e.g. a cold review's)
@@ -116,13 +118,10 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
         if getattr(f, "action", None) is not None and f.action.type:
             user += f"\n\nThe reviewer proposes: {describe_action(f.action)}."
 
-        def one():
+        def one(_i):
             return st.client.structured(kind="review_confirm", schema=ConfirmVerdict,
                                         system=system, user=user)
-        vs = [one(), one()]
-        if vs[0].real != vs[1].real:
-            vs.append(one())
-        return vs
+        return qc_checks.balanced(one, lambda v: v.real)
 
     todo = list(findings) if only else [f for f in findings if _needs_confirming(f)]
     failed = object()
@@ -131,17 +130,14 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
                           todo))
     out = {}
     for f, vs in zip(todo, res):
-        if vs is failed:
-            vs, real = [], False
-        else:
-            real = sum(v.real for v in vs) * 2 > len(vs)
+        real, vs = (False, []) if vs is failed else vs
         sev = None
         if real:
             sevs = [(v.severity or "").lower() for v in vs if v.real
                     and (v.severity or "").lower() in rank]
             if sevs:
                 best = max(sevs.count(s) for s in set(sevs))
-                sev = max((s for s in set(sevs) if sevs.count(s) == best), key=rank.get)
+                sev = min((s for s in set(sevs) if sevs.count(s) == best), key=rank.get)
         out[f.id] = {"real": real, "severity_before": f.severity,
                      "severity": sev or (f.severity if real else None),
                      "verdicts": [v.model_dump() for v in vs]}
@@ -197,8 +193,7 @@ def _escalate(editing, cold, merged):
         c, e = by_cold.get(link.cold_id), by_edit.get(link.same_as)
         if c is None or e is None or e.id in out:
             continue
-        rc = SEVERITY_RANK.get((c.severity or "").lower(), 3)
-        if rc >= SEVERITY_RANK.get((e.severity or "").lower(), 3):
+        if severity_rank(c.severity) >= severity_rank(e.severity):
             continue
         out[e.id] = {"cold_id": c.id, "cold": c.severity.lower(), "editing": e.severity,
                      "action_before": e.action.model_dump(),

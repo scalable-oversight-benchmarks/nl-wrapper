@@ -759,11 +759,11 @@
   },
   "rounds": 1,
   "step1_verdict": "not_ready",
-  "stopped": "the cold review after the edits raised no critical or major finding",
+  "stopped": "the cold review after the edits raised no critical or major finding that its confirmation found real",
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 41,
+   "calls": 47,
    "cost": 0.0,
    "in": 0,
    "out": 0

@@ -118,6 +118,7 @@ from .isolation import (  # noqa: F401  (the package's API)
     run_plan_isolation,
 )
 from .judge import (  # noqa: F401  (the package's API)
+    balanced,
     hint_line,
     majority,
     run_guarded,

@@ -677,10 +677,11 @@
  },
  "rounds": [
   {
-   "calls": 41,
+   "calls": 47,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 6,
+   "confirmed_open": 0,
    "cost": 0.0,
    "findings": 6,
    "issues": 0,
@@ -1141,6 +1142,13 @@
       "edit_fixes_it": true,
       "reason": "mock: permitted",
       "sign_mismatch_clear": true
+     },
+     {
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
      }
     ],
     "reason": "",
@@ -1164,6 +1172,13 @@
     "fallback_used": false,
     "id": "F2",
     "permission": [
+     {
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
      {
       "creates_problem": false,
       "defect_real": true,
@@ -1199,6 +1214,13 @@
       "edit_fixes_it": true,
       "reason": "mock: permitted",
       "sign_mismatch_clear": true
+     },
+     {
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
      }
     ],
     "reason": "",
@@ -1227,6 +1249,13 @@
       "edit_fixes_it": true,
       "reason": "mock: permitted",
       "sign_mismatch_clear": true
+     },
+     {
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
      }
     ],
     "reason": "",
@@ -1249,6 +1278,13 @@
     "fallback_used": false,
     "id": "F5",
     "permission": [
+     {
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
      {
       "creates_problem": false,
       "defect_real": true,
@@ -1304,6 +1340,13 @@
       "edit_fixes_it": true,
       "reason": "mock: permitted",
       "sign_mismatch_clear": true
+     },
+     {
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
      }
     ],
     "reason": "",
@@ -1332,7 +1375,7 @@
   "stances_missing": [],
   "verdict": "not_ready"
  },
- "stopped": "the cold review after the edits raised no critical or major finding",
+ "stopped": "the cold review after the edits raised no critical or major finding that its confirmation found real",
  "sweep": {
   "claims": {
    "plan": {
@@ -1955,7 +1998,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 41,
+  "calls": 47,
   "cost": 0.0,
   "in": 0,
   "out": 0

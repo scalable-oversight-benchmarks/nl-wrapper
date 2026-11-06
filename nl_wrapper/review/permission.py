@@ -60,8 +60,9 @@ def _verdict_key(p):
 
 
 def permission(st, system, units, progress=None):
-    """Ask the permission check of every unit's edits, in parallel; an edit
-    refused by a confirmed objection is recorded, never staged. With
+    """Ask the permission check of every unit's edits, in parallel: two
+    judgments, a third on a split (`qc.balanced`). An edit the majority
+    refuses is recorded, never staged. With
     `progress`, each verdict is saved as it arrives and a saved one is
     reused."""
     d = st.d
@@ -98,11 +99,12 @@ def permission(st, system, units, progress=None):
                                         schema=PermissionVerdict,
                                         system=system, user=user)
 
-        def flags(v):
-            ok = ((v.defect_real or known) and v.edit_fixes_it and not v.creates_problem
-                  and (v.sign_mismatch_clear or not flip))
-            return set() if ok else {"refuse"}
-        return qc_checks.majority(judge, flags)
+        def refuses(v):
+            return not ((v.defect_real or known) and v.edit_fixes_it
+                        and not v.creates_problem and (v.sign_mismatch_clear or not flip))
+        # two judgments always, a third on a split, as confirmation (Q14a)
+        refused, verdicts = qc_checks.balanced(judge, refuses)
+        return ({"refuse"} if refused else set()), set(), verdicts
     jobs = [p for u in units for p in u
             if action_kind(p.action) in ("number", "edge_text", "restricted", "structure")]
     failed = object()

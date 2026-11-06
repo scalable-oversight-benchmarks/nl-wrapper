@@ -2,7 +2,7 @@
 (`History`), one planned edit (`Planned`), and the graph lookups they share."""
 from dataclasses import dataclass, field
 
-from .catalogue import SEVERITY_RANK
+from .catalogue import severity_rank
 
 
 @dataclass
@@ -157,7 +157,7 @@ class Planned:
 
     @property
     def severity(self):
-        return SEVERITY_RANK.get((self.finding.severity or "").lower(), 2)
+        return severity_rank(self.finding.severity)
 
 
 class UnitFailed(Exception):

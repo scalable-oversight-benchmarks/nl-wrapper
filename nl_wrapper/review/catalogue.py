@@ -89,6 +89,12 @@ SIZE_CAP = 50                     # claims; reports do not count
 SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
 
 
+def severity_rank(severity):
+    """A severity's rank, lower the harsher; an unknown one ranks below
+    minor (§H4: one rank at every call site)."""
+    return SEVERITY_RANK.get((severity or "").lower(), len(SEVERITY_RANK))
+
+
 #: zero-call screens re-run on the final text at R0 (no stale ledger)
 SCREENS = DETS
 

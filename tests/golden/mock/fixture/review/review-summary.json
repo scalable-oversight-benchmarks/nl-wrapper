@@ -31,10 +31,11 @@
  "plan_entries": {},
  "rounds": [
   {
-   "calls": 41,
+   "calls": 47,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 6,
+   "confirmed_open": 0,
    "cost": 0.0,
    "findings": 6,
    "issues": 0,
@@ -72,7 +73,7 @@
    "status": "record"
   }
  ],
- "stopped": "the cold review after the edits raised no critical or major finding",
+ "stopped": "the cold review after the edits raised no critical or major finding that its confirmation found real",
  "structure_proposals": [
   {
    "action": "delete_gate",

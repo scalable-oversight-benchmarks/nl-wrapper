@@ -49,6 +49,16 @@ def majority(judge, flags):
     return confirmed, f1 - confirmed, verdicts
 
 
+def balanced(judge, decide):
+    """The BALANCED vote (rulings Q14a, Q34): two judgments always, a third
+    when they split. `judge(i)` -> one verdict; `decide(verdict)` -> its
+    yes or no. Returns (the majority's answer, every verdict taken)."""
+    verdicts = [judge(0), judge(1)]
+    if bool(decide(verdicts[0])) != bool(decide(verdicts[1])):
+        verdicts.append(judge(2))
+    return sum(bool(decide(v)) for v in verdicts) * 2 > len(verdicts), verdicts
+
+
 def tally_note(verdicts, flagged):
     """"k of n" for a report note: how many judgments raised the finding."""
     k = sum(1 for v in verdicts if flagged(v))
