@@ -89,42 +89,10 @@ def assign_changes(findings, sk, plan, tried=None):
             chosen[key] = c
         else:
             split.append(key)
-    while split:
-        count = {}
-        for key in split:
-            for n in key[1:]:
-                count[n] = count.get(n, 0) + 1
-        busy = set(chosen.values())
-        pick = min(count, key=lambda n: (n not in busy, -count[n], n not in own,
-                                         below(n), -slots.natural_key(n)[0]))
-        for key in [k for k in split if pick in k[1:]]:
-            chosen[key] = pick
-            split.remove(key)
+    _cover(split, chosen, own, below)
     for key, pick in chosen.items():
-        a, b = key[1:]
-        f = findings["pairs"][(a, b)]
-        if pick in (f.get("carriers") or {}):
-            # quote the words a judgment found in the slot that changes
-            f = {**f, "carrier": f["carriers"][pick], "carrier_in": pick}
-        done = tried.get(key, [])
-        tries = f" — attempt {len(done) + 1} of {PAIR_TRIES}: "
-        # the FIRST attempt changes only the words carrying the link (when
-        # they are in this slot); a later one may change the subject — the
-        # claim phase's passage edit, escalated by the same per-pair count
-        edit_ok[pick] = edit_ok.get(pick, True) and not done and f.get("carrier_in") == pick
-        if not done:
-            again = tries + ("change only the words quoted as carrying it, "
-                             "keeping this entry's subject"
-                             if f.get("carrier_in") == pick else
-                             "the words carrying it are not in this entry: "
-                             "write it so it carries no such link")
-        else:
-            again = tries + ("this slot was rewritten for this pair before and "
-                             "still carries the link" if pick == done[-1] else
-                             "the other slot was rewritten for this pair "
-                             "before; the link is now carried here") + (
-                "; you may change this entry's subject")
-        by_slot.setdefault(pick, []).append(pair_line(sk, a, b, f) + again)
+        by_slot.setdefault(pick, []).append(
+            _pair_attempt_line(sk, key, pick, findings["pairs"][key[1:]], tried, edit_ok))
     for x in findings["argumentative"]:
         slot = argument_slot(x, sk, plan)
         if slot is not None:
@@ -165,6 +133,52 @@ def assign_changes(findings, sk, plan, tried=None):
     return {"by_slot": by_slot, "pairs": chosen, "exhausted": exhausted,
             "hubs": hubs, "edit": {n for n, ok in edit_ok.items() if ok and n in by_slot},
             "definition": chosen_def}
+
+
+def _cover(split, chosen, own, below):
+    """Assign the pairs whose votes split: repeatedly the slot already being
+    changed, else the one in the most of them, takes all it sits in; ties go
+    to a slot flagged in its own call, then the slot fewer slots depend on,
+    then the later id."""
+    while split:
+        count = {}
+        for key in split:
+            for n in key[1:]:
+                count[n] = count.get(n, 0) + 1
+        busy = set(chosen.values())
+        pick = min(count, key=lambda n: (n not in busy, -count[n], n not in own,
+                                         below(n), -slots.natural_key(n)[0]))
+        for key in [k for k in split if pick in k[1:]]:
+            chosen[key] = pick
+            split.remove(key)
+
+
+def _pair_attempt_line(sk, key, pick, f, tried, edit_ok):
+    """One pair's replan line for the slot `pick` that changes for it, with
+    its attempt: the FIRST changes only the words carrying the link (when
+    they are in this slot), a later one may change the subject — the claim
+    phase's passage edit, escalated by the same per-pair count. Records in
+    `edit_ok` whether the slot can still be edited in place."""
+    a, b = key[1:]
+    if pick in (f.get("carriers") or {}):
+        # quote the words a judgment found in the slot that changes
+        f = {**f, "carrier": f["carriers"][pick], "carrier_in": pick}
+    done = tried.get(key, [])
+    tries = f" — attempt {len(done) + 1} of {PAIR_TRIES}: "
+    edit_ok[pick] = edit_ok.get(pick, True) and not done and f.get("carrier_in") == pick
+    if not done:
+        again = tries + ("change only the words quoted as carrying it, "
+                         "keeping this entry's subject"
+                         if f.get("carrier_in") == pick else
+                         "the words carrying it are not in this entry: "
+                         "write it so it carries no such link")
+    else:
+        again = tries + ("this slot was rewritten for this pair before and "
+                         "still carries the link" if pick == done[-1] else
+                         "the other slot was rewritten for this pair "
+                         "before; the link is now carried here") + (
+            "; you may change this entry's subject")
+    return pair_line(sk, a, b, f) + again
 
 
 def _why(sk, key, f, n):

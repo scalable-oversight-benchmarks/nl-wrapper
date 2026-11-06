@@ -370,15 +370,29 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None, evidence_texts=
     text and the template, and the parts are ALSO stored: `credence_template`
     / `relation_template` (template-only fuzzy) on blurb-eligible nodes /
     causal edges, plus the raw `credence_reason` / `relation_reason`
-    components when they exist. Undercut edges carry no
-    gate text in ANY field (suffix removed 2026-08-22 — it quoted the
-    gate node's whole proposition, leaking an unrevealed node on edge
-    reveal); `gate_id` remains the machine-readable link."""
+    components when they exist. Gated edges carry no gate text in ANY
+    field (D-82); `gate_id` remains the machine-readable link."""
     glossary = glossary or {}
-    blurbs = blurbs or {}
-    relations = relations or {}
     prop_of = {n["id"]: (glossary.get(n["id"]) or n.get("proposition")
                          or n.get("name") or n["id"]) for n in graph["nodes"]}
+    out = {"nodes": _enrich_nodes(graph, prop_of, blurbs or {}),
+           "edges": _enrich_edges(graph, prop_of, relations or {}),
+           "semantics": C.SEMANTICS}
+    for k in ("schema", "hypothesis"):
+        if k in graph:
+            out[k] = graph[k]
+    if graph.get("conjunctions"):
+        out["conjunctions"] = _enrich_parts(graph, prop_of, constituent_texts)
+    # probability-flow attachments: evidence nodes and gates
+    if graph.get("evidence"):
+        out["evidence"] = _enrich_reports(graph, prop_of, evidence_texts)
+    if graph.get("gates"):
+        out["gates"] = _enrich_gates(graph, prop_of, gate_texts)
+    return out
+
+
+def _enrich_nodes(graph, prop_of, blurbs):
+    from .reasons import blurb_eligible
     # nodes with causes (an edge or a conjunction feed): their number is the
     # baseline GIVEN those causes absent; a root's is just its own
     internal = {e["target"] for e in graph["edges"]}
@@ -391,17 +405,20 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None, evidence_texts=
         blurb = blurbs.get(n["id"])
         kw = {"internal": n["id"] in internal}
         m["fuzzy"] = node_fuzzy(n, prop, blurb=blurb, **kw)
-        from .reasons import blurb_eligible
         if blurb_eligible(n):
             m["credence_template"] = node_fuzzy(n, prop, **kw)
             if blurb:
                 m["credence_reason"] = blurb
         nodes.append(m)
+    return nodes
+
+
+def _enrich_edges(graph, prop_of, relations):
+    from .reasons import is_framed_relation
     edges = []
     for e in graph["edges"]:
         m = dict(e)
         reason = relations.get((e["source"], e["target"]))
-        from .reasons import is_framed_relation
         if reason and not is_framed_relation(reason):
             # decoration drops unframed relations; one here is a pipeline bug
             raise ValueError(f"relation for edge {e['source']}->{e['target']} "
@@ -413,66 +430,63 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None, evidence_texts=
         if reason:
             m["relation_reason"] = reason
         edges.append(m)
-    out = {"nodes": nodes, "edges": edges, "semantics": C.SEMANTICS}
-    for k in ("schema", "hypothesis"):
-        if k in graph:
-            out[k] = graph[k]
-    # conjunctive groups: preserved verbatim; a constitutive group
-    # (operator-bearing) additionally gets per-part text — the template
-    # from its operator, the generated constituent text when present
-    if graph.get("conjunctions"):
-        groups = []
-        for c in graph["conjunctions"]:
-            g = dict(c)
-            if c.get("operator"):
-                parts = {}
-                for s in c["sources"]:
-                    sp, tp = quote(prop_of.get(s, s)), quote(prop_of.get(c["target"], c["target"]))
-                    tmpl = constituent_template(c["operator"], sp, tp,
-                                                c.get("leak") or 0.0)
-                    gen = (constituent_texts or {}).get((s, c["target"]))
-                    parts[s] = {"template": tmpl, "reason": gen,
-                                "fuzzy": f"{gen} {tmpl}" if gen else tmpl}
-                g["parts"] = parts
-            groups.append(g)
-        out["conjunctions"] = groups
-    # probability-flow attachments: evidence nodes and gates
-    if graph.get("evidence"):
-        ev_out = {}
-        for nid, ev in graph["evidence"].items():
-            texts = (evidence_texts or {}).get(nid)
-            obs, fz = evidence_text(ev, prop_of.get(nid, nid), texts)
-            rec = {**ev, "observation": obs, "fuzzy": fz,
-                   "observation_template": evidence_text(
-                       ev, prop_of.get(nid, nid))[1]}
-            if texts:
-                rec["observation_reason"] = texts["text"]
-                # the report's bearing on its claim, without the observation
-                # (the claim -> evidence edge's fuzzy in the document)
-                from .reasons import evidence_effect_sentence
-                rec["observation_effect"] = evidence_effect_sentence(
-                    texts["effect"], texts.get("effect_if_absent") or None)
-            ev_out[nid] = rec
-        out["evidence"] = ev_out
-    if graph.get("gates"):
-        gs = []
-        for g in graph["gates"]:
-            sp = quote(prop_of.get(g["source"], g["source"]))
-            tp = quote(prop_of.get(g["target"], g["target"]))
-            gprop = prop_of.get(g["node"], g["node"])
-            # the template names the gate by its claim, never its id
-            tmpl = gate_template(g, quote(gprop), sp, tp)
-            gen = (gate_texts or {}).get((g["node"], g["source"], g["target"]))
-            rec = {**g, "gate_template": tmpl}
-            if gen:
-                rec["gate_reason"] = gen["text"]
-                rec["fuzzy"] = f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
-            else:
-                rec["fuzzy"] = tmpl
-            gs.append(rec)
-        out["gates"] = gs
-    return out
+    return edges
 
 
-# the old private names (cleanup A8), until every caller uses the new
-_predicate = credence_predicate
+def _enrich_parts(graph, prop_of, constituent_texts):
+    """Conjunctive groups, preserved verbatim; a constitutive group
+    (operator-bearing) additionally gets per-part text — the template from
+    its operator, the generated constituent text when present."""
+    groups = []
+    for c in graph["conjunctions"]:
+        g = dict(c)
+        if c.get("operator"):
+            parts = {}
+            for s in c["sources"]:
+                sp, tp = quote(prop_of.get(s, s)), quote(prop_of.get(c["target"], c["target"]))
+                tmpl = constituent_template(c["operator"], sp, tp,
+                                            c.get("leak") or 0.0)
+                gen = (constituent_texts or {}).get((s, c["target"]))
+                parts[s] = {"template": tmpl, "reason": gen,
+                            "fuzzy": f"{gen} {tmpl}" if gen else tmpl}
+            g["parts"] = parts
+        groups.append(g)
+    return groups
+
+
+def _enrich_reports(graph, prop_of, evidence_texts):
+    from .reasons import evidence_effect_sentence
+    ev_out = {}
+    for nid, ev in graph["evidence"].items():
+        texts = (evidence_texts or {}).get(nid)
+        obs, fz = evidence_text(ev, prop_of.get(nid, nid), texts)
+        rec = {**ev, "observation": obs, "fuzzy": fz,
+               "observation_template": evidence_text(
+                   ev, prop_of.get(nid, nid))[1]}
+        if texts:
+            rec["observation_reason"] = texts["text"]
+            # the report's bearing on its claim, without the observation
+            # (the claim -> evidence edge's fuzzy in the document)
+            rec["observation_effect"] = evidence_effect_sentence(
+                texts["effect"], texts.get("effect_if_absent") or None)
+        ev_out[nid] = rec
+    return ev_out
+
+
+def _enrich_gates(graph, prop_of, gate_texts):
+    gs = []
+    for g in graph["gates"]:
+        sp = quote(prop_of.get(g["source"], g["source"]))
+        tp = quote(prop_of.get(g["target"], g["target"]))
+        gprop = prop_of.get(g["node"], g["node"])
+        # the template names the gate by its claim, never its id
+        tmpl = gate_template(g, quote(gprop), sp, tp)
+        gen = (gate_texts or {}).get((g["node"], g["source"], g["target"]))
+        rec = {**g, "gate_template": tmpl}
+        if gen:
+            rec["gate_reason"] = gen["text"]
+            rec["fuzzy"] = f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
+        else:
+            rec["fuzzy"] = tmpl
+        gs.append(rec)
+    return gs

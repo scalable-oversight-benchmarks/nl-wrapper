@@ -39,7 +39,28 @@ def read(document, hypothesis=None):
     decorated = any(_dec(x) for x in [*doc["variables"], *doc["edges"]])
     name = {nid: V[nid]["name"] for nid in L.nodes}
     q = {nid: describe.quote(t) for nid, t in name.items()}
+    nodes = _read_claims(sk, V, name)
+    edges, eid_of = _read_links(sk, E, name, q, nodes)
+    gates = _read_gates(sk, E, q, nodes, edges, eid_of)
+    evidence = _read_reports(sk, V, E, q, nodes)
+    conj = _read_parts(sk, E, q, nodes)
+    _mark_unresolved(V, E, nodes, edges, gates, evidence, conj)
+    # every item's `metadata.decorations` as one record: the generated
+    # text is the blurb (claims), the relation (causal edges) or the reason
+    # (gates, evidence, constitutive parts); `description` is the item's
+    # composed text (template + generated text)
+    for items in (nodes, edges, gates, evidence, conj):
+        for x in items.values():
+            x["decorations"] = {
+                "numeric": x["numeric"], "template": x["template"],
+                "fuzzy": x.get("blurb") or x.get("relation") or x.get("reason")}
+    return {"nodes": nodes, "edges": edges, "gates": gates, "evidence": evidence,
+            "conj": conj, "hypothesis": sk.get("hypothesis"),
+            "skeleton_only": not decorated, "name": doc.get("name") or "",
+            "text": text}
 
+
+def _read_claims(sk, V, name):
     nodes = {}
     for n in sk["nodes"]:
         nid, v = n["id"], V[n["id"]]
@@ -53,6 +74,11 @@ def read(document, hypothesis=None):
             "template": tmpl, "numeric": dec.get("numeric") or describe.claim_numeric(n),
             "in": [], "out": [], "gates": [], "gated": [], "parts_of": [],
             "constituents": [], "evidence": None}
+    return nodes
+
+
+def _read_links(sk, E, name, q, nodes):
+    """(the causal links, {(source, target): link id})."""
     edges, eid_of = {}, {}
     for e in sk["edges"]:
         s, t = e["source"], e["target"]
@@ -69,6 +95,10 @@ def read(document, hypothesis=None):
         eid_of[(s, t)] = e["id"]
         nodes[s]["out"].append(e["id"])
         nodes[t]["in"].append(e["id"])
+    return edges, eid_of
+
+
+def _read_gates(sk, E, q, nodes, edges, eid_of):
     gates = {}
     for g in sk.get("gates") or []:
         key = f"{g['node']}|{g['source']}->{g['target']}"
@@ -87,6 +117,10 @@ def read(document, hypothesis=None):
         if eid:
             edges[eid]["gate"] = key
             nodes[g["source"]]["gated"].append(key)
+    return gates
+
+
+def _read_reports(sk, V, E, q, nodes):
     evidence = {}
     for cid, ev in (sk.get("evidence") or {}).items():
         evid, v = ev["id"], V[ev["id"]]
@@ -105,6 +139,10 @@ def read(document, hypothesis=None):
             "lr_plus": ev.get("lr_plus"), "observed": v.get("observed"),
             "factor": ev.get("factor"), "states": ev.get("states"), "rows": ev.get("rows")}
         nodes[cid]["evidence"] = evid
+    return evidence
+
+
+def _read_parts(sk, E, q, nodes):
     conj = {}
     for c in sk.get("conjunctions") or []:
         t = c["target"]
@@ -122,9 +160,13 @@ def read(document, hypothesis=None):
                             or describe.constituent_numeric(op, q[s], q[t], leak))}
             nodes[s]["parts_of"].append(t)
             nodes[t]["constituents"].append(s)
-    # the QC issues an item shipped with (`metadata.unresolved`; claims on
-    # the variable, every other item on its edge — a gate's on the gate
-    # node's edge, a report's on the claim -> evidence edge)
+    return conj
+
+
+def _mark_unresolved(V, E, nodes, edges, gates, evidence, conj):
+    """The QC issues an item shipped with (`metadata.unresolved`; claims on
+    the variable, every other item on its edge — a gate's on the gate
+    node's edge, a report's on the claim -> evidence edge)."""
     def _unres(x):
         return list(((x or {}).get("metadata") or {}).get("unresolved") or [])
     for nid, n in nodes.items():
@@ -137,16 +179,3 @@ def read(document, hypothesis=None):
         ev["unresolved"] = _unres(E.get((ev["claim"], evid)))
     for c in conj.values():
         c["unresolved"] = _unres(E.get((c["source"], c["target"])))
-    # every item's `metadata.decorations` as one record: the generated
-    # text is the blurb (claims), the relation (causal edges) or the reason
-    # (gates, evidence, constitutive parts); `description` is the item's
-    # composed text (template + generated text)
-    for items in (nodes, edges, gates, evidence, conj):
-        for x in items.values():
-            x["decorations"] = {
-                "numeric": x["numeric"], "template": x["template"],
-                "fuzzy": x.get("blurb") or x.get("relation") or x.get("reason")}
-    return {"nodes": nodes, "edges": edges, "gates": gates, "evidence": evidence,
-            "conj": conj, "hypothesis": sk.get("hypothesis"),
-            "skeleton_only": not decorated, "name": doc.get("name") or "",
-            "text": text}
