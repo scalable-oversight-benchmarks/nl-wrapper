@@ -409,7 +409,8 @@ _REGISTRY = (
     Action("flip_report", 1, legal=_report_legal, touches=_report_touches,
            size=lambda _st, _a: W_NUMBER + W_EDGE, stage=_stage_report,
            describe=lambda a: (f"make the report of {a.items[0]} count the other way at the "
-                               "same strength")),
+                               "same strength; its observation stays, and its 'Given this, "
+                               "…' sentence is rewritten bare for the new direction")),
     Action("regen_relation", 2, legal=_link_legal, touches=_link_touches, size=_edge_text,
            primary="link",
            describe=lambda a: f"rewrite the account of {a.items[0]}->{a.items[1]}"),
@@ -435,7 +436,8 @@ _REGISTRY = (
            describe=lambda a: f"rewrite {a.items[0]}'s starting-credence text"),
     Action("regen_observation", 1, legal=_report_legal, touches=_report_touches,
            size=lambda _st, _a: W_CLAIM_SIDE + W_EDGE, primary="report",
-           describe=lambda a: f"rewrite {a.items[0]}'s report (its observation)"),
+           describe=lambda a: (f"rewrite {a.items[0]}'s report (its observation and its "
+                               "'Given this, …' sentence)")),
     Action("rewrite_claim", 1, legal=_claim_legal, touches=_claim_touches,
            size=lambda st, a: _cascade(st, a.items[0]), primary="claim",
            describe=lambda a: (f"rewrite claim {a.items[0]} (smallest change), then every "

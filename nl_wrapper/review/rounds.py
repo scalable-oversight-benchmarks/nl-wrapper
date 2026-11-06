@@ -466,7 +466,9 @@ def complete_stances(st, result, document, plist, leg):
         user=(review_message(document, plist, leg, earlier_rounds_text(st.history))
               + "\n\nNO STANCE YET — you gave no stance on these automated findings; "
                 "return endorse or dismiss, with a reason, for each:\n"
-              + findings_list_text(missing))))
+              + findings_list_text(missing)
+              + "\n\nReturn only `findings_list` (ref, stance, reason) for these; the "
+                "OUTPUT block's other fields do not apply to this call.")))
     want = {p["ref"] for p in missing}
     if extra is not None:
         result.findings_list += [s for s in extra.findings_list if s.ref in want]

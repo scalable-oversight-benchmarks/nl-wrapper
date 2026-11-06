@@ -37,12 +37,13 @@ CATEGORY_KIND = {
     "credence_text": "starting_credence", "report_scope": "report_reaches_other_claims",
     "object_clash": "report_reaches_other_claims", "definition": "definition_misfit",
     "readability": "terms_of_art", "report_direction": "report_strength",
+    "report_restates": "report_restates_claim", "missing_text": "missing_text",
     **{c: c for c in ("gate_alone", "gate_mechanism", "contradiction", "insinuation",
                       "knows_truth", "underdescribed", "era", "prose", "other")},
 }
 #: categories the review records by rule, never edits (review.RECORD_ONLY_CATEGORIES)
 RECORD_ONLY = ("era", "insinuation")
-_REPORT_CATEGORIES = ("report_direction", "report_scope", "object_clash")
+_REPORT_CATEGORIES = ("report_direction", "report_scope", "object_clash", "report_restates")
 #: claim_meaning findings a pipeline kind covers, by the finding's own words
 _MEANING = [("verdict_claim", r"\bverdict\b|rules? on (?:the|whether)|causal denial"),
             ("dangling_reference", r"\bdangl|points? (?:back )?at|refers? to (?:something|a|an) "
@@ -140,8 +141,10 @@ def kind_for(category, items, reader=None, text=""):
     if cat == "relative_strength":
         if len({x["target"] for x in links}) < len(links):
             return "cause_order"
+        # a claim alone: its starting-credence text's strength (G9 REV-09)
         return "report_strength" if "report" in types else (
-            "link_strength" if links or "gate" in types else "other")
+            "link_strength" if links or "gate" in types else
+            "starting_credence" if types and set(types) == {"claim"} else "other")
     if cat == "sign":
         return "link_strength" if links else (
             "report_strength" if "report" in types else "other")
@@ -568,8 +571,8 @@ def changes(edits, ev_of=None):
 
 CHANGES_NOTE = ("This document's numbers are the answer key; the review changed them from "
                 "the generator's on the items listed in the graph's metadata.review.changes. "
-                "Items the review did not edit keep the verdicts the automated checks gave "
-                "them before the review: those checks were not run on them again.")
+                "Items whose texts and inputs the review did not change keep the verdicts "
+                "the automated checks gave them before the review.")
 
 
 # ── the file ────────────────────────────────────────────────────────────────

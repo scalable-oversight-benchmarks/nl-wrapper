@@ -309,10 +309,17 @@ def _review_stances(o, schema, user):
                                                    reason="mock") for r in refs])
 
 
+#: the rubric's critical categories (A6.1-6): the mock confirmation rates
+#: a finding by its category, since it is not shown the reviewer's severity
+#: (G9 ruling P30)
+_CRITICAL_CATEGORIES = ("sign", "report_direction", "contradiction", "object_clash",
+                        "definition", "missing_text", "report_restates")
+
+
 def _review_confirm(o, schema, user):
-    sev = re.search(r"\((critical|major|minor), ", user)
-    return ConfirmVerdict(real=True, severity=sev.group(1) if sev else "major",
-                          reason="mock: confirmed")
+    cat = re.search(r"^- \S+ \((\w+)\) ", user, flags=re.M)
+    sev = "critical" if cat and cat.group(1) in _CRITICAL_CATEGORIES else "major"
+    return ConfirmVerdict(real=True, severity=sev, reason="mock: confirmed")
 
 
 def _fixed(make):
@@ -392,8 +399,8 @@ def _mock_review_plan(user):
     links = re.findall(r"^  (\S+)->(\S+): (promotes|inhibits), (\w+); (.*)$", idx, flags=re.M)
     reports = re.findall(r"^  report of (\S+): [^,]+, (\w+)$", idx, flags=re.M)
     claims = re.findall(r"^  (\S+): branch [^;]*; claim; ", idx, flags=re.M)
-    gates = re.findall(r"^  (\S+) on (\S+)->(\S+); cluster ", idx, flags=re.M)
-    refs = re.findall(r"^(P\d+) ", user.split("AUTOMATED READERS' FINDINGS", 1)[-1], flags=re.M)
+    gates = re.findall(r"^  (\S+) on (\S+)->(\S+); side branch ", idx, flags=re.M)
+    refs = re.findall(r"^(P\d+) ", user.split("AUTOMATED FINDINGS", 1)[-1], flags=re.M)
     names = [b[2] for b in C.FACTOR_BINS]
 
     def near(band):

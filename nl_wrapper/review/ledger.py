@@ -80,6 +80,11 @@ def findings_list(d, qc_final):
         else:
             note = "flagged"
         items = [item_label(k, r) for k, r in issue_targets(check, f)]
+        if not items and isinstance(f, dict) and f.get("inversions"):
+            # a cause-order advisory names its outcome's two links (G9 REV-15)
+            items = list(dict.fromkeys(f"{r[w]}->{f.get('target')}"
+                                       for r in f["inversions"] for w in ("weaker", "stronger")
+                                       if r.get(w)))
         out.append({"ref": f"P{len(out) + 1}", "check": check, "status": status,
                     "items": items, "note": " ".join(str(note).split()),
                     "record_only": check in RECORD_ONLY_CHECKS})
@@ -146,23 +151,49 @@ def tidy_ledger(entries):
         n = f.pop("n")
         if n > 1:
             more = ", …" if len(f["items"]) > 12 else ""
-            f["note"] = (f"{n} warnings of this kind, e.g. {f['note']} "
-                         f"(items: {', '.join(f['items'][:12])}{more})")
+            f["note"] = (f"{n} warnings of this kind, e.g. {f['note']}"
+                         + (f" (items: {', '.join(f['items'][:12])}{more})"
+                            if f["items"] else ""))
     for i, p in enumerate(out, 1):
         p["ref"] = f"P{i}"
     return out
 
 
+#: the stage-2 checks' own words in a note, as the rubric names them; no
+#: multiplier (G9 REV-15: the reviewer names steps, never numbers)
+_NOTE_WORDS = [
+    (r"NOT confirmed\s*—\s*advisory only:\s*", ""),     # the entry's tag says it
+    (r"advisory \(for the whole-case review\):\s*", ""),
+    (r"judge landed (\d+) bands? from gold", r"read \1 steps from its number"),
+    (r"\bevidence text\b", "report"),
+    (r"\bgraded at [\d.]+x\b", "read off its number"),
+    (r"\s*\([\d.]+x\)", ""),
+    (r"\bgold\b", "its number"),
+    (r"\bbands\b", "steps"), (r"\bband\b", "step"),
+    (r"\bCO-PARENT blurbs\b", "starting-credence texts of one outcome's causes"),
+    (r"\bblurbs\b", "starting-credence texts"), (r"\bblurb\b", "starting-credence text"),
+]
+
+
+def _plain_note(note):
+    for pat, rep in _NOTE_WORDS:
+        note = re.sub(pat, rep, note)
+    return note.strip()
+
+
 def findings_list_text(plist):
     if not plist:
         return "(none)"
+    screens = {det.name for det in SCREENS}
     lines = []
     for p in plist:
-        tag = {"residual": "confirmed, left unfixed",
-               "advisory": "NOT confirmed by a second reading",
-               "warning": "a warning"}.get(p["status"], p["status"])
+        tag = ("found by a word screen, left unfixed"
+               if p["status"] == "residual" and p["check"] in screens else
+               {"residual": "confirmed, left unfixed",
+                "advisory": "not confirmed by a second reading",
+                "warning": "a warning"}.get(p["status"], p["status"]))
         ro = (" — compares whole branches: only a claim edit on the quoted words "
               "carrying the tie acts on it" if p["record_only"] else "")
-        lines.append(f"{p['ref']} [{', '.join(p['items']) or '-'}] {p['note']} "
+        lines.append(f"{p['ref']} [{', '.join(p['items']) or '-'}] {_plain_note(p['note'])} "
                      f"({tag}){ro}")
     return "\n".join(lines)

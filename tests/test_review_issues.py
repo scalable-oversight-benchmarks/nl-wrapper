@@ -35,6 +35,10 @@ def test_review_categories_map_onto_the_pipeline_kinds(decorated):
     assert kind("relative_strength", [f"{A}->{H}"]) == "link_strength"
     assert kind("relative_strength", [f"{A}->{H}", f"{B}->{H}"]) == "cause_order"
     assert kind("relative_strength", [ev_a]) == "report_strength"
+    # a claim alone: its starting-credence text read off its number (G9 REV-09)
+    assert kind("relative_strength", [A]) == "starting_credence"
+    assert kind("missing_text", [A]) == "missing_text"
+    assert kind("report_restates", [A]) == "report_restates_claim"
     assert kind("sign", [f"{B}->{H}"]) == "link_strength"
     assert kind("report_direction", [A]) == "report_strength"
     assert kind("hidden_link", [C, D]) == "claims_inform_each_other"     # both under B

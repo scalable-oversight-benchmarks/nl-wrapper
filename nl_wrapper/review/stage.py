@@ -133,7 +133,7 @@ def finding_keys(st, f):
             cat = (f.category or "").lower()
             keys.add(("cred", item) if cat == "credence_text" else
                      ("report", item) if cat in ("report_scope", "report_direction",
-                                                 "object_clash") else
+                                                 "object_clash", "report_restates") else
                      ("claim", item))
     return keys
 

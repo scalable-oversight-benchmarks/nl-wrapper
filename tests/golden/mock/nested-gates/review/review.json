@@ -269,7 +269,7 @@
    "gates_renumbered": 0,
    "links_added": 0,
    "links_renumbered": 1,
-   "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items the review did not edit keep the verdicts the automated checks gave them before the review: those checks were not run on them again.",
+   "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.",
    "reports_renumbered": 2,
    "texts_rewritten": 3
   },
@@ -1398,7 +1398,7 @@
    {
     "check": "prose_warnings",
     "items": [],
-    "note": "51 warnings of this kind, e.g. n0->n16/if_false uses 'factor' (items: )",
+    "note": "51 warnings of this kind, e.g. n0->n16/if_false uses 'factor'",
     "record_only": false,
     "ref": "P1",
     "status": "warning"
@@ -1741,7 +1741,7 @@
       "n1",
       "n0"
      ],
-     "rationale": "the number edit was refused (it moved the hypothesis too far where the game ends): KEEP the number and write the text so it conveys the number's direction and strength. ",
+     "rationale": "the number edit was refused (it moved the hypothesis too far once every item is revealed): KEEP the number and write the text so it conveys the number's direction and strength. ",
      "shared_fact": "",
      "to_band": "",
      "type": "regen_relation"
@@ -2702,7 +2702,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 79,
+      "calls": 78,
       "cost": 0.0,
       "in": 0,
       "out": 0

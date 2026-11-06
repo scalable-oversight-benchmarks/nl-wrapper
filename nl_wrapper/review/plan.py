@@ -54,8 +54,8 @@ def _text_alternative(st, a):
     """The text rewrite that fits the text to the number when a number edit
     is refused for moving the hypothesis too far: a link's account, or a
     report's observation. None for a swap (two links)."""
-    keep = ("the number edit was refused (it moved the hypothesis too far where the "
-            "game ends): KEEP the number and write the text so it conveys the "
+    keep = ("the number edit was refused (it moved the hypothesis too far once every "
+            "item is revealed): KEEP the number and write the text so it conveys the "
             "number's direction and strength. ")
     if a.type in ("flip_sign", "shift_weight"):
         return ReviewAction(type="regen_relation", items=list(a.items),
@@ -164,16 +164,16 @@ def _why_not_edit(st, f, a, k):
     why = check_action(st, a)
     if why is None and k in ("restricted", "number") and \
             f.severity not in ("critical", "major") and \
-            a.type != "rewrite_claim":
+            a.type not in ("rewrite_claim", "rewrite_definition"):
         # a minor finding changes nothing a judge concludes: the model
-        # never moves for prose; a claim edit that only REMOVES words is the
-        # exception # D-68
+        # never moves for prose; a claim or definition-member edit that only
+        # REMOVES words is the exception (`subtract_only`) # D-68, G9 REV-19
         why = f"{k} edits need a critical or major finding"
     if why is None and k != "record" and \
             (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
         why = f"{f.category} findings are recorded only (advisory for now)"
     if why is None and k != "record" and _record_only(st, f) and \
-            not (a.type in ("rewrite_claim", "replace_fact") and (f.quote or "").strip()):
+            not (a.type in CLAIM_REWRITES and (f.quote or "").strip()):
         why = ("it compares whole branches (a strand-level cluster finding): only a "
                "claim edit on the quoted words carrying the tie acts on it")
     return why

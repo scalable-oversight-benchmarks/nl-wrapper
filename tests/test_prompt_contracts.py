@@ -195,6 +195,37 @@ CONTRACTS = [
     ("the plan check calls a found dependence a tie",
      lambda: [qc.PLAN_ISOLATION_SYSTEM], ["In a plan the ties are, above all"],
      ["In a plan the links are"], "G9 S1-06"),
+    ("a report's effect sentence may give reasons resting on its observation",
+     lambda: _flat(R.rubric("A")),
+     ["rests only on the observation's own fact, how its source works and general "
+      "knowledge", "a review edit writes it so, and the observation carries the strength"],
+     ["Judge the report's strength from the observation alone",
+      "the sentence carries the strength and adds no fact of its own"],
+     "G9 ruling P11 (R-B1); review edits stay bare (D-63)"),
+    ("a structure edit is tried before a claim rewrite (Q37)",
+     lambda: _flat(R.rubric("AB"), R.review_system()),
+     ["is tried before a claim rewrite", "4. **delete a claim** (`delete_node`)",
+      "used when your action is refused or fails when carried out"],
+     ["used only if your action is refused", "used only if the action is refused"],
+     "G9 ruling P29 (R-B14), D-68"),
+    ("the cross-round cap is 4 steps for links and reports (Q17)",
+     lambda: _flat(R.rubric("AB")), ["and at most 4 from its step before the review"],
+     ["at most 3 from its step"], "G9 REV-03, D-57"),
+    ("no real run's case or ids in the rubric's examples",
+     lambda: [R.rubric("AB")], [],
+     ["Junction", "Port Eldin", "n11", "n17", "n7's", "praecipe", "pegged account"],
+     "G9 REV-01: the real review read its own case's n17 in the rubric"),
+    ("add_edge's stated legality is the coded one",
+     lambda: _flat(R.rubric("AB")),
+     ["never into or out of the hypothesis or a gate claim, never into a definition's whole",
+      "never one whose loss cuts claims off"],
+     ["The legality index lists what each allows"], "G9 REV-17"),
+    ("the merge and the stances call each say what they return",
+     lambda: [R.prompts.MERGE_TASK], ["Return only `duplicates`"], [], "G9 REV-05"),
+    ("a cross-branch entry takes any claim edit, a definition's included",
+     lambda: _flat(R.rubric("AB")),
+     ["An entry marked \"compares whole branches\" is edited only by a claim edit"], [],
+     "G9 REV-08, D-68"),
 ]
 
 
@@ -320,3 +351,42 @@ def test_each_part_prompt_offers_only_its_own_condition_form():
     assert "could not have happened unless" in a and "on its own guarantees …" not in a
     assert "on its own guarantees" in o and "could not have happened unless" not in o
 
+
+
+def test_the_confirmation_is_not_shown_the_reviewers_severity():
+    """G9 ruling P30 (R-B15): D-50 confirms because severity drifts between
+    reads, so the judge that re-rates a finding never sees its rating; the
+    merge reads each finding's summary, which it copies (REV-06)."""
+    from nl_wrapper.review.hybrid import finding_lines
+    from nl_wrapper.schemas import ReviewFinding
+    f = ReviewFinding(id="F1", severity="critical", category="sign", items=["a->b"],
+                      quote="q", why_it_misleads="w", summary="the plain summary")
+    assert "critical" not in finding_lines([f], severity=False)
+    assert "the plain summary" in finding_lines([f], summary=True)
+
+
+def test_every_category_the_rubric_offers_has_a_kind():
+    """G9 REV-09: every A6 item names its category; each category A9 lists
+    is one the issues file knows (none falls through to `other`)."""
+    from nl_wrapper import review_issues
+    a9 = R.rubric("A").split("## A9.", 1)[1]
+    cats = re.findall(r"`([a-z_]+)`", a9.split("- items;", 1)[0])
+    assert len(cats) >= 23 and "other" in cats
+    items = [{"type": "claim", "id": "x"}, {"type": "link", "id": "x->y",
+                                            "source": "x", "target": "y"}]
+    for c in cats:
+        if c != "other":
+            assert review_issues.kind_for(c, items) != "other", c
+    a6 = R.rubric("A").split("## A6.", 1)[1].split("## A7.", 1)[0]
+    for n in range(1, 22):
+        item = re.split(rf"\n{n + 1}\. \*\*", re.split(rf"\n{n}\. \*\*", a6)[1])[0]
+        assert re.search(r"categor(y|ies):?\s+`", item, re.I), n
+
+
+def test_a_bare_sentence_is_told_every_word_it_is_refused_for():
+    """G9 REV-32: the reasoning words a bare effect sentence is refused for
+    are the ones it is told."""
+    from nl_wrapper.review import writers as W
+    for w in W.REASONING_WORDS:
+        assert f"'{w}'" in W.BARE_STRENGTH and f"'{w}'" in W.BARE_CURRENT, w
+        assert W.REASONING_RE.search(f"x {w} y"), w

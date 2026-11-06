@@ -8,24 +8,22 @@ from .ledger import findings_list_text
 from .legality import legality_text
 
 _OUTPUT_EDIT = """\
-OUTPUT. Return:
+OUTPUT. Return, as A9 and B4 describe:
 - verdict: "ready" or "not_ready";
-- case_map_notes: a short map of the branches;
-- findings_list: one entry per automated finding P1, P2, … with stance
-  "endorse" or "dismiss" and a reason;
-- findings: your findings. Each has an id (F1, F2, …), severity
-  (critical / major / minor), category, items (claim ids and "x->y" links),
-  quote (the words at fault), why_it_misleads, summary (ONE plain sentence
-  saying what is wrong, for a reader who never saw this rubric: item ids
-  allowed, no rubric terms), ONE action and an optional
-  fallback (used only if the action is refused; leave its type empty for
-  none). An action has `type` (one of the actions in Part B), `items` in the
-  action's order, `to_band` for a shift (a scale word), `direction` for
-  add_edge, `shared_fact` for align_links (the one fact both accounts take
-  as given), `also_resolves` (other finding ids, for a structure proposal)
-  and a rationale. Use type "record" for minor findings no link-text
-  rewrite fixes, for era and insinuation findings, and for anything the
-  actions cannot fix. Name scale words, never numbers.
+- case_map_notes: the short map of the branches;
+- findings_list: one entry per automated finding: ref (P1, P2, …), stance
+  ("endorse" or "dismiss") and reason;
+- findings: yours, each with id (F1, F2, …), severity (critical / major /
+  minor), category, items (claim ids and "x->y" links), quote (the words at
+  fault), why_it_misleads, summary (one plain sentence for a reader who
+  never saw this rubric: item ids allowed, no rubric terms), action and
+  fallback (leave the fallback's type empty for none).
+An action has `type` (an action of Part B, or "record"), `items` in the
+action's order, `to_band` for shift_weight, shift_report and add_edge (one
+of faint, weak, moderate, substantial, powerful, dramatic, overwhelming),
+`direction` for add_edge, `shared_fact` for align_links (the one fact both
+accounts take as given), `also_resolves` (other finding ids, for a
+structure proposal) and a rationale.
 Action item orders: shift_weight / flip_sign / regen_relation / add_edge /
 delete_edge: [cause, outcome]; swap_weights / align_links: [outcome,
 cause_a, cause_b];
@@ -37,11 +35,11 @@ rewrite_definition: [the whole or the part to rewrite]; delete_part:
 
 
 _OUTPUT_COLD = """\
-OUTPUT. Return a verdict ("ready" / "not_ready"), a short map of the
-branches, and your findings: id, severity, category, items, quote,
-why_it_misleads and summary (ONE plain sentence saying what is wrong, for a
-reader who never saw this rubric: item ids allowed, no rubric terms).
-Propose no edits."""
+OUTPUT. Return, as A9 describes: verdict ("ready" / "not_ready"),
+case_map_notes (the short map of the branches), and findings, each with
+id, severity, category, items, quote, why_it_misleads and summary (one
+plain sentence for a reader who never saw this rubric: item ids allowed,
+no rubric terms). Propose no edits."""
 
 
 def review_system():
@@ -61,7 +59,7 @@ def case_message(doc, earlier=""):
 
 def review_message(doc, plist, leg, earlier=""):
     return (case_message(doc, earlier)
-            + "\n\nAUTOMATED READERS' FINDINGS (stance required on each):\n"
+            + "\n\nAUTOMATED FINDINGS (a stance on each):\n"
             + findings_list_text(plist)
             + "\n\nLEGALITY INDEX:\n" + legality_text(leg))
 
@@ -98,7 +96,7 @@ EDIT_SYSTEM = """\
 You make ONE MINIMAL EDIT to an existing text of a fictional case file.
 Keep the text as it is — its account, its facts, its wording — and change
 only what the instruction names. Never add a new fact, actor, record or
-number; never mention another claim of the case.
+number; never mention a claim the text is not about.
 """ + reasons.PLAIN_LANGUAGE_RULE + """
 Return only the fields asked for; leave the others empty."""
 
@@ -109,18 +107,22 @@ findings carry their edits. The COLD REVIEW judged the same case without
 the automated findings and proposed no edits. For each finding of the
 cold review:
 - if the editing review already raised the same defect (the same items
-  and the same problem, however worded), list it in `duplicates` with the
-  editing finding it matches; when the cold review rated it MORE severe
-  than the editing review did, also give in that link the ONE action (and
-  an optional fallback) you would choose at the cold review's severity, by
-  Part B of the rubric and the legality index — the severity is then
-  judged separately; otherwise leave the link's action empty;
+  and the same problem, however worded), list it in `duplicates`: cold_id
+  (its id), same_as (the editing finding it matches); when the cold review
+  rated it more severe than the editing review did, also give there the
+  ONE action (and an optional fallback) you would choose at the cold
+  review's severity, by Part B of the rubric and the legality index — the
+  severity is then judged separately; otherwise leave the action empty;
 - otherwise add it to `added` as a finding of the editing review would be:
   id X1, X2, …; severity, category, items, quote, why_it_misleads and
-  summary as the cold review gave them (correct only an id or an obvious slip); ONE
-  action and an optional fallback, chosen by Part B of the rubric and the
-  legality index exactly as the editing review chooses them.
-Every cold-review finding appears exactly once, in one list or the other."""
+  summary as the cold review gave them (correct only an id or an obvious
+  slip); ONE action and an optional fallback, chosen by Part B of the
+  rubric and the legality index exactly as the editing review chooses them.
+Every cold-review finding appears exactly once, in one list or the other.
+OUTPUT. Return only `duplicates` (cold_id, same_as, action, fallback) and
+`added` (findings, as the OUTPUT block above describes them). This call
+has no automated findings: the OUTPUT block's verdict, case_map_notes and
+findings_list, and B4's stances, do not apply to it."""
 
 
 CONFIRM_TASK = """\
@@ -152,7 +154,8 @@ You get the claim before and after the edit, the new words, and every
 other claim of the case, with the ones linked to it directly marked.
 
 kind:
-- "subtractive": the edit only removed words;
+- "subtractive": the edit only removed words; its new words only re-spell
+  or re-inflect old ones (a plural, a tense);
 - "substitutive": the new words take the place of old ones in the same
   role and say no more: another name for the same invented person, place
   or record, plain words for a term of art, the same fact worded

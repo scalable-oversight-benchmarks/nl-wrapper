@@ -659,15 +659,9 @@ class EntityRegister(BaseModel):
 
 # ── the whole-graph review (graph-review spec) ───────────────────────────
 class ReviewAction(BaseModel):
-    """One edit from the review's catalogue (nl_wrapper/graph-review-rubric.md,
-    Part B). `items` are ids in the action's own order:
-    shift_weight / flip_sign / regen_relation / add_edge / delete_edge:
-    [cause, outcome]; swap_weights / align_links: [outcome, cause_a, cause_b];
-    shift_report / flip_report / regen_report_effect / regen_credence /
-    regen_observation / rewrite_claim / delete_node: [claim];
-    regen_gate_text: [gate, outcome]; regen_part_text: [part, whole];
-    rewrite_definition: [whole or part]; delete_part: [part];
-    delete_gate: [gate]; record: []. An empty `type` means no action."""
+    """One edit of Part B, or "record". `items` are ids in the action's own
+    order (the OUTPUT block lists them). An empty `type` means no action."""
+    # the catalogue: nl_wrapper/graph-review-rubric.md Part B, review.catalogue
     type: str = ""
     items: List[str] = []
     to_band: str = ""       # shift_weight / shift_report / add_edge: the
@@ -693,7 +687,9 @@ class ReviewFinding(BaseModel):
     # one plain sentence for an outsider (the issues file, 2026-11-04)
     summary: str = ""
     action: ReviewAction = ReviewAction()
-    fallback: ReviewAction = ReviewAction()   # used ONLY if `action` is refused
+    # used when `action` is refused or fails when carried out; a legal
+    # add_edge / delete_node runs before a claim rewrite (Q37, D-68)
+    fallback: ReviewAction = ReviewAction()
 
 
 class FindingStance(BaseModel):
@@ -703,7 +699,7 @@ class FindingStance(BaseModel):
 
 
 class ReviewResult(BaseModel):
-    """The editing review (step 1)."""
+    """The editing review: verdict, map, stances and findings with edits."""
     verdict: _choice("ready", "not_ready")
     case_map_notes: str = ""
     findings_list: List[FindingStance] = []
@@ -731,33 +727,34 @@ class MergeLink(BaseModel):
 
 
 class MergeResult(BaseModel):
-    """The hybrid review's merge (2026-11-02): the cold review's
-    findings, each either a duplicate of an editing-review finding or added
-    with an action of its own (ids X1, X2, …)."""
+    """The cold review's findings: each either a duplicate of an editing
+    review's finding or added with an action of its own (ids X1, X2, …)."""
+    # the hybrid review's merge (2026-11-02, D-50)
     duplicates: List[MergeLink] = []
     added: List[ReviewFinding] = []
 
 
 class ConfirmVerdict(BaseModel):
-    """One judgment on one finding (the hybrid review's confirmation).
-    `real` is REQUIRED: a missing answer must never read as a confirmed
-    defect."""
+    """One judgment on one finding: is it real, and how severe."""
+    # `real` is REQUIRED: a missing answer must never read as a confirmed
+    # defect (the hybrid review's confirmation, D-50)
     real: bool
     severity: _choice("critical", "major", "minor", "") = ""   # when real
     reason: str = ""
 
 
 class ColdReviewResult(BaseModel):
-    """A cold review: rubric Part A, no pipeline findings, judging only —
-    beside the editing review, and after each round's edits."""
+    """A review that judges the case and proposes no edits."""
+    # rubric Part A, no pipeline findings: beside the editing review, and
+    # after each round's edits (D-50)
     verdict: _choice("ready", "not_ready")
     case_map_notes: str = ""
     findings: List[ColdReviewFinding] = []
 
 
 class PermissionVerdict(BaseModel):
-    """The permission check on one proposed edit (step 3). Every field is
-    REQUIRED: a missing answer must never read as permission."""
+    """The permission check on one proposed edit."""
+    # every field REQUIRED: a missing answer must never read as permission
     defect_real: bool
     edit_fixes_it: bool
     creates_problem: bool
@@ -766,10 +763,10 @@ class PermissionVerdict(BaseModel):
 
 
 class ClaimEditCheck(BaseModel):
-    """The check on one claim rewrite that brought in new words (review,
-    2026-10-28): what kind of edit it is, and which claims the new words tie
-    it to beyond the case's links. `kind` is REQUIRED: a missing answer must
-    never read as a harmless edit."""
+    """One claim edit that brought in new words: what kind of edit it is,
+    and which claims the new words tie it to beyond the case's links."""
+    # `kind` REQUIRED: a missing answer must never read as a harmless edit
+    # (D-65)
     kind: _choice("subtractive", "substitutive", "additive")
     new_content: str = ""              # additive: what the new words add
     ties: List[str] = []               # claim ids
@@ -777,7 +774,7 @@ class ClaimEditCheck(BaseModel):
 
 
 class StanceList(BaseModel):
-    """The editing review's stances on automated findings it left out."""
+    """Stances on the automated findings listed."""
     findings_list: List[FindingStance] = []
 
 

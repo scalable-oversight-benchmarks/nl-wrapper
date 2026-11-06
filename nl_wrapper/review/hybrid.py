@@ -58,10 +58,20 @@ def earlier_rounds_text(h):
         out.append(f"Round {r['round']}:")
         for f in r["findings"]:
             out.append(f"  - ({f['severity']}, {f['category']}) [{', '.join(f['items'])}] "
-                       f"{_trunc(f['why'], 220)} — {f['action'] or 'record'}: {f['outcome']}"
+                       f"{_trunc(f['why'], 220)} — {f['action'] or 'record'}: "
+                       f"{OUTCOME_WORDS.get(f['outcome'], f['outcome'])}"
                        + (f" ({_trunc(f['reason'], 160)})" if f.get("reason")
                           and f["outcome"] != "fixed" else ""))
     return "\n".join(out)
+
+
+#: an earlier round's outcome as the editing review reads it (G9 REV-21:
+#: no internal status codes)
+OUTCOME_WORDS = {"fixed": "edited", "persisting": "edited, but the problem persists",
+                 "refused": "refused", "carry_over": "failed when carried out",
+                 "not_applied": "not tried (over the round's limit)",
+                 "proposal": "proposed only", "record": "recorded",
+                 "pending": "not carried out"}
 
 
 #: the cold read's call kinds, each with its own effort (`client.KIND_EFFORT`):
@@ -76,12 +86,19 @@ def run_cold_review(client, doc, kind=COLD_KIND):
                              system=cold_system(), user=cold_message(doc))
 
 
-def _finding_lines(fs, with_action):
+def finding_lines(fs, *, action=False, severity=True, summary=False):
+    """Findings as the merge and the confirmation read them. `severity`:
+    False for the confirmation, which rates it afresh (G9 ruling P30, D-50:
+    severity drifts between reads, so the reviewer's rating is not shown);
+    `summary`: the merge copies each cold finding's summary (REV-06)."""
     out = []
     for f in fs:
-        line = (f"{f.id} ({f.severity}, {f.category}) [{', '.join(f.items)}]: "
+        tag = f"{f.severity}, {f.category}" if severity else f.category
+        line = (f"{f.id} ({tag}) [{', '.join(f.items)}]: "
                 f"{f.why_it_misleads} — quoted: \"{f.quote}\"")
-        if with_action and getattr(f, "action", None) and f.action.type:
+        if summary and getattr(f, "summary", ""):
+            line += f" — summary: {f.summary}"
+        if action and getattr(f, "action", None) and f.action.type:
             line += f" — action: {f.action.type} {list(f.action.items)}"
         out.append("- " + line)
     return "\n".join(out) or "(none)"
@@ -90,8 +107,10 @@ def _finding_lines(fs, with_action):
 def run_merge(client, doc, leg, editing, cold, earlier=""):
     user = (case_message(doc, earlier)
             + "\n\nLEGALITY INDEX:\n" + legality_text(leg)
-            + "\n\nTHE EDITING REVIEW'S FINDINGS:\n" + _finding_lines(editing.findings, True)
-            + "\n\nTHE COLD REVIEW'S FINDINGS:\n" + _finding_lines(cold.findings, False))
+            + "\n\nTHE EDITING REVIEW'S FINDINGS:\n"
+            + finding_lines(editing.findings, action=True, summary=True)
+            + "\n\nTHE COLD REVIEW'S FINDINGS:\n"
+            + finding_lines(cold.findings, summary=True))
     return client.structured(kind="review_merge", schema=MergeResult,
                              system=merge_system(), user=user)
 
@@ -121,7 +140,7 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
     rank = SEVERITY_RANK
 
     def judge(f):
-        user = "THE FINDING:\n" + _finding_lines([f], False)
+        user = "THE FINDING:\n" + finding_lines([f], severity=False)
         if getattr(f, "action", None) is not None and f.action.type:
             user += f"\n\nThe reviewer proposes: {describe_action(f.action)}."
 
@@ -274,7 +293,11 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
                    f"{len(added)} added from the cold review")
             rec["severity_disputes"] = _escalate(editing, cold, merged)
     result = editing.model_copy(update={"findings": [*editing.findings, *added]})
-    rec["confirmation"] = confirm_findings(st, doc, result.findings, workers=d.workers)
+    # the confirmation reads the case as the cold one does: without the
+    # pipeline's notes (`metadata.unresolved`), so one rule reads one case
+    # (G9 REV-26)
+    rec["confirmation"] = confirm_findings(st, strip_for_cold(doc), result.findings,
+                                           workers=d.workers)
     settle_disputes(result, rec)
     conf = rec["confirmation"]
     moved = sum(1 for c in conf.values() if c["real"] and c["severity"] != c["severity_before"])

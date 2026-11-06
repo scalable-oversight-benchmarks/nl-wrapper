@@ -4,7 +4,7 @@
   "gates_renumbered": 0,
   "links_added": 0,
   "links_renumbered": 2,
-  "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items the review did not edit keep the verdicts the automated checks gave them before the review: those checks were not run on them again.",
+  "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.",
   "reports_renumbered": 1,
   "texts_rewritten": 16
  },

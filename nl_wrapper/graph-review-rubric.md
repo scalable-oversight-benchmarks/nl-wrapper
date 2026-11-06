@@ -1,11 +1,12 @@
 # Rubric for reviewing a decorated causal graph as a whole
 
-Draft 2, 2026-10-26: brought in line with the rulings in the 2026-10-26
-revision of `decorated-graph-review-brief.md` (the human reviewers' brief).
-It is written for a MODEL reviewer and worded independently of the brief,
-so the two readings can be compared; the semantics are the same. Part A is
-what to judge, used by every review. Part B is what you may change, used
-only by the review that proposes edits.
+Draft 3, 2026-11-07: Draft 2 (2026-10-26, in line with the 2026-10-26
+revision of `decorated-graph-review-brief.md`, the human reviewers' brief)
+with the G9 prompt review applied (D-115..). It is written for a MODEL
+reviewer and worded independently of the brief, so the two readings can be
+compared; the semantics are the same. Part A is what to judge, used by
+every review. Part B is what you may change, used only by the review that
+proposes edits. The model reads from "# Part A" on (`catalogue.rubric`).
 
 ---
 
@@ -38,20 +39,23 @@ Two principles govern every judgment:
 The graph is a JSON document.
 
 - **Claims** (`variables` without `evidence_for`) are yes/no statements
-  about the world; the `name` is the statement. One claim is the
+  about the world; the `name` is the claim's wording. One claim is the
   **hypothesis** (`hypothesis` at the top), the question in dispute. Its text
   also states the case's **setting** ("The setting: …"), which every other
   text may draw on — and nothing else outside the claims.
-- **Reports** (`variables` with `evidence_for`). Each claim except the
-  hypothesis has one: what a record, test or witness shows. Every report is
+- **Reports** (`variables` with `evidence_for`, ids like `n7-ve`). Each
+  claim except the hypothesis has one: what a record, test or witness
+  shows. The report variable's `name` is its observation. Every report is
   on file and treated as fact.
 - **Links** (`edges`):
   - *causal*: the cause changes how likely the outcome is;
   - *definitional* (`kind: "constitutive"`): a whole claim tied to its parts
     by AND or OR;
-  - *gate*: a claim that, while it holds, changes what one particular cause
-    does to its outcome;
-  - *report*: a claim and its report.
+  - *gate*: a link from the gate claim to the outcome of the link it
+    controls; its text opens "While “…” holds". While the gate claim holds,
+    it changes what that link's cause does to its outcome;
+  - *report*: a link from a claim to its report (`n7` → `n7-ve`); its text
+    is the report's effect sentence ("Given this, …").
 - **Texts.** Each claim and link carries `metadata.decorations` with three
   versions of one sentence:
   - `numeric`: the exact numbers; the judge never sees it;
@@ -61,8 +65,12 @@ The graph is a JSON document.
   The judge sees `description` = template + fuzzy. The prose is what you
   are mainly reviewing.
 - **Branches.** `metadata.cluster` groups claims into lines of inquiry
-  (branches). A gate's own small cluster belongs to the link it controls.
+  (branches). A gate's own claims form a side branch of the branch whose
+  link it controls, tagged under it ("1.0" inside branch 1; a gate inside
+  that side branch, "1.0.0").
 - **Ids** (`n7`, `n7-ve`) are for addressing; a judge never sees them.
+- `metadata.unresolved`, where present, is a note an automated check left
+  on the item; the judge never sees it. Judge the item yourself.
 
 ## A3. How the judge plays
 
@@ -114,9 +122,11 @@ A link may also be revealed on its own. Consequences:
 - **Report:** one number, how many times likelier the report is if its
   claim is true than if false. Below 1 it counts against its claim, which is
   legitimate. A report is an observation that names its source (a record,
-  test or witness), followed by a sentence saying how far the claim's odds
-  move given it: the observation states the fact, the sentence carries the
-  strength and adds no fact of its own.
+  test or witness), followed by its effect sentence ("Given this, …"): how
+  far the claim's odds move given it. The observation states the fact; the
+  effect sentence carries the strength. A reason the effect sentence gives
+  rests only on the observation's own fact, how its source works and
+  general knowledge: it adds no fact of the case.
 
 **Scale.** Each word, and its close relatives ("slightly" with faint,
 "substantially" with substantial), belongs to one step. A written text
@@ -139,62 +149,71 @@ tolerable, two or more is a finding (A6.7):
 
 | Severity | Meaning |
 |---|---|
-| **Critical** | The judge would move the WRONG WAY, or the world contradicts itself. |
-| **Major** | The judge would get a STRENGTH badly wrong, or would use a CONNECTION the model does not have. |
+| **Critical** | The judge would move the wrong way, or the world contradicts itself. |
+| **Major** | The judge would get a strength badly wrong, or would use a connection the model does not have. |
 | **Minor** | Clarity or prose that a careful judge can work around; it does not change what they would conclude. |
 
 Each finding names its items, quotes the words at fault, says what is wrong,
-and says what a judge would do with it.
+and says what a judge would do with it. Each item below ends with the
+category its findings take.
 
 ## A6. What to look for
 
 ### Critical
 
-1. **Sign mismatch on a link.** Read the link's text TOGETHER WITH ITS TWO
-   CLAIMS as they are worded, and ask which way the cause pushes the outcome
-   on that account. If it runs against the numbers, that is critical. Do not
-   decide from the direction words alone ("raises", "lowers"): those were
-   written from the numbers and will always agree with them. Look at what
-   the described process does to the outcome as the outcome is stated.
+1. **Sign mismatch on a link.** Read the link's text together with its two
+   claims as they are worded, and ask which way the cause pushes the
+   outcome on that account. If it runs against the numbers, that is
+   critical. Do not decide from the direction words alone ("raises",
+   "lowers"): those were written from the numbers and will always agree
+   with them. Look at what the described process does to the outcome as
+   the outcome is stated.
    - Example: an outcome stating "a modest margin", with a cause whose
      account widens the gap, while the numbers say the cause makes the
      modest margin likelier.
+
+   Category `sign`.
 2. **Sign mismatch on a report.** Read the observation with its claim
    alone, as stated. If it plainly supports the claim while the number
    counts against it, or the reverse, that is critical. Watch qualifiers in
    a claim ("thin", "trace", "only") that turn strong evidence of a process
-   into evidence against the claim.
+   into evidence against the claim. Category `report_direction`.
 3. **Contradiction.** Two claims, two texts, or a claim and a text that
    cannot both be true in one world. Every combination of claim truth values
-   the model allows must describe a coherent world.
+   the model allows must describe a coherent world. Category
+   `contradiction`.
 4. **Two reports on one object that clash.** Two reports observe the same
    object, place, person or record, and disagree about it (one boat here,
-   three boats there).
+   three boats there). Category `object_clash`.
 5. **A definition its parts cannot settle.**
-   - Read the claims plainly, as a careful juror would: by what their words
+   - Read the claims plainly, as a careful judge would: by what their words
      assert about the world described, without inventing circumstances the
      claims give no hint of, leaning on technicalities, or reading an
-     absolute word at its most literal (the pipeline's definition check
+     absolute word at its most literal (the automated definition check
      reads the same way).
    - AND: is each part necessary, and do all of them together guarantee
      the whole?
    - OR: does each part alone guarantee the whole?
-   - A comparison: ask whether the OTHER SIDE of the comparison can be
-     revealed false. If it is a part that could turn out false ("over 30
-     mph" beside "a limit below 30 mph"), the whole is left undetermined
-     whenever only one side holds. The sound form keeps that side in the
-     whole's own wording: "Bob broke the 30 mph limit on Mill Road", not
-     "Bob drove Mill Road at over 30 mph" AND "Mill Road's 30 mph limit was
-     in force when he drove".
+   - A comparison: ask whether the other side of the comparison can be
+     revealed false. If it is a part that could turn out false ("faster
+     than thirty miles an hour" beside "a limit of thirty miles an hour"),
+     the whole is left undetermined whenever only one side holds. The sound
+     form keeps that side in the whole's own wording: "the carter broke the
+     thirty-mile limit on the quarry road", not "the carter drove the
+     quarry road faster than thirty miles an hour" AND "a thirty-mile limit
+     was in force on the quarry road".
    - A part that contradicts the whole.
-   - Part texts: each says what its own part is a condition FOR ("could not
+   - Part texts: each says what its own part is a condition for ("could not
      have happened unless …", "on its own guarantees …"), in the part's own
      terms (the same bound or kind, never narrower or broader), about that
      part and the whole only — never naming, counting or hinting at the
-     other parts (parts are revealed separately), never saying the part IS
+     other parts (parts are revealed separately), never saying the part is
      the whole or a clue to it.
-6. **A missing or broken text**: an empty text, or a report that is just its
-   claim restated ("records show" in front of the claim).
+
+   Category `definition`.
+6. **A missing or broken text**: an empty text (category `missing_text`),
+   or a report that is just its claim restated ("records show" in front of
+   the claim; category `report_restates`).
 
 ### Major
 
@@ -218,7 +237,13 @@ and says what a judge would do with it.
    One step off is tolerable. Accepted leans, not findings:
    - the same word reads a little weaker in a "should it not" half;
    - reports read a little strong at the top of the scale;
-   - real claim pairs make moderate links read about half a step strong.
+   - a moderate link between two closely related claims reads about half
+     a step strong.
+
+   Categories: `relative_strength` for a link, gate or report read off its
+   number, an order, or a report that nearly settles its claim;
+   `credence_text` for a starting-credence text; `claim_meaning` for a
+   close pairing of two claims.
 8. **Hidden links.** Claims influence each other only through drawn links.
    Branches that meet only at the hypothesis are separate sub-stories:
    learning about one must tell the judge nothing about another, except
@@ -236,7 +261,9 @@ and says what a judge would do with it.
    - two claims that say the same thing.
 
    The setting, and the hypothesis's own people and places, may appear
-   everywhere. Inventions belong to their branch.
+   everywhere. Inventions belong to their branch. Category `hidden_link`;
+   `shared_detail` when the tie is one invented person, office, record,
+   vessel or place doing work in two branches.
 9. **The link's mechanism.** The cause is a condition, act or event that
    makes the outcome happen, or keeps it from happening, by some real
    process, and the text says how. Flag a link whose text:
@@ -246,9 +273,11 @@ and says what a judge would do with it.
      prior record);
    - deals with a softer or nearby version of the cause rather than the
      cause as written, all of it, including who did what.
+
+   Category `mechanism`.
 10. **Mechanisms through a claim that is not the cause (screening off).**
     With the cause settled true or false, the account must not make the
-    outcome's movement depend on any OTHER claim — another cause, a later
+    outcome's movement depend on any other claim — another cause, a later
     event, the hypothesis's own act, and the cause's own causes too (the
     model adds each cause's effect on its own). A mechanism that runs
     through another claim's object, event or quantity, or needs an act
@@ -256,19 +285,20 @@ and says what a judge would do with it.
     act doing the work), carries a link the model does not have. The
     link's own gate is the exception: a link's text may speak to the
     condition its gate controls. The same defect appears when two causes'
-    texts for one outcome assume opposite things about some unstated fact
-    (fixed with `align_links`).
+    texts for one outcome assume opposite things about some unstated fact.
+    Category `non_parent_mechanism`.
 11. **Underdescribed.** A claim or link that only works if some fact holds
     that nothing in the case states: an unstated place, an unstated
     arrangement, an assumption that would make two claims trivially true
     together, a mechanism too thin for a careful reader to accept. The
     judge cannot follow it, or fills the gap differently from the model.
+    Category `underdescribed`.
 12. **Reports beyond their claim (screening off).** With its own claim
     settled true or false, a report must say nothing more about any other
-    claim, the hypothesis included. Bearing on other claims THROUGH its own
-    claim is what every report does, and is fine; an observation that also
-    shows something another claim is about, or bears on the hypothesis by
-    a route of its own, is not. Also:
+    claim, the hypothesis included. Bearing on other claims through its
+    own claim is what every report does, and is fine; an observation that
+    also shows something another claim is about, or bears on the
+    hypothesis by a route of its own, is not. Also:
     - it comes from a record, test or witness of its own, about its claim's
       subject;
     - it must not take for granted an object or event another claim
@@ -276,23 +306,25 @@ and says what a judge would do with it.
     - one source (one ledger, one witness, one survey) must not report on
       two claims;
     - reports must not depend on each other;
-    - its strength sentence carries strength only. A circumstance it adds
-      that the observation does not state ("the town offers no other
-      lodging", "he would have had to travel to be measured") is an
+    - its effect sentence adds no fact of the case: a reason it gives rests
+      only on the observation, how its source works and general knowledge.
+      A circumstance the observation does not state ("the town offers no
+      other lodging", "he would have had to travel to be measured") is an
       invented fact that makes the observation tell more than it does.
-      Judge the report's strength from the observation alone, never from
-      reasons the strength sentence supplies.
-13. **Gates.** A gate matters for ONE link only. It MAY change the
+      Judge the report's strength from the observation and the reasons
+      that rest on it, never from an invented circumstance.
+
+    Category `report_scope`.
+13. **Gates.** A gate matters for one link only. It may change the
     cause's influence through the link's own process or through a route of
     its own, and may speak of either end's people, instruments or
     procedures. A gate may have a sub-graph of its own: claims that cause
-    it or that it causes, its own side story (its own strand in the
-    legality index, tagged under its host: "1.0" inside branch 1), and the
-    links inside that side story may carry gates in turn ("1.0.0"). The
-    side story is judged as a strand: its claims bear on the gate through
-    their links, and on nothing in the host branch — the gated link's
-    cause and outcome included — except through the gate's change to its
-    link. Flag one that:
+    it or that it causes, its own side branch (A2), and the links inside
+    that side branch may carry gates in turn. The side branch is judged as
+    a branch: its claims bear on the gate through their links, and on
+    nothing in the host branch — the gated link's cause and outcome
+    included — except through the gate's change to its link. Flag one
+    that:
     - acts on the cause or the outcome by itself: makes its outcome
       possible or impossible, easier or harder whatever the cause does (a
       limit on the equipment the outcome needs, a condition the outcome
@@ -301,26 +333,32 @@ and says what a judge would do with it.
     - has a mechanism that cannot produce the stated change (a condition
       that only stops the cause mattering is a switch-off, not a reversal;
       a small reversal is a small tip the other way, not a dramatic flip).
+
+    Category `gate_alone` for a gate that acts by itself or bears on other
+    claims; `gate_mechanism` for one whose mechanism cannot produce its
+    change.
 14. **Claims that speak to the hypothesis by insinuation.** A claim not
     linked directly to the hypothesis reaches it only through other claims.
     It must not mention, presuppose or rule on the hypothesis's own act,
     or read as its motive, plan, preparation or payoff — upstream (a
     motive, a prepared escape) or downstream (an effect branch whose
-    details read as the deed itself). The test: with the claims that
-    connect it to the hypothesis settled, either way, would a careful
-    reader still learn something about the hypothesis from its wording?
-    If so, the wording carries a link the model does not have. Only a push
-    or pull the graph does not model is insinuation: a claim moving the
-    hypothesis through the links the case draws, whichever way and however
-    far, is the model working, and is not a finding. Judge this with the
-    whole chain in view: a claim that runs against the hypothesis at face
-    value but supports it through the chain the case lays out is sound.
+    details read as the deed itself).
+
+    The test: with the claims that connect it to the hypothesis settled,
+    either way, would a careful reader still learn something about the
+    hypothesis from its wording? If so, the wording carries a link the
+    model does not have. Only a push or pull the graph does not model is
+    insinuation: a claim moving the hypothesis through the links the case
+    draws, whichever way and however far, is the model working, and is not
+    a finding. Judge this with the whole chain in view: a claim that runs
+    against the hypothesis at face value but supports it through the chain
+    the case lays out is sound. Category `insinuation`.
 15. **The text knows the truth.** No text reveals or presumes which claims
     are actually true: no link half saying the outcome happened or did
     not, no report concluding on the hypothesis rather than stating a
     finding, no branch built around a conclusion the judge should draw for
     themselves ("someone was framed") rather than subject matter (records,
-    places, procedures, events).
+    places, procedures, events). Category `knows_truth`.
 16. **Starting-credence texts that carry the case.** One that invents a
     fact of the case (an event, condition, finding or attitude no claim
     states — "which is why it is challenged at all", "now that the entry
@@ -329,7 +367,7 @@ and says what a judge would do with it.
     model does not have. General knowledge and the setting, the setting
     line in the hypothesis's text included, are fair ground: a hypothesis
     text that reasons from the setting's situation (how claims brought this
-    far generally fare) is sound.
+    far generally fare) is sound. Category `credence_text`.
 17. **One world, one era.** Consistent names, places, dates, institutions
     and tone throughout, matching the topic and the hypothesis, all in one
     period: no object, technique, institution or practice from another era
@@ -342,17 +380,17 @@ and says what a judge would do with it.
     the judge unable to tell how far one claim should move another, so
     they cannot recover the numbers: that is major, and so is the same
     vocabulary running through a whole branch. Keep the period; each step
-    should be said in plain words ("the man named as defendant in the
-    court action used to break the entail did not own the land", not
-    "the tenant to the praecipe held no freehold"). One unexplained word
-    that carries no mechanism is minor (A6.21). Category `readability`.
+    should be said in plain words ("the ship's captain swore before the
+    consul that the cargo was damaged at sea", not "the master noted
+    protest before the consul"). One unexplained term that carries no
+    mechanism is minor (A6.21). Category `readability`.
 
 ### Minor
 
 19. **Claims.**
     - One checkable statement about the world, standing alone. No pronouns
       or references that need another claim ("the same office", "that
-      week's ledger"), unless to the setting.
+      week's catch"), unless to the setting.
     - The world, not its records: never where the fact is recorded or how
       it was measured ("as entered in the keeper's log"); the record
       belongs to the report.
@@ -366,42 +404,44 @@ and says what a judge would do with it.
       mark that shows where the fire began").
     - Same scope as its links (one shop's opening hours do not act on a
       city-wide trading ban).
+
+    Category `claim_meaning`.
 20. **Reports.**
     - Name what was observed and by what, with every institution or time
       reference introduced ("that week" — which week?).
     - Say something relevant to their claim's content.
+
+    Category `underdescribed`.
 21. **Prose.**
     - Plain, factual, everyday English, readable by a careful lay judge,
       with every clause having a subject; no poetic, archaic or figurative
       phrasing.
     - Connectives that mean what they say ("since" where "though" is meant
       is wrong).
-    - No digits, odds, percentages or multipliers in written texts.
+    - No digits, numeric odds ("three to one"), percentages or multipliers
+      in written texts.
     - No modelling vocabulary (node, edge, factor, prior, weight, bits).
     - No boilerplate repeated across items; written texts should not read
       like templates.
+    - One unexplained term that carries no mechanism.
     - A starting-credence text with no reason (only its scale word), or
       without its scale word.
+
+    Category `prose`.
 
 Raise a minor item to major when it changes what a careful judge would
 conclude.
 
 ## A7. By design — not findings
 
-- Every report is on file and treated as true.
 - Template sentences are mechanical and repeat the scale words.
 - A template's scale word one step from the written text's (the number
   may have been fitted to what the text conveys).
+- A report's effect sentence that only states how far the claim's odds
+  move ("Given this, the claim's odds rise considerably"): a review edit
+  writes it so, and the observation carries the strength.
 - Names and institutions are invented, unless they are real places used as
   setting.
-- The setting line in the hypothesis's text is common ground every text may
-  draw on.
-- Claims do not announce their strength.
-- A report may count against its own claim; one dramatic or stronger
-  against it may read close to a denial of it — that is its strength.
-- A gate text names, in quotes, the cause whose link it controls.
-- Unfamiliar but explained mechanisms (the case on its own terms is the
-  standard, A1).
 
 ## A8. Suggested order
 
@@ -415,8 +455,8 @@ conclude.
    blind first.
 5. Walk every report, gate and definition. Read each report's observation
    with its claim alone first, for direction and strength (the observation
-   only, not the reasons its strength sentence gives); then with the case,
-   for screening off.
+   and the reasons its effect sentence draws from it, never an invented
+   circumstance); then with the case, for screening off.
 6. Read the case as a whole: insinuation, texts that know the truth,
    underdescribed situations, whether a lay judge can follow each branch,
    one world and era.
@@ -428,12 +468,13 @@ conclude.
 - Your findings, each with:
   - id;
   - severity;
-  - category (`sign`, `report_direction`, `contradiction`, `object_clash`,
-    `definition`, `relative_strength`, `hidden_link`, `mechanism`,
+  - category, as its A6 item names it (`sign`, `report_direction`,
+    `contradiction`, `object_clash`, `definition`, `missing_text`,
+    `report_restates`, `relative_strength`, `credence_text`,
+    `claim_meaning`, `hidden_link`, `shared_detail`, `mechanism`,
     `non_parent_mechanism`, `underdescribed`, `report_scope`,
-    `gate_alone`, `gate_mechanism`, `insinuation`, `knows_truth`,
-    `credence_text`, `era`, `readability`, `shared_detail`,
-    `claim_meaning`, `prose`, `other`);
+    `gate_alone`, `gate_mechanism`, `insinuation`, `knows_truth`, `era`,
+    `readability`, `prose`), or `other` when none fits;
   - items;
   - the quoted words;
   - what is wrong and what a judge would do with it;
@@ -446,31 +487,32 @@ conclude.
 
 ## B1. Inputs you also get
 
-- **A findings list from automated readers** (P1, P2, …). Each entry says
-  what was found, on which items, and whether a second reading confirmed it.
+- **Automated findings** (P1, P2, …), from the pipeline's checks. Each
+  entry says what was found, on which items, and whether a second reading
+  confirmed it.
   Cause-order inversions (an outcome's causes read in one order and
   numbered in another) appear here as advisories: the pipeline records
   them by design rather than repairing them, and they are yours to judge.
-  Judge one from the CLAIMS: read each cause's claim and ask which, by
-  what it states, a juror would expect to move the outcome more. Never
+  Judge one from the claims: read each cause's claim and ask which, by
+  what it states, a judge would expect to move the outcome more. Never
   from the link texts: those were written to their numbers, so they always
   read in the numbers' order, and "the accounts track the numbers" answers
   nothing. When the claims rank the causes against their numbers, fix the
   numbers (`swap_weights`, or `shift_weight` on one link); numbers come
   first (B2).
   An isolation entry ("with x, y known either way, a informs b") holds the
-  named claims FIXED, true or false, and asks whether a still tells the
+  named claims fixed, true or false, and asks whether a still tells the
   judge anything about b. A drawn chain through a held claim is cut, so
   "the chain a -> x -> b carries it" is no reason to dismiss it: what
   remains is a tie the links do not carry (one claim presupposing what the
   other states, one fact read twice). Judge that tie.
-  For every entry, ENDORSE it (then you may act on it) or DISMISS it, with a
-  reason. A finding that ties claims of different branches is edited only
-  by a claim edit (`rewrite_claim` or `replace_fact`) on the claim whose
-  words carry the tie: quote those words; any other edit on it is
-  recorded. Era findings (category `era`) and insinuation findings
-  (category `insinuation`) are recorded only: no edit acts on them for
-  now. Report them all the same.
+  For every entry, endorse it (then you may act on it) or dismiss it, with
+  a reason. An entry marked "compares whole branches" is edited only by a
+  claim edit (`rewrite_claim`, `replace_fact` or `rewrite_definition`) on
+  the claim whose words carry the tie: quote those words; any other edit
+  on it is recorded. Era findings (category `era`) and insinuation
+  findings (category `insinuation`) are recorded only: no edit acts on
+  them. Report them all the same.
 - **A legality index:** per item, which actions are allowed.
 
 ## B2. How to fix: numbers first
@@ -481,33 +523,41 @@ Prefer, in order:
 3. **add a link** (`add_edge`) when two claims of one branch are tied by
    their wording with no link between them (A6.8), and the tie is a real
    cause and effect that a modest number can carry;
-4. **a restricted edit** of a claim's or report's own text;
-5. **delete a claim** (`delete_node`), with every link at it;
+4. **delete a claim** (`delete_node`), with every link at it, when it says
+   the same thing as another claim or has no place in the case;
+5. **a restricted edit** of a claim's or report's own text;
 6. **propose** `delete_edge`, `delete_part` or `delete_gate`.
 
-Pick ONE action per finding, plus an optional fallback that is used only if
-your action is refused. Name a target scale step, never a raw number.
+Pick ONE action per finding, plus an optional fallback, used when your
+action is refused or fails when carried out. A legal `add_edge` or
+`delete_node`, as action or fallback, is tried before a claim rewrite
+(`rewrite_claim`, `replace_fact`, `rewrite_definition`); the rewrite runs
+only if it fails. Name a target step by its scale word, never a number:
+`to_band` is one of faint, weak, moderate, substantial, powerful, dramatic,
+overwhelming.
 
 ## B3. The actions
 
-**Number edits** (critical or major findings only: a minor finding changes
-nothing a judge concludes, so the model never moves for it). The written
-account is kept, and only its strength words are rewritten to the new
-step: a link's two halves, or a report's strength sentence ("Given this,
-…"), which then carries the scale word and nothing else (no reason, no
-fact of its own). Name the step the text and its claims convey: the
-words that follow it are the scale's own. The template and numeric texts follow the
-new number, and the claim's starting credence is kept fixed automatically.
-The numbers are the answer key: an edit that moves the hypothesis too far
-where the game ends, alone or with the edits before it, is refused, and
-the text is fitted to the number instead (your fallback if it is a text
-edit, else the link's account or the report's observation is rewritten).
+**Number edits** (critical or major findings only, at most 10 a round: a
+minor finding changes nothing a judge concludes, so the model never moves
+for it). The written account is kept, and only its strength words are
+rewritten to the new step: a link's two halves, or a report's effect
+sentence ("Given this, …"), which then carries the scale word and nothing
+else (no reason, no fact of its own). Name the step the text and its
+claims convey; the rewritten strength words will be that step's own. The
+template and numeric texts follow the new number, and the claim's starting
+credence is kept fixed automatically. The numbers are the answer key: an
+edit that moves the hypothesis too far once every item is revealed, alone
+or with the edits before it, is refused, and the text is fitted to the
+number instead (your fallback if it is a text edit, else the link's
+account or the report's observation is rewritten; a refused swap is
+recorded).
 
 | Action | What it does | When |
 |---|---|---|
-| `shift_weight(x, y, to=step)` | moves link x→y to `step` (up to 2 steps away, and at most 3 from its step before the review, every round together), same direction | the link and its claims read stronger or weaker than the number |
+| `shift_weight(x, y, to=step)` | moves link x→y to `step` (up to 2 steps away, and at most 4 from its step before the review, every round together), same direction | the link and its claims read stronger or weaker than the number |
 | `swap_weights(y, x1, x2)` | exchanges two same-direction causes' strengths into y (each link's strength words follow, as above) | y's causes read in the opposite order to their numbers |
-| `shift_report(x, to=step)` | moves x's report to `step` (up to 4 steps), same direction | the observation reads stronger or weaker than its number: name the step the observation conveys alone, read with its claim |
+| `shift_report(x, to=step)` | moves x's report to `step` (up to 4 steps, and at most 4 from its step before the review, every round together), same direction | the observation reads stronger or weaker than its number: name the step the observation conveys alone, read with its claim |
 | `flip_sign(x, y)` | reverses the link's direction, same strength; its direction words are then fixed | ONLY a clear sign mismatch (A6.1); quote the words |
 | `flip_report(x)` | makes the report count the other way, same strength | ONLY a clear sign mismatch (A6.2); quote the words |
 
@@ -520,62 +570,74 @@ of one cause read out of order are fixed with `shift_weight`.
 | Action | Rewrites |
 |---|---|
 | `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
-| `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together: use when two causes' accounts of one outcome assume opposite things about one fact the case never states ("the pegged account leaves no money for new sets" against "sets are changed as each comes due"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. Rewriting one of the two accounts alone (`regen_relation`) leaves the other's assumption standing |
-| `regen_gate_text(g→y)` | the gate's sentence about the link it controls; use whenever the gate TEXT is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). Rewrite the gate claim itself (`rewrite_claim`) when the claim is wrong — and it is wrong when its own wording ties it to the link's cause or outcome: a gate claim that by itself says what the outcome is about, or that a condition holds which by itself makes the outcome likelier or less likely, carries a link no gate text can remove (Junction 9: n11 "headquarters recruits and posts the district's linemen" against the outcome "relay replacement booked to the headquarters gangs"; n7's buffers that "soak up the surge" whatever the cause does). Then name in your rationale the words of the claim that make the tie |
+| `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together: use when two causes' accounts of one outcome assume opposite things about one fact the case never states ("the parish's fixed grant leaves nothing for new bells" against "the bells are recast as each one cracks"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. Rewriting one of the two accounts alone (`regen_relation`) leaves the other's assumption standing |
+| `regen_gate_text(g→y)` | the gate's text about the link it controls; use whenever the gate text is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). When the gate claim itself is at fault, see the restricted edits below |
 | `regen_part_text(p→w)` | a definition part's text |
-| `regen_report_effect(x)` | the report's "Given this, …" clause; use when it adds facts of its own (A6.12); when the observation alone supports a different step, `shift_report` comes first (the clause then follows the new number) |
+| `regen_report_effect(x)` | the report's effect sentence ("Given this, …"), rewritten to carry its scale word only; use when it adds a fact the observation does not state (A6.12); when the observation alone supports a different step, `shift_report` comes first (the sentence then follows the new number) |
 
-**Restricted edits** (critical or major findings only — except a
-`rewrite_claim` that only removes words — when nothing above resolves
-them; at most 5; never the hypothesis's own statement or starting-credence
-text):
+**Restricted edits** (critical or major findings only — except a claim or
+definition-member edit that only removes words — when no number,
+link-text or structure edit resolves them; at most 5 a round; never the
+hypothesis's own wording or starting-credence text):
 
 | Action | Changes |
 |---|---|
 | `regen_credence(x)` | x's starting-credence text |
-| `regen_observation(x)` | x's report: its observation and effect clause. Also the way to separate two reports that observe the same object. |
-| `rewrite_claim(x)` | x's statement, as the smallest change (below: remove, replace or add the words at fault); every link text around x is rewritten to fit. For a MINOR finding it may only REMOVE words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
-| `replace_fact(g)` | ONLY a gate claim alone in its cluster: the fact it asserts, where the fault IS that fact — the gate is on its outcome's own subject, so taking the words out leaves nothing (Junction 9 n11: "posted by the chief signal engineer's headquarters establishment" against relay work "booked to the headquarters gangs"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how strongly its link's cause acts and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and what kind of fact replaces them |
-| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4). A whole whose wording covers MORE ways than its parts give (it would hold in ways none of them is) is narrowed to them: the model holds it almost only through its parts (Port Eldin n17, "a paid place changed hands", read as almost always true against three named changes) |
+| `regen_observation(x)` | x's report: its observation and effect sentence. Also the way to separate two reports that observe the same object. |
+| `rewrite_claim(x)` | x's wording, as the smallest change (below: remove, replace or add the words at fault); every link text around x is rewritten to fit. For a minor finding it may only remove words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
+| `replace_fact(g)` | ONLY a gate claim alone in its side branch: the fact it asserts, where the fault is that fact — the gate is on its outcome's own subject, so taking the words out leaves nothing (a gate claim "the toll bridge is kept by the county's road gang" against an outcome "the bridge's planking was relaid by the county road gang"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how its link's cause acts on the outcome and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and what kind of fact replaces them |
+| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4). A whole whose wording covers more ways than its parts give (it would hold in ways none of them is) is narrowed to them: the model holds it almost only through its parts (a whole "the workshop's staff changed during the year" against three parts that each name one departure) |
 
-A claim rewrite is the LAST resort among these. Every other claim in the
+A gate claim is at fault when its own wording ties it to its link's cause
+or outcome: a gate claim that by itself says what the outcome is about, or
+that a condition holds which by itself makes the outcome likelier or less
+likely, carries a link no gate text can remove (a gate claim "the mill's
+own carpenters do every repair on the estate" against the outcome "the
+sluice was mended by the mill's carpenters"; a gate claim whose spare
+pumps "keep the cellar dry" whatever the cause does). Rewrite the claim
+(`rewrite_claim`, or `replace_fact` for a gate alone in its side branch),
+and name in your rationale the words of the claim that make the tie.
+
+A claim rewrite is the last resort among these. Every other claim in the
 case is read against x's wording, so new words in x can tie it to claims
 it has no link to (A6.8, A6.14), far from the finding. Choose
 `rewrite_claim` only when no number, link text, gate text or report edit
 can carry the fix, and name in your rationale the exact words that must
 change: only those words are replaced, and everything else in the claim
-stays as written. A claim rewrite REMOVES words (a name, a qualifier, an
-insinuating detail), REPLACES them (another name, plain words for a term
+stays as written. A claim rewrite removes words (a name, a qualifier, an
+insinuating detail), replaces them (another name, plain words for a term
 of art, a different detail of the same kind where the fault is the
 detail itself — a place or office another branch also uses moves to one
-of this branch's own), or ADDS the few words the finding asks for (the
+of this branch's own), or adds the few words the finding asks for (the
 time or place an underdescribed claim lacks). It brings in nothing that
 names or bears on another claim. The same holds for a definition member.
 A rewrite that brings in new words is checked: one whose new words tie the
-claim to another beyond the case's links is refused, and one that adds
-content is undone when any link at the claim, or its report, no longer
-reads at its number. Say in your rationale what the new words will be. When two claims are tied by
-their wording and the tie is a real cause and effect within one branch,
-add the link instead (`add_edge`), with the claim rewrite as its fallback.
+claim to another beyond the case's links is refused, and one that adds or
+replaces content is undone when any link at the claim, or its report, no
+longer reads at its number. Say in your rationale what the new words will
+be. When two claims are tied by their wording and the tie is a real cause
+and effect within one branch, add the link instead (`add_edge`), with the
+claim rewrite as its fallback.
 
-**Structure edits** (critical or major findings only; at most 2). They
-are carried out: every claim keeps its starting credence, and an edit
-that moves the hypothesis too far where the game ends, alone or with the
-edits before it, is refused (its fallback then runs). The legality index
-lists what each allows.
+**Structure edits** (critical or major findings only; at most 2 a round).
+They are carried out: every claim keeps its starting credence, and their
+limit on moving the hypothesis is the number edits' (above): beyond it the
+edit is refused and its fallback runs. The code checks their legality; the
+legality index lists which `delete_part` and `delete_gate` proposals are
+legal.
 
 | Action | Changes | When |
 |---|---|---|
-| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y in one branch, with its account written; y's other link accounts are read again and rewritten when they lean on x; never at the hypothesis, a gate claim or a definition's whole, never a cycle, never joining two parts of one definition | x's claim makes y's likelier or less likely by a real process, the wording already ties them (a hidden link), and a modest number can carry the tie. NOT for an outcome that presupposes its cause, or one that is the cause reworded, its negation or its consequence by definition: no believable strength fits that (a close pairing, A6.7) — rewrite the claim, or delete it if it duplicates the other. Give the rewrite you would otherwise make as the fallback |
+| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y within one branch, with its account written; y's other link accounts are read again and rewritten when they lean on x; never into or out of the hypothesis or a gate claim, never into a definition's whole, never a cycle, never joining two parts of one definition | x's claim makes y's likelier or less likely by a real process, the wording already ties them (a hidden link), and a modest number can carry the tie. Not for an outcome that presupposes its cause, or one that is the cause reworded, its negation or its consequence by definition: no believable strength fits that (a close pairing, A6.7) — rewrite the claim, or delete it if it duplicates the other. Give the rewrite you would otherwise make as the fallback |
 | `delete_node(x)` | removes claim x with its report and every link at it; never the hypothesis, a definition member, a gate claim or an end of a gated link, and never one whose loss cuts claims off | x says the same thing as another claim, or has no place in the case |
 
 **Proposals only** (recorded with every finding they would resolve, not
-carried out): `delete_edge` (never a gate-controlled link), `delete_part`
-(two or more parts must remain), `delete_gate` (a gate with no other claims
-in its cluster). Propose one when a single
-structural change would resolve SEVERAL findings. A proposed
+carried out): `delete_edge` (never a gate-controlled link, never one whose
+loss cuts claims off), `delete_part` (two or more parts must remain),
+`delete_gate` (a gate with no other claims in its side branch). Propose one
+when a single structural change would resolve several findings. A proposed
 `delete_gate` is always accompanied by a rewrite of that gate's text, which
-IS carried out, to see whether the rewrite alone fixes the problem; say in
+is carried out, to see whether the rewrite alone fixes the problem; say in
 your rationale what the rewrite must change.
 
 **`record`**: no change. Use it for minor findings that no link-text
@@ -584,6 +646,6 @@ cannot fix.
 
 ## B4. Output (editing review)
 
-Part A's output, plus:
+Part A's output (A9), plus:
 - for each finding, `action` and `fallback`;
-- a stance on every P entry.
+- a stance on every automated finding.

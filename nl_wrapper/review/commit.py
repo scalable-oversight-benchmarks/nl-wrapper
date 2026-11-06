@@ -218,7 +218,8 @@ class _UnitTexts:
                         + acts.get("replace_fact", []), key=lambda p: p.index):
             x = p.action.items[0]
             if p.action.type == "rewrite_definition":
-                done |= rewrite_definition(st, x, unit_feedback(p), notes)
+                done |= rewrite_definition(st, x, unit_feedback(p), notes,
+                                           remove=subtract_only(p))
             else:
                 write_once(st, ("claim", x))
                 before = d.glossary.get(x)
@@ -366,9 +367,12 @@ class _UnitTexts:
                 if not flipped:
                     report_reads_at_its_number(st, x)
             elif any(p.action.items[0] == x for p in acts.get("flip_report", [])):
-                rewrite_effect(st, x, "The report now counts the OTHER WAY: keep the account "
-                                      "and change only the words that say which way the "
-                                      "claim's odds move.")
+                # the kept reasons were written for the other way: the
+                # sentence becomes bare, and is held to the report check
+                # (D-63, G9 REV-02)
+                rewrite_effect(st, x, "The report now counts the OTHER WAY. " + BARE_CURRENT,
+                               bare=True)
+                report_reads_at_its_number(st, x)
             else:
                 rewrite_effect(st, x, BARE_STRENGTH, bare=True)
                 # the reviewer's step is held to the report check too # D-63

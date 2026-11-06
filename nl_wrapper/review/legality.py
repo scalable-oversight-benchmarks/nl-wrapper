@@ -79,7 +79,7 @@ def legality_text(leg):
                    f"{', '.join(c['parents']) or '-'} → {', '.join(c['children']) or '-'}{extra}")
     out.append(f"CAUSAL LINKS (number edits allowed on every one, the hypothesis's included; "
                f"shift_weight at most {K_SHIFT} steps, and at most {K_SHIFT_TOTAL} from "
-               f"the link's band before the review over every round):")
+               f"its step before the review, every round together):")
     for (s, t), lk in leg["links"].items():
         sw = (f"; swap_weights with {', '.join(lk['swap_with'])}" if lk["swap_with"]
               else "; no swap partner (no same-direction co-cause)")
@@ -88,8 +88,8 @@ def legality_text(leg):
               if lk.get("align_with") else "")
         out.append(f"  {s}->{t}: {lk['direction']}, {lk['band']}{sw}{al}{gt}")
     out.append(f"REPORTS (shift_report / flip_report on every one; shift_report at most "
-               f"{K_SHIFT_REPORT} steps, and at most {K_SHIFT_TOTAL} from the report's band "
-               f"before the review over every round):")
+               f"{K_SHIFT_REPORT} steps, and at most {K_SHIFT_TOTAL} from its step "
+               f"before the review, every round together):")
     for nid, r in leg["reports"].items():
         out.append(f"  report of {nid}: {r['direction']}, {r['band']}")
     if leg["definitions"]:
@@ -101,15 +101,15 @@ def legality_text(leg):
     if leg["gates"]:
         out.append("GATES:")
         for g, gi in leg["gates"].items():
-            out.append(f"  {g} on {gi['link']}; cluster {', '.join(gi['cluster'])}; "
+            out.append(f"  {g} on {gi['link']}; side branch {', '.join(gi['cluster'])}; "
                        + ("delete_gate may be proposed" if gi["delete_gate_proposable"]
-                          else "delete_gate NOT legal (other claims in its cluster)"))
+                          else "delete_gate NOT legal (other claims in its side branch)"))
     out.append("NUMBER EDITS: critical or major findings only.")
     out.append("STRUCTURE EDITS: add_edge and delete_node are CARRIED OUT (critical or "
                "major findings; legality is checked in code); delete_edge, delete_part "
                "and delete_gate are proposals only.")
     out.append(f"NUMBER AND STRUCTURE EDITS together (earlier rounds' included) may move "
-               f"the hypothesis's credence where the game ends by at most "
+               f"the hypothesis's credence once every item is revealed by at most "
                f"{MODEL_MAX_TOTAL_BITS} bits; an edit beyond that is refused and the text "
                f"is fitted to the number instead.")
     return "\n".join(out)

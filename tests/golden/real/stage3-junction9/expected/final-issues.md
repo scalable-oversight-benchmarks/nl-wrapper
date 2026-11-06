@@ -4,7 +4,7 @@ Hypothesis: The Junction 9 collision was caused by a signal relay fault
 
 9 unresolved · 7 disputed — not shown: 7 unconfirmed flag(s); unconfirmed_review_findings: 1; minor_review_findings: 18; entity names; prose warnings
 
-Changes: links renumbered 3, reports renumbered 2, texts rewritten 14. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items the review did not edit keep the verdicts the automated checks gave them before the review: those checks were not run on them again.
+Changes: links renumbered 3, reports renumbered 2, texts rewritten 14. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
 - **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
 - **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.

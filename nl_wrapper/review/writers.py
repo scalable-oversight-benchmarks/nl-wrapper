@@ -139,7 +139,8 @@ def fix_gate_direction(st, key, note=None):
 
     def accept(out):
         if not all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            return None, ""
+            return None, ("\n\nYour previous answer was malformed: return two clauses "
+                          "of 8-30 words.")
         again = off_band_words([("if_true", out.if_true, g["up"]),
                                 ("if_false", out.if_false, g["down"])])
         if again:
@@ -157,25 +158,34 @@ def fix_gate_direction(st, key, note=None):
                               f"the direction fix of gate {key[0]} failed validation")
 
 
-#: the strength sentence of a shifted report: its scale word and nothing
+#: the words of a reason or an argument a bare effect sentence may not use:
+#: the ones the writer is told are the ones `REASONING_RE` refuses (G9 REV-32)
+REASONING_WORDS = ("since", "because", "as", "for", "though", "although", "whereas",
+                   "given that", "so that")
+
+
+_NO_REASON = ("no reason, explanation, cause, circumstance or argument, no "
+              + ", ".join(f"'{w}'" for w in REASONING_WORDS[:-1])
+              + f" or '{REASONING_WORDS[-1]}', and none of the observation's facts")
+
+
+#: the effect sentence of a shifted report: its scale word and nothing
 #: else # D-63
 BARE_STRENGTH = ("The report's STRENGTH changed. Rewrite the clause as a bare statement "
-                  "of how far the claim's odds move: the new strength's scale word and "
-                  "nothing else — no reason, explanation, cause, circumstance or argument, "
-                  "no 'since', 'because', 'as', 'for' or 'though', and none of the "
-                  "observation's facts. For example: \"the claim's odds rise "
-                  "substantially\".")
+                 "of how far the claim's odds move: the new strength's scale word and "
+                 "nothing else — " + _NO_REASON + ". For example: \"the claim's odds rise "
+                 "substantially\".")
 
 
-#: the same, for a report whose number stays (`regen_report_effect`) # D-63
+#: the same, for a report whose number stays (`regen_report_effect`) or a
+#: flipped report # D-63
 BARE_CURRENT = ("Rewrite the clause as a bare statement of how far the claim's odds move "
-                 "at the strength stated above: its scale word and nothing else — no "
-                 "reason, explanation, cause, circumstance or argument, no 'since', "
-                 "'because', 'as', 'for' or 'though', and none of the observation's facts.")
+                "at the strength stated above: its scale word and nothing else — "
+                + _NO_REASON + ".")
 
 
-REASONING_RE = re.compile(r"\b(since|because|though|although|whereas|as|for|"
-                           r"given that|so that)\b", re.I)
+REASONING_RE = re.compile(r"\b(" + "|".join(w.replace(" ", r"\s+") for w in REASONING_WORDS)
+                          + r")\b", re.I)
 
 
 def rewrite_effect(st, x, instruction, *, bare=False):
@@ -191,7 +201,8 @@ def rewrite_effect(st, x, instruction, *, bare=False):
             f"  claim: \"{d.glossary[x]}\"\n  observation: \"{ev['observation']}\"\n"
             f"  effect (\"Given this, …\"): {ev['effect']}\n\n"
             f"The report now {_band_words(fac)} of the claim.\n"
-            f"INSTRUCTION: {instruction} Return only `effect` (8-30 words, "
+            f"INSTRUCTION: {instruction} Return only `effect` "
+            f"({'4-12' if bare else '8-30'} words, "
             "starting lowercase, with its own subject; not starting with 'given').")
 
     def accept(out):

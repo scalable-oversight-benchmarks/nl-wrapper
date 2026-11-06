@@ -374,7 +374,8 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
         _finding(3, "minor", ReviewAction(type="regen_credence", items=[leaf])),
         # a minor finding's claim edit only removes words: admitted
         _finding(4, "minor", ReviewAction(type="rewrite_claim", items=[leaf])),
-        # a definition member's minor edit is a rewrite_definition: refused
+        # a definition member's minor edit is a rewrite_definition that only
+        # removes words, like a claim's (G9 REV-19)
         _finding(5, "minor", ReviewAction(type="rewrite_claim", items=[parts[1]])),
     ])
     _units, planned = R.prescreen(st, res)
@@ -382,7 +383,8 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
     assert by["F1"].action.type == by["F2"].action.type == "rewrite_definition"
     assert by["F3"].status == "record" and "critical or major" in by["F3"].reason
     assert by["F4"].status == "pending" and R.subtract_only(by["F4"])
-    assert by["F5"].status == "record" and "critical or major" in by["F5"].reason
+    assert by["F5"].status == "pending" and by["F5"].action.type == "rewrite_definition"
+    assert R.subtract_only(by["F5"])
     era = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[ReviewFinding(
         id="E1", severity="major", category="era", items=[leaf],
         action=ReviewAction(type="rewrite_claim", items=[leaf]))]))[1][0]
@@ -1439,6 +1441,33 @@ def test_a_bare_strength_sentence_that_reads_off_its_number_hands_off_to_a_shift
 
 
 @needs_pf
+def test_a_flipped_report_gets_a_bare_sentence_held_to_the_report_check(
+        plain_run, tmp_path, monkeypatch):
+    """G9 REV-02 (D-63): the kept reasons of a flipped report were written
+    for the other way, so its sentence is rewritten bare and the report is
+    judged again, as a shifted one is."""
+    st = _state(plain_run, tmp_path)
+    seen, checked = [], []
+    real = R.rewrite_effect
+
+    def spy(st_, n, instruction, **kw):
+        seen.append((instruction, kw))
+        return real(st_, n, instruction, **kw)
+    _patch(monkeypatch, "rewrite_effect", spy)
+    _patch(monkeypatch, "report_reads_at_its_number", lambda st_, n: checked.append(n))
+    for x in st.d.evidence_texts:        # a report whose flip the impact limit allows
+        units, _planned = _run(st, _finding(1, "critical", ReviewAction(type="flip_report",
+                                                                        items=[x])))
+        if R.execute_unit(st, units[0]):
+            break
+    else:
+        pytest.skip("no report of this graph may flip within the impact limit")
+    instruction, kw = seen[0]
+    assert kw == {"bare": True} and "OTHER WAY" in instruction
+    assert R.BARE_CURRENT in instruction and checked == [x]
+
+
+@needs_pf
 def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
         plain_run, tmp_path):
     """2026-11-02: two reads, one merge, then each critical or major finding
@@ -1875,7 +1904,7 @@ def test_replace_fact_on_a_gate_is_judged_again_inside_the_edit(plain_run, tmp_p
     seen, asked, rechecked = _replacing(st, monkeypatch)
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="replace_fact", items=[g])))
     assert R.execute_unit(st, units[0]), units[0][0].reason
-    assert "still changes how strongly its link's cause" in seen[0]
+    assert "still changes how its link's cause acts on the outcome" in seen[0]
     assert "the material planned for the gate" not in seen[0]      # no plan anchor
     chk = st.edits[-1]["claim_checks"][g]
     assert chk["kind"] == "replacing" and chk["new_content"] == "a seniority list"
@@ -2297,3 +2326,30 @@ def test_no_sequence_of_model_edits_spends_more_than_the_budget(plain_run, tmp_p
         else:
             assert st.doc == doc0 and len(st.edits) == n0     # nothing half-done
     assert committed                     # the property was put to the test
+
+
+def test_the_ledger_reads_in_the_rubrics_words():
+    """G9 REV-15: the reviewer names steps, never numbers; the stage-2
+    checks' notes reach it with no multiplier, "gold", "bands" or
+    "blurbs", screen hits are tagged as such, and a fold with no items says
+    none."""
+    plist = [{"ref": "P1", "check": "evidence_gate", "status": "residual",
+              "items": ["report of n8"], "record_only": False,
+              "note": "evidence text graded at 5x (2 of 3 judgments off) — judge landed 2 "
+                      "bands from gold (substantial vs dramatic)"},
+             {"ref": "P2", "check": "cause_order_gate", "status": "advisory",
+              "items": ["n6->n0"], "record_only": False,
+              "note": "NOT confirmed — advisory only: 8 of 20 blurbs end 'going in'"},
+             {"ref": "P3", "check": "verdict", "status": "residual", "items": ["n2"],
+              "record_only": False, "note": "a verdict"}]
+    text = R.ledger.findings_list_text(plist)
+    for word in ("5x", "gold", "bands", "blurbs", "NOT confirmed —"):
+        assert word not in text, word
+    assert "read 2 steps from its number" in text and "starting-credence texts" in text
+    assert "P3 [n2] a verdict (found by a word screen, left unfixed)" in text
+    folded = R.ledger.tidy_ledger([
+        {"ref": "P1", "check": "prose_warnings", "status": "warning", "items": [],
+         "note": "a", "record_only": False},
+        {"ref": "P2", "check": "prose_warnings", "status": "warning", "items": [],
+         "note": "b", "record_only": False}])
+    assert "(items:" not in folded[0]["note"]
