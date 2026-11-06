@@ -472,20 +472,21 @@ def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
 
 
 def test_store_sites_never_keep_an_unframed_relation(monkeypatch):
-    """`regen_reasons`: an unframed rewrite is a failed generation — the
-    edge's previous text goes too, so the edge is unreasoned. `_set_text`
-    (a revert) never stores an unframed baseline."""
+    """`regen_texts` (the one regeneration path): an unframed rewrite is a
+    failed generation — the edge's previous text goes too, so the edge is
+    unreasoned. `_set_text` (a revert) never stores an unframed baseline."""
     key, other = ("a", "b"), ("c", "d")
     d = SimpleNamespace(relations={key: FRAMED, other: FRAMED}, gen_errors=[],
                         lines=[], graph={}, glossary={},
-                        topic=None, client=None, emap={}, narr={},
-                        case_block=lambda **_k: "")
+                        topic=None, client=None, emap={}, narr={}, claims={},
+                        case_block=lambda **_k: "", REGEN_LABELS=Decoration.REGEN_LABELS)
     d.framed = lambda r, desc: Decoration.framed(d, r, desc)
     d.write_relations = lambda *a, **k: Decoration.write_relations(d, *a, **k)
     d.try_ = lambda desc, fn, default=None: Decoration.try_(d, desc, fn, default)
+    d._store_regen = lambda *a: Decoration._store_regen(d, *a)
     monkeypatch.setattr(reasons, "claim_relations",
                         lambda *a, only=None, **k: {key: OLD})
-    Decoration.regen_reasons(d, {"a": []}, {"a": {key}})
+    Decoration.regen_texts(d, {"reason": {"a": []}}, {"reason": {"a": {key}}}, parallel=False)
     assert key not in d.relations and d.relations[other] == FRAMED
     assert d.gen_errors and "a->b" in d.gen_errors[0]["error"]
     # a revert
