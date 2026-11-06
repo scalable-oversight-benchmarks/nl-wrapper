@@ -334,17 +334,6 @@ FRAMED = reasons.assemble_factor_relation(
     "they fall back to their ordinary level")
 
 
-def _recording_rf(kinds, prompts=None):
-    base = oracle_mock(GRAPH)
-
-    def stub(kind, schema, system, user):
-        kinds.append(kind)
-        if prompts is not None:
-            prompts.append((kind, user))
-        return base(kind=kind, schema=schema, system=system, user=user)
-    return stub
-
-
 def _edge_pairs(user):
     import re
     tail = user.split("Causal links", 1)[1]
@@ -411,7 +400,7 @@ def test_old_shape_relation_is_dropped_and_regenerated(monkeypatch, tmp_path,
     frame."""
     kw, poisoned = poison(monkeypatch, tmp_path)
     kinds, prompts = [], []
-    res = pipeline.run(LLMClient(mock=_recording_rf(kinds, prompts)), GRAPH,
+    res = pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
                        log=lambda *a, **k: None, **kw, seed_topic=MOCK_TOPIC)
     assert poisoned
     key = poisoned[0]

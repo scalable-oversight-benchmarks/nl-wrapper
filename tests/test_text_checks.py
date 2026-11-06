@@ -7,7 +7,6 @@ test_factor_tolerance.py, test_credence_and_unresolved.py,
 test_observation_restatement.py, test_whole_case.py,
 test_causal_direction.py, test_cross_claim_checks.py."""
 import json
-from types import SimpleNamespace
 
 import pytest
 from _kic9_pack import (
@@ -16,6 +15,7 @@ from _kic9_pack import (
     KIC9_OBSERVATIONS,
     KIC9_WORLD,
 )
+from _support import FakeView, scripted_client
 
 from nl_wrapper import gating, pipeline, qc, reasons, stage2
 from nl_wrapper.client import LLMClient
@@ -473,7 +473,7 @@ _RESTATED = "faint points clustering at regular spacings"
 _DENIED = "the waterwheel turning freely every day"
 
 
-_D_obs = SimpleNamespace(
+_D_obs = FakeView(
     claims={"v12": "c1", "n1": "c1", "n2": "c1", "n3": "c2"},
     glossary={"v0": "H", "n1": "N1"},
     evidence_texts={"n2": {"source": "the relief crew"}},
@@ -588,7 +588,7 @@ def test_universe_covers_every_evidence_node():
     texts = {"a": {"observation": "obs a"}, "b": {"observation": "obs b"}}
     assert qc.linked_claims(graph).get("b") is None
     row = next(g for g in stage2.CHECK_ROWS if g.name == "observation")
-    d = SimpleNamespace(evidence_texts=texts,
+    d = FakeView(evidence_texts=texts,
                         linked_of=qc.linked_claims(graph))
     assert row.universe(d, gl) == {"a", "b"}
     c, seen = _judge(ObservationIndependence(bears_beyond=False))
@@ -652,7 +652,7 @@ def test_overlap_screen_calibration_on_the_pack():
 
 @pytest.mark.parametrize("level", ["failure", "warning"])
 def test_overlap_det_row_splits_levels(level):
-    d = SimpleNamespace(
+    d = FakeView(
         evidence_texts={k: {"observation": v}
                         for k, v in KIC9_OBSERVATIONS.items()},
         pv_exempt=EXEMPT)
@@ -662,7 +662,7 @@ def test_overlap_det_row_splits_levels(level):
     assert {f["level"] for f in got} == {level}
     if level == "failure":
         routed = stage2.route_observation_overlap(
-            SimpleNamespace(claims={"v12": "c"}),
+            FakeView(claims={"v12": "c"}),
             next(f for f in got if f["node"] == "v12"))
         assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
         assert "'bellamy'" in routed[0][2]
@@ -1040,11 +1040,10 @@ def test_check_factors_production_majority():
 
 
 def test_routes_use_their_own_kinds_and_channels():
-    from types import SimpleNamespace
 
     from nl_wrapper import stage2
     key = ("node-1", HYP)
-    d = SimpleNamespace(
+    d = FakeView(
         claims={"node-1": "c1"}, narr={key: "node-1"}, conj_pairs=set(),
         glossary={"node-1": "claim node-1 holds", HYP: "claim hyp holds"},
         relations={key: "Should the cause hold, x. Should it not, y."},
@@ -1082,25 +1081,15 @@ GL_xc = {"x": "The yard opened the sea-water line", "y": "She sailed with the li
 EDGE_xc = {"source": "x", "target": "y", "up": 3.0, "down": 0.33}
 
 
-_D_xc = SimpleNamespace(claims={k: "c1" for k in GL_xc}, glossary=GL_xc, emap={("x", "y"): EDGE_xc},
+_D_xc = FakeView(claims={k: "c1" for k in GL_xc}, glossary=GL_xc, emap={("x", "y"): EDGE_xc},
                      must_read=lambda e: "it must read moderate",
                      terr=lambda n: "")
-
-
-def _client(*verdicts, seen=None):
-    seq = iter(verdicts)
-
-    def stub(kind, schema, system, user):
-        if seen is not None:
-            seen.append((kind, system, user))
-        return next(seq)
-    return LLMClient(mock=stub)
 
 
 def test_edge_reliance_on_another_claim_is_confirmed_and_routed():
     seen = []
     est = FactorEstimate(up=3.0, down=0.33, relies_on="h", relied_words="one handwheel")
-    f = qc.check_factors(_client(est, est, seen=seen), EDGE_xc, GL_xc["x"], GL_xc["y"],
+    f = qc.check_factors(scripted_client(est, est, seen=seen), EDGE_xc, GL_xc["x"], GL_xc["y"],
                          "rel", 3.0, 0.33, case_claims=GL_xc)
     assert f["kind"] == "relies_on" and f["confirmed"] and f["relies_on"] == ["h"]
     # the whole case rides in the cached system prompt, never the message
@@ -1114,26 +1103,26 @@ def test_edge_reliance_on_another_claim_is_confirmed_and_routed():
     assert seen[0][2].count("\n") == 2
     # nor is the link's own gate (about its mechanism by design)
     est = FactorEstimate(up=3.0, down=0.33, relies_on="h")
-    assert qc.check_factors(_client(est), EDGE_xc, GL_xc["x"], GL_xc["y"], "rel", 3.0,
+    assert qc.check_factors(scripted_client(est), EDGE_xc, GL_xc["x"], GL_xc["y"], "rel", 3.0,
                             0.33, case_claims=GL_xc, own_gates=("h",)) is None
     # X and Y themselves, and unknown ids, are never "another claim"
     for rid in ("x", "y", "nope"):
         est = FactorEstimate(up=3.0, down=0.33, relies_on=rid)
-        assert qc.check_factors(_client(est), EDGE_xc, GL_xc["x"], GL_xc["y"], "rel",
+        assert qc.check_factors(scripted_client(est), EDGE_xc, GL_xc["x"], GL_xc["y"], "rel",
                                 3.0, 0.33, case_claims=GL_xc) is None
 
 
 def test_presupposed_cause_rewrites_the_outcome_claim():
     v = RestatementVerdict(restatement=False, presupposes_cause=True,
                            presupposed="sailed from the yard")
-    f = qc.check_restatement(_client(v, v), EDGE_xc, GL_xc["x"], GL_xc["y"])
+    f = qc.check_restatement(scripted_client(v, v), EDGE_xc, GL_xc["x"], GL_xc["y"])
     assert f["kind"] == "presupposes" and f["confirmed"]
     ((item, kind, line),) = route_restatement(_D_xc, f)
     assert item == ("prop", "y") and kind == "presupposes:x"
     assert "'sailed from the yard'" in line
     # flagged once, then cleared: advisory, never repaired
     clean = RestatementVerdict(restatement=False)
-    f = qc.check_restatement(_client(v, clean, clean), EDGE_xc, GL_xc["x"], GL_xc["y"])
+    f = qc.check_restatement(scripted_client(v, clean, clean), EDGE_xc, GL_xc["x"], GL_xc["y"])
     assert f["advisory"]
 
 
@@ -1149,7 +1138,7 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
         CausePair(first="h", second="x", stronger="second", why="x nearly sinks her"),
         CausePair(first="h", second="y", stronger="comparable"),
         CausePair(first="x", second="y", stronger="comparable")])
-    _keys, fails = qc.run_cause_order_check(_client(inverted, inverted), graph, GL_xc, 1)
+    _keys, fails = qc.run_cause_order_check(scripted_client(inverted, inverted), graph, GL_xc, 1)
     (f,) = fails
     # recorded for the whole-case review, never repaired
     assert f["confirmed"] and f["advisory"]
@@ -1157,7 +1146,7 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
     row = next(g for g in stage2.CHECK_ROWS if g.name == "cause_order")
     assert row.route(_D_xc, f) == []
     fine = CauseOrderVerdict(pairs=[CausePair(first="h", second="x", stronger="first")])
-    assert qc.run_cause_order_check(_client(fine), graph, GL_xc, 1)[1] == []
+    assert qc.run_cause_order_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
 
 
 def test_echo_screen_catches_a_band_only_starting_credence_text():
@@ -1178,12 +1167,12 @@ def test_definition_parts_and_the_converse():
         DefinitionPart(part="a", holds=False, why="another valve type would do"),
         DefinitionPart(part="b", holds=True)],
         converse_holds=False, converse_why="the valves could lie elsewhere")
-    fails = qc.check_definition(_client(v, v), "w", "the whole", {"a": "A", "b": "B"})
+    fails = qc.check_definition(scripted_client(v, v), "w", "the whole", {"a": "A", "b": "B"})
     (f,) = fails
     assert f["confirmed"]
     kinds = {(m["part"], m["kind"]) for m in f["misfits"]}
     assert kinds == {("a", "not_necessary"), ("*", "not_settled")}
-    d = SimpleNamespace(claims={"a": "c1", "b": "c1", "w": "c1"},
+    d = FakeView(claims={"a": "c1", "b": "c1", "w": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h", planned={},
                         terr=lambda n: "",
@@ -1200,19 +1189,19 @@ def test_credence_grounds_lean_on_a_claim_or_invent_a_fact():
     seen = []
     lean = CredenceEstimate(probability=0.7, grounds="claim", grounds_claim="h",
                             grounds_words="where a handwheel is reachable")
-    f = qc.check_credence(_client(lean, lean, seen=seen), "x", GL_xc["x"], "b", 0.7,
+    f = qc.check_credence(scripted_client(lean, lean, seen=seen), "x", GL_xc["x"], "b", 0.7,
                           case_claims=GL_xc, setting="A harbour town")
     assert f["kind"] == "grounds" and f["leans_on"] == ["h"] and f["confirmed"]
     assert "The setting: A harbour town" in seen[0][1] and GL_xc["h"] in seen[0][1]
     ((item, kind, _l),) = route_credence(_D_xc, f)
     assert item == ("blurb", "x") and kind == "grounds:h"
     made_up = CredenceEstimate(probability=0.7, grounds="invented")
-    f = qc.check_credence(_client(made_up, made_up), "x", GL_xc["x"], "b", 0.7,
+    f = qc.check_credence(scripted_client(made_up, made_up), "x", GL_xc["x"], "b", 0.7,
                           case_claims=GL_xc)
     assert f["invented"]
     # its own claim is never "another claim"
     own = CredenceEstimate(probability=0.7, grounds="claim", grounds_claim="x")
-    assert qc.check_credence(_client(own), "x", GL_xc["x"], "b", 0.7,
+    assert qc.check_credence(scripted_client(own), "x", GL_xc["x"], "b", 0.7,
                              case_claims=GL_xc) is None
 
 
@@ -1223,9 +1212,9 @@ def test_link_accounts_that_assume_opposite_things_rewrite_both():
     rel = {("x", "z"): "rel x", ("h", "z"): "rel h"}
     assert qc.link_consistency_targets(graph, rel) == {"z": ["h", "x"]}
     v = LinkConsistencyVerdict(conflicts=[LinkConflict(a="x", b="h", fact="cash in hand")])
-    _keys, (f,) = qc.run_link_consistency_check(_client(v, v), graph, GL_xc, rel, 1)
+    _keys, (f,) = qc.run_link_consistency_check(scripted_client(v, v), graph, GL_xc, rel, 1)
     assert f["confirmed"] and f["conflicts"][0]["pair"] == ["h", "x"]
-    d = SimpleNamespace(emap={("x", "z"): {}, ("h", "z"): {}},
+    d = FakeView(emap={("x", "z"): {}, ("h", "z"): {}},
                         narr={("x", "z"): "x", ("h", "z"): "h"},
                         claims={"x": "c1", "h": "c1"}, must_read=lambda e: "")
     routed = {(item, kind) for item, kind, _l in route_link_consistency(d, f)}
@@ -1238,7 +1227,6 @@ def test_observation_direction_against_the_reports_number():
     way its number does (a broad slick against a "thin sheen" claim points
     down; a number that raises the claim then mismatches). A confirmed
     mismatch rewrites the observation; "neither" is advisory only."""
-    from types import SimpleNamespace
 
     from nl_wrapper import qc, stage2
     from nl_wrapper.client import LLMClient
@@ -1256,7 +1244,7 @@ def test_observation_direction_against_the_reports_number():
     assert f["kind"] == "direction_mismatch" and f["confirmed"]
     assert (f["points"], f["number_points"]) == ("less likely", "likelier")
     ((item, kind, line),) = stage2.route_observation(
-        SimpleNamespace(claims={"n3": "c1"}, glossary={}), f)
+        FakeView(claims={"n3": "c1"}, glossary={}), f)
     assert item == ("evidence", "n3") and kind == "observation_direction"
     assert "broad slick" in line
     # agreeing with the number passes; "neither" is recorded, never repaired
@@ -1331,7 +1319,7 @@ def test_a_link_account_about_a_nearby_fact_is_regenerated():
     assert f["confirmed"] and f["kind"] == "nearby" and not f["missing"]
     assert {k for k, _s in seen} == {"qc_mechanism"}
     assert "THE CASE'S CLAIMS:" in seen[0][1] and "The agency's cargo insurance" in seen[0][1]
-    d = SimpleNamespace(emap={("n4", "n3"): {}}, must_read=lambda e: "MUST")
+    d = FakeView(emap={("n4", "n3"): {}}, must_read=lambda e: "MUST")
     ((item, kind, line),) = stage2.route_mechanism(d, f)
     assert item == ("reason", ("n4", "n3")) and kind == "mechanism:nearby"
     assert "pier shore risks" in line and line.endswith("MUST")
@@ -1358,7 +1346,7 @@ def test_a_link_half_against_the_setting_is_a_mechanism_finding():
     f = qc.check_mechanism(LLMClient(mock=stub), "a", "b", "x", "y", "rel", system=sys_)
     assert f["kind"] == "setting" and f["setting"] and f["confirmed"]
     assert "against the inquiry" in f["note"]
-    d = SimpleNamespace(emap={("a", "b"): "e1"}, must_read=lambda e: "")
+    d = FakeView(emap={("a", "b"): "e1"}, must_read=lambda e: "")
     (_k, kind, line), = stage2.route_mechanism(d, f)
     assert "relies on something the case's setting says is not so" in line
 

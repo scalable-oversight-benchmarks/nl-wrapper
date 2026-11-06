@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from _support import needs_pf
+from _support import FakeView, needs_pf
 
 from nl_wrapper import annotate, pf_core, pipeline, qc, reasons, stage2
 from nl_wrapper import calibration as C
@@ -640,10 +640,9 @@ class _D:
 def test_a_repair_is_anchored_to_the_claims_planned_material():
     """The repair feedback steers a rewrite back to the claim's stage-1 slot
     entry — never to its strand's territory (user, 2026-10-27)."""
-    from types import SimpleNamespace
 
     from nl_wrapper import stage2
-    d = SimpleNamespace(planned={"n4": "the Pier 9 outturn book"})
+    d = FakeView(planned={"n4": "the Pier 9 outturn book"})
     line = stage2.Decoration.terr(d, "n4")
     assert line.startswith(
         " Stay with this claim's planned material: 'the Pier 9 outturn book'")
@@ -1054,10 +1053,9 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     whole written as a comparison split across its parts. A not-necessary
     or not-settled misfit now rewrites the whole (with the option-B
     instruction) as well as the part; the hypothesis is never rewritten."""
-    from types import SimpleNamespace
 
     from nl_wrapper.stage2 import route_misfit
-    d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
+    d = FakeView(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h", planned={},
                         terr=lambda n: "",
@@ -1089,10 +1087,9 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     is when it fits; the whole's line names the parts' planned material. A
     part whose whole is not rewritten keeps the quoting line (that whole's
     text is current)."""
-    from types import SimpleNamespace
 
     from nl_wrapper.stage2 import route_misfit
-    d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
+    d = FakeView(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "OLD WHOLE", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
                         planned={"a": "the deed's £20,000", "b": "a balance under £2,000"},
@@ -1304,10 +1301,9 @@ def test_run_isolation_gate_covers_every_claim_with_targets():
 
 
 def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
-    from types import SimpleNamespace
 
     from nl_wrapper.stage2 import KEEP, route_isolation
-    d = SimpleNamespace(claims={n: "c1" for n in GL_iso if n != "H"},
+    d = FakeView(claims={n: "c1" for n in GL_iso if n != "H"},
                         glossary=GL_iso, hyp_id="H", terr=lambda n: "")
 
     def routed(node, held, links):
@@ -1344,11 +1340,10 @@ def test_isolation_rejudges_a_claim_when_any_claim_changes():
     ("assume nothing about these"), so its fingerprint is every claim (user,
     2026-11-05; it was the ancestors and the linked partners): a rewrite of
     an ancestor, a descendant or an unrelated claim re-judges it."""
-    from types import SimpleNamespace
 
     from nl_wrapper import stage2
     row = next(g for g in stage2.CHECK_ROWS if g.name == "isolation")
-    d = SimpleNamespace(conflict_hints={}, iso_ctx={})
+    d = FakeView(conflict_hints={}, iso_ctx={})
     gl = {"g": "G", "p": "P", "a": "A", "c": "C", "x": "X"}
     before = row.fp(d, "a", gl)
     for n in ("g", "c", "x"):                   # ancestor, descendant, unrelated
@@ -1362,10 +1357,9 @@ def test_a_shared_invention_on_a_link_stays():
     society for the Marrowgate weighers, and bound nothing on its link. The
     line now keeps whatever the claim shares with a claim it is linked to —
     for a gate, the ends of the link it gates."""
-    from types import SimpleNamespace
 
     from nl_wrapper import stage2
-    d = SimpleNamespace(linked_of={"n11": ["n10", "n8"]},
+    d = FakeView(linked_of={"n11": ["n10", "n8"]},
                         gate_keys=[("n11", "n10", "n8")])
     line = stage2.shared_invention(d, "n11")
     assert line.startswith(stage2.SHARED_INVENTION)
@@ -1504,10 +1498,9 @@ def test_edit_plan_never_changes_a_claim_no_finding_blames():
 
 
 def test_implicated_claims_leave_out_what_a_judgment_held():
-    from types import SimpleNamespace
 
     from nl_wrapper.stage2 import implicated
-    d = SimpleNamespace(glossary={n: n for n in ("a", "b", "c", "w", "p", "q")},
+    d = FakeView(glossary={n: n for n in ("a", "b", "c", "w", "p", "q")},
                         parts_of={"w": ("p", "q")})
     assert implicated(d, {"node": "a", "held": ["b"],
                           "links": [{"other": "c"}]}) == {"a", "c"}
@@ -1517,10 +1510,9 @@ def test_implicated_claims_leave_out_what_a_judgment_held():
 def test_fixes_from_an_isolation_finding():
     """One fix per linked pair, keyed by the pair; alternatives carrier
     first, never a held claim or the hypothesis; one pair kind."""
-    from types import SimpleNamespace
 
     from nl_wrapper.stage2.fixes import fixes_isolation
-    d = SimpleNamespace(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
+    d = FakeView(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
                         glossary={"a": "the ledger was kept in the shed",
                                   "b": "B", "c": "C", "H": "H"},
                         terr=lambda n: "")

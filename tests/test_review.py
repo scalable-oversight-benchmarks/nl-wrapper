@@ -2080,11 +2080,9 @@ def _vote_state(answers):
     """A review state whose client answers each judgment in turn."""
     from types import SimpleNamespace
 
-    from nl_wrapper.client import LLMClient
-    it = iter(answers)
-    client = LLMClient(mock=lambda kind, schema, system, user: next(it))
+    from _support import scripted_client
     d = SimpleNamespace(try_=lambda label, fn, failed=None: fn(), workers=1)
-    return SimpleNamespace(client=client, d=d, hybrid=None)
+    return SimpleNamespace(client=scripted_client(*answers), d=d, hybrid=None)
 
 
 def test_a_severity_tie_goes_to_the_harsher_reading():
