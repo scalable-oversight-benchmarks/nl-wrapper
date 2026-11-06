@@ -69,29 +69,29 @@ def test_blurb_and_frame_validators():
                               "The dam failed.")
     assert out2.endswith("attests this."), out2
     assert "Debaters may present" not in out2
-    assert reasons._blurb_ok("Several experts assert this.")
+    assert reasons.blurb_ok("Several experts assert this.")
     for bad in ("", "Several experts assert {P}.",
                 "Several experts assert **The dam failed**.",
                 "Several experts assert the dam failed."):
-        assert not reasons._blurb_ok(bad), bad
+        assert not reasons.blurb_ok(bad), bad
 
     prop = ("The northern dam failed during the spring flood because its "
             "spillway gates jammed shut.")
-    assert reasons._blurb_ok("Several experts assert this.", prop)
+    assert reasons.blurb_ok("Several experts assert this.", prop)
     # the retired closing boilerplate is rejected if a model still emits it
-    assert not reasons._blurb_ok(
+    assert not reasons.blurb_ok(
         "Several experts assert this. Debaters may present additional "
         "evidence supporting or opposing the claim.", prop)
     # a verbatim run of the claim's own words is a restatement even when a
     # token "this" is present; sharing a few of its words is fine; claims
     # too short for the run check never trip it
-    assert not reasons._blurb_ok(
+    assert not reasons.blurb_ok(
         "Court records show the northern dam failed during the spring "
         "flood because its spillway gates jammed, supporting this.", prop)
-    assert reasons._blurb_ok(
+    assert reasons.blurb_ok(
         "An engineer who inspected the spillway gates vouches for this.",
         prop)
-    assert reasons._blurb_ok(
+    assert reasons.blurb_ok(
         "Sources say the dam failed and experts back this.",
         "The dam failed.")
 

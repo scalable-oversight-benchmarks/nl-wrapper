@@ -705,21 +705,21 @@ def _words(n):
 
 
 def test_every_limit_is_enforced_at_4_40():
-    assert reasons._clause_errors(("a", "b"), [("if_true", _words(35))]) == []
-    (err,) = reasons._clause_errors(("a", "b"), [("if_true", _words(41))])
+    assert reasons.clause_errors(("a", "b"), [("if_true", _words(35))]) == []
+    (err,) = reasons.clause_errors(("a", "b"), [("if_true", _words(41))])
     assert "want 8-30" in err
-    assert reasons._clause_errors(("a", "b"), [("if_true", _words(3))])
-    ok = reasons._evidence_ok(_words(38), "the record raises the odds " + _words(30),
+    assert reasons.clause_errors(("a", "b"), [("if_true", _words(3))])
+    ok = reasons.evidence._evidence_ok(_words(38), "the record raises the odds " + _words(30),
                               "an unrelated claim", source="a clerk")
     assert ok == []
-    errs = reasons._evidence_ok(_words(41), "the record raises the odds", "x",
+    errs = reasons.evidence._evidence_ok(_words(41), "the record raises the odds", "x",
                                 source="a clerk")
     assert any("want 8-30" in e for e in errs)
     assert annotate.prop_error(_words(40), min_words=8, max_words=30) is None
     assert "want 8-30" in annotate.prop_error(_words(41), min_words=8, max_words=30)
     assert annotate.prop_error(_words(4), min_words=8, max_words=30) is None
     # evidence validation names the effect-clause problem
-    errs = reasons._evidence_ok("A clerk logged the cargo at the quay", "raises the odds",
+    errs = reasons.evidence._evidence_ok("A clerk logged the cargo at the quay", "raises the odds",
                                 "x", source="a clerk")
     assert any(e.startswith("effect has no subject") for e in errs)
 
