@@ -597,7 +597,7 @@ refused before any call; `--check` stops there.
 
 | Section | Settings |
 |---|---|
-| `[run]` | `graph`, `out`, `backend` (`api`, `mock`; other backends register through `runner.register_backend`), `model`, `fallback_model`, `effort`, `concurrency` (calls in flight, process-wide), `resume`, `start`, `end`, `from`, `detach` (its own session, `<out>/runner.log`), `env_file` |
+| `[run]` | `graph`, `out`, `backend` (`mock`, the default; `api`; other backends register through `runner.register_backend`, and a host may change the default with `settings.set_host_default`: claude-code-harness makes `claude-code` its default), `model`, `fallback_model`, `effort`, `concurrency` (calls in flight, process-wide), `resume`, `start`, `end`, `from`, `detach` (its own session, `<out>/runner.log`), `env_file` |
 | `[topic]` | `source` (`bank` by `id`, `benchmark`: `TOPICS[index % 50]` with `index` from the file name, `file`: a saved plan, stage 1 skipped), `framing` (`affirmative`, `negated`, `coin`, `benchmark`: negated for an odd index), `hypothesis` |
 | `[stage1]` | `replan_rounds` |
 | `[stage2]` | `qc`, `claim_rounds`, `text_rounds`, `claim_words` |

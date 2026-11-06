@@ -4,7 +4,9 @@ config into these; nothing else holds a default. A run decorates ONE graph
 (docs/master-config-plan.md §7); start and end points name where it starts
 and stops (§6, `POINTS`).
 
-Precedence: the defaults below < the config file < `--set section.key=value`.
+Precedence: the defaults below < a host's defaults (`set_host_default`: the
+claude-code-harness makes `run.backend = "claude-code"` its default) < the
+config file < `--set section.key=value`.
 Unknown keys, wrong types, values outside their set and contradictions are
 errors before any call (`load`, `validate`)."""
 import dataclasses
@@ -37,9 +39,10 @@ def _f(default, doc, choices=None, **kw):
 class Run:
     graph: str = _f("", "the probability-flow causal-graph document to decorate (required)")
     out: str = _f("", "this graph's run folder (required)")
-    backend: str = _f("claude-code", "who answers the calls: Claude Code on the subscription "
-                      "(through claude-code-harness), the Anthropic API, the offline "
-                      "oracle mock, or any backend registered with the runner "
+    backend: str = _f("mock", "who answers the calls: the offline oracle mock, the "
+                      "Anthropic API, Claude Code on the subscription (through "
+                      "claude-code-harness, whose entry point makes it the default), "
+                      "or any backend registered with the runner "
                       f"[{' | '.join(BACKENDS)}]")
     model: str = _f(DEFAULT_MODEL, "the model for every call")
     fallback_model: str = _f("claude-sonnet-5", "claude-code: a call the model refuses is "
@@ -236,13 +239,40 @@ def _parse_value(text):
         return text
 
 
+#: {"section.key": value}: the defaults a host process puts over the ones
+#: above before any config is read (`set_host_default`; ruling Q18)
+HOST_DEFAULTS = {}
+
+
+def set_host_default(key, value):
+    """Make `value` the default of setting `key` ("section.key") in this
+    process: a config that names the setting still wins. Raises ConfigError
+    for an unknown key or a value of the wrong type."""
+    sec, _, name = key.partition(".")
+    section = getattr(Config(), sec, None) if sec in {f.name for f in
+                                                      dataclasses.fields(Config)} else None
+    f = _field_of(section, name) if section is not None else None
+    if f is None:
+        raise ConfigError(f"{key}: no such setting")
+    HOST_DEFAULTS[key] = _coerce(f, value, key)
+
+
+def default_config():
+    """The defaults: the ones above, under the host's (`HOST_DEFAULTS`)."""
+    cfg = Config()
+    for key, value in HOST_DEFAULTS.items():
+        sec, _, name = key.partition(".")
+        setattr(getattr(cfg, sec), _field_of(getattr(cfg, sec), name).name, value)
+    return cfg
+
+
 def load(path=None, overrides=(), base=None):
     """A Config from the TOML file at `path` (or none), then `overrides`
-    ["section.key=value", …]. Relative paths in [run] and [topic] are read
-    against the config file's folder. Raises ConfigError listing every
-    problem."""
+    ["section.key=value", …], over `default_config()`. Relative paths in
+    [run] and [topic] are read against the config file's folder. Raises
+    ConfigError listing every problem."""
     import tomllib
-    cfg = base or Config()
+    cfg = base or default_config()
     errors = []
     data = {}
     root = Path(path).resolve().parent if path else Path.cwd()
@@ -362,11 +392,11 @@ POINTS = ("stage1.start", "stage1.check0", "stage1.replan<k>", "stage1.end",
 
 def describe():
     """Every setting as `section.key = default  # doc [choices]` lines."""
-    lines = []
+    lines, defaults = [], default_config()
     for sec in dataclasses.fields(Config):
         lines.append(f"[{sec.name}]")
         for f in dataclasses.fields(sec.default_factory()):
-            d = getattr(sec.default_factory(), f.name)
+            d = getattr(getattr(defaults, sec.name), f.name)
             ch = f.metadata.get("choices")
             lines.append(f"{_key(f.name)} = {json.dumps(d)}  # {f.metadata['doc']}"
                          + (f" [{' | '.join(ch)}]" if ch else ""))

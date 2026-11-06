@@ -294,3 +294,23 @@ def test_the_wheel_ships_every_subpackage_and_data_file():
     assert dirs <= found
     for pattern in cfg["package-data"]["nl_wrapper"]:
         assert list((root / "nl_wrapper").glob(pattern)), pattern
+
+
+def test_the_library_defaults_to_the_mock_and_a_host_can_change_that(tmp_path, monkeypatch):
+    """Ruling Q18 (cleanup E21): `python -m nl_wrapper` runs anywhere; the
+    harness makes claude-code its default (`set_host_default`), and a config
+    that names a backend still wins."""
+    monkeypatch.setattr(S, "HOST_DEFAULTS", {})
+    assert S.default_config().run.backend == "mock"
+    S.set_host_default("run.backend", "claude-code")
+    assert S.default_config().run.backend == "claude-code"
+    assert 'backend = "claude-code"' in S.describe()
+    cfg = tmp_path / "run.toml"
+    cfg.write_text(f'[run]\ngraph = "{FIXTURE}"\nout = "{tmp_path / "out"}"\n'
+                   'backend = "mock"\n[topic]\nid = "lake-veir-dieoff"\n')
+    assert S.load(cfg).run.backend == "mock"                # the config wins
+    assert S.load(cfg, ['run.backend="claude-code"']).run.backend == "claude-code"
+    with pytest.raises(S.ConfigError, match="no such setting"):
+        S.set_host_default("run.colour", 1)
+    with pytest.raises(S.ConfigError):
+        S.set_host_default("run.concurrency", "many")

@@ -2,8 +2,10 @@
 
     python -m nl_wrapper run.toml [--set section.key=value ...] [--check] [--describe]
 
-(the claude-code backend through claude-code-harness's
-`examples/run_nl_wrapper.py`, which registers it). Settings, defaults and
+The library's default backend is the offline mock (ruling Q18); the
+claude-code backend runs through claude-code-harness's
+`examples/run_nl_wrapper.py`, which registers it, makes it the default and
+puts the Claude Code CLI on PATH. Settings, defaults and
 the start / end points are in `nl_wrapper.settings`; the design is
 docs/master-config-plan.md §3, §6, §7.
 
@@ -14,7 +16,6 @@ the checkpoint, `run-config.json` (the resolved settings) and
 passes is kept as a snapshot under `<out>/checkpoints/` — a later run can
 start there (`run.start`, with `run.from` naming this folder)."""
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -371,7 +372,6 @@ def main(argv=None, *, relaunch=None):
             return 0
         if cfg.run.detach:
             return detach(cfg, args, relaunch)
-        ensure_tool_path()
         summary = execute(cfg, log=lambda m: print(m, flush=True))
     except ConfigError as e:
         print(str(e), file=sys.stderr)
@@ -402,7 +402,6 @@ def main_set(args, relaunch=None):
         out = Path(sc.out)
         out.mkdir(parents=True, exist_ok=True)
         return relaunch_detached(args, out / L.SET_LOG_FILE, ["--detach-child"], relaunch)
-    ensure_tool_path()
     summary = set_runner.execute_set(sc, log=lambda m: print(m, flush=True))
     print(f"\n=== set: {summary['ok']} of {len(summary['graphs'])} graph(s) done, "
           f"{summary['failed']} failed, {summary['calls']} calls, "
@@ -431,11 +430,3 @@ def relaunch_detached(args, log, extra, relaunch=None):
                                 stdin=subprocess.DEVNULL, start_new_session=True)
     print(f"detached: pid {proc.pid}, log {log}")
     return 0
-
-
-def ensure_tool_path():
-    """Homebrew's and the user's local bin on PATH (the claude-code backend
-    finds its CLI there when the runner starts from a bare environment)."""
-    for extra in ("/opt/homebrew/bin", str(Path.home() / ".local" / "bin")):
-        if extra not in os.environ.get("PATH", "").split(os.pathsep):
-            os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")
