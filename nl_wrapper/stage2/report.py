@@ -1,7 +1,12 @@
 """Stage 2's QC report: its structure (`structure_qc_report`: the final
 section, each phase's record, the first judgments' counts)."""
 
+from typing import TYPE_CHECKING
+
 from .table import CHECK_BY_KEY, CHECK_ROWS, QC_CHECKS, QC_DET, QC_META, item_key, item_name
+
+if TYPE_CHECKING:
+    from ..contracts import QcReport
 
 
 def pass1_counts(entry):
@@ -21,7 +26,7 @@ def pass1_counts(entry):
     return out
 
 
-def structure_qc_report(report, pass1_records=False):
+def structure_qc_report(report, pass1_records=False) -> "QcReport":
     """Reshape the flat decoration report into the persisted qc_report
     layout:
 

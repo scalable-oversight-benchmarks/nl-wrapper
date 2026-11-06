@@ -234,5 +234,8 @@ def rebuild_decoration(folder, client, *, workers=8, log=print, scratch=None):
     d.evidence_texts = dict(pre.get("evidence_texts") or {})
     d.gate_texts = dict(pre.get("gate_texts") or {})
     d.constituent_texts = dict(pre.get("constituent_texts") or {})
-    qc = json.loads((folder / L.QC_REPORT_FILE).read_text())
+    from . import contracts
+    q = folder / L.QC_REPORT_FILE
+    qc = contracts.check_stamp(json.loads(q.read_text()), contracts.QC_REPORT_FORMAT,
+                               contracts.QC_REPORT_VERSION, q)
     return d, doc, qc

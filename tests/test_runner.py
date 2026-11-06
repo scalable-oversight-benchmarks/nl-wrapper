@@ -314,3 +314,18 @@ def test_the_library_defaults_to_the_mock_and_a_host_can_change_that(tmp_path, m
         S.set_host_default("run.colour", 1)
     with pytest.raises(S.ConfigError):
         S.set_host_default("run.concurrency", "many")
+
+
+def test_the_reports_carry_a_format_and_version_and_readers_check_them():
+    """Cleanup E25: qc_report.json and review.json are stamped like the
+    issues file; a reader refuses another format or a newer version, and
+    reads an unstamped (older) file as version 1."""
+    from nl_wrapper import contracts as K
+    q = K.stamped({"final": {}}, K.QC_REPORT_FORMAT, K.QC_REPORT_VERSION)
+    assert list(q)[:2] == ["format", "version"]
+    assert K.check_stamp(q, K.QC_REPORT_FORMAT, K.QC_REPORT_VERSION, "q") is q
+    assert K.check_stamp({"final": {}}, K.QC_REPORT_FORMAT, 1, "old")
+    with pytest.raises(ValueError, match="not 'nl-wrapper/qc-report'"):
+        K.check_stamp({"format": K.REVIEW_FORMAT}, K.QC_REPORT_FORMAT, 1, "x")
+    with pytest.raises(ValueError, match="reads up to 1"):
+        K.check_stamp({**q, "version": 2}, K.QC_REPORT_FORMAT, 1, "x")

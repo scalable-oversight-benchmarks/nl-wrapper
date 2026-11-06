@@ -4,6 +4,7 @@ import copy
 import json
 from pathlib import Path
 
+from .. import contracts
 from .. import layout as L
 from .stage import refresh_numbers
 
@@ -103,7 +104,8 @@ def plan_from_review(path):
     test then measures the edit machinery, not a new sample of findings.
     Its own ledger comes with it (the stances are numbered against it). An
     older review.json names step 1 "round1" (D-72)."""
-    j = json.loads(Path(path).read_text())
+    j = contracts.check_stamp(json.loads(Path(path).read_text()), contracts.REVIEW_FORMAT,
+                              contracts.REVIEW_VERSION, path)
     if "step1" not in j:
         raise SystemExit(f"{path}: no step-1 result (a review.json from before 2026-11-04 "
                          "names it round1; upgrade it first)")

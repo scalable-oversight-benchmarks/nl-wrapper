@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import errors
+from . import contracts, errors
 from . import layout as L
 from . import settings as S
 from .settings import ConfigError
@@ -199,7 +199,9 @@ def write_run_files(out, res, log=print):
     Pictures never fail a run."""
     out, written = Path(out), []
     if res.get("qc") is not None:
-        (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc"], indent=2, default=str))
+        qc = contracts.stamped(res["qc"], contracts.QC_REPORT_FORMAT,
+                               contracts.QC_REPORT_VERSION)
+        (out / L.QC_REPORT_FILE).write_text(json.dumps(qc, indent=2, default=str))
         written.append(L.QC_REPORT_FILE)
     if res.get("document") is None:
         return written
@@ -228,7 +230,7 @@ def apply_advanced(cfg, shared_budget=False):
     replan.HUB_PAIRS = cfg.advanced.hub_pairs
 
 
-def execute(cfg, log=print, shared_budget=False):
+def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     """Run `cfg` (validated) to its end point. Returns the summary dict
     (also written to <out>/summary.json). `shared_budget`: a set's driver
     holds the call budget (`set_runner`)."""

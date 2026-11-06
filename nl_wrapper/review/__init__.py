@@ -34,8 +34,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from .. import contracts, review_issues
 from .. import layout as L
-from .. import review_issues
 from ..checkpoint import rebuild_decoration
 from .bands import (  # noqa: F401  (the package's API)
     band_factor,
@@ -229,7 +229,9 @@ def write_outputs(out, res, *, title=None):
     for name, text in output_files(res["document"], res["review"], res["qc_report"],
                                    res.get("markdown")).items():
         (out / name).write_text(text)
-    (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc_report"], indent=2, default=str))
+    qc = contracts.stamped(res["qc_report"], contracts.QC_REPORT_FORMAT,
+                           contracts.QC_REPORT_VERSION)
+    (out / L.QC_REPORT_FILE).write_text(json.dumps(qc, indent=2, default=str))
     from .. import viewer
 
     def log(m):

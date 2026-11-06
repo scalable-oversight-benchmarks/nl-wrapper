@@ -871,6 +871,7 @@
   ],
   "verdict": "ready"
  },
+ "format": "nl-wrapper/qc-report",
  "judge_failures": {},
  "pass-1": {
   "band_words": {
@@ -1207,5 +1208,6 @@
    "in": 0,
    "out": 0
   }
- }
+ },
+ "version": 1
 }

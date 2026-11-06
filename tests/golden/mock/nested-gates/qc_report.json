@@ -695,6 +695,7 @@
    "verdict": []
   }
  },
+ "format": "nl-wrapper/qc-report",
  "pass-1": {
   "band_words": {
    "checked": 58,
@@ -1011,5 +1012,6 @@
    "in": 0,
    "out": 0
   }
- }
+ },
+ "version": 1
 }

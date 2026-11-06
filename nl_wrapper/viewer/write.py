@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .. import errors
+from .. import contracts, errors
 from .. import layout as L
 from .layout import layout, prepare
 from .page import build_html
@@ -49,7 +49,10 @@ def _report_beside(source):
         return None
     p = Path(source)
     q = (p if p.is_dir() else p.parent) / L.QC_REPORT_FILE
-    return json.loads(q.read_text()) if q.exists() else None
+    if not q.exists():
+        return None
+    return contracts.check_stamp(json.loads(q.read_text()), contracts.QC_REPORT_FORMAT,
+                                 contracts.QC_REPORT_VERSION, q)
 
 
 def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,

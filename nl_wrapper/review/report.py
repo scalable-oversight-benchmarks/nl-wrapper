@@ -2,7 +2,7 @@
 what still stands, and the review's file names."""
 import json
 
-from .. import causal_graph, review_issues
+from .. import causal_graph, contracts, review_issues
 from .. import layout as L
 from ..util import natural_key
 from .catalogue import RECORD_ONLY_CATEGORIES
@@ -306,7 +306,9 @@ def output_files(document, review, qc_report, markdown=None, *, round_no=None):
     outsider files final-graph.json and final-issues.json / .md
     (`review_issues`; their pictures: `review_issues.write_final_pictures`).
     The pipeline's own document and QC report are never replaced."""
-    files = {L.REVIEW_FILE: json.dumps(review, indent=2, default=str)}
+    files = {L.REVIEW_FILE: json.dumps(
+        contracts.stamped(review, contracts.REVIEW_FORMAT, contracts.REVIEW_VERSION),
+        indent=2, default=str)}
     if markdown:
         files[L.REVIEW_MD] = markdown
     if review.get("report_only") or review.get("skipped") or review.get("error"):
