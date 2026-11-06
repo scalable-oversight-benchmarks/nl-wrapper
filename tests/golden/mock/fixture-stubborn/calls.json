@@ -3,7 +3,7 @@
   "annotate_edges",
   "annotate",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "07e27639eb50",
   "9383b651eefe"
  ],
@@ -11,7 +11,7 @@
   "annotate_edges",
   "annotate",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "37bc2b40cfb3",
   "06a1a3e045c1"
  ],
@@ -19,7 +19,7 @@
   "annotate_edges",
   "annotate",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "648b822f01c1",
   "3e5056f8aa49"
  ],
@@ -27,7 +27,7 @@
   "annotate_edges",
   "annotate",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "793c433055f3",
   "60e014757b27"
  ],
@@ -35,7 +35,7 @@
   "annotate_edges",
   "annotate",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "b843c3b2a124",
   "3d8cbaf21e41"
  ],
@@ -43,7 +43,7 @@
   "annotate_edges",
   "annotate",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "f8741f0446bd",
   "97b7f5a03360"
  ],
@@ -51,7 +51,7 @@
   "annotate_repair",
   "claims:repair-1",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "1cb176c2d4ac",
   "a4f4dba4e9b4"
  ],
@@ -59,7 +59,7 @@
   "annotate_repair",
   "claims:repair-1",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "9ab5bcc2f748",
   "97b7f5a03360"
  ],
@@ -67,7 +67,7 @@
   "annotate_repair",
   "claims:repair-1",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "a3b41a29e454",
   "375851f23a77"
  ],
@@ -75,7 +75,7 @@
   "annotate_repair",
   "claims:repair-1",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "bf8ed9e75788",
   "60e014757b27"
  ],
@@ -83,7 +83,7 @@
   "annotate_repair",
   "claims:repair-2",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "1cb176c2d4ac",
   "a4f4dba4e9b4"
  ],
@@ -91,7 +91,7 @@
   "annotate_repair",
   "claims:repair-2",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "a3b41a29e454",
   "375851f23a77"
  ],
@@ -99,7 +99,7 @@
   "annotate_repair",
   "claims:repair-2",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "f13431019dfa",
   "1cb73eb3914c"
  ],
@@ -107,7 +107,7 @@
   "annotate_repair",
   "claims:repair-3",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "1cb176c2d4ac",
   "a4f4dba4e9b4"
  ],
@@ -115,7 +115,7 @@
   "annotate_repair",
   "claims:repair-3",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "9ab5bcc2f748",
   "97b7f5a03360"
  ],
@@ -123,7 +123,7 @@
   "annotate_repair",
   "claims:repair-3",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "a3b41a29e454",
   "375851f23a77"
  ],
@@ -131,7 +131,7 @@
   "annotate_repair",
   "claims:repair-3",
   "",
-  "d6629ebd70b5",
+  "c6a5103e909e",
   "bf8ed9e75788",
   "60e014757b27"
  ],
@@ -147,7 +147,7 @@
   "constituent_texts",
   "generation",
   "",
-  "8b0022d23e33",
+  "e85d796244ca",
   "cd25e22493e1",
   "33b46dc6d627"
  ],
@@ -155,7 +155,7 @@
   "edge_reasons",
   "review:edits",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "eee288b4430d",
   "e16787853b04"
  ],
@@ -163,7 +163,7 @@
   "edge_reasons",
   "texts:repair-1",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "81dafaa6d783",
   "95f8fb136f71"
  ],
@@ -171,7 +171,7 @@
   "edge_reasons",
   "texts:repair-1",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "93ae25d0bcab",
   "e16787853b04"
  ],
@@ -179,7 +179,7 @@
   "edge_reasons",
   "texts:repair-2",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "81dafaa6d783",
   "95f8fb136f71"
  ],
@@ -187,7 +187,7 @@
   "edge_reasons",
   "texts:repair-2",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "93ae25d0bcab",
   "e16787853b04"
  ],
@@ -195,7 +195,7 @@
   "edge_reasons",
   "texts:repair-3",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "81dafaa6d783",
   "95f8fb136f71"
  ],
@@ -203,7 +203,7 @@
   "edge_reasons",
   "texts:repair-3",
   "",
-  "567f56f49e5a",
+  "939c92f2b73f",
   "93ae25d0bcab",
   "e16787853b04"
  ],
@@ -235,7 +235,7 @@
   "evidence",
   "generation",
   "",
-  "a9d4bbd18e9e",
+  "878790f13e72",
   "18d00016ea15",
   "ee7cbbfa814e"
  ],
@@ -243,7 +243,7 @@
   "evidence",
   "generation",
   "",
-  "a9d4bbd18e9e",
+  "878790f13e72",
   "3cf331d40e2f",
   "c39b4ab429a7"
  ],
@@ -251,7 +251,7 @@
   "evidence",
   "generation",
   "",
-  "a9d4bbd18e9e",
+  "878790f13e72",
   "4fc079b46e69",
   "ed93a10784d8"
  ],
@@ -259,7 +259,7 @@
   "evidence",
   "generation",
   "",
-  "a9d4bbd18e9e",
+  "878790f13e72",
   "c7d538f1e283",
   "0a385ef8cf9a"
  ],
@@ -267,7 +267,7 @@
   "evidence",
   "generation",
   "",
-  "a9d4bbd18e9e",
+  "878790f13e72",
   "d8d4db5e10a1",
   "f39473e45ba7"
  ],
@@ -275,7 +275,7 @@
   "evidence",
   "generation",
   "",
-  "a9d4bbd18e9e",
+  "878790f13e72",
   "e09af404c6a9",
   "a0e5fb5c54d3"
  ],
@@ -283,7 +283,7 @@
   "gate_texts",
   "generation",
   "",
-  "b974ad17ace0",
+  "f53d72dc7aa6",
   "2036674e6a43",
   "f87fb38f6a39"
  ],
@@ -291,7 +291,7 @@
   "gate_texts",
   "review:edits",
   "",
-  "b974ad17ace0",
+  "f53d72dc7aa6",
   "2703e84c62cd",
   "f87fb38f6a39"
  ],
@@ -363,7 +363,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "23ac1e8e10f7",
   "2a90efa364e6"
  ],
@@ -371,7 +371,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "4cb601be428c",
   "3cf102657910"
  ],
@@ -379,7 +379,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "97a71075ef7a",
   "2e0b40c06d83"
  ],
@@ -387,7 +387,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "bc93e3a1cda1",
   "5131588ac9de"
  ],
@@ -395,7 +395,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "cdd955be8f6b",
   "75eed5d16d09"
  ],
@@ -403,7 +403,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "d0cfa17bd5bb",
   "a673b82b37eb"
  ],
@@ -411,7 +411,7 @@
   "prior_blurbs",
   "generation",
   "",
-  "d0c3a64650bb",
+  "9ffebff58b38",
   "eef5c981c143",
   "7b5a77ec34eb"
  ],
@@ -611,15 +611,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
-  "303272da4855",
-  "28d54fc24ad3"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "2932fd578eea",
   "28d54fc24ad3"
  ],
@@ -627,7 +619,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "4a1c13f0ec61",
   "28d54fc24ad3"
  ],
@@ -635,7 +627,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "4a1c13f0ec61",
   "28d54fc24ad3"
  ],
@@ -643,7 +635,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "b86de411ba4d",
   "28d54fc24ad3"
  ],
@@ -651,7 +643,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "b86de411ba4d",
   "28d54fc24ad3"
  ],
@@ -659,7 +651,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "bb5e767ef866",
   "28d54fc24ad3"
  ],
@@ -667,8 +659,16 @@
   "qc_factors",
   "texts:1",
   "",
-  "d4dc75d9511c",
+  "5d241fe671ba",
   "bb5e767ef866",
+  "28d54fc24ad3"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "8604c9bbc46d",
+  "303272da4855",
   "28d54fc24ad3"
  ],
  [
@@ -1099,7 +1099,7 @@
   "review_edit",
   "review:edits",
   "",
-  "1c5e50c38e8f",
+  "3ddb1439a4e5",
   "0d57f39f2416",
   "7c501b202bd0"
  ],
@@ -1107,7 +1107,7 @@
   "review_edit",
   "review:edits",
   "",
-  "1c5e50c38e8f",
+  "3ddb1439a4e5",
   "5337c633e836",
   "0902bc093a78"
  ],
@@ -1115,7 +1115,7 @@
   "review_edit",
   "review:edits",
   "",
-  "1c5e50c38e8f",
+  "3ddb1439a4e5",
   "589dcdc2a07e",
   "789c695c77a8"
  ],
@@ -1123,7 +1123,7 @@
   "review_edit",
   "review:edits",
   "",
-  "1c5e50c38e8f",
+  "3ddb1439a4e5",
   "c91cc487c211",
   "ec343afb4c10"
  ],

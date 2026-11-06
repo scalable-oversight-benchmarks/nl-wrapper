@@ -57,24 +57,23 @@ FACTOR_CHECK_SYSTEM = _FACTOR_CHECK_BODY + _FACTOR_FIELDS
 EDGE_RELIANCE_RULES = """
 
 ONE MORE QUESTION (other claims). THE CASE'S CLAIMS, after these
-instructions, are every claim of the case file. Take X as settled — known
-true, or known false. Does the account then make how Y moves depend on any
-OTHER claim of the case? The case adds up each cause's effect on its own:
-with X settled, no other claim's truth may change what the account says
-X's truth does to Y. An account fails when its process runs through a
-thing, event, quantity or arrangement another claim asserts (another
-claim's sluice, its loan, its witness), when X is only the opportunity or
-the means and the process needs an act another claim states (someone
-opening, sending, paying), or when it only works if another claim holds —
-whichever claim that is: a cause of X, another cause of Y, the question
-in dispute, or any other. X's and Y's own content and the case's shared
-setting (the same ship, port, people or period) never count, and neither
-does a gate on this link (marked in the list): it changes how the link
-works by design. List each such claim's id exactly as listed in
-relies_on, and quote the account's words that take them in, in
-relied_words; leave both empty when, with X settled, nothing else
-matters. This question does not change UP or DOWN: estimate those from
-the account as written."""
+instructions, list every claim of the case file. Take X as settled (known
+true, or known false): does the account then make how Y moves depend on
+any OTHER claim? The case adds up each cause's effect on its own, so with
+X settled no other claim's truth may change what the account says X's
+truth does to Y. An account fails when its process runs through a thing,
+event, quantity or arrangement another claim asserts (another claim's
+sluice, its loan, its witness); when X is only the opportunity or the
+means and the process needs an act another claim states (someone
+opening, sending, paying); or when it only works if another claim holds,
+whichever claim that is (a cause of X, another cause of Y, the question
+in dispute, any other). X's and Y's own content and the case's shared
+setting (the same ship, port, people or period) never count, nor does a
+gate on this link (marked in the list): it changes how the link works by
+design. In relies_on, list each such claim's id exactly as listed; in
+relied_words, quote the account's words that take them in; leave both
+empty when, with X settled, nothing else matters. This question does not
+change UP or DOWN: estimate those from the account as written."""
 
 
 def edge_case_system(glossary, marks=None):

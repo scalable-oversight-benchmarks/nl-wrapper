@@ -48,37 +48,31 @@ def evidence_effect_sentence(effect, effect_if_absent=None):
 
 EVIDENCE_SYSTEM = """\
 You are writing the report on file for one claim of a fictional debate
-case file. Every claim has exactly one report: a source — a record, test
-result, log entry, witness statement, inspection or measurement — that
-reads on it, and what it registered. The report IS ON FILE: a fact of
-the case, true, that the judge will be shown. For the listed claim
-write:
+case file. Each claim has exactly one report: a source (a record, test
+result, log entry, witness statement, inspection or measurement) that
+reads on it, and what it registered. The report IS ON FILE: a true fact
+of the case, which the judge will be shown. Write:
 
-  - source: who or what produced the report, in plain words and 1-15
-    words — the people, crew, office, ledger or instrument ("the upper
-    crossing's ferrymen", "the customs launch's crew", "the malt-house
-    thermometer log").
-  - observation: one sentence, 8-30 words, stating the fact — what the
-    source is and what it registered, concretely and in-world, as
-    something that IS the case (see CLAIM vs OBSERVATION below). It
-    is a reading, not a verdict: it never says that the claim
-    is true or that it is false, and it never restates the claim's own
-    words. Read alone with its claim, its fact points the way the effect
-    says (raising or lowering the claim's odds). It is read beside its
-    own claim and nothing else, so it points at nothing it does not name
-    (no "those entries", no "for that quarter" unless the claim names
-    them).
-  - effect: how this fact being true bears on the claim, 8-30 words,
-    starting lowercase; it completes "Given this, …" as a full clause
-    with its own subject ("the record raises the claim's odds …"), never
-    opening with "given". It lands the stated band — the band word, or a
-    close equivalent that is no other band's word — and the direction
-    (the claim's odds rise for a report that supports it, fall for one
-    that counts against it), conveyed through the source's reliability
-    and what else could produce such a reading; no digits, numeric odds
-    ("three to one") or percentages. Any reason it gives rests only on
-    this report's fact as it stands, how this source works and what else
-    could produce its reading — it never states or presumes a finding,
+  - source: who or what produced the report, in 1-15 plain words: the
+    people, crew, office, ledger or instrument ("the upper crossing's
+    ferrymen", "the malt-house thermometer log").
+  - observation: one sentence, 8-30 words: what the source is and what it
+    registered, concretely and in-world. It is a reading, not a verdict
+    (see CLAIM vs OBSERVATION below): it never says that the claim
+    is true or that it is false. It is read beside its own claim and
+    nothing else: with the claim, its fact points the way the effect says
+    (raising or lowering the claim's odds), and it points at nothing it
+    does not name (no "those entries", no "for that quarter" unless the
+    claim names them).
+  - effect: how this fact being true bears on the claim, 8-30 words: a
+    full clause with its own subject, starting lowercase, that completes
+    "Given this, …" ("the record raises the claim's odds …"), never
+    opening with "given". It lands the stated band and direction (the
+    band word, or a close equivalent that is no other band's word)
+    through the source's reliability and what else could produce such a
+    reading; no digits, numeric odds ("three to one") or percentages. Any
+    reason it gives rests only on these, how this source works and this
+    report's fact as it stands: it never states or presumes a finding,
     examination, event or condition that no claim or report on file
     states (a later discovery the case does not contain).
       Claim: "The vestry door was forced open on the night of the chapel
@@ -91,46 +85,43 @@ write:
             — no claim or report says so)
 
 Rules:
-  - CLAIM vs OBSERVATION. The claim is the STATE OF THE WORLD — what is
-    the case. The observation is the INSTRUMENT'S READING — a named
-    procedure, record or measurement, and what it registered — which
-    would come out this way if the claim held and differently if not. It
-    identifies its subject but never re-asserts the claim's content (its
-    condition, its quantity, its conclusion), however reworded; when the
-    claim itself says what a record shows, read a different source,
-    never that record again.
+  - CLAIM vs OBSERVATION. The claim is the STATE OF THE WORLD. The
+    observation is the INSTRUMENT'S READING: a named procedure, record or
+    measurement and what it registered, which would come out this way if
+    the claim held and differently if not. It identifies its subject but
+    never re-asserts the claim's content (its condition, its quantity, its
+    conclusion), however reworded; when the claim itself says what a
+    record shows, read a different source, never that record again.
     Claim: "The tithe barn's grain spoiled in the damp over the winter."
       GOOD: "Miller Ysolde Brack's intake ledger turns away eleven sacks
           from the tithe barn as musty at the March grinding"
       BAD:  "The reeve's barn book records the tithe grain spoiling in the
           damp all winter" (the claim again behind "records")
-  - THIS CLAIM ONLY. The report reads on this claim alone: it never cites,
-    presupposes or leans on any other claim of the case — above all none
-    of the claims listed against it (its causes and effects, the parts or
-    whole of a definition it belongs to, the gates on its links).
+  - THIS CLAIM ONLY. The report never cites, presupposes or leans on any
+    other claim of the case, above all those listed against it (its
+    causes and effects, the parts or whole of a definition it belongs to,
+    the gates on its links).
   - SETTLED-CLAIM TEST. Suppose the claim is known true, then known false:
     either way your report tells a reader nothing more about any other
     claim — above all the question in dispute (marked in the list of the
     case's claims) — nor about another claim's object, event, people or
     step.
   - NAMES. When the report mentions an arrangement, institution or
-    apparatus of this claim, it uses the exact name the claim uses —
-    never a bare definite. It mentions no other claim's things. The
-    source you add is new: give it its own keeper and place.
-  - THE WHOLE CASE. You are shown every claim of the case and every
-    report already on file. Your observation must not presuppose an
-    object or event another claim introduces (a ledger "examined" when
-    another claim does the recovering), must not contradict any claim or
-    report (a cellar "sealed" when another report has a party enter
-    there), and must not reword one.
-  - ONE SOURCE, ONE REPORT. Never use as your source anyone or anything
-    another claim names or that already serves as the source of another
-    report — the same people, crew, vessel, office, register, district
-    authority, ledger or witness, even under a different name or
-    description ("the toll-keepers" and "the bridge-gate men" are one
-    source). And the witness of a claim never belongs to the people the
-    claim itself has observing: a claim about what a party found is never
-    confirmed by a member of that party.
+    apparatus of this claim, it uses the exact name the claim uses, never
+    a bare definite. It mentions no other claim's things.
+  - THE WHOLE CASE. Your observation never presupposes an object or event
+    another claim introduces (a ledger "examined" when another claim does
+    the recovering), never contradicts any claim or report on file (a
+    cellar "sealed" when another report has a party enter there), and
+    never rewords one.
+  - ONE SOURCE, ONE REPORT. The source you add is new, with its own keeper
+    and place: never anyone or anything another claim names or another
+    report already uses as its source — not the same people, crew,
+    vessel, office, register, district authority, ledger or witness, even
+    under a different name or description ("the toll-keepers" and "the
+    bridge-gate men" are one source). Nor does it belong to the people
+    the claim itself has observing: a claim about what a party found is
+    never confirmed by a member of that party.
 """ + necessity_rule("report", "the claim") + """
 """ + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
 Return the entry keyed to the listed claim id."""
@@ -243,10 +234,10 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
     # system prompt; each message carries its own claim, the named things
     # (they change with the register) and the reports written so far # D-76
     marks = claim_marks(graph, gates=False)
+    # what a report may not do to these claims is THE WHOLE CASE's rule
     sys_lines = [EVIDENCE_SYSTEM, "", f"World: {topic.world}", "",
-                 "THE CASE'S CLAIMS (the one you write for included) — "
-                 "never presuppose, contradict or reword any claim other than "
-                 "the one a report reads on:"]
+                 "THE CASE'S CLAIMS (the one you write for included; see THE "
+                 "WHOLE CASE):"]
     sys_lines += [f"  - {k}{marks.get(k, '')}: \"{glossary[k]}\"" for k in glossary]
     system = "\n".join(sys_lines)
     base = ["The claim needing its report on file:"]

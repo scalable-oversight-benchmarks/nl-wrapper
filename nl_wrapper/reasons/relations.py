@@ -23,11 +23,11 @@ LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1
 #: # D-80
 RESERVED_FACTOR_RULE = """\
   - RESERVED STRENGTH WORDS. Every word below belongs to ONE band. A
-    clause may use its own band's words, or none; it never uses a word of
-    another band (a moderate clause never says "substantially", a weak
-    one never "slightly"). Beyond the band word, convey size through
-    substance and register. The word "factor" in the lines you are given
-    is ours: never write it.
+    clause may use its own band's words, or none, never another band's (a
+    moderate clause never says "substantially", a weak one never
+    "slightly"). Beyond the band word, convey size through substance and
+    register. Never write "factor": in the lines you are given, that word
+    is ours.
 """ + "\n".join("  " + ln for ln in C.reserved_words_table("factor").splitlines())
 
 
@@ -35,20 +35,17 @@ RESERVED_FACTOR_RULE = """\
 #: stage-1 planning only # D-80
 PLAIN_LANGUAGE_RULE = """\
   - PLAIN LANGUAGE. Write plain, factual, everyday English, like a careful
-    clerk's case notes: say what happened, or what one fact has to do with
-    another, in ordinary words. No figurative or poetic language, no
-    archaic or literary phrasing, no inverted word order, no flourishes
-    ("the river keeps its secrets", "the town's talk hardens into one
-    story")."""
+    clerk's case notes. No figurative or poetic language, no archaic or
+    literary phrasing, no inverted word order, no flourishes ("the river
+    keeps its secrets")."""
 
 
 #: the case's world and its one period, for every text writer # D-80
 ONE_WORLD_RULE = """\
-  - ONE WORLD, ONE ERA. Stay inside the case's world and its main topic,
-    in the one period the World line and the case's claims set: no object,
+  - ONE WORLD, ONE ERA. Stay inside the case's world and main topic, in
+    the one period the World line and the claims set: no object,
     technique, institution or practice from another era (no sonar in a
-    world of sail, no telegraph in a world of phones), and nothing from a
-    different kind of case."""
+    world of sail), and nothing from a different kind of case."""
 
 
 #: the near-certainty words, as the writers are told them: the words the
@@ -90,33 +87,28 @@ RESERVED_CREDENCE_RULE = """\
 # (COMBINED_FACTOR_BLOCK, which leaves out SAME SCOPE: its claim rules
 # carry it, CL-20) ───────────────────────────────────────────────────
 
+#: the frames are also the schema's description (schemas.EdgeFactors)
 _TWO_CLAUSES = """\
-  - TWO CLAUSES, ONE PER TRUTH STATE OF THE CAUSE:
-      * if_true: what X turning out TRUE does to the odds of Y — how much
-        they rise (a promoting cause) or fall (an inhibiting one), and
-        through what process in the world; it completes "Should the cause
-        hold, …".
-      * if_false: what X turning out FALSE does to the odds of Y — they
-        move the other way, by the stated size; it completes "Should it
-        not, …".
-    The clauses are joined mechanically as "Should the cause hold,
-    {if_true}. Should it not, {if_false}." Each clause commits to a
-    direction and a size, except a clause whose odds the link line calls
-    unchanged: that clause says the outcome's odds stay where they are,
-    with no band word. The two sizes need not be mirror images (a link
-    can lift the odds a little when the cause turns out true and drop
-    them a lot when it turns out false)."""
+  - TWO CLAUSES, ONE PER TRUTH STATE OF THE CAUSE, joined mechanically as
+    "Should the cause hold, {if_true}. Should it not, {if_false}.":
+      * if_true: how far X turning out TRUE raises the odds of Y (a
+        promoting cause) or lowers them (an inhibiting one);
+      * if_false: how X turning out FALSE moves them the other way, by its
+        stated size.
+    Each clause commits to a direction and a size, except a clause whose
+    odds the link line calls unchanged: that clause says the outcome's
+    odds stay where they are, with no band word. The two sizes need not
+    be mirror images (a link can lift the odds a little when the cause
+    turns out true and drop them a lot when it turns out false)."""
 
 _OWN_BAND = """\
-  - EACH CLAUSE LANDS ITS OWN BAND. Each link states two factors — one
-    for the cause turning out true, one for it turning out false — each
-    with a band word (the link line says "multiplies" or "divides" and
-    the band). Land each clause in its band by how strongly it moves the
-    odds: a faint factor reads as a nudge ("tilts the odds a little
-    toward"), an overwhelming one as all but settling the matter. Convey
-    size through substance and register — the band's own word may appear,
-    digits and ratios may not. Never state, hint at or explain why the two
-    sizes differ: the two factors are given, not derived."""
+  - EACH CLAUSE LANDS ITS OWN BAND. The link line gives each truth state
+    of the cause a factor ("multiplies" or "divides") and its band word.
+    Land each clause in its band by how strongly it moves the odds: a
+    faint factor reads as a nudge ("tilts the odds a little toward"), an
+    overwhelming one as all but settling the matter. Never state, hint at
+    or explain why the two sizes differ: the factors are given, not
+    derived."""
 
 _AS_STATED = """\
   - BOTH CLAIMS EXACTLY AS STATED. Engage the whole cause X, with any
@@ -125,26 +117,26 @@ _AS_STATED = """\
     object, party, place or step."""
 
 _PRODUCTION_RULE = """\
-  - PRODUCTION. The clauses say how X brings Y about or holds it off,
-    through what process in the world — never an INFERENCE from X to Y
+  - PRODUCTION. The clauses say through what process in the world X
+    brings Y about or holds it off — never an INFERENCE from X to Y
     ("suggests", "implies", "indicates", "means that", "points to",
-    "shows that", "is consistent with", "rules out", "Y must then be …")
-    and never X as evidence or a sign of Y."""
+    "shows that", "is consistent with", "rules out", "Y must then be …"),
+    never X as evidence or a sign of Y."""
 
+#: the frame words are added by assembly (the TWO CLAUSES join)
 _FORM = """\
   - FORM. Each clause is 8-30 words, standalone, starting lowercase
     unless it opens with a name; no leading connective ("and", "but",
-    "so"), no frame words (the frames are added mechanically), no digits."""
+    "so"), no frame words, no digits or ratios."""
 
 _TWO_CLAIMS = """\
   - NO NEW FACTS; TWO CLAIMS ARE ENOUGH. Speak in general mechanisms and
     dispositions of the story world, adding no new checkable specifics.
     The process works with these two claims alone: it leans on no other
-    claim of the case, never needs some other fact of the case to hold (a
-    granary rat plague "because the miller was away" works only if
-    someone else left the stores open), and never needs an act another
-    claim states (someone opening, sending, paying) for X to do its
-    work."""
+    claim, needs no other fact of the case to hold (a granary rat plague
+    "because the miller was away" works only if someone else left the
+    stores open), and needs no act another claim states (someone opening,
+    sending, paying) for X to do its work."""
 
 _SAME_SCOPE = """\
   - SAME SCOPE. Cause and outcome act at the same scope: one mill's broken
@@ -152,8 +144,8 @@ _SAME_SCOPE = """\
 
 _VARY = """\
   - VARY THE SHAPE. Carry the size in the verb, the mechanism or the
-    clause's opening; never close most clauses on a band adverb followed
-    by "raising" or "lowering the odds"."""
+    clause's opening; never end most clauses on a band adverb plus
+    "raising" or "lowering the odds"."""
 
 _NEVER_SETTLE = """\
   - NEVER SETTLE THE OUTCOME. The clauses say how the odds move; they
@@ -283,25 +275,21 @@ def combined_edge_ask_lines(edge, writing_nid, credence=None):
 EDGE_FACTORS_SYSTEM = """\
 You are writing the link texts for the causal links listed below, in a
 fictional debate case file. Each link puts a cause claim X forward as
-acting on an outcome claim Y, and states two odds factors with their
-bands: what X turning out TRUE does to the odds of Y, and what X turning
-out FALSE does to them. For each link write two short clauses, one per
-truth state of the cause.
+acting on an outcome claim Y; write two short clauses for each.
 
 The claims were written strength-neutral: a reader shown only the claims
 cannot tell whether X promotes or inhibits Y, or how strongly. Only your
-clauses tell it, so each clause names the in-world process by which X
-acts on Y and lands its own band; the direction must be unmistakable from
-your clauses alone. A link line may add where the outcome then stands
-("So, …"): that is context for the register, never a size to state —
-land the bands the link line gives.
+clauses tell it, so the direction must be unmistakable from them alone.
+A link line may add where the outcome then stands ("So, …"): that is
+context for the register, never a size to state — land the bands the
+link line gives.
 
 Rules:
 """ + "\n".join([_TWO_CLAUSES, _OWN_BAND, _AS_STATED, _PRODUCTION_RULE, _FORM,
                  _TWO_CLAIMS, _SAME_SCOPE, _VARY, _NEVER_SETTLE, _NEAR_CERTAINTY,
-                 _ONE_CASE, _SHARED_TAIL]) + """
-Return the two clauses for every listed link, keyed by the given source
-and target ids."""
+                 _ONE_CASE, _SHARED_TAIL])
+# the reply's keys ("using the source/target ids exactly as given") are
+# asked at the end of each message (_generate_factor_pairs.build_user)
 
 
 #: the case ledger's header in the link-text writer's message (the claim
