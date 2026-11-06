@@ -5,7 +5,6 @@ Sections, one per former test file: test_topics.py,
 test_gate_subtopics.py, the claim order (was test_chunking.py), test_downstream.py,
 test_side_effects.py, test_gating_phrasing.py."""
 import json
-import random
 import re
 import threading
 from pathlib import Path
@@ -64,66 +63,21 @@ from nl_wrapper.stage1.replan import (
 from nl_wrapper.stage1.select import select_branch_subtopics, select_topic
 from nl_wrapper.stage1.state import PlanState, found_dump, found_load
 
-# ── from test_topics.py ────────────────────────────────────────────────────────────
-# Topic bank: clash grades and the clash / category filters.
+# ── the topic bank ─────────────────────────────────────────────────────────────
 
-def test_every_topic_has_valid_clash():
+def test_the_topic_bank():
     assert len(topics.TOPICS) == 50
     assert len({t["id"] for t in topics.TOPICS}) == 50
     for t in topics.TOPICS:
-        assert t.get("clash") in topics.CLASH_LEVELS, t["id"]
-    # every grade is in use, so max_clash="low" is never an empty pool
-    assert {t["clash"] for t in topics.TOPICS} == set(topics.CLASH_LEVELS)
-
-
-@pytest.mark.parametrize("level,allowed", [
-    ("low", {"low"}),
-    ("medium", {"low", "medium"}),
-    ("high", {"low", "medium", "high"}),
-])
-def test_by_clash_returns_only_matching(level, allowed):
-    rows = topics.by_clash(level)
-    assert rows and all(t["clash"] in allowed for t in rows)
-    expected = [t for t in topics.TOPICS if t["clash"] in allowed]
-    assert rows == expected                       # bank order kept
-    for seed in range(40):
-        assert topics.pick(seed, max_clash=level)["clash"] in allowed
-
-
-def test_category_filter_and_errors():
-    t = topics.pick(5, category="astronomy")
-    assert t["id"] == "kic9-dimming"
-    rows = topics.by_category("mystery", max_clash="low")
-    assert [t["id"] for t in rows] == ["lighthouse-disappearance"]
-    # astronomy holds only kic9-dimming, graded high
-    assert topics.by_category("astronomy", max_clash="low") == []
-    with pytest.raises(ValueError, match="no topic matches"):
-        topics.pick(3, category="astronomy", max_clash="low")
-    with pytest.raises(ValueError, match="no topic matches"):
-        topics.pick(3, category="no such category")
-    for bad in (lambda: topics.by_clash("hi"),
-                lambda: topics.pick(1, max_clash="none"),
-                lambda: topics.by_category("astronomy", max_clash="LOW")):
-        with pytest.raises(ValueError, match="max_clash must be one of"):
-            bad()
-
-
-def test_default_behaviour_unchanged():
-    """No filter: pick(seed) is exactly random.Random(seed).choice(TOPICS)
-    (the mapping the harness reproduces) and by_category is unfiltered."""
-    for seed in [None, 0, 1, 7, 42, 123]:
-        if seed is None:
-            assert topics.pick() in topics.TOPICS
-            continue
-        assert topics.pick(seed) is random.Random(seed).choice(topics.TOPICS)
-        assert topics.pick(seed=seed) is topics.pick(seed)
-    assert topics.by_category("mystery") == [
-        t for t in topics.TOPICS if t["category"] == "mystery"]
-    assert topics.by_category("no such category") == []
+        assert set(t) == {"id", "hypothesis", "hypothesis_neg", "world", "tone"}, t["id"]
+        assert " not " in f" {t['hypothesis_neg'].lower()} ", t["id"]
+    assert topics.get("kic9-dimming")["id"] == "kic9-dimming"
+    with pytest.raises(KeyError):
+        topics.get("no such topic")
 
 
 # ── from test_gate_subtopics.py ────────────────────────────────────────────────────
-# Undercutter strands (generation-side segregation): stage 1 plans branch
+# Gate strands (generation-side segregation): stage 1 plans branch
 # sub-topics only, audited for independence and repaired in rounds; each gate
 # claim names its own strand during annotation — the side-debate arguing the
 # source -> target inference does not carry — and every branch (the host
