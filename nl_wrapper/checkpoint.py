@@ -90,7 +90,7 @@ def judged_load(data):
 CHECKPOINT_VERSION = 2
 
 #: the checkpoint's stage labels — the run's start and end points
-#: (docs/master-config-plan.md §6): `stage<N>.<phase>.<event>`, a check
+#: (docs/ARCHITECTURE.md, the points): `stage<N>.<phase>.<event>`, a check
 #: phase's rounds `round<k>`
 STAGE1_END = "stage1.end"
 ANNOTATED = "stage2.annotated"

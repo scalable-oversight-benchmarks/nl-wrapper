@@ -24,7 +24,7 @@ def qs(words):
 
 def point(phase, event):
     """A check phase's checkpoint label — a run's start / end point
-    (docs/master-config-plan.md §6): `stage2.claims.round2` after round 2's
+    (docs/ARCHITECTURE.md, the points): `stage2.claims.round2` after round 2's
     repairs, `stage2.claims.end` when the claims are frozen; the text
     phase's end is stage 2's end, `stage2.end`."""
     if event == "end":

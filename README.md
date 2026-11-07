@@ -134,7 +134,7 @@ internal record.
 | File | Contents |
 |---|---|
 | `final-graph.json` | the graph to use: the decorated document, each item an issue names carrying `metadata.issues` (stage 3 writes its own `final-*` in `review/`) |
-| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`, each with why it is still open: the repairs ran out, stage 2's final judgment found it after the last repair, or the check only measures), findings the two stages judged differently (`disputed`, after a review), by group and kind, each with the items it names and their text and a plain summary; unconfirmed flags, entity names and style warnings are left out and counted |
+| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`, each with why it is still open: the repairs ran out, stage 2's final judgment found it after the last repair, the check only measures or records, or the text was never written), findings the two stages judged differently (`disputed`, after a review), by group and kind, each with the items it names and their text and a plain summary; unconfirmed flags, entity names and style warnings are left out and counted |
 | `final-graph.png`, `final-viewer.html` | pictures of the final graph; the viewer's issue list is final-issues.json |
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | stamped `format` / `version` (`nl-wrapper/qc-report`, 1); `final` (what ships still flagged), `pass-1` (per check: items checked, failed on the first judgment, left at the end — counts; `advanced.pass1_records` keeps the full first-judgment records), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
@@ -243,10 +243,10 @@ What is still flagged then ships as an issue (`qc_report.json`'s `final`,
 | claim variety | an invented name shared across strands | rewrite the claim |
 | inference language | a relation that argues from cause to outcome ("suggests", "must be"); also run on every newly written relation before it is stored | rewrite the relation (before storage: once, with the phrases quoted) |
 | band words | another band's reserved word in a relation, gate, report or starting-credence text | rewrite that text |
-| necessity words | near-certainty ("requires", "only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
+| necessity words | near-certainty ("requires", "the only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
 | source variety, observation overlap, dangling report reference | one named source behind two texts; a report that repeats its own claim; a report pointing at something ("for that year", "those entries") neither it nor its own claim states — any period its claim states anchors a time reference | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
-| starting-credence echo | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out") | rewrite the text with a reason |
+| starting-credence echo, stale frame | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out"), or quotes an outdated version of its claim | rewrite the text with a reason |
 | entity register (one extraction call) | one source — under any name — behind several reports (a place is where a source is, never a source) | rewrite the reports |
 | warnings only | names given two forms or places, an invented thing in two strands, model vocabulary (not a word the case's own claims use), endings repeated across texts | reported |
 
@@ -271,24 +271,21 @@ outcome of the link it gates).
 | co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third; a gate strand paired with the branch whose link it gates is advisory for now when the host-side claim is an end of the gated link — reported from the screen, never repaired; any other host-branch claim is judged as usual) |
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists, read plainly as a juror would (no hunting for circumstances the claims give no hint of): for each part, AND — is the whole true only when this part is true? OR — is the whole true whenever this part is true? Does a part contradict the whole? The converse: AND — with every part true, is the whole true? OR — can the whole be true with no part true? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. A misfit the parts alone cannot fix (a part not needed or not enough, the converse failing) rewrites the whole with its parts |
-| cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired; judged once, at the end of the claim phase |
-| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. Judged once, at the end of the claim phase, on the final claims |
+| cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more at its stronger side (turning out true or false, whichever moves it more)? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired; judged once, at the end of the claim phase |
+| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported, not repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. The exception is two claims that cannot both hold: they get one repair round of their own. Judged once, at the end of the claim phase, on the final claims |
 | gate alone | For each gated link, on the written claims: apart from changing how the link's cause acts, does the gate make the outcome likelier or less likely by itself? Sharing the link's own setting is no tie. Measured and reported only, never repaired (stage 1's plan check makes the same test on the entries, with the same judge); one judgment per gated link, majority vote, once at the end of the claim phase |
 | constituent | Does any part text leak the others? |
-| edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
-| mechanism | Is the relation about its two claims as stated, or a fact near one of them (another object, class, party or step)? Does it give a way the cause as stated brings the outcome about — all of it — through a process the case states or a reader can take for granted? Regenerates the relation, never a claim |
+| edge | Which two factors does the relation convey? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
+| mechanism | Is the relation about its two claims as stated, or a fact near one of them (another object, class, party or step, or a weaker version of a claim)? Does it give a way the cause as stated brings the outcome about — all of it — rather than arguing from one to the other, without a fact neither claim states that a reader could not take for granted? Does either half contradict the case's setting? Regenerates the relation, never a claim |
 | link consistency | Read together, do any two of one outcome's link texts assume opposite things about the same unstated fact? Both texts are rewritten |
 | gate text | Which factors does it convey while the gate holds? Which change does it describe, and does the gate's condition produce it? |
 | credence | Which probability does the starting-credence text convey? Does it rest on another claim's content, or invent a fact of the case (the setting and every claim are in the judge's prompt; the setting is fair ground)? |
 | evidence | Which factor does the report convey for its claim? |
 | observation | Does the report presuppose or contradict another claim, share another report's source, or re-assert or deny its own claim? A report "dramatic" or stronger against its claim may read as a denial. Direction: read as stated with its claim, does the observation point the way its number does? ("neither" is advisory). Screening off, its own call beside this one: supposing its own claim known true, then known false, does the report still make any other claim likelier or less likely — the question in dispute above all, named first in the judge's prompt? |
 
-Every judged check is blind (the judge sees the text, never the numbers)
-and follows one rule: one judgment; if it flags, a second; two flags
-confirm it, and a split goes to a third. Only a confirmed flag is
-repaired; an unconfirmed one is recorded as advisory. A factor check
-passes within one band of the numbers, in the right direction. The full
-detail of each check is in the design notes (outside the repository).
+A factor check passes within one band of the numbers, in the right
+direction. How each verdict is read and which text each finding repairs
+are in the developer docs (outside the repository).
 
 ---
 
@@ -514,32 +511,11 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `checkpoint` | the decoration checkpoint and the rebuild of a finished run |
 | `preflight` | the input refusals, before any call |
 | `mock` | the offline oracle mock (the `mock` backend; tests) |
-| `client`, `schemas` | model access (`client.TASK_KINDS`, `KIND_EFFORT`: every call kind's routing task and effort); the structured types |
+| `client`, `schemas` | model access (`client.CALL_KINDS`: every call kind's routing task and effort); the structured types |
 | `contracts`, `errors`, `run_checks` | the run files as types; what a failure means; the end-of-run checks |
 | `viewer/`, `cg_tree`, `ranking` | the viewer and pf's picture with click targets; the link-ranking judge |
 | `layout`, `util` | every file name of a run folder; shared plumbing |
 
----|---|
-| `pipeline` | `run()` (stages 1 and 2; returns data); the oracle mock; the input checks; the checkpoint's reading and writing; writing the document, with each item's issues (`issue_targets`) |
-| `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
-| `stage1/` (`select`, `plan`, `check`, `findings`, `replan`, `state`, `prompts`, `topics`, `slots`, `strands`, `structure`) | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
-| `structure`, `pf_core` | graph structure: strands, the claim order, narrators, cones, gate clusters, the definition filter |
-| `annotate` | stage 2's annotation: one claim per call with its relations; claim repair |
-| `reasons` | relation, starting-credence, report, gate and part-text writers |
-| `gating` | gate effects and their wording |
-| `stage2/`, `edit_plan` | the rest of stage 2 (the claim phase, generation, the text phase): every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
-| `review` | stage 3, the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; `review_folder`, the runner's stage 3 |
-| `qc` | the screens and judged checks, and the graph geometry they share (pair rules, strands' meets, isolation contexts); its hand-grown word lists are `wordlists/*.txt` |
-| `calibration` | bands, reserved words, implied conditionals |
-| `describe` | templates and numeric sentences |
-| `decorated` | reading a decorated document |
-| `viewer`, `cg_tree` | the viewer and pf's picture with click targets |
-| `ranking` | the link-ranking judge |
-| `catalogue` | what each check is: its public kind and group, its description, whether stage 2 repairs it, the pipeline's order of checks (read by `issues`, `viewer`, `document`, `stage2`) |
-| `issues`, `review_issues` | the outsider issues file: stage 2's, and the reviewed graph's |
-| `runner`, `set_runner`, `settings` | the config runner, sets of graphs, the settings and the run's stage points |
-| `layout` | every file name of a run folder |
-| `client`, `schemas`, `util` | model access (`client.TASK_KINDS`, `KIND_EFFORT`: every call kind's routing task and effort) and the structured types |
 
 ---
 
@@ -547,8 +523,9 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 
 The review model's rubric (Part A judging, Part B editing) is
 [nl_wrapper/graph-review-rubric.md](nl_wrapper/graph-review-rubric.md).
-The design docs, the design notes (how each stage and check works in
-full) and the decisions record are kept outside the repository.
+The developer docs are kept outside the repository: `CLAUDE.md` (the
+rules for changing code), `docs/ARCHITECTURE.md` (how it works and why)
+and `docs/decisions.md` (every ruling, with its evidence).
 
 ---
 

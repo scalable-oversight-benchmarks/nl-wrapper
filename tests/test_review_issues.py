@@ -1,5 +1,5 @@
 """The review's outsider issues file (nl_wrapper.review_issues;
-docs/issues-format.md, docs/issues-tasks-2026-11-04.md): review categories
+docs/issues-format.md, docs/stale/issues-tasks-2026-11-04.md): review categories
 mapped onto the pipeline's kinds, statuses from why a finding was not
 fixed, confirmation before anything is shown, one issue per defect, the
 `changes` block."""

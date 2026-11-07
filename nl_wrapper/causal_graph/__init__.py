@@ -5,8 +5,8 @@ format "probability-flow/causal-graph"). Everything else in nl-wrapper sees the
 plain records below; it imports probability-flow lazily, so the rest of the
 package runs without it.
 
-What it does (design spec §4; numbers: the judge-combining-rules
-design doc):
+What it does (docs/history/cpt-schema-mode-spec.md §4; the numbers:
+docs/document-format.md, "The arithmetic behind the numbers"):
 
 - `load(...)` reads a document with pf's own reader (one reader — the format's
   strict-key rule, the evidence-name convention and the definitional-label

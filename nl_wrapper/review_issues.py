@@ -1,5 +1,5 @@
 """The whole-graph review's outsider files (docs/issues-format.md;
-docs/issues-tasks-2026-11-04.md, the review session's tasks): the issues
+docs/stale/issues-tasks-2026-11-04.md, the review session's tasks): the issues
 file for the REVIEWED graph, built with the shared module `issues`.
 
 One issue per defect. Its sources:

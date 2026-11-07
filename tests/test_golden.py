@@ -247,7 +247,7 @@ def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
     check_json(f"{exp}/system-prompts.json", prompts, subs)
 
 
-# ── known bugs, pinned until their fix (docs/cleanup-checklist E1, E8) ─────
+# ── known bugs, pinned until their fix (docs/history/cleanup-checklist E1, E8) ─────
 @pytest.fixture(scope="module")
 def swept_on_a_repaired_checkpoint(tmp_path_factory):
     """Stage 2 on the flaky mock: both phases repair once and come clean

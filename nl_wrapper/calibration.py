@@ -69,7 +69,7 @@ CREDENCE_BINS = [
 # (the same word reads ~0.7x in a false half); reports on file read strong
 # from "substantial" up (+0.5 to +1.3 b), every decode still within the
 # gates' one-band tolerance. Choosing the word per position was measured
-# and set aside; see the calibration-probes design doc, "Known results".
+# and set aside; see docs/history/calibration-probes.md, "Known results".
 FACTOR_BINS = [
     (1.0, 1.37, "faint", ["faint", "slight", "very slight"], 1.25),
     (1.37, 2.12, "weak", ["weak", "mild"], 1.5),
@@ -147,7 +147,7 @@ def factor_to_phrase(factor):
     (the odds rise, factor > 1), "down" (they fall, factor < 1) or "none"
     (exactly 1 — a hard gate's replacement factor). PROVISIONAL banding:
     the FACTOR_BINS words applied to the factor's magnitude, until the
-    factor-frame probe re-cuts the bands (design spec §6;
+    factor-frame probe re-cuts the bands (docs/history/cpt-schema-mode-spec.md §6;
     the probe for GATED edges is on hold)."""
     if float(factor) == 1.0:
         return "none", "no"

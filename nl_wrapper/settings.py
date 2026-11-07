@@ -1,7 +1,7 @@
 """Every setting of a decoration run, in one place: its section, default,
 allowed values and meaning. The runner (`nl_wrapper.runner`) reads a TOML
 config into these; nothing else holds a default. A run decorates ONE graph
-(docs/master-config-plan.md §7); start and end points name where it starts
+(docs/ARCHITECTURE.md, the runner); start and end points name where it starts
 and stops (§6, `POINTS`).
 
 Precedence: the defaults below < a host's defaults (`set_host_default`: the
@@ -141,7 +141,7 @@ class ConfigError(ValueError):
     """A config that cannot run; the message lists every problem."""
 
 
-# ── start and end points (docs/master-config-plan.md §6) ───────────────────
+# ── start and end points (docs/ARCHITECTURE.md, the points) ────────────────
 _POINT = re.compile(r"^(stage1\.(start|check0|replan(\d+)|end)"
                     r"|stage2\.(annotated|claims\.round(\d+)|claims\.end|generated"
                     r"|texts\.round(\d+)|end)"

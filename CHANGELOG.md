@@ -53,6 +53,20 @@ Two rules travel with it:
    package files are committed.
 5. Push the branch and the tag: `git push && git push origin vX.Y.Z`.
 
+Changes not yet released go under **Unreleased** at the top. A release
+turns that heading into its version.
+
+## Unreleased
+
+- Tests: `tests/test_architecture.py` holds the package's import layers and
+  its size limits (a module at most 800 lines, a function at most 80, with
+  today's few over-limit units frozen at their size).
+- Docs only: the README's checks table and code map are corrected (a stale
+  second copy of the code map is gone), and its Docs section names the
+  developer docs. Code comments that cited design notes now point at
+  their new places (`docs/ARCHITECTURE.md`, `docs/document-format.md`,
+  `docs/history/`, `docs/stale/`). No behaviour changed.
+
 ## 1.0.0 (2026-11-07)
 
 The first stable release: the end of the cleanup that started on

@@ -1,7 +1,7 @@
 # Rubric for reviewing a decorated causal graph as a whole
 
 Draft 3, 2026-11-07: Draft 2 (2026-10-26, in line with the 2026-10-26
-revision of `decorated-graph-review-brief.md`, the human reviewers' brief)
+revision of `docs/history/decorated-graph-review-brief.md`, the human reviewers' brief)
 with the G9 prompt review applied (D-115..), then trimmed for length (G9
 trim). It is written for a MODEL reviewer and worded independently of the
 brief, so the two readings can be compared; the semantics are the same.

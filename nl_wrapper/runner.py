@@ -7,7 +7,8 @@ claude-code backend runs through claude-code-harness's
 `examples/run_nl_wrapper.py`, which registers it, makes it the default and
 puts the Claude Code CLI on PATH. Settings, defaults and
 the start / end points are in `nl_wrapper.settings`; the design is
-docs/master-config-plan.md §3, §6, §7.
+docs/ARCHITECTURE.md (the runner and its points; the original plan is
+docs/stale/master-config-plan.md).
 
 A run writes into `run.out`: the run files (decorated-causal-graph.json,
 qc_report.json, the pictures, the `final-*` outsider files), `llm_log.csv`,
