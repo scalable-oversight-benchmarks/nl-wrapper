@@ -40,6 +40,7 @@ the result ([below](#whole-graph-review)).
 - [Code map](#code-map)
 - [Docs](#docs)
 - [Tests](#tests)
+- [Versions](#versions)
 
 ---
 
@@ -561,3 +562,14 @@ ruff check nl_wrapper tools tests
 Every test runs offline against the mock pipeline; tests that need a
 probability-flow document skip themselves without the 1.x package, and the
 client's live round trips run only when an API key is set.
+
+---
+
+## Versions
+
+nl-wrapper is versioned semantically. MAJOR means a saved file or setting
+stops working; MINOR means the same run gives different output (a prompt,
+check or default changed); PATCH means a fix that changes neither. The
+rules, the release steps and every release are in
+[CHANGELOG.md](CHANGELOG.md). Each run records the version that made it
+(`nl_wrapper_version` in `summary.json` and `run-config.json`).

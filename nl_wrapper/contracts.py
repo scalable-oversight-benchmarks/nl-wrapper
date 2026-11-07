@@ -113,6 +113,7 @@ class ReviewJson(TypedDict, total=False):
 
 class Summary(TypedDict, total=False):
     """`summary.json`: one run, as the runner leaves it."""
+    nl_wrapper_version: str   # the package version that ran it (CHANGELOG.md)
     graph: str
     start: str
     end: str

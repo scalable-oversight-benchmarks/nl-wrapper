@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import contracts, errors, run_checks
+from . import __version__, contracts, errors, run_checks
 from . import layout as L
 from . import settings as S
 from .settings import ConfigError
@@ -268,14 +268,15 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
         raise ConfigError("the run cannot start:\n" + "\n".join(f"  - {e}" for e in errs))
     seed, given, negate = resolve_topic(cfg)
     (out / L.RUN_CONFIG_FILE).write_text(json.dumps(
-        {"settings": cfg.to_dict(), "digest": cfg.digest(),
-         "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
+        {"nl_wrapper_version": __version__, "settings": cfg.to_dict(),
+         "digest": cfg.digest(), "started": time.strftime("%Y-%m-%dT%H:%M:%S")},
+        indent=1))
     apply_advanced(cfg, shared_budget)
     from .client import JudgmentMemo
     # a judgment already taken on the identical prompt is reused (G8)
     client = JudgmentMemo(BACKENDS[cfg.run.backend](cfg, str(out / L.LLM_LOG_FILE), doc))
-    summary = {"graph": cfg.run.graph, "start": cfg.run.start, "end": cfg.run.end,
-               "status": "running"}
+    summary = {"nl_wrapper_version": __version__, "graph": cfg.run.graph,
+               "start": cfg.run.start, "end": cfg.run.end, "status": "running"}
     written = []
     end_rank = S.point_rank(cfg.run.end)
     stack = contextlib.ExitStack()

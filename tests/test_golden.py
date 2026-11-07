@@ -21,6 +21,7 @@ import pytest
 from _golden import check_json, check_text, load_input, sha, shape
 from _support import needs_pf
 
+import nl_wrapper
 from nl_wrapper import issues, review_issues, runner, viewer
 from nl_wrapper import settings as S
 from nl_wrapper.document import unresolved_items
@@ -227,7 +228,11 @@ def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
     missing = [f for f in MOCK_JSON + MOCK_TEXT + MOCK_SHAPE if not (out / f).exists()]
     assert not missing, f"the run no longer writes {missing}"
     for f in MOCK_JSON:
-        check_json(f"{exp}/{f}", json.loads((out / f).read_text()), subs)
+        data = json.loads((out / f).read_text())
+        if f == "summary.json":
+            # the package version moves at every release, the run does not
+            assert data.pop("nl_wrapper_version") == nl_wrapper.__version__
+        check_json(f"{exp}/{f}", data, subs)
     for f in MOCK_TEXT:
         text = (out / f).read_text()
         for old, new in subs:

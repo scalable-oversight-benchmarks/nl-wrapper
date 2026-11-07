@@ -1,0 +1,103 @@
+# Changelog
+
+## How versions work
+
+nl-wrapper follows semantic versioning. Its parts are defined by what
+changes for someone who uses the package, so the same run settings and
+graph give the same kind of output, or don't.
+
+- **MAJOR** (2.0.0): something another tool or a saved file relies on stops
+  working. Examples:
+  - a run file's shape changes (`qc_report.json`, `review.json`,
+    `summary.json`, the issues files, the decorated document);
+  - a setting in `run.toml` is renamed or removed;
+  - the command line changes;
+  - the public Python API changes (`nl_wrapper.runner`, `pipeline.run`);
+  - the kind of graph nl-wrapper reads changes.
+- **MINOR** (1.1.0): the same settings and graph give a different run. This
+  covers:
+  - a prompt changes, in wording or in an example;
+  - a check's rule, threshold or vote rule changes;
+  - a repair, a review action or the review's rules change;
+  - a default changes (model, effort, rounds, concurrency);
+  - a new feature or setting.
+
+  Old saved files and configs still work.
+- **PATCH** (1.0.1): a fix that leaves prompts, checks, defaults and formats
+  alone. Examples: a crash, a wrong count in a report, a tool, the tests, the
+  docs.
+
+Two rules travel with it:
+
+- **Format versions are separate.** Each output file carries its own
+  `format` and `version` stamp (`contracts.py`; `issues.py` for the issues
+  files). A stamp changes only when that file's shape changes, and that is
+  always a MAJOR release, or MINOR when the change only adds a field that
+  older readers can ignore. A package release that changes no file's shape
+  leaves every stamp alone.
+- **Every run records the version that made it**: `summary.json` and
+  `run-config.json` carry `nl_wrapper_version`. Compare runs across a MINOR
+  or MAJOR step knowing that the prompts or checks differed.
+
+### Making a release
+
+1. Choose the level by the rules above, and say why in the entry. If a
+   change could be read as a patch, the entry says why it isn't.
+2. Change the version in `pyproject.toml` and `nl_wrapper/__init__.py`, and
+   add the entry here, newest first. `tests/test_version.py` holds the three
+   together.
+3. Run the full suite, the goldens and lint. A MINOR release that changed
+   prompts also reruns `tools/judge_prompt_examples.py` (a dry run first).
+4. Commit, then tag the commit: `git tag -a vX.Y.Z -m "nl-wrapper X.Y.Z"`.
+   `pytest -m release` checks that the tag points at HEAD and that the
+   package files are committed.
+5. Push the branch and the tag: `git push && git push origin vX.Y.Z`.
+
+## 1.0.0 (2026-11-07)
+
+The first stable release: the end of the cleanup that started on
+2026-11-05. It is MAJOR because nothing written for 0.1.0 is promised to
+work. 0.1.0 was the pre-causal-graph line (argument graphs, Bayesian-network
+lowering), and this is the first version that commits to the rules above.
+
+**What 1.0.0 is**
+- **Its input** is a probability-flow 1.x causal graph: claims, causal
+  links with two odds factors, gates, AND/OR definitions, and one report per
+  claim. The output is the decorated document, its QC report, the issues
+  files and the viewers.
+- **Three stages**, run by `nl-wrapper run.toml` (the README's user
+  guide):
+  - stage 1 plans the debate;
+  - stage 2 writes and checks every text;
+  - stage 3 is the whole-graph review.
+- **The package layout:**
+  - `stage1/`, `stage2/`, `qc/`, `review/`, `annotate/` and `reasons/`;
+  - `viewer/` and `causal_graph/`;
+  - one catalogue of checks.
+- **Backends:**
+  - `mock` (the library's default; offline);
+  - `api`;
+  - `claude-code`, through claude-code-harness.
+- **Default models:** claude-opus-5-5, falling back to claude-sonnet-5-5.
+
+**Formats at 1.0.0:** `qc_report.json` is `nl-wrapper/qc-report` v1, and
+`review.json` is `nl-wrapper/review` v1. The issues files carry their own
+stamp.
+
+**The prompts at 1.0.0** come out of the cleanup's full review (G9):
+- every prompt read for contradictions, terms and dead rules;
+- 31 rulings applied (decisions D-88 to D-121);
+- the five largest prompts trimmed;
+- every example in a prompt registered in `tests/data/prompt_examples.json`.
+  The GOOD examples pass every zero-call screen (`tests/test_prompt_examples.py`)
+  and the live judges (`tools/judge_prompt_examples.py`).
+
+**Behaviour new since the 0.x line**, among others:
+- a judge's answer is never read as a pass when it was cut off;
+- a judgment already made on an identical prompt is reused within a run;
+- the end-of-run checks are recorded in `summary.json`;
+- a programming error is recorded rather than shown as a judge error;
+- writers see their previous text, and repair feedback names no numbers.
+
+Runs from before 1.0.0 have no `nl_wrapper_version` in their
+`summary.json`.

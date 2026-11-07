@@ -6,4 +6,8 @@ worded accounts of its links and starting credences, all
 blind-QC-gated. The orchestrator is `nl_wrapper.pipeline.run(...)`
 (CLI `python -m nl_wrapper <graph.json> ...`).
 """
-__version__ = "0.1.0"
+#: the package version (semantic; the rules and every release are in
+#: CHANGELOG.md). pyproject.toml and the changelog's newest entry say the same,
+#: and tests/test_version.py holds the three together. The output files'
+#: FORMAT versions are separate (contracts.py, issues.py).
+__version__ = "1.0.0"
