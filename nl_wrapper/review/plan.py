@@ -12,6 +12,7 @@ from .catalogue import (
     K_SHIFT_REPORT,
     LIMITS,
     RECORD_ONLY_CATEGORIES,
+    RECORD_ONLY_EDITS,
     STRUCTURE_EXECUTED,
 )
 from .legality import action_kind, action_size, check_action, check_proposal, touch_keys
@@ -181,8 +182,9 @@ def _why_not_edit(st, f, a, k):
         # A starting-credence text is a text edit, open to minor findings
         # (D-154)
         why = f"{k} edits need a critical or major finding"
-    if why is None and k != "record" and \
-            (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
+    cat = (f.category or "").lower()
+    if why is None and k != "record" and cat in RECORD_ONLY_CATEGORIES \
+            and a.type not in RECORD_ONLY_EDITS.get(cat, ()):
         why = f"{f.category} findings are recorded only (advisory for now)"
     if why is None and k != "record" and _record_only(st, f) and \
             not (a.type in CLAIM_REWRITES and (f.quote or "").strip()):

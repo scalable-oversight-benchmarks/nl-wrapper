@@ -24,7 +24,8 @@ An action has `type` (an action of Part B, or "record"), `items` in the
 action's order, `to_band` for shift_weight, shift_report and add_edge (one
 of faint, weak, moderate, substantial, powerful, dramatic, overwhelming),
 `direction` for add_edge, `shared_fact` for align_links (the one fact both
-accounts take as given), `also_resolves` (other finding ids, for a
+accounts take as given) and for add_setting_fact (the one sentence added
+to the setting), `also_resolves` (other finding ids, for a
 structure proposal) and a rationale.
 Action item orders: shift_weight / flip_sign / regen_relation / add_edge /
 delete_edge: [cause, outcome]; swap_weights / align_links: [outcome,
@@ -33,7 +34,8 @@ shift_report / flip_report / regen_report_effect / regen_credence /
 regen_observation / rewrite_claim / replace_fact / delete_node: [claim];
 regen_gate_text: [gate, outcome]; regen_part_text: [part, whole];
 rewrite_definition: [the whole or the part to rewrite]; delete_part:
-[part]; delete_gate: [gate]; record: []."""
+[part]; delete_gate: [gate]; add_setting_fact: [] or the claims the
+finding concerns; record: []."""
 
 
 _OUTPUT_COLD = """\

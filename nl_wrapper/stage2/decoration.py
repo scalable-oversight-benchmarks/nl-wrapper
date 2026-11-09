@@ -262,6 +262,7 @@ class Decoration(Phases, Texts):
                 "evidence": copy.deepcopy(self.evidence_texts),
                 "gate_texts": copy.deepcopy(self.gate_texts),
                 "constituents": dict(self.constituent_texts),
+                "world": getattr(self.topic, "world", None),
                 "gen_errors": len(self.gen_errors)}
 
     def restore(self, snap, reindex=False):
@@ -275,6 +276,8 @@ class Decoration(Phases, Texts):
         self.relations, self.blurbs = snap["relations"], snap["blurbs"]
         self.evidence_texts, self.gate_texts = snap["evidence"], snap["gate_texts"]
         self.constituent_texts = snap["constituents"]
+        if snap.get("world") is not None and self.topic is not None:
+            self.topic.world = snap["world"]           # a setting edit undone (D-162)
         self.glossary = self.glossary_now()
 
     #: a text item's family: ("prop", claim), ("reason", (s, t)), ("blurb",

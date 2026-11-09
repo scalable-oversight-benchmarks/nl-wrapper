@@ -18,6 +18,7 @@ from .claims import (
 )
 from .legality import action_direction, action_kind, move_sign, record_round_moves, touch_keys
 from .recheck import run_recheck
+from .setting import apply_setting, check_setting
 from .stage import (
     apply_structure,
     model_impact,
@@ -185,6 +186,7 @@ def _write_unit_texts(st, unit, notes):
        again by the edge check: a confirmed DIRECTION miss, or no verdict,
        fails the unit."""
     w = _UnitTexts(st, unit, notes)
+    w.setting()
     w.claims()
     w.new_links()
     w.other_causes()
@@ -198,6 +200,7 @@ def _write_unit_texts(st, unit, notes):
     w.check_aligned()
     w.check_new_links()
     w.check_rewritten()
+    w.check_setting()
 
 
 def unique_blocks(notes):
@@ -233,6 +236,18 @@ class _UnitTexts:
         self.added = [tuple(p.action.items) for p in self.acts.get("add_edge", [])]
         self.aligned = []
         self.flips = {tuple(p.action.items) for p in self.acts.get("flip_sign", [])}
+        self.setting_before = None
+
+    def setting(self):
+        """A setting edit (D-162): the sentence appended to the World line
+        before any text of the unit is written."""
+        for p in self.acts.get("add_setting_fact", []):
+            self.setting_before = apply_setting(self.st, p.action.shared_fact)
+
+    def check_setting(self):
+        """Every item whose judge reads the setting, judged again (D-162)."""
+        if self.setting_before is not None:
+            check_setting(self.st, self.setting_before)
 
     def claims(self):
         """Claim and definition rewrites, each with its whole cascade."""

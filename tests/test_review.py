@@ -1760,6 +1760,49 @@ def test_a_later_round_never_undoes_an_earlier_edit_nor_retries_a_dead_end(plain
 
 
 @needs_pf
+def test_a_setting_edit_adds_one_sentence_and_every_check_reading_it_runs_again(
+        plain_run, tmp_path):
+    """D-162: add_setting_fact appends one sentence to the World line; every
+    item whose judge reads the setting is judged again, and one that passed
+    before and fails now undoes the edit, the World line included. An era
+    finding takes it; any other edit of an era finding is recorded."""
+    st = _state(plain_run, tmp_path)
+    world0 = st.d.topic.world
+    fact = "The city's charter is granted by the king and its walls by his duke."
+    ok = ReviewAction(type="add_setting_fact", shared_fact=fact)
+    assert R.check_action(st, ok) is None
+    for bad, why in ((ReviewAction(type="add_setting_fact"), "needs the sentence"),
+                     (ReviewAction(type="add_setting_fact", shared_fact="n3 holds."), "by its id"),
+                     (ReviewAction(type="add_setting_fact", shared_fact="w " * 41), "over 40")):
+        assert why in R.check_action(st, bad)
+    era = ReviewFinding(id="F1", severity="major", category="era", items=[], action=ok)
+    units, planned = _run(st, era)
+    assert planned[0].status == "pending"
+    other = ReviewFinding(id="F2", severity="major", category="era", items=["K"],
+                          action=ReviewAction(type="rewrite_claim", items=["K"]))
+    assert _run(st, other)[1][0].status == "record"
+    judged = []
+
+    def recheck(st_, g, k):
+        judged.append((g, k))
+        return [], [], False
+    st.recheck = recheck
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert st.d.topic.world == f"{world0} {fact}"
+    assert judged and any(g == "mechanism" for g, _k in judged)    # reads the setting
+    assert '"setting"' in R.document_text(st) and fact in R.document_text(st)
+    # an item that passed on the old setting and fails on the new: undone
+    st = _row_state(plain_run, tmp_path, "setting-undone")
+    units, _ = _run(st, era)
+    k0 = next(k for k in st.d.relations
+              if st.d.judged["mechanism"].get(k) is not None)
+    st.recheck = lambda st_, g, k: ((["- it now clashes with the setting"], [{"kind": "x"}],
+                                     False) if (g, k) == ("mechanism", k0) else ([], [], False))
+    assert not R.execute_unit(st, units[0])
+    assert "after the setting edit" in units[0][0].reason and st.d.topic.world == world0
+
+
+@needs_pf
 def test_a_text_is_rewritten_once_a_round_and_three_times_across_rounds(plain_run,
                                                                        tmp_path):
     st = _state(plain_run, tmp_path)

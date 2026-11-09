@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): minimal setting edits (D-162). A new
+  restricted action, `add_setting_fact`, adds one sentence (at most 40
+  words) to the case's World line. Every check whose judge reads the
+  setting is then judged again: on the mock graphs, the mechanism check on
+  every link and the credence check on every claim. If a text that passed
+  before now fails, the edit is undone. At most one a round. Era findings
+  may take it; insinuation stays record-only. Rubric B1 and B3 and the
+  review's output block describe it.
+
 - Run files (minor, contract): `summary.json` lists stage 2's failed
   writes and repairs (`generation_errors`: each `{"stage", "error"}`).
   The run log gets one warning line with their count by stage. Before,

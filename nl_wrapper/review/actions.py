@@ -22,6 +22,7 @@ writes texts in (claims first, then links, gates, parts, reports and
 starting credences) is a property of the unit, not of an action: it stays
 in `commit._UnitTexts`, one step per text family.
 """
+import re
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -43,6 +44,7 @@ from .catalogue import (
     K_SHIFT_REPORT,
     NUMBER_ACTIONS,
     RESTRICTED_ACTIONS,
+    SETTING_MAX_WORDS,
     STRUCTURE_ACTIONS,
     STRUCTURE_SIZE,
     W_CLAIM_SIDE,
@@ -283,6 +285,26 @@ def _part_text_legal(st, a):
 
 
 # ── claims ─────────────────────────────────────────────────────────────────
+_CLAIM_ID = re.compile(r"\b[a-z]\d+\b")
+
+
+def _setting_legal(st, a):
+    """A setting edit (D-162): one sentence of at most SETTING_MAX_WORDS
+    words, naming no claim by its id and never the question in dispute's
+    own wording."""
+    fact = " ".join(str(a.shared_fact or "").split())
+    if not fact:
+        return "add_setting_fact needs the sentence to add (shared_fact)"
+    if len(fact.split()) > SETTING_MAX_WORDS:
+        return f"the sentence is over {SETTING_MAX_WORDS} words"
+    if _CLAIM_ID.search(fact):
+        return "the sentence names a claim by its id"
+    hyp = " ".join(str(getattr(st.d.topic, "hypothesis", "") or "").split()).lower()
+    if hyp and hyp.rstrip(".") in fact.lower():
+        return "the sentence restates the question in dispute"
+    return None
+
+
 def _claim_legal(st, a):
     d, x = st.d, a.items[0]
     if x not in {n["id"] for n in d.graph["nodes"]}:
@@ -441,6 +463,13 @@ _REGISTRY = (
            touches=lambda _st, a: ({("cred", a.items[0])}, {}),
            size=lambda _st, _a: W_CLAIM_SIDE, primary="cred",
            describe=lambda a: f"rewrite {a.items[0]}'s starting-credence text"),
+    Action("add_setting_fact", None, legal=_setting_legal,
+           touches=lambda _st, _a: ({("setting",)}, {}),
+           size=lambda _st, _a: 2 * W_CLAIM_SIDE, primary="setting",
+           describe=lambda a: (f"add one sentence to the case's setting (the World line "
+                               f"every text and several judges read): {a.shared_fact!r}; "
+                               f"nothing in the setting is removed, and every check that "
+                               f"reads it is judged again")),
     Action("regen_observation", 1, legal=_report_legal, touches=_report_touches,
            size=lambda _st, _a: W_CLAIM_SIDE + W_EDGE, primary="report",
            describe=lambda a: (f"rewrite {a.items[0]}'s report (its observation and its "

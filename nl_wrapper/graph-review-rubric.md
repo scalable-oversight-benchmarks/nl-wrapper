@@ -487,9 +487,10 @@ conclude.
   severity it would have if it were a defect). An entry marked "compares whole branches" is edited only by a
   claim edit (`rewrite_claim`, `replace_fact` or `rewrite_definition`) on
   the claim whose words carry the tie: quote those words; any other edit
-  on it is recorded. Era findings (category `era`) and insinuation
-  findings (category `insinuation`) are recorded only: no edit acts on
-  them. Report them all the same.
+  on it is recorded. Insinuation findings (category `insinuation`) are
+  recorded only: no edit acts on them. An era finding (category `era`)
+  takes only `add_setting_fact`, or is recorded. Report them all the
+  same.
 - **A legality index:** per item, which actions are allowed.
 
 ## B2. How to fix: numbers first
@@ -569,6 +570,7 @@ own wording):
 
 | Action | Changes |
 |---|---|
+| `add_setting_fact` with `shared_fact` | adds ONE sentence to the case's setting, the World line every text and several judges read; nothing in it is removed. Only for a fault no claim edit can fix: the case never fixes its period, place or governing authority (an era finding), or every claim leans on a standing fact of the world that no claim states (what counts as a master's own work). The sentence states that fact plainly in at most 40 words, names no claim and never answers the question in dispute. Every check that reads the setting is judged again, and the edit is undone if a text that passed now fails. At most one a round; `items` may name the claims the finding concerns |
 | `regen_observation(x)` | x's report: its observation and effect sentence. Also the way to separate two reports that observe the same object. |
 | `rewrite_claim(x)` | x's wording, as the smallest change (below: remove, replace or add the words at fault); every link text around x is rewritten to fit. For a minor finding it may only remove words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
 | `replace_fact(g)` | ONLY a gate claim alone in its side branch, when the fault is the fact it asserts: the gate is on its outcome's own subject, so taking the words out leaves nothing (a gate claim "the toll bridge is kept by the county's road gang" against an outcome "the bridge's planking was relaid by the county road gang"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how its link's cause acts on the outcome and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and the kind of fact that replaces them |

@@ -21,8 +21,8 @@ EDGE_TEXT_ACTIONS = ("regen_relation", "regen_gate_text", "regen_part_text",
                      "regen_report_effect", "align_links", "regen_credence")
 
 
-RESTRICTED_ACTIONS = ("regen_observation", "rewrite_claim", "replace_fact",
-                      "rewrite_definition")
+RESTRICTED_ACTIONS = ("add_setting_fact", "regen_observation", "rewrite_claim",
+                      "replace_fact", "rewrite_definition")
 
 
 STRUCTURE_ACTIONS = ("add_edge", "delete_edge", "delete_node", "delete_part",
@@ -76,6 +76,11 @@ DEAD_END_CAP = 2
 
 #: categories the review records but never edits # D-56
 RECORD_ONLY_CATEGORIES = ("era", "insinuation")
+#: the one edit a record-only category may take: an era finding, a setting
+#: edit (D-162)
+RECORD_ONLY_EDITS = {"era": ("add_setting_fact",)}
+#: the longest sentence a setting edit may add, in words (D-162)
+SETTING_MAX_WORDS = 40
 
 
 K_SHIFT = 2                       # a link's target band at most 2 steps away
