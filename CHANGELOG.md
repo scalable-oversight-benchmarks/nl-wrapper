@@ -82,6 +82,9 @@ turns that heading into its version.
   named by the link it gates (`s->t`) are one issue. On G4 5.5, stage 2's
   gate-alone flag on n4 | n2->n3 and the review's own finding on n2->n3
   shipped as two.
+- Fix (minor, review): the `align_links` writer reads each finding's
+  feedback once. A finding about both aligned links was in both links'
+  notes, so the one call that writes them both showed it twice.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

@@ -199,6 +199,26 @@ def _write_unit_texts(st, unit, notes):
     w.check_rewritten()
 
 
+def unique_blocks(notes):
+    """The feedback blocks of several elements' notes, each once, in order. A
+    block is a "- " line and the lines indented under it. A finding about
+    both aligned links is in both their notes, and the writer, which writes
+    them in one call, read it twice."""
+    seen, out = set(), []
+    for note in notes:
+        blocks = []
+        for line in (note or "").splitlines():
+            if line.startswith("- ") or not blocks:
+                blocks.append(line)
+            else:
+                blocks[-1] += "\n" + line
+        for b in blocks:
+            if b.strip() and b not in seen:
+                seen.add(b)
+                out.append(b)
+    return out
+
+
 class _UnitTexts:
     """One unit's text writing (`_write_unit_texts`): its actions by type and
     the items written so far (`done`). Each method is one step."""
@@ -299,7 +319,7 @@ class _UnitTexts:
                     f"“{p.action.shared_fact.strip()}”. Write each account so it holds with "
                     "that fact true and says nothing against it; keep its mechanism, and "
                     "keep its strength words for its number",
-                    *[note_for(st, notes, ("link",) + k) for k in keys]]))
+                    *unique_blocks(note_for(st, notes, ("link",) + k) for k in keys)]))
                 done |= set(keys)
             self.aligned.append((y, x1, x2))
 

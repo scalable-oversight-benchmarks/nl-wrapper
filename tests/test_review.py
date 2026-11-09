@@ -1056,6 +1056,8 @@ def test_align_links_is_legal_on_two_written_causes_and_rewrites_both_on_one_fac
             written = {k for ks, _n in notes for k in ks}
             assert written == {(a, y), (b, y)}
             assert all(fact in n for _k, n in notes)
+            # the finding is about both links: its feedback is shown once
+            assert all(n.count("a review of the whole case found") == 1 for _k, n in notes)
             if pair:
                 word = "still" if clash == "pair" else "now"
                 assert not ok and f"{word} assume opposite things" in units[0][0].reason
