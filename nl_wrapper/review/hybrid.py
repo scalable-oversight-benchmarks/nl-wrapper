@@ -95,6 +95,25 @@ def run_cold_review(client, doc, kind=COLD_KIND):
                              system=cold_system(), user=cold_message(doc))
 
 
+#: the verdict recorded for a cold read after the edits that gave no
+#: answer: never a model's answer (the schema allows ready / not_ready)
+COLD_FAILED = "failed"
+
+
+def failed_cold():
+    """The record of a cold read that gave no answer: no findings, verdict
+    `COLD_FAILED` (built unvalidated, as no model may give that verdict)."""
+    return ColdReviewResult.model_construct(verdict=COLD_FAILED, case_map_notes="",
+                                            findings=[])
+
+
+def cold_of(review):
+    """A round record's cold read after the edits, or None when it failed
+    (its findings are unknown, never none)."""
+    rec = review["cold_review"]
+    return None if rec.get("verdict") == COLD_FAILED else ColdReviewResult.model_validate(rec)
+
+
 def finding_lines(fs, *, action=False, severity=True, summary=False):
     """Findings as the merge and the confirmation read them. `severity`:
     False for the confirmation, which rates it afresh (G9 ruling P30, D-50:

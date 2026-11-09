@@ -5,7 +5,6 @@ from pathlib import Path
 
 from .. import causal_graph, errors, issues, review_issues
 from ..schemas import (
-    ColdReviewResult,
     ReviewResult,
     StanceList,
 )
@@ -16,9 +15,11 @@ from .commit import execute_unit
 from .hybrid import (
     COLD_KIND,
     COLD_KIND_LAST,
+    cold_of,
     confirm_findings,
     confirmation_note,
     earlier_rounds_text,
+    failed_cold,
     grade_issues,
     hybrid_step1,
     run_cold_review,
@@ -207,12 +208,17 @@ def _sweep_and_cold(st, new_doc, state, progress):
         # the last round's cold review after the edits feeds the outsider
         # issues file: it reads at high effort (COLD_KIND_LAST)
         kind = COLD_KIND_LAST if st.history.round >= st.history.of else COLD_KIND
-        f_cold = ex.submit(_saved_or, st, state, progress, "cold_review", lambda: d.try_(
-            "cold review", lambda: run_cold_review(st.client, strip_for_cold(new_doc),
-                                                   kind=kind)))
+        def cold():
+            return d.try_("cold review", lambda: run_cold_review(
+                st.client, strip_for_cold(new_doc), kind=kind))
+        # one retry: a failed read leaves the round's findings unknown
+        f_cold = ex.submit(_saved_or, st, state, progress, "cold_review",
+                           lambda: cold() or cold())
         swept, cold_after = f_sweep.result(), f_cold.result()
     if cold_after is None:
-        cold_after = ColdReviewResult(verdict="unknown", findings=[])
+        st.say("review: WARNING: the cold review after the edits failed twice; "
+               "this round's open findings are unknown")
+        cold_after = failed_cold()
     return swept, cold_after
 
 
@@ -288,9 +294,9 @@ def confirmed_open(res, cold_conf):
     """The cold review's critical and major findings after round k that its
     confirmation (`confirm_last_cold`) found real and still critical or
     major."""
-    cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
+    cold = cold_of(res["review"])
     cm = ("critical", "major")
-    return [f for f in cold.findings if f.severity in cm
+    return [f for f in (cold.findings if cold else []) if f.severity in cm
             and (cold_conf.get(f.id) or {}).get("real")
             and (cold_conf[f.id].get("severity") or f.severity) in cm]
 
@@ -301,12 +307,13 @@ def stop_reason(history, res, k, rounds, cold_conf):
     Q34: two judgments, a third on a split, `cold_conf`)."""
     review = res["review"]
     open_cm = confirmed_open(res, cold_conf)
-    if not open_cm:
+    failed = cold_of(review) is None        # its findings unknown, never none
+    if not open_cm and not failed:
         return ("the cold review after the edits raised no critical or major finding "
                 "that its confirmation found real")
     if not review.get("edits"):
         return f"round {k} committed no edit"
-    if all(_settled(history, f) for f in open_cm):
+    if open_cm and all(_settled(history, f) for f in open_cm):
         return ("every critical or major finding left is one an earlier round refused, "
                 "failed or recorded")
     if k >= rounds:
@@ -381,7 +388,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             break
         doc = res["next_document"]
         qc = {"final": (res["review"].get("sweep") or {}).get("final") or {}}
-        cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
+        cold = cold_of(res["review"])   # a failed one: the next round reads afresh
     log(f"review: stopped after round {len(results)} — {stopped}")
     last = results[-1]
     if "next_document" not in last:
@@ -472,8 +479,8 @@ def confirm_last_cold(d, res, progress=None, log=print):
     if progress is not None and "cold_confirmed" in progress.state:
         log("review: the cold review's confirmation reused from saved progress")
         return progress.state["cold_confirmed"]
-    cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
-    todo = [f for f in cold.findings if f.severity in ("critical", "major")]
+    cold = cold_of(res["review"])
+    todo = [f for f in (cold.findings if cold else []) if f.severity in ("critical", "major")]
     out = {}
     if todo:
         d.ctx("review:confirm-cold")

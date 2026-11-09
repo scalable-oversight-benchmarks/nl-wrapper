@@ -82,7 +82,7 @@ class ReviewRound(TypedDict, total=False):
     confirmed: int
     not_confirmed: int
     committed: int            # edits committed
-    cold_verdict: str         # "ready" / "not_ready"
+    cold_verdict: str         # "ready" / "not_ready", or "failed" (no answer)
     open_critical_major: int  # left in the cold read after the edits
     confirmed_open: int       # of those, confirmed real (the stop rule's count)
     open_minor: int

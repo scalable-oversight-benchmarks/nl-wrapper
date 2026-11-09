@@ -6,7 +6,7 @@ from .. import causal_graph, contracts, review_issues
 from .. import layout as L
 from ..util import natural_key
 from .catalogue import RECORD_ONLY_CATEGORIES
-from .hybrid import confirmation_note
+from .hybrid import COLD_FAILED, confirmation_note
 from .ledger import counts_text, item_label, severity_counts, split_md
 from .legality import norm_item
 
@@ -45,7 +45,9 @@ def round_report(st, planned, pre_final, swept, cold):
         f = p.finding
         # the cold read spells links "n5→n3" (D-161)
         persists = any(f.category in cold_items.get(norm_item(i), ()) for i in f.items)
-        state = ("fixed" if p.status == "committed" and not persists else
+        # a failed cold read can't say whether a committed edit fixed it
+        state = (p.status if cold.verdict == COLD_FAILED else
+                 "fixed" if p.status == "committed" and not persists else
                  "persisting" if p.status == "committed" else
                  p.status)
         r1.append({"id": f.id, "severity": f.severity, "category": f.category,

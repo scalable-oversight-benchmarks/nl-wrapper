@@ -1969,6 +1969,31 @@ def test_rounds_stop_when_no_confirmed_cold_finding_is_left(plain_run, tmp_path)
 
 
 @needs_pf
+def test_a_failed_cold_read_after_the_edits_is_unknown_never_clean(plain_run, tmp_path):
+    """The cold read after a round's edits gives no answer twice: the round
+    records it as failed (no crash), never as a clean case, and the next
+    round makes its own cold read instead of reusing the failed one."""
+    from nl_wrapper.client import LLMClient
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base, calls = oracle_mock(json.loads(doc)), []
+
+    def mock(kind, schema, system, user):
+        if kind in (R.COLD_KIND, R.COLD_KIND_LAST) and schema.__name__ == "ColdReviewResult":
+            calls.append(kind)
+            if len(calls) > 1:                  # every read after round 1's first
+                raise RuntimeError("timed out")
+        return base(kind=kind, schema=schema, system=system, user=user)
+    res = R.review_folder(plain_run, LLMClient(mock=mock), out=tmp_path / "rv",
+                          log=lambda *_: None, rounds=2)
+    rv = res["review"]
+    assert [r["cold_verdict"] for r in rv["rounds"]] == ["failed", "failed"]
+    assert rv["stopped"] == "the round cap (2)"     # never "no critical or major"
+    # round 2 read the case afresh beside its editing review (it failed too)
+    assert rv["step1"]["hybrid"]["cold_reused"] is False
+    assert len(calls) == 1 + 2 + 1 + 2      # each read after the edits tried twice
+
+
+@needs_pf
 def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_run, tmp_path):
     """Junction 9 n7 (2026-11-02): major in every cold review, minor in
     every editing review, so never edited. The cold severity and the

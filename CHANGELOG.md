@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (patch, fix): a cold read after a round's edits that fails no
+  longer crashes the round (D-169). It is tried twice; if both fail, the
+  round records the verdict `failed` (a new value of `review.json`'s
+  `cold_verdict`), the stop rule never reads it as a clean case, and the
+  next round makes its own cold read. Patch: runs where the read answers
+  are unchanged.
+
 - Stage 1 (minor, contract): topics carry no tone (D-167). The `tone`
   field leaves the topic bank (`topics.json`), `Topic`, the oracle mock's
   topic and stage 1's saved state. The planner's system prompt loses its
