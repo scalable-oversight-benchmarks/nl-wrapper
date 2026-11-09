@@ -1239,15 +1239,7 @@
      "fuzzy": "Given this, the odds fall moderately, since pay entries of this sort usually follow where a man actually worked his turns.",
      "numeric": "Given the report on file, the odds of “The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter” fall, multiplied by 0.3315.",
      "template": "Given the report on file, the odds of “The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter” fall by a moderate factor."
-    },
-    "issues": [
-     {
-      "id": "I14",
-      "kind": "report_restates_claim",
-      "status": "disputed",
-      "summary": "The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper"
-     }
-    ]
+    }
    },
    "source": "n15",
    "target": "n15-ve"
@@ -1674,7 +1666,7 @@
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
      },
      {
-      "id": "I15",
+      "id": "I14",
       "kind": "band_words",
       "status": "unresolved",
       "summary": "Effect (dramatic) uses 'large' — reserved words of another band"
@@ -1712,12 +1704,6 @@
       "kind": "dangling_reference",
       "status": "unresolved",
       "summary": "Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
-     },
-     {
-      "id": "I14",
-      "kind": "report_restates_claim",
-      "status": "disputed",
-      "summary": "The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper"
      }
     ]
    },

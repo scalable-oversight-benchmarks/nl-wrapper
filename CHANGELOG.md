@@ -170,6 +170,26 @@ turns that heading into its version.
   No package line lost coverage; the suite runs in about 26 s (was 33 s).
   The prompt-contract table gained the rules the deleted prompt-phrase
   tests held.
+- **MINOR: the observation-overlap screen is gone** (user decision,
+  2026-11-09). The zero-call screen `observation_overlap` (3 shared
+  distinctive words and a 0.25 share; it sent reports to repair) repeated
+  the observation check's restatement question, which judges every report
+  in every text pass. An offline replay over the G2/G4 runs and older ones
+  showed the judge passed all 22 first-pass screen hits. Over 380 judged
+  reports the judge flagged 8 as restating, and the screen agreed on 1
+  (about 10% precision). One rewrite the screen asked for created a
+  restatement. Removed: the screen, its catalogue row, its repair route,
+  its report key (`final.observation_overlap` and its pass and phase
+  entries), its constants, its stop list (`wordlists/overlap_stop.txt`),
+  the helpers only it used (`qc.content_words`, `qc.named_words`) and its
+  tests. The observation check is unchanged. MINOR, not MAJOR: no file
+  changes shape and no stamp moves. `qc_report.final` holds one key per
+  check of the catalogue, and the catalogue has one check fewer. The issues
+  files keep the kind `report_restates_claim`, which the observation check
+  reports. An older run's report that carries the key still loads: the
+  check is in `catalogue.RETIRED`, so the issues files skip it (as they do
+  `plan_fidelity_gate`) and the QC viewer lists it under its key. The
+  removed `qc` names are internal, not the public API.
 
 ## 1.0.0 (2026-11-07)
 

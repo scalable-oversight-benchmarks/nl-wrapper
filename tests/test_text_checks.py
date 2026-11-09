@@ -9,12 +9,6 @@ test_causal_direction.py, test_cross_claim_checks.py."""
 import json
 
 import pytest
-from _kic9_pack import (
-    KIC9_CLAIMS,
-    KIC9_HYPOTHESIS,
-    KIC9_OBSERVATIONS,
-    KIC9_WORLD,
-)
 from _support import FakeView, scripted_client
 
 from nl_wrapper import gating, pipeline, qc, reasons, stage2
@@ -470,7 +464,7 @@ def test_one_run_repairs_or_marks_every_injected_fault():
     reasserts = [u for u in ev_users if "RE-ASSERTS" in u]
     assert len(reasserts) == 1 and f"{target} report {target} filed" in reasserts[0]
     assert final["coverage"]["observation_gate"]["items"] == len(res["gold"]["evidence"])
-    assert final["observation_overlap"] == []
+    assert "observation_overlap" not in final                  # retired
     # the shared source
     es = p1["entity_sources"]
     assert [f["entity"] for f in es["failures"]] == ["the mill crew"]
@@ -524,16 +518,13 @@ def test_unresolved_items_maps_every_report_shape():
 # ── from test_observation_restatement.py ───────────────────────────────────────────
 # The observation must be DISTINCT from the claim it evidences (team review
 # of the gen20b-s17 KIC-9 pack, 2026-10-13: v12's observation v31 re-read the
-# same plate collection for the same regularity). Three layers:
+# same plate collection for the same regularity). Two layers:
 #   - the writer prompt's CLAIM vs OBSERVATION guide (reasons.EVIDENCE_SYSTEM);
 #   - the observation gate's restatement question (`restates_claim`), routed
 #     to evidence regeneration, over EVERY evidence node (linked claims or
-#     not);
-#   - the zero-call observation-overlap screen (qc.observation_overlap),
-#     calibrated on the pack's 19 pairs.
-# Offline.
-
-EXEMPT = (KIC9_HYPOTHESIS, KIC9_WORLD)
+#     not).
+# (The zero-call observation-overlap screen beside them was removed on
+# 2026-11-09: the judge decides.) Offline.
 
 
 def _judge(verdict, screen=None):
@@ -641,67 +632,6 @@ def test_universe_covers_every_evidence_node():
     qc.run_observation_check(c, graph, dict(gl), ev, workers=2)
     assert len(seen) == len(gl) and len({s for s, _ in seen}) == 1
     assert len({u for _, u in seen}) == len(gl)
-
-
-def _rows():
-    return {r["node"]: r for r in qc.observation_overlap_scores(
-        KIC9_OBSERVATIONS, KIC9_CLAIMS, exempt_texts=EXEMPT)}
-
-
-def test_overlap_screen_calibration_on_the_pack():
-    """The pack's flag set at the calibrated threshold (3 shared distinctive
-    words AND >= 0.25 of the claim's): failures v10, v12, v15; warnings
-    (the observation names its own instrument) v14, v19; 14 clean; the
-    subject's name and furniture words are never distinctive. On a small
-    glossary, a distinct observation and mock-style texts (one shared id
-    token) never reach the floor."""
-    misses = {  # id: (glossary, observations)
-        "distinct": ({"v0": KIC9_CLAIMS["v0"], "v12": KIC9_CLAIMS["v12"]},
-                     {"v12": "The Okafor survey's spectra from two recent dimming "
-                             "episodes show the star's colour shifting redward in each."}),
-        "mock": ({"v1": "claim v1 holds"}, {"v1": "v1 archive logs v1 report v1 filed"}),
-    }
-    flagged = {cid: fails for cid, (gl, obs) in misses.items()
-               if (fails := qc.observation_overlap(
-                   obs, gl, exempt_texts=EXEMPT if "v0" in gl else ()))}
-    assert not flagged, flagged
-    rows = _rows()
-    assert len(rows) == 19
-    by = {lvl: sorted((n for n, r in rows.items() if r["level"] == lvl),
-                      key=lambda n: int(n[1:]))
-          for lvl in ("failure", "warning", None)}
-    assert by["failure"] == ["v10", "v12", "v15"]
-    assert by["warning"] == ["v14", "v19"]
-    assert rows["v14"]["own_instrument"] == "ilbery"
-    assert len(by[None]) == 14
-    assert set(rows["v12"]["shared"]) == {"bellamy", "collection", "plate"}
-    assert rows["v5"]["score"] == 0
-    assert all("kic-9" not in r["shared"] for r in rows.values())
-    fails = qc.observation_overlap({"v12": KIC9_OBSERVATIONS["v12"]},
-                                   KIC9_CLAIMS, exempt_texts=EXEMPT)
-    assert [f["node"] for f in fails] == ["v12"]
-    assert fails[0]["check"] == "observation_overlap"
-
-
-def test_overlap_det_row_splits_levels():
-    def check(level):
-        d = FakeView(
-            evidence_texts={k: {"observation": v}
-                            for k, v in KIC9_OBSERVATIONS.items()},
-            pv_exempt=EXEMPT)
-        det = stage2.OBSERVATION_OVERLAP
-        assert det in stage2.DETS and det.name in stage2.QC_DET
-        got = det.check(d, KIC9_CLAIMS) if level == "failure" else det.warnings(d, KIC9_CLAIMS)
-        assert {f["level"] for f in got} == {level}
-        if level == "failure":
-            routed = stage2.route_observation_overlap(
-                FakeView(claims={"v12": "c"}),
-                next(f for f in got if f["node"] == "v12"))
-            assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
-            assert "“bellamy”" in routed[0][2]
-
-    bad = _failures([(lvl, (lvl,)) for lvl in ("failure", "warning")], check)
-    assert not bad, bad
 
 
 # ── from test_whole_case.py ────────────────────────────────────────────────────────

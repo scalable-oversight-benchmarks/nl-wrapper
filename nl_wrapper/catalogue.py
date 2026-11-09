@@ -102,7 +102,6 @@ CHECKS = {
     'inference_language': Check('inference_language'),
     'band_words': Check('band_words'),
     'necessity_words': Check('necessity_words'),
-    'observation_overlap': Check('report_restates_claim', title='Observation overlap', description="A report that repeats its claim's distinctive words and names no instrument of its own.", evidence=True),
     'dangling_observation': Check('dangling_reference', title='Dangling report reference', description='A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only.', evidence=True),
     'constituent_screen': Check('part_reveals_parts', title='Part-text leak', description="A part's text that points at the definition's other parts (“also”, “both”, “the other”)."),
     'entity_sources': Check('reused_source', title='Shared report source', description='One source behind the reports on two claims.'),
@@ -139,8 +138,10 @@ OBSERVATION_OTHERS = {"bears_beyond", "presupposes_other", "shared_source"}
 #: what an outsider never gets (counted in `not_shown`)
 EXCLUDED = {"entity_names": "entity names", "prose_warnings": "prose warnings"}
 #: checks the pipeline no longer runs, skipped in an older run's report
-#: (plan fidelity: tools/plan_fidelity.py since 2026-11-05)
-RETIRED = {"plan_fidelity_gate"}
+#: (plan fidelity: tools/plan_fidelity.py since 2026-11-05; the
+#: observation-overlap screen since 2026-11-09: the observation check's
+#: restatement question judges every report)
+RETIRED = {"plan_fidelity_gate", "observation_overlap"}
 
 #: the pipeline's order of checks (the QC viewer lists them so)
 ORDER = [c for c in CHECKS if c != "unwritten"]

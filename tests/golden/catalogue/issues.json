@@ -253,6 +253,7 @@
   ]
  },
  "RETIRED": [
+  "observation_overlap",
   "plan_fidelity_gate"
  ],
  "STATUSES": {
@@ -293,7 +294,6 @@
   "mechanism_gate": "missing_mechanism",
   "necessity_words": "necessity_words",
   "negation": "restatement",
-  "observation_overlap": "report_restates_claim",
   "prop_variety": "shared_invented_entity",
   "restatement_gate": "restatement",
   "stale_blurb_frames": "empty_starting_credence",
@@ -330,7 +330,6 @@
   "necessity_words": "necessity_words",
   "negation": "restatement",
   "observation_gate": "report_restates_claim",
-  "observation_overlap": "report_restates_claim",
   "prop_variety": "shared_invented_entity",
   "prose_warnings": null,
   "restatement_gate": "restatement",

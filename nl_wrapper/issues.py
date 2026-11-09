@@ -199,8 +199,7 @@ def describe(check, f, items):
                     "evidence_gate": "report", "credence_gate": "starting-credence text"}[check]
             summary = f"The {what} reads as {read}; the number behind it is {gold}."
             details += [{"label": "Number", "text": gold}, {"label": "Read as", "text": read}]
-    if check in ("evidence_gate", "observation_gate", "observation_overlap",
-                 "dangling_observation") and f.get("node"):
+    if check in ("evidence_gate", "observation_gate", "dangling_observation") and f.get("node"):
         add(items.report(f["node"]))
     if check == "cluster_gate" and f.get("carrier"):
         a, b = (list(f.get("nodes") or []) + [None, None])[:2]

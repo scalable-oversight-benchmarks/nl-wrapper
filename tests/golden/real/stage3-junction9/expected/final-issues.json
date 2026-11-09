@@ -11,9 +11,9 @@
  "counts": {
   "by_severity": {
    "major": 4,
-   "ungraded": 11
+   "ungraded": 10
   },
-  "disputed": 6,
+  "disputed": 5,
   "unresolved": 9
  },
  "document": "final-graph.json",
@@ -632,46 +632,8 @@
    "why_open": "Stage 2's judges did not confirm it; the review found the defect, and no edit fixed it."
   },
   {
-   "details": [
-    {
-     "label": "The review judged it no defect",
-     "text": "The report of n15 names a source of its own (Kelbrook wages office pay sheets) and states a fact the claim does not — the relief men entered against established box vacancies at places away from Thrapton. That is a separate observation, not the claim behind a wrapper."
-    }
-   ],
-   "id": "I14",
-   "items": [
-    {
-     "claim": "n15",
-     "id": "n15-ve",
-     "text": "Kelbrook wages office pay sheets for that quarter enter the district's relief signalmen against established box vacancies at places well away from Thrapton. Given this, the odds fall moderately, since pay entries of this sort usually follow where a man actually worked his turns.",
-     "type": "report"
-    },
-    {
-     "id": "n15",
-     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
-     "type": "claim"
-    }
-   ],
-   "judgments": "the review dismissed it",
-   "kind": "report_restates_claim",
-   "origin": {
-    "check": "observation_overlap",
-    "stage": "pipeline"
-   },
-   "review": {
-    "history": "new_elsewhere",
-    "round": 2,
-    "stance": "dismiss",
-    "stance_ref": "round 2 P3"
-   },
-   "severity": null,
-   "status": "disputed",
-   "summary": "The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper",
-   "why_open": "Stage 2's repairs ran out."
-  },
-  {
    "details": [],
-   "id": "I15",
+   "id": "I14",
    "items": [
     {
      "id": "n14",
@@ -838,7 +800,7 @@
   },
   "report_restates_claim": {
    "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
-   "found": 1,
+   "found": 0,
    "group": "soundness",
    "repaired": true,
    "title": "Report restates its claim"

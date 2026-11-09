@@ -125,14 +125,6 @@
    "unjudged": []
   },
   {
-   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
-   "items": [],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
-  },
-  {
    "desc": "A part's text that points at the definition's other parts (“also”, “both”, “the other”).",
    "items": [],
    "key": "constituent_screen",
@@ -599,6 +591,14 @@
    "key": "constituent_gate",
    "never_repaired": false,
    "title": "Part texts",
+   "unjudged": []
+  },
+  {
+   "desc": "",
+   "items": [],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
    "unjudged": []
   }
  ],

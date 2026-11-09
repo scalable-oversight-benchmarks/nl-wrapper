@@ -107,7 +107,6 @@ from .table import (  # noqa: F401  (the package's API)
     ITEM_GROUPS,
     MEASURE_ONLY_CHECKS,
     NECESSITY_SCREEN,
-    OBSERVATION_OVERLAP,
     PROSE_WARNINGS,
     QC_CHECKS,
     QC_DET,
@@ -146,7 +145,6 @@ from .text_routes import (  # noqa: F401  (the package's API)
     route_mechanism,
     route_necessity_words,
     route_observation,
-    route_observation_overlap,
     route_stale_frame,
     shared_source_items,
 )

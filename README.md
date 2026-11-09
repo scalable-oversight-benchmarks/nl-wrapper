@@ -244,7 +244,7 @@ What is still flagged then ships as an issue (`qc_report.json`'s `final`,
 | inference language | a relation that argues from cause to outcome ("suggests", "must be"); also run on every newly written relation before it is stored | rewrite the relation (before storage: once, with the phrases quoted) |
 | band words | another band's reserved word in a relation, gate, report or starting-credence text | rewrite that text |
 | necessity words | near-certainty ("requires", "the only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
-| source variety, observation overlap, dangling report reference | one named source behind two texts; a report that repeats its own claim; a report pointing at something ("for that year", "those entries") neither it nor its own claim states — any period its claim states anchors a time reference | rewrite the report |
+| source variety, dangling report reference | one named source behind two texts; a report pointing at something ("for that year", "those entries") neither it nor its own claim states — any period its claim states anchors a time reference | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
 | starting-credence echo, stale frame | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out"), or quotes an outdated version of its claim | rewrite the text with a reason |
 | entity register (one extraction call) | one source — under any name — behind several reports (a place is where a source is, never a source) | rewrite the reports |

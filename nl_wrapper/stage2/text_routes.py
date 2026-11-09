@@ -428,19 +428,6 @@ def shared_source_items(d: RepairView, a, b):
                "name")]
 
 
-def route_observation_overlap(d: RepairView, f):
-    nid = f["node"]
-    if nid not in d.claims:
-        return []
-    return [(("evidence", nid), "observation_overlap",
-             f"- your observation for {nid} repeats its own claim's wording "
-             f"({qs(f['shared'])}) and names no instrument of its own — it "
-             f"reads as the claim again behind an instrument wrapper; name a "
-             f"separate procedure, record or measurement and what IT "
-             f"registered, identifying the claim's subject without "
-             f"re-asserting its content")]
-
-
 def route_dangling_observation(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:

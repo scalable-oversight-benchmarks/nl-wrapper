@@ -136,13 +136,10 @@ from .judge import (  # noqa: F401  (the package's API)
     tally_note,
 )
 from .lexical import (  # noqa: F401  (the package's API)
-    OVERLAP_STOP,
     PV_CALENDAR,
     VARIETY_STOP,
     WORD_RE,
     content_tokens,
-    content_words,
-    named_words,
     norm_token,
     pn_phrases,
     stem,
@@ -185,8 +182,6 @@ from .text_screens import (  # noqa: F401  (the package's API)
     ECHO_MIN_WORDS,
     INFERENCE_PHRASES,
     NECESSITY_MAX_BAND,
-    OVERLAP_MIN_SHARED,
-    OVERLAP_RATIO,
     REPEAT_MIN,
     REPEAT_SHARE,
     REPEAT_WORDS,
@@ -202,8 +197,6 @@ from .text_screens import (  # noqa: F401  (the package's API)
     model_vocabulary,
     necessity_phrases,
     necessity_screen,
-    observation_overlap,
-    observation_overlap_scores,
     repeated_closings,
     repeated_endings,
 )

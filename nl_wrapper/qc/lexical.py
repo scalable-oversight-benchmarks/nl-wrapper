@@ -93,26 +93,3 @@ PV_CALENDAR = {
     "august", "september", "october", "november", "december", "monday",
     "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
 }
-
-
-# prepositions, quantifiers and reading verbs the variety stop-list leaves
-# in: how ANY claim or report talks, never what it is about
-OVERLAP_STOP = wordlist("overlap_stop")
-
-
-def content_words(text):
-    return {norm_token(w) for w in word_tokens(text)
-            if w not in VARIETY_STOP and w not in OVERLAP_STOP
-            and len(w) > 2}
-
-
-def named_words(text):
-    """Capitalized words past each sentence's first word, in source order
-    (normalized) — the names a text uses ("The Ilbery pattern-speed
-    analysis" -> ilbery)."""
-    out = []
-    for sent in re.split(r"[.!?]", str(text)):
-        toks = [t.strip(",;:()'\"“”‘’") for t in sent.split()]
-        out += [norm_token(t.lower()) for t in toks[1:]
-                if t[:1].isupper() and t.lower() not in VARIETY_STOP]
-    return out

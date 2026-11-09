@@ -1,7 +1,7 @@
 """The zero-call screens over the generated texts: inference language, band
 words and necessity words, starting-credence echoes and source variety,
-observation overlap, part-text leaks, and the prose warnings (model
-vocabulary, repeated endings).
+part-text leaks, and the prose warnings (model vocabulary, repeated
+endings).
 
 - An empty starting-credence text: the writer falls back to "Going in,
   this <band predicate>." when its blurbs fail validation twice, and a
@@ -16,24 +16,15 @@ vocabulary, repeated endings).
   failure for co-parent pairs, a warning elsewhere). Only the model-written
   CORE is compared, and windows made entirely of prescribed language
   (attribution verbs, hedge adverbs, rumor-tier nouns) are ignored.
-- Observation overlap (D-20): an observation that repeats a large share of
-  its claim's DISTINCTIVE wording (the content words no other claim and no
-  furniture text uses) is likely the claim again behind an instrument
-  wrapper. A hit whose observation names an instrument of its OWN is a
-  warning, else a failure; the judged observation check is the decider.
 - The prose warnings (D-26): model vocabulary and repeated endings,
   reported and never repaired.
 """
 import re
-from collections import Counter
 
 from .. import calibration as C
 from .geometry import multi_parent_targets
 from .lexical import (
-    PV_CALENDAR,
     VARIETY_STOP,
-    content_words,
-    named_words,
     norm_token,
     pn_phrases,
     word_tokens,
@@ -402,78 +393,6 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
                              if sib else
                              f"blurbs share the wording {ph!r} — sources "
                              f"should differ in kind and phrasing")})
-    return out
-
-
-OVERLAP_MIN_SHARED = 3      # distinctive claim words the observation repeats
-
-
-OVERLAP_RATIO = 0.25        # ... as a share of the claim's distinctive words
-
-
-def observation_overlap_scores(observations, glossary, exempt_texts=(),
-                               min_shared=OVERLAP_MIN_SHARED,
-                               ratio=OVERLAP_RATIO):
-    """Score every observation ({node id: observation text}) against its
-    own claim in `glossary`. Returns one row per scored node: `score` (the
-    share of the claim's distinctive words the observation repeats),
-    `shared`, `distinctive` (how many the claim has), `own_instrument`
-    (the first name the observation uses that its claim does not, or
-    None) and `level` — None,
-    "warning" or "failure" (see the block comment above)."""
-    df = Counter()
-    for t in [*glossary.values(), *exempt_texts]:
-        df.update(content_words(t))
-    ex_tokens = set()
-    for t in exempt_texts:
-        for ph in pn_phrases(str(t)):
-            ex_tokens.update(norm_token(w) for w in ph.split()
-                             if w not in VARIETY_STOP)
-    rows = []
-    for nid in sorted(observations):
-        if nid not in glossary:
-            continue
-        claim, obs = str(glossary[nid]), str(observations[nid])
-        distinct = {w for w in content_words(claim)
-                    if df[w] <= 1 and w not in ex_tokens}
-        shared = distinct & content_words(obs)
-        score = len(shared) / len(distinct) if distinct else 0.0
-        claim_tokens = {norm_token(w) for w in word_tokens(claim)}
-        own = [w for w in named_words(obs)
-               if w not in claim_tokens and w not in ex_tokens
-               and w not in PV_CALENDAR]
-        level = None
-        if len(shared) >= min_shared and score >= ratio:
-            level = "warning" if own else "failure"
-        rows.append({"node": nid, "score": round(score, 3),
-                     "shared": sorted(shared), "distinctive": len(distinct),
-                     "own_instrument": own[0] if own else None,
-                     "level": level})
-    return rows
-
-
-def observation_overlap(observations, glossary, exempt_texts=(), **kw):
-    """The flagged rows of `observation_overlap_scores` as finding dicts
-    (level "failure" or "warning")."""
-    out = []
-    for r in observation_overlap_scores(observations, glossary,
-                                        exempt_texts, **kw):
-        if r["level"] is None:
-            continue
-        out.append({
-            "check": "observation_overlap", "node": r["node"],
-            "level": r["level"], "score": r["score"], "shared": r["shared"],
-            "observation": observations[r["node"]],
-            "claim": glossary[r["node"]],
-            "own_instrument": r["own_instrument"],
-            "note": (f"the observation repeats {len(r['shared'])} of its "
-                     f"claim's {r['distinctive']} distinctive words "
-                     f"({', '.join(r['shared'])})"
-                     + (f" but names its own instrument "
-                        f"({r['own_instrument']!r}) — advisory"
-                        if r["level"] == "warning" else
-                        " and names no instrument of its own — the claim "
-                        "again behind an instrument wrapper"))})
     return out
 
 

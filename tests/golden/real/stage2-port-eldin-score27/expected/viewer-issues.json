@@ -125,14 +125,6 @@
    "unjudged": []
   },
   {
-   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
-   "items": [],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
-  },
-  {
    "desc": "A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only.",
    "items": [],
    "key": "dangling_observation",
@@ -1027,6 +1019,14 @@
    "key": "constituent_gate",
    "never_repaired": false,
    "title": "Part texts",
+   "unjudged": []
+  },
+  {
+   "desc": "",
+   "items": [],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
    "unjudged": []
   },
   {

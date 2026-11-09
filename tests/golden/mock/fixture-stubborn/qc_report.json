@@ -481,7 +481,6 @@
    "gate_errors": [],
    "remaining": []
   },
-  "observation_overlap": [],
   "prop_variety": [],
   "prose_warnings": [],
   "restatement_gate": {
@@ -561,7 +560,6 @@
    "inference_language": [],
    "necessity_words": [],
    "negation": [],
-   "observation_overlap": [],
    "prop_variety": [],
    "prose_warnings": [
     {
@@ -870,12 +868,6 @@
    "failed_first": 0,
    "gate_errors_first": 0,
    "left_at_end": 0
-  },
-  "observation_overlap": {
-   "checked": 6,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
   },
   "prop_variety": {
    "checked": 6,

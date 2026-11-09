@@ -144,9 +144,6 @@ def screens(row):
         hits += [("inference_language", p) for _l, p in qc.inference_phrases(t)]
     if kind == "effect" and (p := reasons.effect_clause_problem(t)):
         hits.append(("effect clause", p))
-    if kind == "observation" and ctx.get("claim"):
-        hits += [("observation_overlap", f.get("note", ""))
-                 for f in qc.observation_overlap({"c": t}, {"c": ctx["claim"]})]
     for w in qc.model_vocabulary({"ex": t}):
         if w.get("words"):
             hits.append(("model vocabulary", ", ".join(w["words"])))
@@ -161,9 +158,12 @@ def test_every_good_example_passes_every_screen():
 
 def test_the_screens_still_catch_the_bad_examples_they_caught():
     """The BAD examples a screen catches today (G9, 2026-11-07) stay
-    caught: a screen loosened by accident shows here."""
+    caught: a screen loosened by accident shows here. (Nine since
+    2026-11-09: texts-42, a report re-asserting its claim, was the
+    observation-overlap screen's, removed by decision; the live observation
+    judge catches it.)"""
     caught = {r["id"] for r in ROWS if r["label"] == "bad" and r["text_kind"] != "phrase"
               and screens(r)}
     bad = [r for r in ROWS if r["label"] == "bad" and r["text_kind"] != "phrase"]
-    assert len(caught) >= 10, sorted(caught)
+    assert len(caught) >= 9, sorted(caught)
     assert len(caught) <= len(bad)

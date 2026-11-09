@@ -47,7 +47,6 @@ from .text_routes import (
     route_mechanism,
     route_necessity_words,
     route_observation,
-    route_observation_overlap,
     route_stale_frame,
 )
 
@@ -613,23 +612,6 @@ PROSE_WARNINGS = Det(
     route=lambda d, f: [])
 
 
-def _obs_overlap(d, gl, level):
-    obs = {nid: v["observation"] for nid, v in d.evidence_texts.items()}
-    return [f for f in qc_checks.observation_overlap(
-        obs, gl, exempt_texts=d.pv_exempt) if f["level"] == level]
-
-
-# an observation that repeats its own claim's distinctive wording and names
-# no instrument of its own (qc.observation_overlap) — the zero-call screen
-# beside the observation check's restatement question
-OBSERVATION_OVERLAP = Det(
-    "observation_overlap", "observation-overlap screen",
-    check=lambda d, gl: _obs_overlap(d, gl, "failure"),
-    warnings=lambda d, gl: _obs_overlap(d, gl, "warning"),
-    count=lambda d, gl: len(d.evidence_texts),
-    route=route_observation_overlap)
-
-
 # an observation whose demonstrative ("for that quarter", "those
 # entries") neither it nor its own claim anchors (qc.dangling_observations)
 # — the claims' dangling-reference screen, for reports; zero calls
@@ -653,8 +635,7 @@ CONSTITUENT_SCREEN = Det(
 #: the text phase's zero-call checks, in the order their findings are
 #: listed (and merged into repairs); the entity checks read the register
 TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
-             BLURB_ECHO, BLURB_VARIETY, OBSERVATION_OVERLAP, DANGLING_OBSERVATION,
-             CONSTITUENT_SCREEN,
+             BLURB_ECHO, BLURB_VARIETY, DANGLING_OBSERVATION, CONSTITUENT_SCREEN,
              ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
 
 

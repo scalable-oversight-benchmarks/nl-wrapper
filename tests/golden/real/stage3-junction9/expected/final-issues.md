@@ -2,7 +2,7 @@
 
 Hypothesis: The Junction 9 collision was caused by a signal relay fault
 
-9 unresolved · 6 disputed — not shown: 7 unconfirmed flag(s); unconfirmed_review_findings: 1; minor_review_findings: 18; entity names; prose warnings
+9 unresolved · 5 disputed — not shown: 7 unconfirmed flag(s); unconfirmed_review_findings: 1; minor_review_findings: 18; entity names; prose warnings
 
 Changes: links renumbered 3, reports renumbered 2, texts rewritten 14. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
@@ -145,17 +145,7 @@ A link's account must be about the two claims as stated, give a way the cause br
   - The review agreed: n10 is the account for the two lines approaching Junction 9 while the link reasons from a district-wide budget for the district's own installation staff — a scope mismatch. Minor: a judge treats the lines' account as the district's signal money and reaches the same place. Recorded (F11).
   - Why still open: Stage 2's judges did not confirm it; the review found the defect, and no edit fixed it.
 
-### Report restates its claim — 1
-
-A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.
-
-- **I14** · disputed · n15-ve, n15 — The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper
-  - n15-ve: "Kelbrook wages office pay sheets for that quarter enter the district's relief signalmen against established box vacancies at places well away from Thrapton. Given this, the odds fall moderately, since pay entries of this sort usually follow where a man actually worked his turns."
-  - n15: "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter."
-  - The review judged it no defect: The report of n15 names a source of its own (Kelbrook wages office pay sheets) and states a fact the claim does not — the relief men entered against established box vacancies at places away from Thrapton. That is a separate observation, not the claim behind a wrapper.
-  - Why still open: Stage 2's repairs ran out.
-
-Checked, none found: Duplicate claims, Inference in a claim, Restatement, Verdict wording.
+Checked, none found: Duplicate claims, Inference in a claim, Report restates its claim, Restatement, Verdict wording.
 
 ## Wording
 
@@ -165,7 +155,7 @@ Rule-based wording faults: reserved strength words in the wrong band, near-certa
 
 A text that uses a word reserved for another strength band.
 
-- **I15** · unresolved · n14 — Effect (dramatic) uses 'large' — reserved words of another band
+- **I14** · unresolved · n14 — Effect (dramatic) uses 'large' — reserved words of another band
   - n14: "Working turns at Junction 9 were covered round the clock in twelve-hour shifts by men brought to the site from outside the area."
   - Why still open: Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it.
 

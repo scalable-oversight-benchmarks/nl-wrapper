@@ -19,7 +19,6 @@
   "inference_language",
   "band_words",
   "necessity_words",
-  "observation_overlap",
   "dangling_observation",
   "constituent_screen",
   "entity_sources",
@@ -47,7 +46,6 @@
  "_EVIDENCE_CHECKS": [
   "evidence_gate",
   "observation_gate",
-  "observation_overlap",
   "dangling_observation"
  ],
  "dets": [
@@ -107,10 +105,6 @@
   {
    "name": "blurb_variety",
    "title": "blurb variety net"
-  },
-  {
-   "name": "observation_overlap",
-   "title": "observation-overlap screen"
   },
   {
    "name": "dangling_observation",

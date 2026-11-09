@@ -1,10 +1,10 @@
 {
  "counts": {
   "by_severity": {
-   "ungraded": 8
+   "ungraded": 7
   },
   "disputed": 0,
-  "unresolved": 8
+  "unresolved": 7
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -242,32 +242,6 @@
    "id": "I7",
    "items": [
     {
-     "claim": "n15",
-     "id": "n15-ve",
-     "text": "The gas company's meter book shows the Castle Street court house burning gas one extra afternoon in each week of that autumn, the whole charge billed to the county justices. Given this, a weekly autumn sitting beyond the justices' own days, with no charge passed to the borough, is what such a meter book would show, so the claim's odds rise weakly.",
-     "type": "report"
-    },
-    {
-     "id": "n15",
-     "text": "The Eldin county justices granted the borough the free use of a room in their Castle Street court house for the borough's weekly police court that autumn.",
-     "type": "claim"
-    }
-   ],
-   "kind": "report_restates_claim",
-   "origin": {
-    "check": "observation_overlap",
-    "stage": "pipeline"
-   },
-   "severity": null,
-   "status": "unresolved",
-   "summary": "The observation repeats 5 of its claim's 9 distinctive words (castle, county, court, justice, street) and names no instrument of its own — the claim again behind an instrument wrapper",
-   "why_open": "Stage 2's repairs ran out."
-  },
-  {
-   "details": [],
-   "id": "I8",
-   "items": [
-    {
      "id": "n7->n8",
      "source": "n7",
      "target": "n8",
@@ -441,7 +415,7 @@
   },
   "report_restates_claim": {
    "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
-   "found": 1,
+   "found": 0,
    "group": "soundness",
    "repaired": true,
    "title": "Report restates its claim"

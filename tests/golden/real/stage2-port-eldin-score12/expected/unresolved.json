@@ -8,9 +8,6 @@
  "('edge', ('n7', 'n8'))": [
   "restatement_gate (not_produced): Y is a standing allowance scale fixed at the town's incorporation, prior to and independent of the harbourmaster's trusteeship."
  ],
- "('evidence', 'n15')": [
-  "observation_overlap: the observation repeats 5 of its claim's 9 distinctive words (castle, county, court, justice, street) and names no instrument of its own — the claim again behind an instrument wrapper"
- ],
  "('node', 'n17')": [
   "definition_gate (definition_misfit): * not_settled: If the borough's only vacancy charge was for polling apparatus, the whole holds while n16, n19 and (which asserts no charging at all) n18 are all false as written.; n18 not_sufficient: It reports only the purchase of new sealed ballot boxes, never that the cost was entered against the harbourmaster vacancy expenses, so it can be true with the whole false."
  ]

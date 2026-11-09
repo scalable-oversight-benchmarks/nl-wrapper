@@ -109,10 +109,6 @@
    "Observation",
    "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim."
   ],
-  "observation_overlap": [
-   "Observation overlap",
-   "A report that repeats its claim's distinctive words and names no instrument of its own."
-  ],
   "prop_variety": [
    "Shared entity across strands",
    "Unlinked claims on independent strands that share an invented entity or phrase."
@@ -158,7 +154,6 @@
  "_EVIDENCE_KINDS": [
   "evidence_gate",
   "observation_gate",
-  "observation_overlap",
   "dangling_observation"
  ]
 }

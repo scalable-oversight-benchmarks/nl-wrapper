@@ -3357,7 +3357,7 @@
    "claim": "The tithe barn's grain spoiled in the damp over the winter."
   },
   "context_built": false,
-  "risk": "observation_overlap: shares 'tithe barn' only, below OVERLAP_MIN_SHARED, and names its own instrument (Ysolde Brack); 'Ysolde Brack' is used here only"
+  "risk": "shares 'tithe barn' with its claim and names its own instrument (Ysolde Brack), so the observation judge's restatement question passes it; 'Ysolde Brack' is used here only"
  },
  {
   "family": "texts",
@@ -3372,7 +3372,7 @@
    "claim": "The tithe barn's grain spoiled in the damp over the winter."
   },
   "context_built": false,
-  "risk": "also an observation_overlap failure — consistent with the rule it teaches"
+  "risk": "the observation judge's restatement question catches it (the zero-call overlap screen that also did was removed on 2026-11-09)"
  },
  {
   "family": "texts",
@@ -5531,7 +5531,7 @@
    "observation": "\"records show\" + the claim's words"
   },
   "context_built": false,
-  "risk": "caught by observation_overlap (correctly)"
+  "risk": "a fragment; the case it names is the observation judge's restatement question's"
  },
  {
   "family": "review",

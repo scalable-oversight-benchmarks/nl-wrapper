@@ -103,48 +103,6 @@
    "unjudged": []
   },
   {
-   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
-   "items": [
-    {
-     "head": "The observation repeats 5 of its claim's 9 distinctive words (castle, county, court, justice, street) and names no instrument of its own — the claim again behind an instrument wrapper",
-     "refs": [
-      [
-       "ev:n15-ve",
-       "report on n15"
-      ],
-      [
-       "node:n15",
-       "n15"
-      ]
-     ],
-     "rows": [
-      [
-       "shared",
-       "Castle, county, court, justice, street"
-      ],
-      [
-       "observation",
-       "The gas company's meter book shows the Castle Street court house burning gas one extra afternoon in each week of that autumn, the whole charge billed to the county justices"
-      ],
-      [
-       "claim",
-       "The Eldin county justices granted the borough the free use of a room in their Castle Street court house for the borough's weekly police court that autumn."
-      ],
-      [
-       "also",
-       "Score 0.556"
-      ]
-     ],
-     "status": "unresolved",
-     "tag": null
-    }
-   ],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
-  },
-  {
    "desc": "A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only.",
    "items": [],
    "key": "dangling_observation",
@@ -703,6 +661,44 @@
    "key": "constituent_gate",
    "never_repaired": false,
    "title": "Part texts",
+   "unjudged": []
+  },
+  {
+   "desc": "",
+   "items": [
+    {
+     "head": "The observation repeats 5 of its claim's 9 distinctive words (castle, county, court, justice, street) and names no instrument of its own — the claim again behind an instrument wrapper",
+     "refs": [
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "shared",
+       "Castle, county, court, justice, street"
+      ],
+      [
+       "observation",
+       "The gas company's meter book shows the Castle Street court house burning gas one extra afternoon in each week of that autumn, the whole charge billed to the county justices"
+      ],
+      [
+       "claim",
+       "The Eldin county justices granted the borough the free use of a room in their Castle Street court house for the borough's weekly police court that autumn."
+      ],
+      [
+       "also",
+       "Score 0.556"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    }
+   ],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
    "unjudged": []
   },
   {

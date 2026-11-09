@@ -531,13 +531,6 @@
     "gate_errors": "list",
     "remaining": "list"
    },
-   "observation_overlap": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "phases": {
     "claims": "dict",
     "texts": "dict"
@@ -1163,13 +1156,6 @@
     "final_gate_errors": "list",
     "gate_errors": "list",
     "remaining": "list"
-   },
-   "observation_overlap": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    },
    "phases": {
     "claims": "dict",

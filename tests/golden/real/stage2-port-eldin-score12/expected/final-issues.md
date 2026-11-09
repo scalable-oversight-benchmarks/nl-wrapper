@@ -2,7 +2,7 @@
 
 Hypothesis: The Port Eldin harbourmaster election was decided by tampered ballot boxes
 
-8 unresolved · 0 disputed — not shown: 6 unconfirmed flag(s); entity names; prose warnings
+7 unresolved · 0 disputed — not shown: 6 unconfirmed flag(s); entity names; prose warnings
 
 - **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
 - **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.
@@ -83,26 +83,17 @@ A link's account must be about the two claims as stated, give a way the cause br
   - No mechanism: The link turns on the trust's dredging letting waiting on the harbourmaster's advice, a dependence no claim states and a reader cannot assume.
   - Why still open: Stage 2's repairs ran out.
 
-### Report restates its claim — 1
-
-A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.
-
-- **I7** · unresolved · n15-ve, n15 — The observation repeats 5 of its claim's 9 distinctive words (castle, county, court, justice, street) and names no instrument of its own — the claim again behind an instrument wrapper
-  - n15-ve: "The gas company's meter book shows the Castle Street court house burning gas one extra afternoon in each week of that autumn, the whole charge billed to the county justices. Given this, a weekly autumn sitting beyond the justices' own days, with no charge passed to the borough, is what such a meter book would show, so the claim's odds rise weakly."
-  - n15: "The Eldin county justices granted the borough the free use of a room in their Castle Street court house for the borough's weekly police court that autumn."
-  - Why still open: Stage 2's repairs ran out.
-
 ### Restatement — 1
 
 A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.
 
-- **I8** · unresolved · n7->n8, n7, n8 — Y is a standing allowance scale fixed at the town's incorporation, prior to and independent of the harbourmaster's trusteeship.
+- **I7** · unresolved · n7->n8, n7, n8 — Y is a standing allowance scale fixed at the town's incorporation, prior to and independent of the harbourmaster's trusteeship.
   - n7->n8: "Should the cause hold, an office that names almshouse occupants draws crowded, long, contested polls, and the borough pays its sworn men above the old incorporation figure to get them, moderately cutting those odds. Should it not, a harbour place with no almshouse rooms in its gift brings quiet, short polling days that the ancient scale still covers, so the incorporation allowance stays in force, moderately lifting those odds."
   - n7: "The harbourmaster of Port Eldin sat by virtue of his office as one of three trustees of the Eldin Seamen's Charity, which named the occupants of its twelve almshouse rooms."
   - n8: "Port Eldin's borough fund allowed five shillings a day for each man sworn to service at a borough poll, the scale fixed at the town's incorporation."
   - Why still open: Stage 2's repairs ran out.
 
-Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Missing text, Verdict wording.
+Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Missing text, Report restates its claim, Verdict wording.
 
 ## Wording
 
