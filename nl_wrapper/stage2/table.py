@@ -6,9 +6,8 @@ check is adding a row. With the fingerprint helpers the rows read.
 A check's fingerprint holds every text its judge's prompt contains, so a
 verdict goes stale when ANY of them changes, not only the item's own text
 (tests/test_fingerprints.py holds every check to this; D-40). Texts fixed
-for a run (the topic's plan notes and overlap notes) are left out. A row
-may carry a wider `whole_fp` for the final judgment (`Check.final_fp`);
-none does since D-139 reverted the observation check's narrower one.
+for a run (the topic's plan notes and overlap notes) are left out. One
+fingerprint serves the repair rounds and the final judgment alike (D-139).
 """
 from dataclasses import dataclass, field
 
@@ -120,11 +119,7 @@ class Check:
     iff its CURRENT fingerprint carries a successful judgment — a phase's
     next pass re-judges exactly the uncovered items);
     `route(d, f)` -> repair items. `enabled(d)` gates the family. Every
-    family splits unconfirmed flags out of its failures (advisory).
-    `whole_fp(d, key, gl)`, when set: a wider fingerprint than `fp`, the
-    one the final judgment and stage 3's sweep hold an item's last
-    judgment to (`final_fp`; `Phases.stale`) — `fp` is then the repair
-    rounds' only."""
+    family splits unconfirmed flags out of its failures (advisory)."""
     name: str
     title: str
     run: object
@@ -136,16 +131,10 @@ class Check:
     # a measure-only check: which links of a confirmed finding get the one
     # end-of-phase repair round (`measure_only`); none by default (Q30, D-38)
     end_repair: object = field(default=lambda link: False)
-    whole_fp: object = None
 
     @property
     def report_key(self):
         return f"{self.name}_gate"
-
-    def final_fp(self, d, k, gl):
-        """The fingerprint the final judgment holds item `k` to: `whole_fp`
-        where the check has one, else `fp`."""
-        return (self.whole_fp or self.fp)(d, k, gl)
 
 
 def _pair(f):

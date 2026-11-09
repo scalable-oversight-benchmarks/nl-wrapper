@@ -6,9 +6,8 @@ a marker, records each item's prompts, and changes each text it finds there
 in turn: the item's fingerprint must change with it. Offline: the oracle
 mock answers every call.
 
-The rule binds the fingerprint the final judgment holds an item to
-(`Check.final_fp`), which is every check's own `fp`: D-132 narrowed the
-observation check's in the rounds, and D-139 reverted it."""
+One fingerprint serves the repair rounds and the final judgment (D-139
+reverted D-132's narrower in-round one for the observation check)."""
 import copy
 import json
 import re
@@ -165,11 +164,11 @@ def _fingerprint_gaps(tagged, g):
         if not read:
             missing[D.item_name(k)] = "no prompt recorded"
             continue
-        base = g.final_fp(d, k, gl)
+        base = g.fp(d, k, gl)
         for t in sorted(read):
             undo = _change(d, gl, src[t])
             try:
-                same = g.final_fp(d, k, gl) == base
+                same = g.fp(d, k, gl) == base
             finally:
                 undo()
             if same:
@@ -195,22 +194,6 @@ def test_every_fingerprint_holds_every_text_its_judge_reads(tagged, tagged_conne
                 gaps[f"{graph}: {g.name}"] = gap
     gaps.update({k: v for k, v in unexercised.items() if len(v) == 3})
     assert not gaps, f"texts each judge reads, not in its fingerprint: {gaps}"
-
-
-@needs_pf
-def test_every_check_is_judged_on_one_fingerprint_in_the_rounds_and_at_the_end(tagged):
-    """D-139 (reverting D-132): no check is narrower in the repair rounds
-    than in the final judgment. On the first two real runs after the
-    narrowing (connected-1080, nested-1008), each shipped a final-pass
-    observation finding unrepaired."""
-    d, gl = tagged[0], tagged[1]
-    wrong = {}
-    for g in D.CHECK_ROWS:
-        if g.whole_fp is not None:
-            wrong[g.name] = "whole_fp"
-        elif any(g.fp(d, k, gl) != g.final_fp(d, k, gl) for k in g.universe(d, gl)):
-            wrong[g.name] = "fp differs from final_fp"
-    assert not wrong, wrong
 
 
 def test_a_definition_reads_the_claims_its_parts_share():

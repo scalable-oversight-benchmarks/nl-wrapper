@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Delete (patch): `Check.whole_fp` and `Check.final_fp` are gone. No check
+  had a second fingerprint since D-139, so the final judgment and the
+  rounds use `Check.fp`. The test that guarded the two staying equal goes
+  with them (§9).
+
 - Viewer (minor): the internal QC viewer uses the issues file's statuses
   (§7). A confirmed flag of a check that never repairs, which it showed as
   "measured", is "unresolved", with the issues file's "why open" row. Its

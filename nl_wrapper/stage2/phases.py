@@ -152,20 +152,19 @@ class Phases:
         for k in keys:
             if k in errored:
                 continue
-            # judged, pass or fail: the texts this verdict is on, by the
-            # final judgment's fingerprint; the sign-off by the rounds'
-            self.seen.setdefault(gate.name, {})[k] = gate.final_fp(self, k, gl)
+            # judged, pass or fail: the texts this verdict is on
+            self.seen.setdefault(gate.name, {})[k] = gate.fp(self, k, gl)
             if k not in skip:
                 self.judged[gate.name][k] = gate.fp(self, k, gl)
 
     def stale(self, gate, gl, universe=None):
         """The items of `gate` whose LAST judgment, passed or failed, was not
-        on their current texts (`Check.final_fp`): something its judge reads
+        on their current texts (`Check.fp`): something its judge reads
         changed since, it was never judged, or its judge call failed."""
         if universe is None:
             universe = gate.universe(self, gl)
         seen = self.seen.get(gate.name) or {}
-        return {k for k in universe if seen.get(k) != gate.final_fp(self, k, gl)}
+        return {k for k in universe if seen.get(k) != gate.fp(self, k, gl)}
 
     def _run_check(self, g, slots, gl, only, final=False):
         """Check `g`'s judgment of the items `only` (None: its whole

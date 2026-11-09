@@ -135,93 +135,75 @@
  "gates": [
   {
    "name": "coparent",
-   "title": "co-parent gate",
-   "whole_fp": null
+   "title": "co-parent gate"
   },
   {
    "name": "cluster",
-   "title": "cluster gate",
-   "whole_fp": null
+   "title": "cluster gate"
   },
   {
    "name": "restatement",
-   "title": "restatement gate",
-   "whole_fp": null
+   "title": "restatement gate"
   },
   {
    "name": "gate_family",
-   "title": "gate-family gate",
-   "whole_fp": null
+   "title": "gate-family gate"
   },
   {
    "name": "definition",
-   "title": "definition gate",
-   "whole_fp": null
+   "title": "definition gate"
   },
   {
    "name": "cause_order",
-   "title": "cause-order gate",
-   "whole_fp": null
+   "title": "cause-order gate"
   },
   {
    "name": "premise",
-   "title": "unstated-premise gate",
-   "whole_fp": null
+   "title": "unstated-premise gate"
   },
   {
    "name": "isolation",
-   "title": "isolation gate",
-   "whole_fp": null
+   "title": "isolation gate"
   },
   {
    "name": "gate_alone",
-   "title": "gate-alone check",
-   "whole_fp": null
+   "title": "gate-alone check"
   },
   {
    "name": "gate_strand",
-   "title": "gate-strand check",
-   "whole_fp": null
+   "title": "gate-strand check"
   },
   {
    "name": "edge",
-   "title": "edge gate",
-   "whole_fp": null
+   "title": "edge gate"
   },
   {
    "name": "mechanism",
-   "title": "mechanism gate",
-   "whole_fp": null
+   "title": "mechanism gate"
   },
   {
    "name": "link_consistency",
-   "title": "link-consistency gate",
-   "whole_fp": null
+   "title": "link-consistency gate"
   },
   {
    "name": "credence",
-   "title": "credence gate",
-   "whole_fp": null
+   "title": "credence gate"
   },
   {
    "name": "evidence",
-   "title": "evidence gate",
-   "whole_fp": null
+   "title": "evidence gate"
   },
   {
    "name": "observation",
-   "title": "observation gate",
-   "whole_fp": null
+   "title": "observation gate"
   },
   {
    "name": "gate_text",
-   "title": "gate-text gate",
-   "whole_fp": null
+   "title": "gate-text gate"
   },
   {
    "name": "constituent",
-   "title": "constituent gate",
-   "whole_fp": null
+   "title": "constituent gate"
   }
  ]
 }
