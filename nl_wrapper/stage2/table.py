@@ -87,15 +87,17 @@ def cluster_reads(graph, topic, hyp_id):
 
 
 def definition_reads(graph):
-    """{whole: every claim its judgment reads}: the whole, its parts and
-    the claims upstream that two parts share (`qc.part_geometry`)."""
+    """{whole: every claim its judgment reads}: the whole, its parts, the
+    claims upstream that two parts share, and the claims of a connector
+    between two parts (`qc.part_geometry`, D-137)."""
     out = {}
     for g in graph.get("conjunctions") or []:
         if not g.get("operator"):
             continue
-        ups, _linked = qc_checks.part_geometry(graph, {s: "" for s in g["sources"]})
+        ups, linked = qc_checks.part_geometry(graph, {s: "" for s in g["sources"]})
         out[g["target"]] = sorted({g["target"], *g["sources"],
-                                   *(u for us in ups.values() for u in us)})
+                                   *(u for us in ups.values() for u in us),
+                                   *(m for _a, _b, mid in linked for m in mid)})
     return out
 
 

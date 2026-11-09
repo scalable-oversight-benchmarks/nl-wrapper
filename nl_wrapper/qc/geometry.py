@@ -272,8 +272,10 @@ def part_geometry(graph, parts):
     definition check's overlap question allows: ({(a, b): [nearest common
     ancestor ids]} for each pair sharing an ancestor in the graph — nearest
     only, an ancestor of another common ancestor left out — and the
-    (source, destination) pairs one part reaches the other by a directed
-    path — only on seeds kept with linked definitions)."""
+    (source, destination, middle claims) triples where one part reaches
+    the other by a directed path — the middle claims of the shortest such
+    path, empty for a direct link: a connector's claims, which the judge
+    reads (D-137))."""
     ids = {n["id"] for n in graph.get("nodes") or []}
     _links, reach, anc, _conj = evidence_geometry({i: "" for i in ids}, graph)
     shared, linked = {}, []
@@ -281,15 +283,37 @@ def part_geometry(graph, parts):
     for i, a in enumerate(ps):
         for b in ps[i + 1:]:
             if b in reach.get(a, set()):
-                linked.append((a, b))
+                linked.append((a, b, _middle(graph, a, b)))
             elif a in reach.get(b, set()):
-                linked.append((b, a))
+                linked.append((b, a, _middle(graph, b, a)))
             common = (anc.get(a, set()) & anc.get(b, set())) - set(ps)
             near = sorted(c for c in common
                           if not any(c in anc.get(o, set()) for o in common))
             if near:
                 shared[(a, b)] = near
     return shared, linked
+
+
+def _middle(graph, a, b):
+    """The claims strictly between `a` and `b` on the shortest directed path
+    from a to b (`claim_links`), as a tuple; () when a links b directly."""
+    ch = {}
+    for s, t in claim_links(graph):
+        ch.setdefault(s, []).append(t)
+    prev, todo = {a: None}, [a]
+    while todo:
+        x = todo.pop(0)
+        for y in sorted(ch.get(x, ())):
+            if y in prev:
+                continue
+            prev[y] = x
+            if y == b:
+                path = [y]
+                while prev[path[-1]] is not None:
+                    path.append(prev[path[-1]])
+                return tuple(path[::-1][1:-1])
+            todo.append(y)
+    return ()
 
 
 def link_consistency_targets(graph, relations):

@@ -58,6 +58,14 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Definition check (minor; the judge's message): when two parts are
+  linked through other claims (a connector), the judge is told the path's
+  claims with their text: "Part n5 leads to part n17 in the case through
+  n3 ("…")". Those claims join the definition's read set, so a change to
+  them re-judges the whole. Stage 1's hypothesis-definition check now also
+  re-judges when a shared or connector entry changes (D-137).
+  `qc.part_geometry`'s linked pairs gain their middle claims.
+
 - Stage 1 (minor; the planner's slot ROLEs):
   - A definition part that the case links to another part of its
     definition, directly or through other claims (a connector), is told

@@ -250,12 +250,17 @@ def check_hyp_definition(client, graph, sk, ent, judged):
     w = sk["hyp"]
     if not all(p in ent for p in parts):
         return [], 0
-    fp = (ent[w], tuple(ent[p] for p in parts))
-    if judged.get(HYP_DEF_KEY) == fp:
-        return [], 0
     texts = {p: ent[p] for p in parts}
     ups, linked = qc_checks.part_geometry(graph, texts)
     shared = {k: [(u, ent.get(u, "")) for u in us] for k, us in ups.items()}
+    linked = [(a, b, [(m, ent.get(m, "")) for m in mid]) for a, b, mid in linked]
+    # everything the judge reads: the hypothesis, its parts, the shared
+    # upstream entries and a connector's entries (D-40, D-137)
+    fp = (ent[w], tuple(ent[p] for p in parts),
+          tuple(sorted((k, tuple(v)) for k, v in shared.items())),
+          tuple((a, b, tuple(mid)) for a, b, mid in linked))
+    if judged.get(HYP_DEF_KEY) == fp:
+        return [], 0
     r = qc_checks.run_guarded({"check": "definition_gate", "whole": w},
                          lambda: qc_checks.check_definition(
                              client, w, ent[w], texts, op=op or "and",

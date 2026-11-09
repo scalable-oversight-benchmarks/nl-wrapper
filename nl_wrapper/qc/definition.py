@@ -103,9 +103,14 @@ def _definition_user(whole_prop, parts, shared=None, linked=None):
         names = "; ".join(f'{u} ("{p}")' for u, p in ups)
         lines += ["", f"Parts {a} and {b} both stem from {names} in the case "
                       f"— what they share through it is by design."]
-    for src, dst in sorted(linked or []):
-        lines += ["", f"Part {src} leads to part {dst} in the case (a causal "
-                      f"path) — what they share through that path is by design."]
+    for src, dst, *via in sorted(linked or []):
+        mid = via[0] if via else ()
+        through = ("; ".join(f'{m} ("{p}")' for m, p in mid) if mid else "")
+        lines += ["", (f"Part {src} leads to part {dst} in the case through {through} "
+                       f"(a causal path) — what they share through that path is by design."
+                       if through else
+                       f"Part {src} leads to part {dst} in the case (a causal "
+                       f"path) — what they share through that path is by design.")]
     return "\n".join(lines)
 
 
@@ -113,8 +118,10 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
                      shared=None, linked=None):
     """Blind-judge one whole's CLAIMS in one call (`parts` = {part id:
     proposition}, `op` the whole's rule, `shared` = {(a, b): [(ancestor id,
-    proposition)]} and `linked` = [(source part, destination part)] the
-    designed overlap, see `part_geometry`), read plainly: each part's
+    proposition)]} and `linked` = [(source part, destination part, [(middle
+    claim id, proposition)])] the designed overlap, see `part_geometry`; a
+    connector's middle claims are shown with their text, D-137), read
+    plainly: each part's
     answer (AND: is the whole true only when it is? OR: is the whole true
     whenever it is? — "no" is its not_necessary / not_sufficient misfit,
     a contradiction its "contradicts"), the CONVERSE (AND: with every part
@@ -211,6 +218,7 @@ def run_definition_check(client, graph, glossary, workers, only=None,
         ups, linked = part_geometry(graph, parts)
         shared = {k: [(u, glossary.get(u, "")) for u in us]
                   for k, us in ups.items()}
+        linked = [(a, b, [(m, glossary.get(m, "")) for m in mid]) for a, b, mid in linked]
         op = g.get("operator") or "and"
         jobs[t] = ({"check": "definition_gate", "whole": t},
                    lambda t=t, parts=parts, op=op, shared=shared, linked=linked: check_definition(

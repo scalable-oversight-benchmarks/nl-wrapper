@@ -2031,3 +2031,29 @@ def test_run_jobs_guards_each_item_and_flattens_its_rows():
                                      "note": "NOT confirmed — advisory only: n"}
     assert qc.split_by_confirmed([1, 2, 3], lambda x: x == 2) == [(True, [2]), (False, [1, 3])]
     assert qc.split_by_confirmed([1], lambda x: True) == [(True, [1])]
+
+
+def test_a_connectors_claims_are_named_to_the_definition_judge_and_read():
+    """D-137 (benchmark-1 v2.2 mediation-1080): parts n5 and n17 of n16 are
+    linked through n3, a claim of neither definition. The judge is told the
+    path runs through n3, with n3's text, so it can tell what the parts share
+    through it; and n3 is in the definition's read set, so a change to n3
+    re-judges the whole. A direct link (n11 -> n4 in n10) names no claim."""
+    from nl_wrapper import causal_graph as cg
+    from nl_wrapper.stage2.table import definition_reads
+    path = (Path(__file__).resolve().parent.parent / "examples"
+            / "connected-definitions-20.causal-graph.json")
+    graph = cg.skeleton(cg.load(path.read_text()))
+    _shared, linked = qc.part_geometry(graph, ["n1", "n5", "n17"])
+    assert ("n5", "n17", ("n3",)) in linked
+    _shared, linked = qc.part_geometry(graph, ["n2", "n4", "n11"])
+    assert ("n11", "n4", ()) in linked
+    assert "n3" in definition_reads(graph)["n16"]
+    gl = {n["id"]: f"claim {n['id']} holds" for n in graph["nodes"]}
+    seen = []
+    qc.run_definition_check(LLMClient(mock=_verdicts(([], []), seen=seen)), graph, gl,
+                            workers=1, prime=False, only={"n16", "n10"})
+    msg16 = next(u for u in seen if 'The whole: "claim n16 holds"' in u)
+    assert 'Part n5 leads to part n17 in the case through n3 ("claim n3 holds")' in msg16
+    msg10 = next(u for u in seen if 'The whole: "claim n10 holds"' in u)
+    assert "Part n11 leads to part n4 in the case (a causal path)" in msg10
