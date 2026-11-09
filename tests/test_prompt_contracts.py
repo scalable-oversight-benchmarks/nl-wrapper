@@ -241,7 +241,7 @@ def _schema_retry():
     """The API path's re-ask after a reply missing two required fields."""
     from orchestral.llm.base.structured import StructuredOutputError
 
-    from nl_wrapper.client import schema_retry_line
+    from nl_wrapper.salvage import schema_retry_line
     from nl_wrapper.schemas import FactorEstimate
     err = StructuredOutputError("1 validation error for FactorEstimate\nup\n  Field required",
                                 raw={"reasoning": "strong"})

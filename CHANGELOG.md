@@ -66,6 +66,10 @@ turns that heading into its version.
   developer docs. Code comments that cited design notes now point at
   their new places (`docs/ARCHITECTURE.md`, `docs/document-format.md`,
   `docs/history/`, `docs/stale/`). No behaviour changed.
+- Code moved: the API path's structured-reply recovery
+  (`repair_structured`, `schema_retry_line`) leaves `client.py` for its own
+  module, `nl_wrapper/salvage.py`. `client.py` now fits the 800-line limit.
+  No behaviour changed.
 
 ## 1.0.0 (2026-11-07)
 

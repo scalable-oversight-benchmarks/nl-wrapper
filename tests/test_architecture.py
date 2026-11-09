@@ -26,7 +26,7 @@ PACKAGES = {"annotate", "causal_graph", "qc", "reasons", "review", "stage1", "st
             "viewer"}
 RUNNERS = {"runner", "pipeline", "set_runner", "__main__"}
 BASE = {"calibration", "catalogue", "contracts", "edit_plan", "errors", "gating", "layout",
-        "pf_core", "ranking", "schemas", "set_runner", "settings", "util"}
+        "pf_core", "ranking", "salvage", "schemas", "set_runner", "settings", "util"}
 
 #: (importer units, imported units it must never import, why)
 FORBIDDEN = [
@@ -41,7 +41,7 @@ FORBIDDEN = [
 MODULE_MAX = 800
 FUNCTION_MAX = 80
 #: over the limit on 2026-11-07: a ceiling, never to grow
-MODULE_CEILING = {"stage2/phases.py": 820, "client.py": 810}
+MODULE_CEILING = {"stage2/phases.py": 820}
 FUNCTION_CEILING = {"runner.py::execute": 98, "review/legality.py::check_proposal": 93,
                     "issues.py::describe": 90, "stage1/replan.py::plan_feedback": 88,
                     "stage1/check.py::audit_plan": 84}

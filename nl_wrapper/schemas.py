@@ -318,7 +318,7 @@ class ConstituentTextList(BaseModel):
 # fault — byte-identical requests fail ~35% in a bad window and 0% minutes
 # later; NOT schema-determined). Answer-first is damage geometry: the
 # answer field is the only REQUIRED one, so any prefix that gets it out
-# validates, and client-side recovery (_xml_param_salvage + the schema
+# validates, and client-side recovery (salvage.py + the schema
 # retry) handles the rest. Both default judges reason natively, so nothing
 # is lost by putting the scratchpad last. EVERY judge verdict has at least
 # one answer field with no default (J-09): a cut-off or empty answer fails

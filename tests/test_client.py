@@ -152,7 +152,7 @@ def test_xml_drift_salvaged_without_api_call():
     deterministically."""
     from orchestral.llm.base.structured import StructuredOutputError
 
-    from nl_wrapper.client import repair_structured
+    from nl_wrapper.salvage import repair_structured
     raw = {"reasoning": (
         'X and Y concern the same alleged poisoning event.\n'
         'estatement">true</parameter>\n'
