@@ -1138,6 +1138,7 @@
     "id": "F1",
     "permission": [
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1145,6 +1146,7 @@
       "sign_mismatch_clear": true
      },
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1174,6 +1176,7 @@
     "id": "F2",
     "permission": [
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1181,6 +1184,7 @@
       "sign_mismatch_clear": true
      },
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1210,6 +1214,7 @@
     "id": "F3",
     "permission": [
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1217,6 +1222,7 @@
       "sign_mismatch_clear": true
      },
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1245,6 +1251,7 @@
     "id": "F4",
     "permission": [
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1252,6 +1259,7 @@
       "sign_mismatch_clear": true
      },
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1280,6 +1288,7 @@
     "id": "F5",
     "permission": [
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1287,6 +1296,7 @@
       "sign_mismatch_clear": true
      },
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1336,6 +1346,7 @@
     "id": "F6",
     "permission": [
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,
@@ -1343,6 +1354,7 @@
       "sign_mismatch_clear": true
      },
      {
+      "amendment": "",
       "creates_problem": false,
       "defect_real": true,
       "edit_fixes_it": true,

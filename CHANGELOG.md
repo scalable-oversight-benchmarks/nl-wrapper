@@ -108,6 +108,13 @@ turns that heading into its version.
   (D-126). Before, the report was only fitted, never given a new source,
   so on G4 (both models) it kept the replaced fact's evidence and read far
   too weak.
+- Review (minor; permission prompt and schema): the permission check may
+  name an `amendment`, the change that would make a refused edit
+  acceptable. A refused edit with one is asked once more with the
+  amendment in its rationale, and a second refusal stands (D-127).
+  `review.json`'s saved verdicts gain the optional `amendment` field; the
+  format stamp is unchanged, since the contract does not pin verdict
+  entries.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

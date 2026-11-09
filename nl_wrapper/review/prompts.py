@@ -84,6 +84,10 @@ whole case:
 - sign_mismatch_clear: for a flip only — read the text WITH ITS CLAIMS; is
   there a CLEAR mismatch between the direction it conveys and the number?
   (For any other edit answer true.)
+- amendment: when the edit does not fix the problem or would create
+  another, and a change to the edit would answer that (what it keeps, what
+  it changes, how strong its suggested evidence is), state that change in
+  one sentence the edit's writer can follow; otherwise leave it empty.
 Give a one-paragraph reason."""
 
 

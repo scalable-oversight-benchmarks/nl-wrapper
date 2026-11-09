@@ -753,6 +753,8 @@ class PermissionVerdict(BaseModel):
     edit_fixes_it: bool
     creates_problem: bool
     sign_mismatch_clear: bool          # flips only; answer true otherwise
+    amendment: str = ""                # a refusal: the change that would make the
+    #                                    edit acceptable, if one would (D-127)
     reason: str = ""
 
 

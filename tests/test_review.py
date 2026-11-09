@@ -2357,3 +2357,36 @@ def test_a_failed_or_refused_edit_hands_its_finding_to_every_fallback_in_turn(pl
         if handed:
             assert alts[0][0].alts == [] and p.alts == []    # handed on once
             assert alts[0][0].reason.startswith("after regen_relation ")
+
+
+@needs_pf
+def test_a_refusal_with_an_amendment_asks_the_amended_edit_once_more(plain_run, tmp_path):
+    """User, 2026-11-09 (G4 5.5: refusals that named what would make the
+    edit acceptable — the 'shut and bolted once' wording, over-strong
+    example sources): the edit is asked once more with the amendment in its
+    rationale (D-127), and a second refusal stands."""
+    from nl_wrapper.schemas import PermissionVerdict
+
+    def check(grant_second):
+        st = _row_state(plain_run, tmp_path, f"amend-{grant_second}")
+        k = next(iter(st.d.relations))
+        units, planned = _run(st, _finding(1, "major", ReviewAction(
+            type="regen_relation", items=list(k), rationale="Say the door was bolted once.")))
+        asked = []
+
+        def mock(kind, schema, system, user):
+            assert kind == "review_permission"
+            asked.append(user)
+            ok = grant_second and "Keep the door's state out of it." in user
+            return PermissionVerdict(defect_real=True, edit_fixes_it=ok,
+                                     creates_problem=False, sign_mismatch_clear=True,
+                                     amendment="" if ok else "Keep the door's state out of it.")
+        st.d.client._mock = mock
+        left = R.permission(st, "sys", units)
+        p = planned[0]
+        assert len(asked) == 4                       # two judgments, then two again
+        assert p.amended and p.action.rationale.endswith("Keep the door's state out of it.")
+        assert (left == [[p]] and p.status == "pending") if grant_second else \
+            (left == [[]] and p.status == "refused")
+    failed = _failing_rows([(f"grant_second={g}", g) for g in (True, False)], check)
+    assert not failed, failed

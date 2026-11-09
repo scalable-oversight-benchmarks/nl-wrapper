@@ -149,6 +149,9 @@ class Planned:
     alts: list = field(default_factory=list)
     #: its unit failed on the review's impact limit (`OverImpact`)
     over_impact: bool = False
+    #: a refusal's amendment, and whether the edit was asked again with it
+    amendment: str = ""
+    amended: bool = False
     #: the number moves a model edit makes ({quantity: (round, type, sign,
     #: swapped pair)}), read before it is staged
     moved: dict = field(default_factory=dict)

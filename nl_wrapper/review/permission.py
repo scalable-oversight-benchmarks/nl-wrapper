@@ -50,17 +50,36 @@ def refusal_reason(verdicts, known, flip, limit=400):
 
 def _verdict_key(p):
     a = p.action
-    return f"{p.finding.id}|{a.type}|{','.join(a.items)}|{a.to_band}|{a.direction}"
+    return (f"{p.finding.id}|{a.type}|{','.join(a.items)}|{a.to_band}|{a.direction}"
+            + ("|amended" if p.amended else ""))
 
 
 def permission(st, system, units, progress=None):
     """Ask the permission check of every unit's edits, in parallel: two
     judgments, a third on a split (`qc.balanced`). An edit the majority
-    refuses is recorded, never staged. With
+    refuses is recorded, never staged — except that a refusal naming a
+    change that would make the edit acceptable (`amendment`) has the edit
+    asked once more with that change in its rationale (D-127). With
     `progress`, each verdict is saved as it arrives and a saved one is
     reused."""
+    jobs = [p for u in units for p in u
+            if action_kind(p.action) in ("number", "edge_text", "restricted", "structure")]
+    _judge(st, system, jobs, progress)
+    again = [p for p in jobs if p.status == "refused" and p.amendment and not p.amended]
+    for p in again:
+        p.action = p.action.model_copy(update={
+            "rationale": f"{(p.action.rationale or '').rstrip()} {p.amendment}".strip()})
+        p.amended, p.status, p.reason = True, "pending", ""
+    _judge(st, system, again, progress)
+    return [[p for p in u if p.status == "pending"] for u in units]
+
+
+def _judge(st, system, jobs, progress):
+    """The permission verdicts on `jobs`, recorded on each planned edit."""
     d = st.d
     saved = (progress.data.get("permission") or {}) if progress else {}
+    confirmed = {i for i, c in ((st.hybrid or {}).get("confirmation") or {}).items()
+                 if c.get("real")}
 
     def ask_saving(p):
         k = _verdict_key(p)
@@ -71,9 +90,6 @@ def permission(st, system, units, progress=None):
         if progress:
             progress.put_verdict(k, [sorted(r[0]), [v.model_dump() for v in r[2]]])
         return r
-
-    confirmed = {i for i, c in ((st.hybrid or {}).get("confirmation") or {}).items()
-                 if c.get("real")}
 
     def ask(p):
         f, a = p.finding, p.action
@@ -98,8 +114,6 @@ def permission(st, system, units, progress=None):
         # two judgments always, a third on a split, as confirmation (Q14a)
         refused, verdicts = qc_checks.balanced(judge, refuses)
         return ({"refuse"} if refused else set()), set(), verdicts
-    jobs = [p for u in units for p in u
-            if action_kind(p.action) in ("number", "edge_text", "restricted", "structure")]
     failed = object()
     with ThreadPool(max_workers=max(1, min(8, d.workers))) as ex:
         res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}",
@@ -114,7 +128,8 @@ def permission(st, system, units, progress=None):
         conf, _unconf, verdicts = r
         p.permission = [v.model_dump() for v in verdicts]
         if "refuse" in conf:
+            known, flip = p.finding.id in confirmed, p.action.type in ("flip_sign", "flip_report")
             p.status = "refused"
-            p.reason = refusal_reason(verdicts, p.finding.id in confirmed,
-                                      p.action.type in ("flip_sign", "flip_report"))
-    return [[p for p in u if p.status == "pending"] for u in units]
+            p.reason = refusal_reason(verdicts, known, flip)
+            p.amendment = next((v.amendment.strip() for v in verdicts
+                                if refusal_grounds(v, known, flip) and v.amendment.strip()), "")
