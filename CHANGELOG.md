@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Fix (minor, review): the review's findings list told every advisory
+  entry "not confirmed by a second reading", including confirmed flags of
+  checks that never repair (cause order, unstated premise, isolation, gate
+  alone). On nested-1008, the confirmed cause-order flags P7 and P8 reached
+  the reviewer that way. They are now tagged "confirmed, recorded for this
+  review: stage 2 never repairs it" (ledger status `recorded`).
+
 - QC (minor, contract): the definition check asks whether a part follows
   its whole (D-146). `DefinitionPart.follows` is a new field. A yes is the
   new misfit `follows_whole` ("a step taken because the whole holds"),

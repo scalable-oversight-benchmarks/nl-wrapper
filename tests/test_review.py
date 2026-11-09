@@ -604,8 +604,14 @@ def test_the_ledger_reads_in_the_rubrics_words():
               "items": ["n6->n0"], "record_only": False,
               "note": "NOT confirmed — advisory only: 8 of 20 blurbs end 'going in'"},
              {"ref": "P3", "check": "verdict", "status": "residual", "items": ["n2"],
-              "record_only": False, "note": "a verdict"}]
+              "record_only": False, "note": "a verdict"},
+             {"ref": "P4", "check": "cause_order_gate", "status": "recorded",
+              "items": ["n6->n0", "n14->n0"], "record_only": False,
+              "note": "advisory (for the whole-case review): n6 reads stronger"}]
     text = R.ledger.findings_list_text(plist)
+    # a confirmed cause-order flag is never told as unconfirmed (nested-1008)
+    assert ("P4 [n6->n0, n14->n0] n6 reads stronger (confirmed, recorded for this "
+            "review: stage 2 never repairs it)") in text
     for word in ("5x", "gold", "bands", "blurbs", "NOT confirmed —"):
         assert word not in text, word
     assert "read 2 steps from its number" in text and "starting-credence texts" in text

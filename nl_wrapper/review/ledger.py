@@ -54,7 +54,8 @@ def findings_list(d, qc_final):
     """Every residual and advisory flag the pipeline left (QC report
     `final`), numbered P1…Pn, with the zero-call screens re-run on the
     current text so nothing stale is reported. Each entry: {ref, check,
-    status: residual|advisory|warning, items, note, record_only}."""
+    status: residual|recorded|advisory|warning, items, note, record_only}:
+    `recorded`, a confirmed flag of a check that never repairs."""
     from ..document import issue_targets
     out = []
 
@@ -87,7 +88,10 @@ def findings_list(d, qc_final):
         for f in entry.get("remaining") or []:
             add(g.report_key, f, "residual")
         for f in entry.get("advisory") or []:
-            add(g.report_key, f, "advisory")
+            # a confirmed flag of a check that never repairs (cause order,
+            # unstated premise, a measured check) is no unconfirmed one
+            add(g.report_key, f, "recorded" if isinstance(f, dict) and f.get("confirmed")
+                else "advisory")
     for group, ids in ((qc_final or {}).get("unwritten") or {}).items():
         for ident in ids:
             out.append({"ref": f"P{len(out) + 1}", "check": "unwritten",
@@ -175,6 +179,7 @@ def findings_list_text(plist):
         tag = ("found by a word screen, left unfixed"
                if p["status"] == "residual" and p["check"] in screens else
                {"residual": "confirmed, left unfixed",
+                "recorded": "confirmed, recorded for this review: stage 2 never repairs it",
                 "advisory": "not confirmed by a second reading",
                 "warning": "a warning"}.get(p["status"], p["status"]))
         ro = (" — compares whole branches: only a claim edit on the quoted words "
