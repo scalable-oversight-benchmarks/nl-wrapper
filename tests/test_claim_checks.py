@@ -748,7 +748,7 @@ def test_necessity_screen_reads_weak_clauses_only(monkeypatch):
 ROOT = Path(__file__).resolve().parent.parent
 
 
-SEED142 = ROOT / "runs" / "gen20-s142" / "gen-142.causal-graph.json"
+SEED142 = ROOT / "runs" / "old" / "gen20-s142" / "gen-142.causal-graph.json"
 
 
 def _graph(conj, edges=()):
