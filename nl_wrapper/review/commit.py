@@ -41,6 +41,7 @@ from .writers import (
     regen_observation,
     regen_parts,
     regen_relations,
+    report_passes_observation,
     report_reads_at_its_number,
     rewrite_effect,
 )
@@ -384,6 +385,8 @@ class _UnitTexts:
             note = note_for(st, notes, ("report", x))
             if any(p.action.items[0] == x for p in acts.get("regen_observation", [])):
                 regen_observation(st, x, note)
+                report_passes_observation(
+                    st, x, lambda fb, x=x, note=note: regen_observation(st, x, f"{note}\n{fb}"))
             elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
                 flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
                 rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")

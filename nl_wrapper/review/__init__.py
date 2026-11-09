@@ -223,6 +223,7 @@ from .writers import (  # noqa: F401  (the package's API)
     regen_observation,
     regen_parts,
     regen_relations,
+    report_passes_observation,
     report_reads_at_its_number,
     rewrite_effect,
 )

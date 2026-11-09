@@ -1427,9 +1427,16 @@ def test_a_reworded_claims_report_is_fitted_to_the_words_it_lost_not_replaced(
     st = _state(plain_run, tmp_path)
     x = "K" if "K" in st.d.evidence_texts else next(iter(st.d.evidence_texts))
 
+    flags = []
+
     def fake(st_, g, k):
-        if g == "observation" and k == x:
+        # the claim's report is flagged before the cascade; the fitted one is
+        # judged again (D-155) and, in the first run, passes
+        if g == "observation" and k == x and (not flags or flags[-1] == "always"):
+            flags.append("flag" if not flags else "always")
             return (["- the observation no longer fits the reworded claim"], [{}], False)
+        if g == "observation" and k == x:
+            flags.append("pass")
         return ([], [], False)
     st.recheck = fake
     _patch(monkeypatch, "regen_observation", lambda *a, **k: pytest.fail("report rewritten"))
@@ -1444,6 +1451,15 @@ def test_a_reworded_claims_report_is_fitted_to_the_words_it_lost_not_replaced(
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
     assert R.execute_unit(st, units[0]), units[0][0].reason
     assert fitted == [x] and st.d.evidence_texts[x]["observation"] == obs0   # the mock keeps it
+    assert flags == ["flag", "pass"]
+    # a fitted report the check still flags gets one more fit, then fails the unit
+    st = _row_state(plain_run, tmp_path, "still-flagged")
+    flags[:] = ["always"]
+    fitted.clear()
+    st.recheck = fake
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert not R.execute_unit(st, units[0])
+    assert fitted == [x, x] and "fails the observation check" in units[0][0].reason
     # Junction 9 n7 (2026-11-02): the claim lost its buffers; its report kept
     # "refitted under the later fittings programme"
     st = _row_state(plain_run, tmp_path, "lost")

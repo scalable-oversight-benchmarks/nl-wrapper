@@ -20,6 +20,7 @@ from .writers import (
     regen_observation,
     regen_parts,
     regen_relations,
+    report_passes_observation,
     rewrite_effect,
 )
 
@@ -239,10 +240,13 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
     if x in d.evidence_texts:
         write_once(st, ("report", x))
     if fresh_report and x in d.evidence_texts:
-        regen_observation(st, x, "\n".join([NEW_FACT_REPORT, note_for(st, notes, ("report", x))]))
+        why = "\n".join([NEW_FACT_REPORT, note_for(st, notes, ("report", x))])
+        regen_observation(st, x, why)
+        report_passes_observation(st, x, lambda fb: regen_observation(st, x, f"{why}\n{fb}"))
     elif obs_lines:
-        fit_report_to_claim(st, x, "\n".join([tell, *obs_lines,
-                                              note_for(st, notes, ("report", x))]))
+        why = "\n".join([tell, *obs_lines, note_for(st, notes, ("report", x))])
+        fit_report_to_claim(st, x, why)
+        report_passes_observation(st, x, lambda fb: fit_report_to_claim(st, x, f"{why}\n{fb}"))
     elif x in d.evidence_texts:
         rewrite_effect(st, x, "the claim was reworded: keep the account and make the "
                               "clause read on the claim as it now stands. "

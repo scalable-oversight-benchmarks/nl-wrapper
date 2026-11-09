@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): a report the review writes or fits is judged by the
+  observation check before the edit is kept (D-155). A flag gets one
+  rewrite with the check's feedback, and a flag left fails the unit.
+  nested-1008's n11 report restated its claim after the review's rewrite,
+  and only the sweep, which never repairs, caught it.
+
 - Review (minor, contract): `regen_credence` is a text edit, like a link
   text or a report's effect sentence (D-154). It takes no restricted slot,
   text edits have no per-round limit, and a finding of any severity may

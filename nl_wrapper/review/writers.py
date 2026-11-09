@@ -315,6 +315,24 @@ def regen_observation(st, x, note):
     st.edited.add(("evidence", x))
 
 
+def report_passes_observation(st, x, rewrite):
+    """A report the review wrote or fitted (D-155): the observation check
+    (it restates or denies its claim, bears on another claim once its own
+    is settled, or presupposes one) judges it before the unit is kept.
+    A flag gets ONE rewrite with the check's own lines (`rewrite(lines)`);
+    a flag left, or no verdict, fails the unit. nested-1008: the review's
+    new report on n11 read the statute its claim states, and only the
+    sweep, which never repairs, caught it."""
+    lines, found, err = run_recheck(st, "observation", x)
+    if found and not err:
+        rewrite("\n".join(lines))
+        lines, found, err = run_recheck(st, "observation", x)
+    if err or found:
+        raise UnitFailed(f"the rewritten report of {x} fails the observation check"
+                         + (": no verdict" if err else ": " + " ".join(
+                             (" ".join(lines) or found[0].get("note", "")).split())[:300]))
+
+
 def report_reads_at_its_number(st, x):
     """After a report's strength sentence was rewritten bare — its number
     kept, or moved by a `shift_report` — does the report read at its
