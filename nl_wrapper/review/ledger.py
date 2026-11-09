@@ -50,19 +50,6 @@ def split_md(entries, line, empty="- none"):
     return out
 
 
-def not_a_defect(check, f):
-    """Warnings the independent reviews and the pipeline agree are not
-    defects (D-60), kept out of the ledger: an
-    observation that repeats its claim's words but names its own
-    instrument. (A register conflict between a claim and its own report
-    that lowers it is counter-evidence; the register drops those itself,
-    `qc.own_report_counter`, since 22a034f.)"""
-    if not isinstance(f, dict):
-        return False
-    return bool(check == "observation_overlap" and f.get("own_instrument")
-                and f.get("level") == "warning")
-
-
 def findings_list(d, qc_final):
     """Every residual and advisory flag the pipeline left (QC report
     `final`), numbered P1…Pn, with the zero-call screens re-run on the
@@ -72,8 +59,6 @@ def findings_list(d, qc_final):
     out = []
 
     def add(check, f, status):
-        if not_a_defect(check, f):
-            return
         if isinstance(f, dict):
             note = (f.get("note") or f.get("carrier") or f.get("phrase")
                     or f.get("kind") or "flagged")

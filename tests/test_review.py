@@ -568,7 +568,7 @@ def test_a_gate_follows_a_shifted_link_and_trades_its_clauses_on_a_flip(plain_ru
     assert R.fix_gate_direction(st, ("no", "such", "gate")) is None
 
 
-def test_the_ledger_drops_what_is_not_a_defect_and_folds_the_rest():
+def test_the_ledger_drops_scale_wording_warnings_and_folds_the_rest():
     def w(check, note, items):
         return {"ref": "?", "check": check, "status": "warning", "items": items,
                 "note": note, "record_only": False}
@@ -583,14 +583,6 @@ def test_the_ledger_drops_what_is_not_a_defect_and_folds_the_rest():
     assert [p["ref"] for p in out] == ["P1", "P2"]
     bv = next(p for p in out if p["check"] == "blurb_variety")
     assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
-    # a claim against its own report is the register's to drop (22a034f):
-    # whatever reaches the ledger as a name conflict stays
-    own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
-    assert not R.ledger.not_a_defect("entity_names", own)
-    assert R.ledger.not_a_defect("observation_overlap",
-                                 {"level": "warning", "own_instrument": "house"})
-    assert not R.ledger.not_a_defect("observation_overlap",
-                                     {"level": "failure", "own_instrument": None})
     # a fold with no items says none
     folded = R.ledger.tidy_ledger([
         {"ref": "P1", "check": "prose_warnings", "status": "warning", "items": [],
