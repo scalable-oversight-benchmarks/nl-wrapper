@@ -24,7 +24,7 @@ from .hybrid import (
     run_cold_review,
 )
 from .ledger import counts_text, findings_list, findings_list_text, item_label, severity_counts
-from .legality import edit_sig, legality
+from .legality import edit_sig, legality, norm_item
 from .permission import permission
 from .plan import alternative_units, prescreen, refill, split_failed
 from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
@@ -274,18 +274,13 @@ def _settled(history, f):
     structure proposal, matched on an item in common whatever its category
     (D-160: a re-raised finding changes category between reads, so the
     early stop never fired)."""
-    mine = {_item(i) for i in f.items}
+    mine = {norm_item(i) for i in f.items}
     for r in history.rounds:
         for g in r["findings"]:
             if (g["outcome"] in ("refused", "carry_over", "record", "proposal")
-                    and mine & {_item(i) for i in g["items"]}):
+                    and mine & {norm_item(i) for i in g["items"]}):
                 return True
     return False
-
-
-def _item(i):
-    """An item as findings name it, one spelling for a link ("n5→n3")."""
-    return str(i).replace("→", "->").replace(" ", "")
 
 
 def confirmed_open(res, cold_conf):

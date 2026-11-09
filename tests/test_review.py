@@ -1747,6 +1747,16 @@ def test_a_later_round_never_undoes_an_earlier_edit_nor_retries_a_dead_end(plain
     assert R.check_action(st, a) is None
     st.history.dead_ends[R.edit_sig(a)].append((2, "unit failed: y"))
     assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
+    # a link an earlier round rewrote for a finding the read after the edits
+    # still raised is not rewritten again (D-161; G2's n0->n3)
+    k2 = next(x for x in st.d.relations if x != k)
+    b = ReviewAction(type="regen_relation", items=list(k2))
+    assert R.check_action(st, b) is None
+    st.history.rounds.append({"round": 1, "findings": [
+        {"id": "F3", "severity": "major", "category": "mechanism",
+         "items": [f"{k2[0]}→{k2[1]}"], "action": "regen_relation",
+         "outcome": "persisting", "reason": "", "why": ""}]})
+    assert "found the problem again" in R.check_action(st, b)
 
 
 @needs_pf

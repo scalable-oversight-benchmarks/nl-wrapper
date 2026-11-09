@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): a link text an earlier round rewrote is not rewritten
+  again for a problem the read after that edit still found (D-161). Its
+  fallback, a claim edit, takes over. The round report's "persisting"
+  test reads the cold read's "n5→n3" spelling of links, which before
+  always counted as "fixed".
+
 - Review (minor): the early stop matches a finding an earlier round left
   unedited on an item in common, whatever its category, with link
   spellings unified (D-160, [R10]). Before, a finding re-raised under

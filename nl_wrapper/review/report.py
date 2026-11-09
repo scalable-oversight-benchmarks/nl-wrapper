@@ -8,6 +8,7 @@ from ..util import natural_key
 from .catalogue import RECORD_ONLY_CATEGORIES
 from .hybrid import confirmation_note
 from .ledger import counts_text, item_label, severity_counts, split_md
+from .legality import norm_item
 
 
 def _items_of_unresolved(final):
@@ -38,11 +39,12 @@ def round_report(st, planned, pre_final, swept, cold):
     cold_items = {}
     for f in cold.findings:
         for i in f.items:
-            cold_items.setdefault(i, set()).add(f.category)
+            cold_items.setdefault(norm_item(i), set()).add(f.category)
     r1 = []
     for p in planned:
         f = p.finding
-        persists = any(f.category in cold_items.get(i, ()) for i in f.items)
+        # the cold read spells links "n5→n3" (D-161)
+        persists = any(f.category in cold_items.get(norm_item(i), ()) for i in f.items)
         state = ("fixed" if p.status == "committed" and not persists else
                  "persisting" if p.status == "committed" else
                  p.status)
