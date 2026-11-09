@@ -1990,6 +1990,50 @@ def test_replace_fact_is_for_a_lone_gate_and_is_judged_again_inside_the_edit(pla
     assert st.d.glossary[g] in asked[0]          # stage 1's judge (qc.check_gate_alone)
 
 
+
+@needs_pf
+def test_a_replaced_gate_gets_a_new_report_and_one_repair_of_it(plain_run, tmp_path,
+                                                                monkeypatch):
+    """G4 (both models): n4's report kept the old fact's evidence after a
+    replace_fact, since a fitted report never brings in a new source. It is
+    now written anew for the new fact (D-126); a report the check still flags
+    gets one rewrite with the check's lines, then the unit fails."""
+    def check(flag_twice):
+        with pytest.MonkeyPatch.context() as mp:
+            st = _row_state(plain_run, tmp_path, f"report-{flag_twice}")
+            g = _lone_gate(st)
+            if g not in st.d.evidence_texts:
+                pytest.skip("the lone gate has no report")
+            _replacing(st, mp)
+            writes, n = [], {"evidence": 0}
+            real = st.d.client._mock
+
+            def mock(kind, schema, system, user):
+                if kind == "evidence":
+                    writes.append(user)
+                return real(kind=kind, schema=schema, system=system, user=user)
+            st.d.client._mock = mock
+
+            def recheck(st_, name, key):
+                if name == "evidence":
+                    n["evidence"] += 1
+                    if n["evidence"] <= (2 if flag_twice else 1):
+                        return ["- the report reads too weak"], [{"note": "too weak"}], False
+                return [], [], False
+            st.recheck = recheck
+            units, _ = _run(st, _finding(1, "major", ReviewAction(type="replace_fact",
+                                                                  items=[g])))
+            ok = R.execute_unit(st, units[0])
+            fresh = [u for u in writes if "NEW fact" in u]
+            assert len(fresh) == 2 and "reads too weak" in fresh[1], len(fresh)
+            assert n["evidence"] == 2
+            assert ok is not flag_twice, units[0][0].reason
+            if flag_twice:
+                assert "fails the evidence check" in units[0][0].reason
+    failed = _failing_rows([(f"flag_twice={f}", f) for f in (False, True)], check)
+    assert not failed, failed
+
+
 @needs_pf
 def test_a_replaced_or_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path):
     """A replaced gate that fails any check is undone. A rewrite_claim on a

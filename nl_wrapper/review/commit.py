@@ -258,7 +258,8 @@ class _UnitTexts:
                                      "a minor finding's claim edit only removes words")
                 st.claim_checks[x] = check_claim_edit(st, x, before,
                                                        replacing=(mode == "replace"))
-                done |= claim_cascade(st, x, notes, done=done, before=before)
+                done |= claim_cascade(st, x, notes, done=done, before=before,
+                                      fresh_report=(mode == "replace"))
                 if mode == "replace":
                     check_replaced_gate(st, x)
             if p.action.type != "replace_fact" and any(x in k for k in d.gate_keys):

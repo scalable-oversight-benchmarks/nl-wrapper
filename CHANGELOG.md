@@ -101,6 +101,13 @@ turns that heading into its version.
   Those edits then go through the permission check too (D-125). On G4 5.5
   round 2, a sound n13→n12 shift was held out while refused edits kept
   their slots.
+- Review (minor; new writer line `NEW_FACT_REPORT`): after a
+  `replace_fact`, the gate claim's report is written anew for the new
+  fact, from a source that bears on it. A report the evidence check still
+  flags gets one rewrite with the check's own lines before the unit fails
+  (D-126). Before, the report was only fitted, never given a new source,
+  so on G4 (both models) it kept the replaced fact's evidence and read far
+  too weak.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

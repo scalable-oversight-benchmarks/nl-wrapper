@@ -17,6 +17,7 @@ from .writers import (
     fit_report_to_claim,
     regen_credence,
     regen_gate,
+    regen_observation,
     regen_parts,
     regen_relations,
     rewrite_effect,
@@ -166,13 +167,16 @@ def check_strength_after_rewrite(st, x):
                              f"{miss.get('gold_factor')}x")
 
 
-def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
+def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
+                  fresh_report=False):
     """After claim x changed: rewrite every edge text at x (relations in and
     out, gate texts on them, its part texts, its report's effect clause),
     then re-check its starting-credence text and observation and rewrite
     them in the same step when flagged (A4). `before`: the claim's text
     before the rewrite — when the rewrite took words out, the report's
-    observation is fitted as well as its effect (D-66)."""
+    observation is fitted as well as its effect (D-66). `fresh_report`
+    (`replace_fact`): the claim states a new fact, so its report is written
+    anew, with a source that bears on that fact, never fitted (D-126)."""
     d = st.d
     done = done if done is not None else set()
     tell = f"- the claim {x} was rewritten; write this text for its current wording"
@@ -231,7 +235,9 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
         done.add(("cred", x))
     if x in d.evidence_texts:
         write_once(st, ("report", x))
-    if obs_lines:
+    if fresh_report and x in d.evidence_texts:
+        regen_observation(st, x, "\n".join([NEW_FACT_REPORT, note_for(st, notes, ("report", x))]))
+    elif obs_lines:
         fit_report_to_claim(st, x, "\n".join([tell, *obs_lines,
                                               note_for(st, notes, ("report", x))]))
     elif x in d.evidence_texts:
@@ -242,15 +248,24 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
     return done
 
 
+#: what the report writer is told after a `replace_fact` (D-126)
+NEW_FACT_REPORT = ("- the claim now states a NEW fact: write a new report for it, from a "
+                   "source that bears on this fact, landing the report's strength. The old "
+                   "report's source and observation were about the fact it replaced")
+
+
 def check_replaced_gate(st, g):
     """A `replace_fact` on gate claim g, judged INSIDE the unit after the
     cascade (D-67): the gate checks on every link g gates
-    (`check_gates_at`) and g's report (it still reads on the new fact at
-    its strength). Any flag, or no verdict, fails the unit — nothing of it
-    is kept."""
+    (`check_gates_at`) and g's report (its new report reads on the new fact
+    at its strength; one repair with the report check's own lines, D-126).
+    Any flag left, or no verdict, fails the unit — nothing of it is kept."""
     d = st.d
     if g in d.evidence_texts:
         lines, found, err = run_recheck(st, "evidence", g)
+        if found and not err:
+            regen_observation(st, g, "\n".join([NEW_FACT_REPORT, *lines]))
+            lines, found, err = run_recheck(st, "evidence", g)
         if err or found:
             raise UnitFailed(f"the replaced gate {g} fails the evidence check"
                              + (": no verdict" if err else ": " + _trunc(
