@@ -267,6 +267,9 @@
    "observation": [
     "list"
    ],
+   "premise": [
+    "list"
+   ],
    "restatement": [
     "list"
    ]
@@ -367,6 +370,7 @@
     "link_consistency_gate": "dict",
     "mechanism_gate": "dict",
     "observation_gate": "dict",
+    "premise_gate": "dict",
     "restatement_gate": "dict"
    },
    "credence_gate": {
@@ -523,6 +527,15 @@
     "claims": "dict",
     "texts": "dict"
    },
+   "premise_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
    "prop_variety": {
     "checked": "int",
     "failures": "list",
@@ -615,6 +628,9 @@
     "list"
    ],
    "observation": [
+    "list"
+   ],
+   "premise": [
     "list"
    ],
    "restatement": [
@@ -877,6 +893,9 @@
    "observation": [
     "list"
    ],
+   "premise": [
+    "list"
+   ],
    "restatement": [
     "list"
    ]
@@ -977,6 +996,7 @@
     "link_consistency_gate": "dict",
     "mechanism_gate": "dict",
     "observation_gate": "dict",
+    "premise_gate": "dict",
     "restatement_gate": "dict"
    },
    "credence_gate": {
@@ -1133,6 +1153,15 @@
     "claims": "dict",
     "texts": "dict"
    },
+   "premise_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
    "prop_variety": {
     "checked": "int",
     "failures": "list",
@@ -1225,6 +1254,9 @@
     "list"
    ],
    "observation": [
+    "list"
+   ],
+   "premise": [
     "list"
    ],
    "restatement": [

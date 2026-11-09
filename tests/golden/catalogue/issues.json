@@ -245,6 +245,12 @@
    "A claim or link says too little for a judge to estimate how much it should move anything.",
    false
   ],
+  "unstated_premise": [
+   "Unstated premise",
+   "soundness",
+   "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
+   false
+  ],
   "verdict_claim": [
    "Verdict wording",
    "soundness",
@@ -264,6 +270,7 @@
   "advisory_only": "Stage 2 records cause order for the whole-graph review and never repairs it.",
   "final_pass": "Found by stage 2's last judgment, after its last repair: no repair was left to fix it.",
   "measure_only": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
+  "premise_only": "Stage 2 records unstated premises for the whole-graph review and never repairs them.",
   "repairs": "Stage 2's repairs ran out.",
   "unwritten": "No text was written."
  },
@@ -294,6 +301,7 @@
   "mechanism_gate": "missing_mechanism",
   "necessity_words": "necessity_words",
   "negation": "restatement",
+  "premise_gate": "unstated_premise",
   "prop_variety": "shared_invented_entity",
   "restatement_gate": "restatement",
   "stale_blurb_frames": "empty_starting_credence",
@@ -330,6 +338,7 @@
   "necessity_words": "necessity_words",
   "negation": "restatement",
   "observation_gate": "report_restates_claim",
+  "premise_gate": "unstated_premise",
   "prop_variety": "shared_invented_entity",
   "prose_warnings": null,
   "restatement_gate": "restatement",

@@ -39,6 +39,8 @@ from .judges import (  # noqa: F401  (the package's API)
     ObservationIndependence,
     PartOverlap,
     PartRewordingVerdict,
+    PremiseLink,
+    PremiseVerdict,
     RestatementVerdict,
     ScreeningVerdict,
 )

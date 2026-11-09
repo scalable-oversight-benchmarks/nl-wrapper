@@ -74,7 +74,7 @@ A linked cause and outcome must be two different facts: the cause must not rewor
   - v6: "claim v6 holds"
   - Why still open: Stage 2's repairs ran out.
 
-Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Missing text, Report restates its claim, Verdict wording.
+Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Missing text, Report restates its claim, Unstated premise, Verdict wording.
 
 ## Wording
 

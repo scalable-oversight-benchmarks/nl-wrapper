@@ -62,6 +62,9 @@
   "mechanism_gate": [
    "qc_mechanism"
   ],
+  "premise_gate": [
+   "qc_premise"
+  ],
   "reasons": [
    "edge_reasons",
    "gate_texts",

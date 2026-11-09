@@ -280,6 +280,9 @@ MISFIT = {
                        "every part must on its own guarantee the whole"),
     "contradicts": ("the part and the whole cannot both be true as written, "
                     "yet the definition makes them hold together"),
+    "follows_whole": ("the part is a step taken because the whole holds (an act, "
+                      "decision or record that follows once the whole is so), "
+                      "not a condition of it"),
     # the whole-level misfit (part "*"): the converse fails
     "not_settled": ("with every part as stated the whole is still open — under "
                     "AND it could be false with every part true, under OR it "

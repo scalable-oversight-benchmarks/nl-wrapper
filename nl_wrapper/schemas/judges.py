@@ -237,6 +237,7 @@ class DefinitionPart(BaseModel):
     part: str               # the part's id exactly as given
     holds: bool = True
     contradicts: bool = False   # the part and the whole cannot both be true
+    follows: bool = False   # a step taken because the whole holds (D-146)
     why: str = ""           # one line
 
 
@@ -260,6 +261,21 @@ class CausePair(BaseModel):
     second: str             # the other cause's id exactly as given
     stronger: _choice("first", "second", "comparable") = "comparable"
     why: str = ""           # one line
+
+
+class PremiseLink(BaseModel):
+    """One cause of an outcome, as the unstated-premise check asks it."""
+    cause: str              # the cause's id exactly as given
+    needs_fact: bool = False
+    fact: str = ""          # the missing fact, one line
+    why: str = ""           # one line
+
+
+class PremiseVerdict(BaseModel):
+    """For each listed cause of one outcome: can it act on the outcome,
+    in the direction given, from the two claims alone (D-147)?"""
+    links: List[PremiseLink]  # REQUIRED: one entry per listed cause
+    reasoning: str = ""
 
 
 class CauseOrderVerdict(BaseModel):

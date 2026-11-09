@@ -1,6 +1,7 @@
 {
  "ADVISORY_ONLY_GATES": [
-  "cause_order"
+  "cause_order",
+  "premise"
  ],
  "MEASURE_ONLY_GATES": [
   "gate_alone",
@@ -32,6 +33,7 @@
   "gate_family_gate",
   "definition_gate",
   "cause_order_gate",
+  "premise_gate",
   "isolation_gate",
   "gate_alone_gate",
   "edge_gate",
@@ -159,6 +161,11 @@
   {
    "name": "cause_order",
    "title": "cause-order gate",
+   "whole_fp": null
+  },
+  {
+   "name": "premise",
+   "title": "unstated-premise gate",
    "whole_fp": null
   },
   {

@@ -878,6 +878,10 @@ def test_check_definition_majority_and_filtering():
     c = DefinitionPart(part="c", holds=False, contradicts=True)
     (f,) = _check(([c], []), ([c], []))
     assert f["misfits"][0]["kind"] == "contradicts"
+    # a part that is a sequel of its whole, not a condition (D-146)
+    s = DefinitionPart(part="c", holds=True, follows=True, why="a referral once eligible")
+    (f,) = _check(([s], []), ([s], []))
+    assert f["misfits"][0]["kind"] == "follows_whole" and f["confirmed"]
     (f,) = _check(([m], []), ([m], []), op="or")
     assert f["misfits"][0]["kind"] == "not_sufficient"
     o = PartOverlap(a="c", b="b", carrier="one cargo shortfall", note="two readouts")

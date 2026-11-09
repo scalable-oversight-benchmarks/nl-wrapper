@@ -629,6 +629,13 @@
     "repaired": true,
     "title": "Starting credence"
    },
+   "unstated_premise": {
+    "description": "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": false,
+    "title": "Unstated premise"
+   },
    "verdict_claim": {
     "description": "A claim worded as a verdict or a causal denial instead of a fact.",
     "found": 0,
@@ -840,7 +847,7 @@
  },
  "rounds": [
   {
-   "calls": 174,
+   "calls": 175,
    "cold_verdict": "ready",
    "committed": 6,
    "confirmed": 8,
@@ -1812,13 +1819,14 @@
      "end_of_phase": {
       "checks": [
        "cause_order",
+       "premise",
        "isolation",
        "gate_alone"
       ],
       "usage": {
        "cache_read": 0,
        "cache_write": 0,
-       "calls": 21,
+       "calls": 22,
        "cost": 0.0,
        "in": 0,
        "out": 0
@@ -1829,7 +1837,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 34,
+      "calls": 35,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -1928,6 +1936,11 @@
     "gate_errors": [],
     "remaining": []
    },
+   "premise_gate": {
+    "advisory": [],
+    "gate_errors": [],
+    "remaining": []
+   },
    "prop_variety": [],
    "prose_warnings": [],
    "restatement_gate": {
@@ -2001,6 +2014,11 @@
      "flags_carried_over": 0,
      "kept": 0,
      "rejudged": 19
+    },
+    "premise_gate": {
+     "flags_carried_over": 0,
+     "kept": 9,
+     "rejudged": 1
     },
     "restatement_gate": {
      "flags_carried_over": 0,
@@ -2660,6 +2678,13 @@
     "gate_errors_first": 0,
     "left_at_end": 0
    },
+   "premise_gate": {
+    "advisory_first": 0,
+    "checked": 1,
+    "failed_first": 0,
+    "gate_errors_first": 0,
+    "left_at_end": 0
+   },
    "prop_variety": {
     "checked": 19,
     "failed_first": 0,
@@ -2725,7 +2750,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 174,
+  "calls": 175,
   "cost": 0.0,
   "in": 0,
   "out": 0

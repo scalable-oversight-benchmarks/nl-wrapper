@@ -4,7 +4,7 @@ Stopped: the cold review after the edits raised no critical or major finding tha
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 6 | 1 | 6 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 38 | $0.00 |
+| 1 | 6 | 1 | 6 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 39 | $0.00 |
 
 # Round 1
 

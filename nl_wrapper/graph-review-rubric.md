@@ -473,6 +473,9 @@ conclude.
   order). When the claims rank
   the causes against their numbers, fix the numbers (`swap_weights`, or
   `shift_weight` on one link).
+  Unstated-premise entries ("x -> y needs a fact neither claim states")
+  are recorded the same way: a link whose two claims, read alone, can act
+  only through a fact the case never states. Judge them from the claims.
   An isolation entry ("with x, y known either way, a informs b") holds the
   named claims fixed, true or false, and asks whether a still tells the
   judge anything about b. A drawn chain through a held claim is cut, so

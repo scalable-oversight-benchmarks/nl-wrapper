@@ -14,7 +14,7 @@ The modules, leaves first:
 - `claim_screens`, `text_screens`: the zero-call screens;
 - `entity`: the entity register;
 - the judged check families: `factors`, `restatement`, `independence`,
-  `observation`, `definition`, `links`, `isolation`.
+  `observation`, `definition`, `links`, `isolation`, `premise`.
 
 This package's names are its modules' public names, imported here.
 """
@@ -167,6 +167,13 @@ from .observation import (  # noqa: F401  (the package's API)
     run_observation_check,
     screening_case_system,
     strong_against,
+)
+from .premise import (  # noqa: F401  (the package's API)
+    PREMISE_SYSTEM,
+    check_premise,
+    premise_links,
+    premise_system,
+    run_premise_check,
 )
 from .restatement import (  # noqa: F401  (the package's API)
     CONSTITUTIVE_PAIR_SYSTEM,

@@ -40,6 +40,7 @@ KINDS = {
     "definition_misfit": ("Definition", "independence", "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.", True),
     "part_reveals_parts": ("Part texts", "independence", "No part's text may reveal anything about the definition's other parts.", True),
     "restatement": ("Restatement", "soundness", "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.", True),
+    "unstated_premise": ("Unstated premise", "soundness", "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.", False),
     "missing_mechanism": ("Link mechanism", "soundness", "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.", True),
     "verdict_claim": ("Verdict wording", "soundness", "A claim worded as a verdict or a causal denial instead of a fact.", True),
     "inference_in_claim": ("Inference in a claim", "soundness", "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.", True),
@@ -114,6 +115,7 @@ CHECKS = {
     'gate_family_gate': Check('gate_coupling'),
     'definition_gate': Check('definition_misfit'),
     'cause_order_gate': Check('cause_order', description="Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."),
+    'premise_gate': Check('unstated_premise', description="Recorded, never repaired. Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states."),
     'isolation_gate': Check('claims_inform_each_other', title='Isolation', description="Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them."),
     'gate_alone_gate': Check('gate_alone', description="Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."),
     'edge_gate': Check('link_strength'),
@@ -130,7 +132,7 @@ CHECKS = {
 #: the judged checks that never repair: measured only (a confirmed finding is
 #: an advisory flag marked "measure_only"), or advisory by design
 MEASURE_ONLY_CHECKS = {"isolation", "gate_alone"}
-ADVISORY_ONLY_CHECKS = {"cause_order"}
+ADVISORY_ONLY_CHECKS = {"cause_order", "premise"}
 
 #: the observation check's finding kinds that concern ANOTHER claim
 OBSERVATION_OTHERS = {"bears_beyond", "presupposes_other", "shared_source"}

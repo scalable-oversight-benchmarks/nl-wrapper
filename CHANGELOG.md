@@ -58,6 +58,21 @@ turns that heading into its version.
 
 ## Unreleased
 
+- QC (minor, contract): the definition check asks whether a part follows
+  its whole (D-146). `DefinitionPart.follows` is a new field. A yes is the
+  new misfit `follows_whole` ("a step taken because the whole holds"),
+  repaired like the other misfits. This is the judge side of D-145.
+
+- QC (minor, contract): a new claims-phase check, unstated premise
+  (D-147). For each outcome, one call reads its causes' claims with each
+  link's direction and the World line, and asks whether a cause can act
+  on the outcome only through a fact neither claim states.
+  - It is advisory only: recorded for the review, never repaired.
+  - New kind `unstated_premise`, check `premise_gate`, call kind
+    `qc_premise`, schemas `PremiseVerdict` / `PremiseLink`.
+  - Rubric B1 says to judge it from the claims.
+  - Mock runs: about 9 more calls a graph.
+
 - Move (patch): `schemas.py` is now the `schemas/` package, with one
   module per stage: `planning`, `writing`, `judges`, `review`, plus
   `common`. Every name is still imported from `nl_wrapper.schemas`. It had

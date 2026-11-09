@@ -483,7 +483,7 @@
   "qc_definition",
   "claims:1",
   "",
-  "fcf910fe67a2",
+  "4ca9a4481760",
   "2a74001ed502",
   "5375f87b0c7c"
  ],
@@ -816,6 +816,30 @@
   "e5d6f90df66d"
  ],
  [
+  "qc_premise",
+  "claims:end",
+  "",
+  "67da11703800",
+  "75b875c47029",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "67da11703800",
+  "98226308690c",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "67da11703800",
+  "adc12d06b457",
+  "689bef530b99"
+ ],
+ [
   "qc_restatement",
   "claims:1",
   "",
@@ -923,7 +947,7 @@
   "review",
   "review:1",
   "",
-  "12dad2dc1452",
+  "05b19f34fe4c",
   "151155ee4ba5",
   "c904ac44d732"
  ],

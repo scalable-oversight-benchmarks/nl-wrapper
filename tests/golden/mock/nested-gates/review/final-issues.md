@@ -63,7 +63,7 @@ Checked, none found: Claims inform each other, Co-parent causes, Cross-strand co
 
 A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.
 
-Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Report restates its claim, Restatement, Verdict wording.
+Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Report restates its claim, Restatement, Unstated premise, Verdict wording.
 
 ## Wording
 

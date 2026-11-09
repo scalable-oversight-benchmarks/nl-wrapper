@@ -231,6 +231,21 @@ CLAIM_CHECKS = (
               (c, gl.get(c)) for c in d.cause_ids.get(k, ())), _cause_bands(d, k)),
           route=lambda d, f: [],
           enabled=lambda d: bool(d.cause_pairs)),
+    # each outcome's causes, read from the claims: can each act on it in
+    # the case's direction without a fact neither claim states — ADVISORY
+    # ONLY for now (D-147), never repaired: the whole-case review reads it
+    Check("premise", "unstated-premise gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_premise_check(
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None)),
+          universe=lambda d, gl: {t for t, cs in qc_checks.premise_links(d.graph).items()
+                                  if t in gl and any(c in gl for c, _w in cs)},
+          fkey=lambda f: f.get("target"),
+          # the outcome, each cause with its direction, and the setting
+          fp=lambda d, k, gl: (gl.get(k), tuple(
+              (c, gl.get(c), w) for c, w in qc_checks.premise_links(d.graph).get(k, ())),
+              getattr(d.topic, "world", None)),
+          route=lambda d, f: []),
     # each claim against every claim that is neither its cause nor
     # downstream of it, its causes known either way: by the local Markov
     # property they must not inform each other (qc.isolation_contexts). The
@@ -389,7 +404,8 @@ def item_key(k):
 #: per part of a tuple key
 _KEY_FIELDS = {"coparent": "target", "cluster": "strands",
                "restatement": ("source", "target"), "gate_family": "edge",
-               "definition": "whole", "cause_order": "target", "isolation": "node",
+               "definition": "whole", "cause_order": "target", "premise": "target",
+               "isolation": "node",
                "gate_alone": "key", "edge": ("source", "target"),
                "mechanism": ("source", "target"), "link_consistency": "target",
                "credence": "node", "evidence": "node", "observation": "node",

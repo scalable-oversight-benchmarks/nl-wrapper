@@ -1135,6 +1135,35 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
     assert qc.run_cause_order_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
 
 
+def test_an_unstated_premise_is_recorded_as_advisory():
+    """D-147: read from the claims, a cause that can act on its outcome
+    only through a fact neither claim states is recorded for the
+    whole-case review, never repaired. Each cause is listed with its
+    direction; an answer naming no fact, or an unknown id, raises nothing."""
+    from nl_wrapper.schemas import PremiseLink, PremiseVerdict
+    graph = {"edges": [{"source": "x", "target": "z", "up": 1.3, "down": 0.77},
+                       {"source": "h", "target": "z", "up": 0.3, "down": 3.3},
+                       {"source": "y", "target": "z", "up": 1.0, "down": 1.0}]}
+    # y has no direction (no bearing): not asked
+    assert qc.premise_links(graph) == {"z": [("h", "less likely"), ("x", "likelier")]}
+    seen = []
+    needs = PremiseVerdict(links=[
+        PremiseLink(cause="x", needs_fact=True, fact="the clerk saw the ledger", why="w"),
+        PremiseLink(cause="h", needs_fact=True, fact="", why="no fact named"),
+        PremiseLink(cause="q", needs_fact=True, fact="an unknown id")])
+    client = scripted_client(needs, needs, seen=seen)
+    _keys, fails = qc.run_premise_check(client, graph, GL_xc, 1, setting="a river port")
+    (f,) = fails
+    assert f["confirmed"] and f["advisory"] and f["target"] == "z"
+    assert [(r["source"], r["fact"]) for r in f["links"]] == [("x", "the clerk saw the ledger")]
+    assert "it makes Y less likely" in seen[0][2] and "it makes Y likelier" in seen[0][2]
+    assert "a river port" in seen[0][1] and seen[0][0] == "qc_premise"
+    row = next(g for g in stage2.CHECK_ROWS if g.name == "premise")
+    assert row.route(_D_xc, f) == []
+    fine = PremiseVerdict(links=[PremiseLink(cause="x"), PremiseLink(cause="h")])
+    assert qc.run_premise_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
+
+
 def test_echo_screen_catches_a_band_only_starting_credence_text():
     cores = {"a": "Going in, this is very unlikely to be true, but is possible.",
              "b": "very unlikely, starting out.",

@@ -462,6 +462,13 @@
    "repaired": true,
    "title": "Starting credence"
   },
+  "unstated_premise": {
+   "description": "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": false,
+   "title": "Unstated premise"
+  },
   "verdict_claim": {
    "description": "A claim worded as a verdict or a causal denial instead of a fact.",
    "found": 0,

@@ -109,6 +109,10 @@
    "Observation",
    "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim."
   ],
+  "premise_gate": [
+   "Unstated premise",
+   "Recorded, never repaired. Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states."
+  ],
   "prop_variety": [
    "Shared entity across strands",
    "Unlinked claims on independent strands that share an invented entity or phrase."

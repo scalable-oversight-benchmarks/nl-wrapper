@@ -542,6 +542,7 @@ CALL_KINDS = {
     "qc_constituent": ("constituent_gate", None),
     "qc_definition": ("definition_gate", None),
     "qc_cause_order": ("cause_order_gate", None),
+    "qc_premise": ("premise_gate", None),
     "qc_isolation": ("isolation_gate", None),
     "qc_link_consistency": ("link_consistency_gate", None),
     "qc_credence": ("credence_gate", None),

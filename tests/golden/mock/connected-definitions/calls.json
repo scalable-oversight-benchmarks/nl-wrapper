@@ -1291,7 +1291,15 @@
   "qc_definition",
   "claims:1",
   "",
-  "e6b8b44c5f12",
+  "4ca9a4481760",
+  "57309d694ac0",
+  "5375f87b0c7c"
+ ],
+ [
+  "qc_definition",
+  "claims:1",
+  "",
+  "a809402a235b",
   "3d590b5cfe5d",
   "5375f87b0c7c"
  ],
@@ -1299,16 +1307,8 @@
   "qc_definition",
   "claims:1",
   "",
-  "e6b8b44c5f12",
+  "a809402a235b",
   "9701861ac81e",
-  "5375f87b0c7c"
- ],
- [
-  "qc_definition",
-  "claims:1",
-  "",
-  "fcf910fe67a2",
-  "57309d694ac0",
   "5375f87b0c7c"
  ],
  [
@@ -3080,6 +3080,142 @@
   "e5d6f90df66d"
  ],
  [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "09ff35f94966",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "18d9d0420082",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "253c605dc52f",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "393e98259932",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "3e7a3a6ff676",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "46dc5dd8be5c",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "787b9bb9b37d",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "9cf962edf464",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "c3b89e7df7ca",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "c63a1c4de14a",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "cb3fa6663e3f",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "cf22f8d7cef7",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "d9cbafeb0134",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "e03cbc8e780d",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "e24a3f4baa7d",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "ea30271c73c1",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "b793e037eac6",
+  "ee7708b99d37",
+  "689bef530b99"
+ ],
+ [
   "qc_restatement",
   "claims:1",
   "",
@@ -3667,7 +3803,7 @@
   "review",
   "review:1",
   "",
-  "12dad2dc1452",
+  "05b19f34fe4c",
   "647516394fb4",
   "94aee893b5da"
  ],

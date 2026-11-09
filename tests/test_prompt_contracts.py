@@ -364,7 +364,7 @@ def test_every_judge_verdict_has_a_required_answer_and_reasons_last():
                 S.RestatementVerdict, S.PartRewordingVerdict, S.IndependenceVerdict,
                 S.CouplingVerdict, S.ObservationIndependence, S.ScreeningVerdict,
                 S.MechanismVerdict, S.ConstituentLeakVerdict, S.DefinitionVerdict,
-                S.CauseOrderVerdict, S.IsolationVerdict, S.GateAloneJudgment,
+                S.CauseOrderVerdict, S.PremiseVerdict, S.IsolationVerdict, S.GateAloneJudgment,
                 S.LinkConsistencyVerdict, S.EntityRegister, S.ShapeAudit, S.EntryAudit]
     for v in verdicts:
         fields = v.model_fields

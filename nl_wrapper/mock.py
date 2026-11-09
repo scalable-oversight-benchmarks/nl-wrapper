@@ -54,6 +54,7 @@ from .schemas import (
     PassageEdit,
     PassageEdits,
     PermissionVerdict,
+    PremiseVerdict,
     RestatementVerdict,
     ReviewAction,
     ReviewFinding,
@@ -338,6 +339,7 @@ _KINDS = {
     # answers give it
     "qc_definition": _fixed(lambda: DefinitionVerdict(converse_holds=True)),
     "qc_cause_order": _fixed(lambda: CauseOrderVerdict(pairs=[])),
+    "qc_premise": _fixed(lambda: PremiseVerdict(links=[])),
     "qc_isolation": _fixed(lambda: IsolationVerdict(links=[])),
     "qc_screening": _fixed(lambda: ScreeningVerdict(beyond=[])),
     "qc_mechanism": _fixed(lambda: MechanismVerdict(nearby=False)),

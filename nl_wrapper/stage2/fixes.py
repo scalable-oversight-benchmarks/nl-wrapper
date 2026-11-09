@@ -7,6 +7,7 @@ tests read; `edit_plan` chooses among a finding's alternatives here.
 """
 
 from .. import edit_plan
+from .. import qc as qc_checks
 from .common import pkey, q
 from .routes import (
     cluster_item,
@@ -209,5 +210,6 @@ ITEM_CLAIMS = {
     "gate_family": lambda d, k: {*k, *d.ufam.get(k, ())},
     "definition": lambda d, k: set(d.def_reads.get(k, ())),
     "cause_order": lambda d, k: {k, *d.cause_ids.get(k, ())},
+    "premise": lambda d, k: {k, *(c for c, _w in qc_checks.premise_links(d.graph).get(k, ()))},
     "isolation": lambda d, k: {k, *d.iso_anc.get(k, ())},
 }

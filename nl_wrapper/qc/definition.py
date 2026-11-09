@@ -35,11 +35,17 @@ _DEFINITION_PART_Q = {
     "and": ("For each part: is the whole true ONLY WHEN this part is true? "
             "Answer holds=false when, read plainly, the whole could be true "
             "with this part false; contradicts=true when the part and the "
-            "whole cannot both be true as written."),
+            "whole cannot both be true as written;"
+            " follows=true when the part is a step taken because the whole holds "
+            "(an act, decision or record that follows once the whole is so), "
+            "not a condition of it."),
     "or": ("For each part: is the whole true WHENEVER this part is true? "
            "Answer holds=false when, read plainly, this part could be true "
            "with the whole false; contradicts=true when the part and the "
-           "whole cannot both be true as written."),
+           "whole cannot both be true as written;"
+           " follows=true when the part is a step taken because the whole holds "
+           "(an act, decision or record that follows once the whole is so), "
+           "not a condition of it."),
 }
 
 
@@ -89,8 +95,8 @@ says one part leads to the other: flag such a pair only for a carrier
 other than that claim or path.
 
 Fill EVERY field of the structured output, in this order: parts (one
-entry per part — its id exactly as given, holds, contradicts, and why in
-one line); converse_holds and converse_why (one line); overlaps (one entry
+entry per part — its id exactly as given, holds, contradicts, follows,
+and why in one line); converse_holds and converse_why (one line); overlaps (one entry
 per overlapping pair — both ids exactly as given, the named carrier, and a
 one-line note; empty when the parts are separate); then reasoning
 (brief)."""
@@ -155,6 +161,8 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
                 continue
             if x.contradicts:
                 out.setdefault((pid, "contradicts"), x.why)
+            elif x.follows:             # D-146
+                out.setdefault((pid, "follows_whole"), x.why)
             elif not x.holds:
                 out.setdefault((pid, loose), x.why)
         if not v.converse_holds:

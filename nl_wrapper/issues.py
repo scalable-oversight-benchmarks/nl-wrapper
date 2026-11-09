@@ -44,6 +44,8 @@ WHY_OPEN = {
                     "review decides on it.",
     "advisory_only": "Stage 2 records cause order for the whole-graph review and never "
                      "repairs it.",
+    "premise_only": "Stage 2 records unstated premises for the whole-graph review and "
+                    "never repairs them.",
     "unwritten": "No text was written.",
 }
 
@@ -176,6 +178,7 @@ def _bands(note):
 MISFIT = {"not_necessary": "the whole can hold without it",
            "not_sufficient": "it can hold without the whole",
            "contradicts": "it contradicts the whole",
+           "follows_whole": "it is a step that follows once the whole holds",
            "not_settled": "with every part as stated the whole is still open"}
 
 
@@ -265,6 +268,11 @@ def describe(check, f, items):
     if check == "restatement_gate" and f.get("presupposed"):
         summary = f"{t}'s wording takes for granted what {s} asserts."
         details.append({"label": "Words at fault", "text": f["presupposed"]})
+    if check == "premise_gate":
+        add(items.claim(t))
+        for x in f.get("links") or []:
+            add(items.pair(x.get("source"), t))
+            details.append({"label": "Missing fact", "text": x.get("fact", "")})
     if check == "cause_order_gate":
         add(items.claim(t))
         for x in f.get("inversions") or []:
@@ -344,6 +352,8 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
                     issue(check, f, "unresolved", "measure_only")
                 elif check == "cause_order_gate" and f.get("confirmed"):
                     issue(check, f, "unresolved", "advisory_only")
+                elif check == "premise_gate" and f.get("confirmed"):
+                    issue(check, f, "unresolved", "premise_only")
                 else:
                     unconfirmed += 1
                     if with_unconfirmed:
