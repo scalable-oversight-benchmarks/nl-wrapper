@@ -1741,7 +1741,7 @@
       "n1",
       "n0"
      ],
-     "rationale": "the number edit was refused (it moved the hypothesis too far once every item is revealed): KEEP the number and write the text so it conveys the number's direction and strength. ",
+     "rationale": "the number edit was refused (it moved the hypothesis too far once every item is revealed): KEEP the number and write the text so it conveys the number's direction and strength.",
      "shared_fact": "",
      "to_band": "",
      "type": "regen_relation"

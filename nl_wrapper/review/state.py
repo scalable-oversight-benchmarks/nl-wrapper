@@ -147,6 +147,8 @@ class Planned:
     #: edit's unit fails (an add_edge chosen over a claim rewrite; a text
     #: rewrite when a number edit moves the hypothesis too far)
     alts: list = field(default_factory=list)
+    #: its unit failed on the review's impact limit (`OverImpact`)
+    over_impact: bool = False
     #: the number moves a model edit makes ({quantity: (round, type, sign,
     #: swapped pair)}), read before it is staged
     moved: dict = field(default_factory=dict)
@@ -162,3 +164,9 @@ class Planned:
 
 class UnitFailed(Exception):
     pass
+
+
+class OverImpact(UnitFailed):
+    """A unit's model edits would move the hypothesis's full-reveal credence past
+    the review's total limit: the one failure a text fitted to the old number
+    answers (`plan.alternative_units`)."""

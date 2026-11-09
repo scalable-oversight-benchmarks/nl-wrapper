@@ -29,7 +29,7 @@ from .stage import (
     unit_feedback,
     write_once,
 )
-from .state import UnitFailed, gate_key, links_at
+from .state import OverImpact, UnitFailed, gate_key, links_at
 from .writers import (
     BARE_CURRENT,
     BARE_STRENGTH,
@@ -89,7 +89,9 @@ def execute_unit(st, unit):
         # recorded and the unit reads "internal error", never a failed edit
         bug = (errors.internal(exc, f"review unit {unit[0].finding.id}")
                or any(e.get("internal") for e in d.gen_errors[snap["gen_errors"]:]))
-        log = [f"{type(exc).__name__}: {exc}",
+        # an impact-limit failure reads as any failed unit; it is flagged
+        name = "UnitFailed" if isinstance(exc, UnitFailed) else type(exc).__name__
+        log = [f"{name}: {exc}",
                *(f"writer error: {e['stage']}: {e['error']}"
                  for e in d.gen_errors[snap["gen_errors"]:])]
         restore(st, snap)
@@ -98,6 +100,7 @@ def execute_unit(st, unit):
             p.status = "carry_over"
             p.reason = ("internal error: " if bug else "unit failed: ") + _trunc(log[0], 300)
             p.failure_log = log
+            p.over_impact = isinstance(exc, OverImpact)
         return False
     st.doc = new_doc
     if impact is not None:

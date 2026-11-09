@@ -9,7 +9,7 @@ from .. import causal_graph
 from .actions import action_of
 from .catalogue import MODEL_MAX_TOTAL_BITS, REWRITE_CAP
 from .legality import touch_keys
-from .state import UnitFailed
+from .state import OverImpact, UnitFailed
 
 
 def refresh_numbers(st, doc):
@@ -77,7 +77,7 @@ def model_impact(st, new_doc):
     shift = abs(causal_graph.logit2(h1) - causal_graph.logit2(h0))
     total = abs(causal_graph.logit2(h1) - causal_graph.logit2(st.h_start))
     if total > MODEL_MAX_TOTAL_BITS:
-        raise UnitFailed(f"the review so far moves the hypothesis's full-reveal credence "
+        raise OverImpact(f"the review so far moves the hypothesis's full-reveal credence "
                          f"{st.h_start:.3f} -> {h1:.3f} ({total:.2f} bits > "
                          f"{MODEL_MAX_TOTAL_BITS})")
     return {"hypothesis_full_reveal": (h0, h1), "shift_bits": shift,

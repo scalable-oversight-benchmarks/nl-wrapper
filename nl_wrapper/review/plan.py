@@ -53,17 +53,27 @@ def gate_rewrite_for(st, a):
 def _text_alternative(st, a):
     """The text rewrite that fits the text to the number when a number edit
     is refused for moving the hypothesis too far: a link's account, or a
-    report's observation. None for a swap (two links)."""
-    keep = ("the number edit was refused (it moved the hypothesis too far once every "
-            "item is revealed): KEEP the number and write the text so it conveys the "
-            "number's direction and strength. ")
+    report's observation. None for a swap (two links). It never carries the
+    number edit's own rationale ("raise it two steps"): the text keeps the
+    number. Tried only after that failure (`alternative_units`)."""
     if a.type in ("flip_sign", "shift_weight"):
-        return ReviewAction(type="regen_relation", items=list(a.items),
-                            rationale=keep + (a.rationale or ""))
+        return ReviewAction(type="regen_relation", items=list(a.items), rationale=KEEP_NUMBER)
     if a.type in ("flip_report", "shift_report"):
         return ReviewAction(type="regen_observation", items=list(a.items),
-                            rationale=keep + (a.rationale or ""))
+                            rationale=KEEP_NUMBER)
     return None
+
+
+#: the rationale of the text rewrite that replaces a number edit over the
+#: impact limit
+KEEP_NUMBER = ("the number edit was refused (it moved the hypothesis too far once every "
+               "item is revealed): KEEP the number and write the text so it conveys the "
+               "number's direction and strength.")
+
+
+def _over_impact(p):
+    """Whether a failed unit failed on the review's impact limit."""
+    return p.over_impact
 
 
 def prescreen(st, result):
@@ -303,6 +313,8 @@ def alternative_units(st, planned):
                           and p.action.type != "regen_report_effect"):
             continue
         for a, is_fb in p.alts:
+            if a.rationale == KEEP_NUMBER and not _over_impact(p):
+                continue       # fits the text to a number that could have moved
             a = _as_definition_rewrite(st, a)
             k = action_kind(a)
             if check_action(st, a) is not None or k == "record":

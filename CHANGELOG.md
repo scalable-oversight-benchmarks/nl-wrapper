@@ -64,6 +64,11 @@ turns that heading into its version.
   comparison, medium was not measurably worse and spent about 5 min less
   on these calls. `advanced.effort_by_kind` restores high for a run, e.g.
   `{review = "high", review_merge = "high", review_cold_last = "high"}`.
+- Fix (minor, review): the text rewrite that keeps a number ("KEEP the
+  number…") is tried only when the number edit's unit failed on the
+  impact limit (`OverImpact`). Before, any failed number unit got it, and
+  its rationale both claimed the hypothesis had moved too far and kept the
+  reviewer's "raise it two steps" (G4 5.5 R1 F5).
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

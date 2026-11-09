@@ -6,6 +6,7 @@ import json
 import math
 import random
 import re
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -854,14 +855,21 @@ def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tm
     k = next(iter(st.d.relations))
     w0 = dict(st.d.emap[k])
     units, planned = _run(st, _finding(1, "critical", ReviewAction(
-        type="flip_sign", items=list(k))))
+        type="flip_sign", items=list(k), rationale="Raise it two steps")))
     assert [b.type for b, _fb in planned[0].alts] == ["regen_relation"]
+    # a unit that fails for any other reason never fits the text to the old
+    # number (G4 5.5 R1 F5: a merged claim rewrite failed, and the text
+    # alternative claimed the number had moved the hypothesis too far)
+    other = [replace(planned[0], status="carry_over",
+                     reason="unit failed: UnitFailed: writer errors: x")]
+    assert R.alternative_units(st, other) == []
     _patch(monkeypatch, "MODEL_MAX_TOTAL_BITS", -1.0)
     assert R.execute_unit(st, units[0]) is False
     assert "full-reveal" in planned[0].reason and st.d.emap[k] == w0
     alts = R.alternative_units(st, planned)
     assert [u[0].action.type for u in alts] == ["regen_relation"]
-    assert "KEEP the number" in alts[0][0].action.rationale
+    why = alts[0][0].action.rationale
+    assert "KEEP the number" in why and "Raise it" not in why
     assert R.execute_unit(st, alts[0]) and st.d.emap[k] == w0
 
 
