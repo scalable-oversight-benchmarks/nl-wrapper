@@ -198,7 +198,8 @@
   },
   {
    "name": "observation",
-   "title": "observation gate"
+   "title": "observation gate",
+   "whole_fp": null
   },
   {
    "name": "gate_text",

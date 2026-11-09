@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Reverted (minor): the observation check judges against the whole case in
+  the repair rounds again (D-139, reverting D-132's narrower in-round
+  fingerprint). On the first two real runs with the narrowing
+  (`runs/defs-gates/connected-1080` and `nested-1008`), the final judgment
+  re-judged 17–18 reports (36–43 calls) and each run shipped one
+  observation finding unrepaired. Both were a verdict flipping on texts
+  that hadn't changed (n11 `bears_beyond`, n13 `restates_claim`). The rounds
+  would have caught and repaired them. This was the revert condition the
+  user set. `Check.whole_fp` remains, unused.
+
 - Input (minor): parts of one definition joined by a causal path, directly
   or through other claims, are no longer an input problem. Stage 1 names
   the link and the definition check reads the path (D-135, D-137), so the

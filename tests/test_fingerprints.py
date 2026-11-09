@@ -7,11 +7,8 @@ in turn: the item's fingerprint must change with it. Offline: the oracle
 mock answers every call.
 
 The rule binds the fingerprint the final judgment holds an item to
-(`Check.final_fp`). In the repair rounds one check is narrower by decision
-(D-132, user 2026-11-09): the observation check's `fp` holds only the
-report, its claim and the claims linked to it, so another report's rewrite
-re-judges that report alone; the final judgment still judges every report
-against the whole case."""
+(`Check.final_fp`), which is every check's own `fp`: D-132 narrowed the
+observation check's in the rounds, and D-139 reverted it."""
 import copy
 import json
 import re
@@ -187,78 +184,19 @@ def test_every_fingerprint_holds_every_text_its_judge_reads(tagged, tagged_conne
 
 
 @needs_pf
-def test_only_the_observation_check_is_narrower_in_the_rounds(tagged):
-    """The rounds' fingerprint (`fp`) is the final one for every check but
-    the observation check (D-132)."""
+def test_every_check_is_judged_on_one_fingerprint_in_the_rounds_and_at_the_end(tagged):
+    """D-139 (reverting D-132): no check is narrower in the repair rounds
+    than in the final judgment. On the first two real runs after the
+    narrowing (connected-1080, nested-1008), each shipped a final-pass
+    observation finding unrepaired."""
     d, gl = tagged[0], tagged[1]
     wrong = {}
     for g in D.CHECK_ROWS:
-        if (g.whole_fp is not None) != (g.name == "observation"):
+        if g.whole_fp is not None:
             wrong[g.name] = "whole_fp"
-        elif g.whole_fp is None and any(g.fp(d, k, gl) != g.final_fp(d, k, gl)
-                                        for k in g.universe(d, gl)):
+        elif any(g.fp(d, k, gl) != g.final_fp(d, k, gl) for k in g.universe(d, gl)):
             wrong[g.name] = "fp differs from final_fp"
     assert not wrong, wrong
-
-
-@needs_pf
-def test_the_observation_check_reads_its_own_report_and_claims_in_the_rounds(tagged):
-    """In the rounds, a report's fingerprint changes with its own source and
-    observation, its claim and each claim linked to it — and with no other
-    report (D-132)."""
-    d, gl, src = tagged[0], tagged[1], tagged[2]
-    g = D.CHECK_BY_KEY["observation_gate"]
-    linked = qc.linked_claims(d.graph)
-    reports = sorted(g.universe(d, gl))
-    assert len(reports) > 1 and any(linked.get(k) for k in reports)
-    wrong = []
-    for k in reports:
-        base = g.fp(d, k, gl)
-        for where in src.values():
-            mine = (where in (("evidence_texts", k, "source"), ("evidence_texts", k, "observation"))
-                    or where[0] == "claim" and (where[1] == k or where[1] in linked.get(k, ())))
-            if not (mine or where[0] == "evidence_texts"):
-                continue
-            undo = _change(d, gl, where)
-            try:
-                moved = g.fp(d, k, gl) != base
-            finally:
-                undo()
-            if moved != mine:
-                wrong.append((k, where))
-    assert not wrong, wrong
-
-
-@needs_pf
-def test_another_reports_rewrite_rejudges_only_it_in_the_rounds(finished, tmp_path):
-    """One report rewritten: a judgment in the rounds re-judges that report
-    alone (against the whole case); the final judgment then re-judges every
-    other report, on the whole case as it now stands."""
-    from nl_wrapper.client import LLMClient
-    folder, res = finished
-    oracle = oracle_mock(json.loads(res["document"]))
-    judged = []
-
-    def stub(kind, schema, system, user):
-        if kind == "qc_observation":
-            judged.append(re.search(r"THE REPORT UNDER TEST — on (\S+):", user).group(1))
-        return oracle(kind, schema, system, user)
-    d = _load(folder, LLMClient(mock=stub), tmp_path)
-    g = D.CHECK_BY_KEY["observation_gate"]
-    obs = sorted(d.evidence_texts)
-    b = obs[1]
-    d.evidence_texts[b] = {**d.evidence_texts[b],
-                           "observation": d.evidence_texts[b]["observation"] + " MOVED"}
-    assert d.uncovered(g, d.glossary) == {b}
-    assert d.stale(g, d.glossary) == set(obs)
-    d.run_phase("texts", D.TEXT_DETS, D.TEXT_CHECKS, 0, register=True)
-    assert judged == [b]
-    assert d.stale(g, d.glossary) == set(obs) - {b}
-    judged.clear()
-    checks = d.final_pass()
-    assert checks["observation_gate"]["rejudged"] == len(obs) - 1
-    assert sorted(judged) == sorted(set(obs) - {b})
-    assert not d.stale(g, d.glossary)
 
 
 def test_a_definition_reads_the_claims_its_parts_share():

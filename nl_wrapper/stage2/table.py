@@ -6,11 +6,9 @@ check is adding a row. With the fingerprint helpers the rows read.
 A check's fingerprint holds every text its judge's prompt contains, so a
 verdict goes stale when ANY of them changes, not only the item's own text
 (tests/test_fingerprints.py holds every check to this; D-40). Texts fixed
-for a run (the topic's plan notes and overlap notes) are left out. One
-check is narrower in the repair rounds by decision (D-132): the
-observation check re-judges a report there only when the report, its claim
-or a claim linked to it changes; its `whole_fp` (every claim and every
-report, what its prompt shows) is what the final judgment holds it to.
+for a run (the topic's plan notes and overlap notes) are left out. A row
+may carry a wider `whole_fp` for the final judgment (`Check.final_fp`);
+none does since D-139 reverted the observation check's narrower one.
 """
 from dataclasses import dataclass, field
 
@@ -329,18 +327,13 @@ TEXT_CHECKS = (
           universe=lambda d, gl: {nid for nid in d.evidence_texts
                                   if nid in gl},
           fkey=lambda f: f.get("node"),
-          # in the repair rounds, what the verdict on this report rests on:
-          # its claim, the claims linked to it (the judge's list) and the
-          # report itself — another report's rewrite re-judges only that
-          # one, against the whole case (D-132; revert to `whole_fp` if
-          # final-pass findings start going unrepaired)
-          fp=lambda d, k, gl: (gl.get(k), tuple((n, gl.get(n)) for n in d.linked_of.get(k, ())),
-                               _report(d, k)),
-          # the final judgment's: the whole case its prompt shows, every
-          # claim and every report's source and observation, its own
-          # included — a rewritten report can change the verdict on another
-          # (a shared source, a presupposition)
-          whole_fp=lambda d, k, gl: (case_fp(gl), _reports(d)),
+          # the whole case its prompt shows, every claim and every report's
+          # source and observation, its own included — a rewritten report
+          # can change the verdict on another (a shared source, a
+          # presupposition). Narrowed in the rounds by D-132 and reverted
+          # (D-139): the narrow one shipped a final-pass finding unrepaired
+          # in both of its first two real runs
+          fp=lambda d, k, gl: (case_fp(gl), _reports(d)),
           route=route_observation,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair

@@ -220,9 +220,7 @@ slots, keeping the best plan checked so far. Findings still open after
    texts are written against the frozen claims.
 4. **The text phase.** The text screens and checks judge every text, and
    the texts (never a claim) are repaired the same way, up to
-   `stage2.text_rounds` rounds. Between rounds, a report's observation
-   check is re-judged only when the report, its claim or a claim linked
-   to it changes; the final judgment holds every report to the whole case.
+   `stage2.text_rounds` rounds.
 
 Stage 2 ends with a **final judgment**: every check judges once more each
 item whose judged texts changed since its last verdict, with no repairs.
