@@ -228,6 +228,14 @@ def test_prescreen_admits_by_severity_then_size_within_the_limit(plain_run, tmp_
     assert planned[0].status == "record" and "critical or major" in planned[0].reason
     dropped = [p for p in planned if p.status == "not_applied"]
     assert len(dropped) == len(links) - 1 - 10
+    # the slots refused edits hold go to the edits over the limit (user,
+    # 2026-11-09; G4 5.5 R2), by the same priority, until none is left
+    assert R.refill(st, planned) == []                   # nothing refused yet
+    for p in admitted[:1]:
+        p.status, p.reason = "refused", "permission refused (the edit does not fix it): x"
+    more = R.refill(st, planned)
+    assert [p.finding.id for u in more for p in u] == [dropped[0].finding.id]
+    assert dropped[0].status == "pending" and R.refill(st, planned) == []
 
 
 # ── stage-then-commit ──────────────────────────────────────────────────────

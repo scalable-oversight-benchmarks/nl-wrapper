@@ -25,7 +25,7 @@ from .hybrid import (
 from .ledger import counts_text, findings_list, findings_list_text, item_label, severity_counts
 from .legality import edit_sig, legality
 from .permission import permission
-from .plan import alternative_units, prescreen
+from .plan import alternative_units, prescreen, refill
 from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
 from .prompts import permission_system, review_message, review_system
 from .report import (
@@ -148,6 +148,10 @@ def _edits(st, document, result, state, progress):
     elif units:
         d.ctx("review:permission")
         units = permission(st, permission_system(document), units, progress=progress)
+        # the slots refused edits held go to the edits over the limit # D-125
+        while more := refill(st, planned):
+            build_notes(st, planned)
+            units += permission(st, permission_system(document), more, progress=progress)
         build_notes(st, planned)
         d.ctx("review:edits")
         for u in units:

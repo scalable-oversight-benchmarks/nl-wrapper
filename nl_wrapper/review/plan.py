@@ -252,10 +252,14 @@ def _merge_units(st, live):
         min(p.severity for p in u), sum(p.size for p in u), min(p.index for p in u)))
 
 
-def _admit(units):
-    """The units admitted within the round's limits, by priority; the rest
-    are marked over the limit."""
-    used = {"number": 0, "restricted": 0, "structure": 0}
+#: the reason of an edit held out by the round's limits
+OVER_LIMIT = "over the round's limit"
+
+
+def _admit(units, used=None):
+    """The units admitted within the round's limits (`used`: what is spent
+    already), by priority; the rest are marked over the limit."""
+    used = dict(used or {"number": 0, "restricted": 0, "structure": 0})
     admitted = []
     for u in units:
         need = {k: sum(action_kind(p.action) == k for p in u) for k in used}
@@ -265,8 +269,25 @@ def _admit(units):
             admitted.append(u)
         else:
             for p in u:
-                p.status, p.reason = "not_applied", "over the round's limit"
+                p.status, p.reason = "not_applied", OVER_LIMIT
     return admitted
+
+
+def refill(st, planned):
+    """Units for the slots the permission check's refusals freed: the edits
+    held over the round's limit, merged again and admitted by priority
+    within what the permitted edits leave (user, 2026-11-09; G4 5.5 R2: a
+    sound n13->n12 shift was held out while refused edits kept their
+    slots). Called until it returns nothing; its units still go through the
+    permission check."""
+    held = [p for p in planned if p.status == "not_applied" and p.reason == OVER_LIMIT]
+    if not held:
+        return []
+    used = {k: sum(p.status in ("pending", "committed") and p.action is not None
+                   and action_kind(p.action) == k for p in planned) for k in LIMITS}
+    for p in held:
+        p.status, p.reason = "pending", ""
+    return _admit(_merge_units(st, held), used)
 
 
 def _shift_to_reading(st, x):

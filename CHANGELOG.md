@@ -96,6 +96,11 @@ turns that heading into its version.
   number and structure edits had alternatives; on G4, n4's failed
   `replace_fact` never tried its gate-text fallback. A proposal-only
   fallback is recorded as a proposal.
+- Review (minor): the round-limit slots that the permission check's
+  refusals free go to the edits held over the limit, by the same priority.
+  Those edits then go through the permission check too (D-125). On G4 5.5
+  round 2, a sound n13→n12 shift was held out while refused edits kept
+  their slots.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

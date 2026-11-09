@@ -130,6 +130,7 @@ from .plan import (  # noqa: F401  (the package's API)
     alternative_units,
     gate_rewrite_for,
     prescreen,
+    refill,
 )
 from .progress import (  # noqa: F401  (the package's API)
     ST_SAVED,
