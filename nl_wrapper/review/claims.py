@@ -105,11 +105,14 @@ def check_claim_edit(st, x, before, *, replacing=False):
     linked |= {m for s, w in d.conj_pairs if x in (s, w) for m in (s, w)}
     linked.discard(x)
     others = {n: t for n, t in d.glossary.items() if n != x}
+    # a claim the links reach by a chain, or a fellow effect of a cause:
+    # bearing along that path is no tie (D-148)
+    chain = qc_checks.chain_marks(d.graph, x)
     user = "\n".join([
         f'THE CLAIM ({x}) BEFORE: "{before}"', f'AFTER: "{after}"',
         f"NEW WORDS: {', '.join(new)}", "", "THE CASE'S OTHER CLAIMS:",
-        *(f"  - {n}{' (linked to it directly)' if n in linked else ''}: \"{t}\""
-          for n, t in others.items())])
+        *(f"  - {n}{' (linked to it directly)' if n in linked else chain.get(n, '')}: "
+          f"\"{t}\"" for n, t in others.items())])
 
     def judge(_i):
         return st.client.structured(kind="review_claim_edit", schema=ClaimEditCheck,

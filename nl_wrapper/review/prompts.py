@@ -171,7 +171,9 @@ the links the case draws. Every other claim is read against this claim's
 wording, so new words in it can tie it to claims it has no link to.
 
 You get the claim before and after the edit, the new words, and every
-other claim of the case, with the ones linked to it directly marked.
+other claim of the case. The claims the case's links connect to it are
+marked: linked to it directly, linked through a chain of other claims
+(named), or another effect of one of its causes.
 
 kind:
 - "subtractive": the edit only removed words; its new words only re-spell
@@ -186,8 +188,9 @@ new_content: for "additive", what the new words add.
 ties: the ids of claims the NEW words bear on beyond what the case's links
 carry: they name or share an object, person, place, record or event with
 that claim, presuppose what it states, or make it likelier or less likely
-by a route no drawn link gives. A directly linked claim bearing on this
-one the way its link says is not a tie. The case's setting (the
+by a route no drawn link gives. A marked claim bearing on this one along
+the path its mark names, the way those links say, is not a tie: the case
+already carries that route. The case's setting (the
 hypothesis's own people, places and period) is shared ground, never a
 tie. Judge only what the edit changed: a tie the old wording already had
 is not this edit's.

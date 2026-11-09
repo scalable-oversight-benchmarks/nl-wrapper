@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): the claim-edit ties judge is told which other
+  claims the case's links reach from the edited claim, and through which
+  claims (D-148). A claim reached by a chain, or another effect of one of
+  its causes, is marked with its path, and bearing along that path is no
+  tie. On the defs-gates runs, three granted rewrites (n16 twice, n7)
+  failed for ties along drawn paths.
+
 - Fix (minor, review): the review's findings list told every advisory
   entry "not confirmed by a second reading", including confirmed flags of
   checks that never repair (cause order, unstated premise, isolation, gate

@@ -437,3 +437,45 @@ def claim_list(glossary, marks=None):
     from ..describe import quote
     marks = marks or {}
     return [f"  - {nid}{marks.get(nid, '')}: {quote(p)}" for nid, p in glossary.items()]
+
+
+def chain_marks(graph, x):
+    """{claim id: how the case's links connect it to claim `x`, beyond a
+    direct link}: an ancestor or a descendant along a chain of links ("its
+    link to it runs through m"), or another effect of one of `x`'s direct
+    causes ("it and this claim both stem from c"). The claim-edit ties
+    judge reads these: bearing along a drawn path is no tie (D-148).
+    Shortest paths; ids in natural order."""
+    from ..util import natural_key
+    par, ch = {}, {}
+    for s, t in claim_links(graph):
+        if s != t:
+            par.setdefault(t, set()).add(s)
+            ch.setdefault(s, set()).add(t)
+
+    def walk(nbrs):
+        prev, todo = {x: None}, [x]
+        while todo:
+            n = todo.pop(0)
+            for m in sorted(nbrs.get(n, ()), key=natural_key):
+                if m not in prev:
+                    prev[m] = n
+                    todo.append(m)
+        out = {}
+        for m in prev:
+            via, k = [], prev[m]
+            while k is not None and k != x:
+                via.append(k)
+                k = prev[k]
+            if via:
+                out[m] = via[::-1]
+        return out
+    marks = {}
+    for m, via in {**walk(ch), **walk(par)}.items():
+        marks[m] = f" (its link to it runs through {', '.join(via)})"
+    direct = par.get(x, set()) | ch.get(x, set())
+    for c in sorted(par.get(x, ()), key=natural_key):
+        for m in sorted(ch.get(c, ()), key=natural_key):
+            if m != x and m not in direct and m not in marks:
+                marks[m] = f" (it and this claim both stem from {c})"
+    return marks
