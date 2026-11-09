@@ -155,8 +155,9 @@ def _edits(st, document, result, state, progress):
                 ok = execute_unit(st, u)
                 st.say(f"review unit [{', '.join(p.finding.id for p in u)}]: "
                        + ("committed" if ok else f"carried over — {u[0].reason}"))
-        alts = alternative_units(st, planned)
-        if alts:
+        # every candidate the reviewer gave, in turn, until one commits or
+        # none is left (each alternative carries the ones after it)
+        while alts := alternative_units(st, planned):
             build_notes(st, planned)
             d.ctx("review:permission")
             alts = permission(st, permission_system(document), alts, progress=progress)

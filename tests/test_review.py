@@ -2279,3 +2279,29 @@ def test_no_sequence_of_model_edits_spends_more_than_the_budget_in_total(plain_r
     st.h_start = 0.001                   # as if earlier edits had moved it far
     u = shift(2, s2, t2)
     assert R.execute_unit(st, u) is False and "the review so far" in u[0].reason
+
+
+@needs_pf
+def test_a_failed_or_refused_edit_hands_its_finding_to_every_fallback_in_turn(plain_run,
+                                                                           tmp_path):
+    """User, 2026-11-09 (G4: n4's replace_fact failed and its gate-text
+    fallback was never tried): a unit that fails, or that permission
+    refuses, hands its finding to the next candidate the reviewer gave, and
+    that alternative carries the ones after it; an internal error does not."""
+    st = _state(plain_run, tmp_path)
+    k = next(iter(st.d.relations))
+    leaf = k[0]
+    fb = ReviewAction(type="regen_credence", items=[leaf])
+    f = _finding(1, "major", ReviewAction(type="regen_relation", items=list(k)), fallback=fb)
+    _units, planned = _run(st, f)
+    assert [a.type for a, _fb in planned[0].alts] == ["regen_credence"]
+    for status, reason, handed in (
+            ("carry_over", "unit failed: UnitFailed: the mechanism check failed", True),
+            ("refused", "permission refused (the edit does not fix it): x", True),
+            ("carry_over", "internal error: KeyError: 'x'", False)):
+        p = replace(planned[0], status=status, reason=reason, alts=list(planned[0].alts))
+        alts = R.alternative_units(st, [p])
+        assert [u[0].action.type for u in alts] == (["regen_credence"] if handed else []), reason
+        if handed:
+            assert alts[0][0].alts == [] and p.alts == []    # handed on once
+            assert alts[0][0].reason.startswith("after regen_relation ")

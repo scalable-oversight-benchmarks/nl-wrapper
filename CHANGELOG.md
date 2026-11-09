@@ -89,6 +89,13 @@ turns that heading into its version.
   claim pair judged from each side, as in G4 5.5's n16/n19 and Junction 9's
   n15/n16) are one issue. The one judged on the latest graph is kept: a
   fresh verdict over one the review's sweep carried over.
+- Review (minor): when an edit's unit fails, or the permission check
+  refuses it, its finding goes to the next edit the reviewer gave (its
+  fallback, the gate-text rewrite before a gate deletion), and on through
+  every candidate until one commits or none is left (D-124). Before, only
+  number and structure edits had alternatives; on G4, n4's failed
+  `replace_fact` never tried its gate-text fallback. A proposal-only
+  fallback is recorded as a proposal.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

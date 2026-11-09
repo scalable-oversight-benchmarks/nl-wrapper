@@ -201,7 +201,10 @@ def _alternatives(st, a, k, rest):
         # a report that reads off its number once its sentence is bare:
         # the reviewer's shift_report takes it over
         return [(b, fb) for b, fb in rest if b.type == "shift_report"]
-    return []
+    # any other edit: every candidate the reviewer gave after it, tried in
+    # order when its unit fails or is refused (user, 2026-11-09: G4's n4
+    # replace_fact failed and its gate-text fallback was never tried)
+    return list(rest)
 
 
 def _refuse_contradictions(st, live):
@@ -284,20 +287,33 @@ def _shift_to_reading(st, x):
                                   "strength sentence carried strength only")
 
 
+def _handed_on(p):
+    """Whether a planned edit's finding goes to its next candidate: its unit
+    failed (never an internal error), or the permission check refused it."""
+    r = p.reason or ""
+    return ((p.status == "carry_over" and not r.startswith("internal error"))
+            or (p.status == "refused" and r.startswith(("permission refused",
+                                                        "permission check failed"))))
+
+
 def alternative_units(st, planned):
-    """A unit that failed hands its finding to the next legal candidate,
-    as a unit of its own, within what is left of the round's limits: a
-    model edit's (over the impact limit, a refused text, a direction miss)
-    goes to the claim rewrite a structure edit was preferred over, or to the
-    text rewrite that fits the text to a number that could not move; a
-    report whose bare strength sentence read off its number goes to a
-    `shift_report` (the reviewer's, else one to the step the check read).
-    A number edit never comes of a minor finding."""
+    """A unit that failed, or that the permission check refused, hands its
+    finding to the next legal candidate, as a unit of its own, within what
+    is left of the round's limits: every edit the reviewer gave after the
+    one tried (its fallback; the gate-text rewrite before a gate deletion),
+    in order; a model edit's goes to the claim rewrite a structure edit was
+    preferred over, or (over the impact limit only) to the text rewrite
+    that fits the text to a number that could not move; a report whose
+    bare strength sentence read off its number goes to a `shift_report`
+    (the reviewer's, else one to the step the check read). A candidate that
+    is a proposal only is recorded as one. A number edit never comes of a
+    minor finding. Called until it returns nothing: each alternative
+    carries the candidates after it."""
     used = {k: sum(p.status in ("committed", "pending") and action_kind(p.action) == k
                    for p in planned if p.action is not None) for k in LIMITS}
     out = []
     for p in list(planned):
-        if p.status != "carry_over" or p.action is None:
+        if not _handed_on(p) or p.action is None:
             continue
         if p.action.type == "regen_report_effect":
             # after the reviewer's own shift (if legal): one to the step the
@@ -309,23 +325,30 @@ def alternative_units(st, planned):
             # comes first (over the impact limit, the text alternatives stay)
             b = _shift_to_reading(st, p.action.items[0])
             p.alts = [*([(b, True)] if b is not None else []), *p.alts]
-        if not p.alts or (action_kind(p.action) not in ("structure", "number")
-                          and p.action.type != "regen_report_effect"):
-            continue
-        for a, is_fb in p.alts:
+        alts, p.alts = p.alts, []          # handed on once
+        for n, (a, is_fb) in enumerate(alts):
             if a.rationale == KEEP_NUMBER and not _over_impact(p):
                 continue       # fits the text to a number that could have moved
             a = _as_definition_rewrite(st, a)
             k = action_kind(a)
+            if k == "structure" and a.type not in STRUCTURE_EXECUTED:
+                why = check_proposal(st, a)
+                planned.append(Planned(finding=p.finding, index=p.index, action=a,
+                                       status="proposal", fallback_used=is_fb,
+                                       size=action_size(st, a),
+                                       reason=("legal proposal" if why is None
+                                               else f"illegal proposal: {why}")))
+                continue
             if check_action(st, a) is not None or k == "record":
                 continue
             if k == "number" and p.finding.severity not in ("critical", "major"):
                 continue
             if k in used and used[k] >= LIMITS[k]:
                 continue
+            verb = "was refused" if p.status == "refused" else "failed"
             alt = Planned(finding=p.finding, index=p.index, action=a, fallback_used=is_fb,
-                          size=action_size(st, a),
-                          reason=f"after {p.action.type} failed: {_trunc(p.reason, 200)}")
+                          size=action_size(st, a), alts=list(alts[n + 1:]),
+                          reason=f"after {p.action.type} {verb}: {_trunc(p.reason, 200)}")
             planned.append(alt)
             if k in used:
                 used[k] += 1
