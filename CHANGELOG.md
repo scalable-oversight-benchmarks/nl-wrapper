@@ -58,6 +58,18 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): a rejected finding's fingerprint is what the finding
+  reads (D-140):
+  - its claims' texts, credence texts and reports;
+  - the links between those claims, with their gate texts;
+  - the text of the claims in their isolation held sets;
+  - the part texts among them.
+
+  D-130's first version also took in every other link at a named claim and
+  the texts at those links' far ends. On connected-1080 an unrelated edit
+  reset all five repeated rejections every round, so none was carried
+  (about 20 confirm calls).
+
 - Reverted (minor): the observation check judges against the whole case in
   the repair rounds again (D-139, reverting D-132's narrower in-round
   fingerprint). On the first two real runs with the narrowing

@@ -2399,11 +2399,12 @@ def test_a_claim_edits_description_names_every_text_it_rewrites():
 
 @needs_pf
 def test_a_rejected_finding_stays_rejected_until_a_text_it_reads_changes(plain_run, tmp_path):
-    """User, 2026-11-09 (D-130): a finding the confirmation rejected is
-    matched in later rounds on the claims it names, whatever its category,
-    and not judged again while nothing around it changed; a change to any
-    related text (its claims, a link at them, a claim in their isolation
-    held sets) reconfirms it; one later judged real is forgotten."""
+    """User, 2026-11-09 (D-130, D-140): a finding the confirmation rejected
+    is matched in later rounds on the claims it names, whatever its
+    category, and not judged again while nothing it reads changed; a change
+    to a related text (its claims, the links between them, a claim in their
+    isolation held sets) reconfirms it, an unrelated one nearby does not;
+    one later judged real is forgotten."""
     from nl_wrapper.schemas import ConfirmVerdict
     st = _state(plain_run, tmp_path)
     k = next(k for k in st.d.relations if st.d.iso_anc.get(k[1]))
@@ -2426,6 +2427,14 @@ def test_a_rejected_finding_stays_rejected_until_a_text_it_reads_changes(plain_r
     out = R.confirm_findings(st, st.doc, [again], workers=1)
     assert len(calls) == 2 and out["F1"]["carried_from"] == 1
     assert again.action.type == "record" and "rejected in round 1" in again.action.rationale
+    # an unrelated text near the claims changes (another link into the
+    # outcome, a far end's report: D-140, after connected-1080): still rejected
+    other = next((j for j in st.d.relations if k[1] in j and j != k), None)
+    if other:
+        n = len(calls)
+        st.d.relations[other] = st.d.relations[other] + " elsewhere"
+        R.confirm_findings(st, st.doc, [finding("mechanism")], workers=1)
+        assert len(calls) == n, "an unrelated link reconfirmed it"
     # a related text changes: judged again
     changes = [("link", lambda: st.d.relations.__setitem__(k, st.d.relations[k] + " x"))]
     if held:

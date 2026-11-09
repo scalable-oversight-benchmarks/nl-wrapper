@@ -7,20 +7,20 @@ calls for the same answer (G4: n7/n9, n0→n3, n0→n19 re-raised and rejected
 every round; on Opus 5.5 n1/n5→n2 in every round of two runs).
 
 A rejected finding is remembered by the claims it names, with a
-fingerprint of everything around them. A later finding on the same claims
-(whatever its category) is taken as rejected again, with no call, while
-nothing in that fingerprint has changed. Any change to a related text
-reconfirms it (user, 2026-11-09):
-- the claims it names, their starting-credence texts and reports;
-- every link at those claims, with its gate texts, and the claims at the
-  links' other ends;
+fingerprint of what it reads. A later finding on the same claims (whatever
+its category) is taken as rejected again, with no call, while nothing in
+that fingerprint has changed. Any change to a related text reconfirms it
+(user, 2026-11-09), and only those (D-140, after D-130's first fingerprint,
+which took in every link at a named claim and the texts at its far ends,
+reset every round on unrelated edits and carried nothing on
+connected-1080):
+- the claims it names: their text, starting-credence texts and reports;
+- the links between those claims: their accounts and gate texts;
 - the claims each named claim is held against when its isolation is judged
-  (`iso_anc`, the held sets);
-- the part texts of any definition those claims belong to.
+  (`iso_anc`, the held sets): their text;
+- the part texts linking those claims to a definition among them.
 """
 import hashlib
-
-from .state import links_at
 
 
 def claims_of(d, f):
@@ -44,25 +44,21 @@ def claims_of(d, f):
 def reads_fingerprint(d, claims):
     """A hash of every text a confirmation of a finding on `claims` could
     turn on (the module docstring's list)."""
-    around = set(claims)
-    for c in claims:
-        around |= set(d.iso_anc.get(c, ()))
-        for k in links_at(d, c):
-            around |= set(k)
     texts = []
-    for c in sorted(around):
+    for c in sorted(claims):
         texts.append(("claim", c, d.glossary.get(c)))
         texts.append(("cred", c, str(d.blurbs.get(c))))
         texts.append(("report", c, str(d.evidence_texts.get(c))))
-    for c in sorted(claims):
-        for k in sorted(links_at(d, c)):
-            texts.append(("link", k, str(d.relations.get(k))))
-            for g in sorted(gk for gk in d.gate_keys if (gk[1], gk[2]) == k):
-                texts.append(("gate", g, str(d.gate_texts.get(g))))
-        for w, parts in sorted(d.parts_of.items()):
-            if c == w or c in parts:
-                for s in sorted(parts):
-                    texts.append(("part", s, w, str(d.constituent_texts.get((s, w)))))
+    for k in sorted(k for k in d.relations if k[0] in claims and k[1] in claims):
+        texts.append(("link", k, str(d.relations.get(k))))
+    for g in sorted(gk for gk in d.gate_keys if gk[1] in claims and gk[2] in claims):
+        texts.append(("gate", g, str(d.gate_texts.get(g))))
+    held = sorted({h for c in claims for h in d.iso_anc.get(c, ())} - set(claims))
+    texts += [("held", h, d.glossary.get(h)) for h in held]
+    for w, parts in sorted(d.parts_of.items()):
+        for s in sorted(parts):
+            if w in claims and s in claims:
+                texts.append(("part", s, w, str(d.constituent_texts.get((s, w)))))
     return hashlib.sha1(repr(texts).encode()).hexdigest()
 
 
