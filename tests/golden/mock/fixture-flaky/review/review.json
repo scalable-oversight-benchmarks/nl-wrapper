@@ -1535,8 +1535,8 @@
    "sweep": {
     "cause_order_gate": {
      "flags_carried_over": 0,
-     "kept": 1,
-     "rejudged": 0
+     "kept": 0,
+     "rejudged": 1
     },
     "cluster_gate": {
      "flags_carried_over": 0,
@@ -1775,7 +1775,7 @@
    },
    "cause_order_gate": {
     "advisory_first": 0,
-    "checked": 0,
+    "checked": 1,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0

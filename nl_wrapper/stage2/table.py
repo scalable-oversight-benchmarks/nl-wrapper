@@ -53,6 +53,13 @@ from .text_routes import (
 )
 
 
+def _cause_bands(d, k):
+    """The strength band of every causal link into `k`, as the cause-order
+    judge reads them (`qc.link_strength_band`)."""
+    return tuple(sorted((e["source"], qc_checks.link_strength_band(e))
+                        for e in d.graph["edges"] if e["target"] == k))
+
+
 def _reports(d):
     """Every report on file as the observation judge reads it: its claim,
     its source and its observation."""
@@ -217,8 +224,11 @@ CLAIM_CHECKS = (
                                   if t in gl and all(x in gl for a, b, _s in ps
                                                      for x in (a, b))},
           fkey=lambda f: f.get("target"),
+          # the outcome, its causes, and each cause's strength band: the
+          # judge reads the bands, and a number edit (the review's
+          # shift_weight / swap_weights) changes the order it judges (D-141)
           fp=lambda d, k, gl: (gl.get(k), tuple(
-              (c, gl.get(c)) for c in d.cause_ids.get(k, ()))),
+              (c, gl.get(c)) for c in d.cause_ids.get(k, ())), _cause_bands(d, k)),
           route=lambda d, f: [],
           enabled=lambda d: bool(d.cause_pairs)),
     # each claim against every claim that is neither its cause nor

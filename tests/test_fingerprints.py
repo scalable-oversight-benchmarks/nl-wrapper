@@ -331,3 +331,25 @@ def test_a_check_that_always_crashes_ends_in_judge_failures(monkeypatch):
     items = {x["item"] for x in final["judge_failures"]["mechanism_gate"]}
     assert len(items) == final["coverage"]["mechanism_gate"]["items"] > 0
     assert all(not c["unjudged_final"] for c in final["coverage"].values())
+
+
+@needs_pf
+def test_a_number_edit_stales_the_cause_order_verdict(tagged):
+    """D-141 (nested-1008): the review moved n11 -> n10 past n9 -> n10, yet
+    the sweep kept stage 2's verdict that n11 reads stronger than its weaker
+    number, because the fingerprint held the claims and not the bands the
+    judge reads. A link's band change now stales its outcome's verdict."""
+    d, gl = tagged[0], tagged[1]
+    g = D.CHECK_BY_KEY["cause_order_gate"]
+    outcomes = sorted(g.universe(d, gl))
+    assert outcomes, "the showcase has no outcome with two causes"
+    k = outcomes[0]
+    e = next(e for e in d.graph["edges"] if e["target"] == k)
+    base, saved = g.fp(d, k, gl), dict(e)
+    try:
+        e["up"], e["down"] = 40.0, 0.025          # overwhelming either way
+        assert g.fp(d, k, gl) != base
+    finally:
+        e.clear()
+        e.update(saved)
+    assert g.fp(d, k, gl) == base

@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Fix (minor, cause order): the cause-order check's fingerprint includes
+  the strength band of every link into the outcome, which its judge reads
+  (D-141). Before, a number edit left the verdict "current". On
+  nested-1008 the review moved n11 → n10 past n9 → n10, the sweep kept
+  stage 2's inversion, and the fixed issue shipped as unresolved.
+
 - Review (minor): a rejected finding's fingerprint is what the finding
   reads (D-140):
   - its claims' texts, credence texts and reports;
