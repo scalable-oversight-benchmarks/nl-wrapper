@@ -68,7 +68,7 @@ from nl_wrapper.stage1.state import PlanState, found_dump, found_load
 def test_the_topic_bank():
     assert len({t["id"] for t in topics.TOPICS}) == len(topics.TOPICS)    # ids unique
     for t in topics.TOPICS:
-        assert set(t) == {"id", "hypothesis", "hypothesis_neg", "world", "tone"}, t["id"]
+        assert set(t) == {"id", "hypothesis", "hypothesis_neg", "world"}, t["id"]
         assert " not " in f" {t['hypothesis_neg'].lower()} ", t["id"]
     assert topics.get("kic9-dimming")["id"] == "kic9-dimming"
     with pytest.raises(KeyError):
@@ -234,12 +234,12 @@ def test_plan_is_checked_slot_by_slot_and_the_replan_changes_only_its_slots():
         return SubtopicAudit(reasoning="")
 
     plan, found, rounds = select_branch_subtopics(
-        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=3,
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", max_rounds=3,
         log=logged.append, workers=4)
     # the run-stable sketch is in the system prompt (G9 P31), the same for
     # the plan and its replan; the user message carries the per-call parts
     assert "THE CASE'S SLOTS" in plan_calls[0][1] and "[b1->hypothesis/gate]" in plan_calls[0][1]
-    assert "THE CASE'S SLOTS" not in asks[0] and "TONE: t" in plan_calls[0][1]
+    assert "THE CASE'S SLOTS" not in asks[0] and "WORLD: w" in plan_calls[0][1]
     assert rounds[0]["judged_slots"] == 7
     assert set(judged) == {"a1", "a2", "b1", "b2", "u1", "u2", "hypothesis"}
     # the replan is its own call kind (default effort), same system prompt
@@ -306,8 +306,8 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
         raise AssertionError(kind)
 
     topic = select_topic(
-        LLMClient(mock=stub), G, seed_topic={"hypothesis": "rc", "world": "w",
-                                             "tone": "t"}, max_rounds=1)
+        LLMClient(mock=stub), G, seed_topic={"hypothesis": "rc", "world": "w"},
+        max_rounds=1)
     assert set(topic.slot_notes) == {"a1", "b2"}
     assert [g.edge for g in topic.gate_strands] == ["b1->hypothesis"]
     lines = "\n".join(annotate.planned_material_lines(topic, "a1"))
@@ -367,7 +367,7 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
         return SubtopicAudit(reasoning="", **flags)
 
     plan, found, rounds = select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1)
+        LLMClient(mock=stub), G, "rc", "w", max_rounds=1)
     # the shape replan ran before the first slot call
     assert calls.index("branches_replan") < calls.index("plan_isolation")
     shape_fb = asks[1]
@@ -449,7 +449,7 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
         return SubtopicAudit(reasoning="")
 
     plan, _f, _r = select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=0)
+        LLMClient(mock=stub), G, "rc", "w", max_rounds=0)
     assert len(asks) == 2
     assert "slots returned unchanged: b2 — every slot named above must get a NEW entry" in asks[1]
     assert slots.entries_of(plan)["b2"] == "new a mill's gearing"
@@ -488,7 +488,7 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
             return SubtopicAudit(reasoning="")
         return answer, calls
 
-    seed = {"hypothesis": "rc", "hypothesis_neg": "not rc", "world": "w", "tone": "t"}
+    seed = {"hypothesis": "rc", "hypothesis_neg": "not rc", "world": "w"}
     dying, _c1 = stub(True)
     with pytest.raises(RuntimeError):
         select_topic(LLMClient(mock=_replan_edits(dying)), G, seed_topic=seed, max_rounds=2,
@@ -578,7 +578,7 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
         return SubtopicAudit(reasoning="")
 
     _p, found, rounds = select_branch_subtopics(
-        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", max_rounds=2)
     assert calls.count("branches_replan") == 1          # the shape replan only
     assert rounds[0]["shape"]["left"] == 1 and rounds[0]["one_object"] == 0
     assert [r["repaired"] for r in rounds] == [False]
@@ -845,7 +845,7 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator(downstream_run):
     nodes = {n["id"]: n for n in res["gold"]["nodes"]}
     assert all("credence_reason" in nodes[n] for n in ("node-21", "node-22", HYP))
     # step-3 ownership: a claim's call writes the edges it narrates
-    topic = SimpleNamespace(world="w", tone="t")
+    topic = SimpleNamespace(world="w")
     out = reasons.claim_relations(
         LLMClient(mock=oracle_mock(GRAPH)), GRAPH, "node-20",
         res["glossary"], topic)
@@ -1148,7 +1148,7 @@ def test_audit_confirms_what_either_judgment_raises(monkeypatch):
     # the first two judgments run in parallel: whichever lands second, one
     # raises the strand, the other does not, and the third confirms it
     _p, found, rounds = select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1, workers=1)
+        LLMClient(mock=stub), G, "rc", "w", max_rounds=1, workers=1)
     assert rounds[0]["shape"]["one_object"] == 1
     assert "reads as successive states of one object: one ledger read three ways" in asks[1]
 
@@ -1502,12 +1502,12 @@ def test_a_plan_answer_is_re_asked_only_for_the_slots_it_got_wrong():
     def length():
         long = " ".join(["word"] * 45)
         client, users = asking(_slot_plan(long), _slot_plan("the Karvel ledger was kept"))
-        out = ask_plan(client, sk, "rc", "w", "t")
+        out = ask_plan(client, sk, "rc", "w")
         assert len(users) == 2 and "a1 (45 words)" in users[1]
         assert "at most 30 words. Return ONLY these slots: a1." in users[1]
         assert slots.entries_of(out)["a1"] == "the Karvel ledger was kept"
         client, users = asking(_slot_plan(long), _slot_plan(long))
-        out = ask_plan(client, sk, "rc", "w", "t")
+        out = ask_plan(client, sk, "rc", "w")
         assert len(users) == 2 and slots.entries_of(out)["a1"] == long
 
     def missing_strand():
@@ -1516,7 +1516,7 @@ def test_a_plan_answer_is_re_asked_only_for_the_slots_it_got_wrong():
                                            if h.branch_id == "a1"],
                              gate_strands=full.gate_strands)
         client, users = asking(partial, full)
-        plan = ask_plan(client, sk, "rc", "w", "t")
+        plan = ask_plan(client, sk, "rc", "w")
         assert plan_error(plan, sk) is None
         assert "Return ONLY these slots: b1, b2." in users[1]
         assert "slots without an entry or an if_false: b1, b2" in users[1]
@@ -1527,7 +1527,7 @@ def test_a_plan_answer_is_re_asked_only_for_the_slots_it_got_wrong():
             BranchPlan(branch_hints=[]),                    # the assigned slot missing
             BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
                 {"node_id": "a1", "entry": "a tide gauge", "if_false": "no tide gauge"}]}]))
-        plan = ask_plan(client, sk, "rc", "w", "t", feedback="fb", previous=_slot_plan(),
+        plan = ask_plan(client, sk, "rc", "w", feedback="fb", previous=_slot_plan(),
                         allowed={"a1"})
         assert len(users) == 2
         assert "slots named for a rewrite without an entry or an if_false: a1" in users[1]
@@ -1542,7 +1542,7 @@ def test_a_plan_answer_is_re_asked_only_for_the_slots_it_got_wrong():
                                                "if_false": "x"}]},
                 {"branch_id": "b1", "slots": [{"node_id": "b2", "entry": "a ferry timetable",
                                                "if_false": "no timetable"}]}]))
-        plan = ask_plan(client, sk, "rc", "w", "t", feedback="fb", previous=_slot_plan(),
+        plan = ask_plan(client, sk, "rc", "w", feedback="fb", previous=_slot_plan(),
                         allowed={"a1", "b2"})
         ent = slots.entries_of(plan)
         assert ent["a1"] == "a harbour bell" and ent["b2"] == "a ferry timetable"
@@ -1779,7 +1779,7 @@ def _three_plans(lamp_links):
         return SubtopicAudit(reasoning="")
 
     plan, _f, rounds = select_branch_subtopics(
-        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", max_rounds=2)
     return asks, rounds, plan
 
 
@@ -1861,7 +1861,7 @@ def test_a_slot_edited_in_place_takes_only_its_edits():
         def stub(kind, schema, system, user):
             users.append(user)
             return next(seq)
-        plan = ask_plan(LLMClient(mock=stub), sk, "rc", "w", "t",
+        plan = ask_plan(LLMClient(mock=stub), sk, "rc", "w",
                                       feedback="fb", previous=prev, allowed={"a1"},
                                       edit={"a1"})
         return slots.entries_of(plan)["a1"], users

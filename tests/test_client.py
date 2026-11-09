@@ -272,7 +272,7 @@ def test_pmap_prime_runs_first_thunk_alone():
 
 
 def test_prior_blurb_stable_context_lives_in_system():
-    """World/tone, the credibility ladder, and the internal-stance note are
+    """The world, the credibility ladder, and the internal-stance note are
     run-stable — they must sit in the SYSTEM prompt (one cacheable prefix
     shared by every serial call and regen), leaving only the per-call
     claims/used/feedback in the user message."""
@@ -280,7 +280,7 @@ def test_prior_blurb_stable_context_lives_in_system():
                    {"id": "node-2", "credence": 0.3}],
          "edges": []}
     gl = {"node-1": "claim node-1 holds", "node-2": "claim node-2 holds"}
-    topic = SimpleNamespace(world="a river kingdom", tone="dry chronicle")
+    topic = SimpleNamespace(world="a river kingdom")
     calls = []
 
     def stub(kind, schema, system, user):

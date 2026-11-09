@@ -340,7 +340,7 @@ def test_a_blurb_call_writes_its_own_claim_only():
                    {"id": "node-2", "credence": 0.3}],
          "edges": []}
     gl = {"node-1": "claim node-1 holds", "node-2": "claim node-2 holds"}
-    topic = SimpleNamespace(world="w", tone="t")
+    topic = SimpleNamespace(world="w")
     prompts = []
 
     def stub(kind, schema, system, user):
@@ -497,7 +497,7 @@ def test_the_leak_screen_flags_exactly_its_phrases_and_every_template_passes_it(
 
 
 class _Topic:
-    world, tone = "a river town", "neutral"
+    world = "a river town"
 
 
 def test_part_texts_are_written_one_call_per_whole_and_judged_in_one_call():
@@ -693,8 +693,8 @@ def test_every_gate_template_names_the_gate_by_its_claim():
 
 # ── from test_prose.py ─────────────────────────────────────────────────────────────
 # Neutrality, scope and prose (phase E of the r3 review plan, 2026-10-15):
-# claims carry no built-in inference; every writer writes plain language and
-# no longer sees the topic's tone; every word limit is 8-30 stated, 4-40
+# claims carry no built-in inference; every writer writes plain language
+# (topics carry no tone, D-167); every word limit is 8-30 stated, 4-40
 # enforced (starting-credence texts stay at ~30); evidence effect clauses
 # have a subject and do not open with "given"; model vocabulary and
 # repeated endings are reported as warnings.
@@ -713,8 +713,8 @@ def test_claim_inference_screen():
 def test_writer_rules():
     """Prompt rulings of phase E (r3 review plan, 2026-10-15): PLAIN
     LANGUAGE once in every writer, SAME SCOPE, the blurbs' NEVER CONDITION /
-    NEVER ECHO, the stated 8-30 word limits; and no text writer sees the
-    topic's tone (planning keeps it)."""
+    NEVER ECHO, the stated 8-30 word limits; and no call, the planner's
+    included, is shown a tone (D-167)."""
     rules = annotate.combined_system_prompt()
     # G9 CL-20: the claim writer reads PLAIN LANGUAGE once, the shared rule
     assert rules.count("PLAIN LANGUAGE") == 1 and rules.count("SAME SCOPE") == 1
@@ -745,12 +745,10 @@ def test_writer_rules():
 
     pipeline.run(LLMClient(mock=stub), doc, qc=False, log=lambda *a, **k: None,
                  seed_topic=MOCK_TOPIC)
-    for kind in ("annotate_edges", "prior_blurbs", "evidence", "gate_texts",
+    for kind in ("branches", "annotate_edges", "prior_blurbs", "evidence", "gate_texts",
                  "constituent_texts"):
         system, user = seen[kind]
-        assert "Tone:" not in system and "Tone:" not in user, kind
-    # planning keeps it (D-80), in the planner's run-stable system prompt (G9 P31)
-    assert "TONE:" in seen["branches"][0] and "TONE:" not in seen["branches"][1]
+        assert "tone:" not in system.lower() and "tone:" not in user.lower(), kind
 
 
 def _words(n):

@@ -113,7 +113,7 @@ def test_blurb_fallback_lands_the_claims_own_band():
                                              blurb="probably not, going in")])
 
     out = reasons.claim_blurb(LLMClient(mock=stub), g, "n6", gl,
-                              SimpleNamespace(world="w", tone="t"), internal=set())
+                              SimpleNamespace(world="w"), internal=set())
     core = reasons.strip_blurb_frame(out["n6"], gl["n6"])
     assert "unlikely" in core and "as likely as not" not in core
     assert qc.band_word_screen(g, gl, blurbs=out) == []

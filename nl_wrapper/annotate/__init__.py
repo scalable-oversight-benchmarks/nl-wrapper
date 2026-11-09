@@ -9,8 +9,8 @@ endpoint propositions stand. Propositions must be unique across the graph.
 The system prompt is assembled by `combined_system_prompt()`:
 the one-node-per-call intro, the proposition rules, the STRENGTH-NEUTRAL
 block (node text stays strength-neutral; the relation text carries the
-connection) and the rules for relations, followed by the run-stable context (world, tone,
-bounds, hypothesis, strand map) so the whole prefix caches.
+connection) and the rules for relations, followed by the run-stable context (world,
+hypothesis, word bounds) so the whole prefix caches.
 
 `repair_node` is the QC-repair path: one flagged node rewritten against
 the same ledger and neighbourhood, with the finding quoted.

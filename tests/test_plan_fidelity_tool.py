@@ -49,7 +49,7 @@ def _run_dir(tmp_path):
     """A finished run: its plan and final claims, the claims as annotated,
     and a call log holding one claim-phase repair of n2."""
     from nl_wrapper.schemas import BranchHint, SlotEntry, Topic
-    topic = Topic(hypothesis="h", world="w", tone="t", branch_hints=[BranchHint(
+    topic = Topic(hypothesis="h", world="w", branch_hints=[BranchHint(
         branch_id="n1", slots=[SlotEntry(node_id="n1", entry="the weir stood open"),
                                SlotEntry(node_id="n2", entry="the tally clerks kept the rule"),
                                SlotEntry(node_id="n3", entry="the ferry ran late")])],

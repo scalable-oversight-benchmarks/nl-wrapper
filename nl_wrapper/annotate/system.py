@@ -359,7 +359,6 @@ def run_context(topic, *, hypothesis=None, min_words=None, max_words=None):
     claim's planned material, in its per-call tail. Everything byte-stable
     goes in the system prompt and the user message carries only the growing
     ledger and the per-call tail (D-76)."""
-    # no tone line: claims are written in plain language # D-77
     ctx = ["", f"World: {topic.world}"]
     if hypothesis:
         ctx.append(f"The question in dispute: {hypothesis}")

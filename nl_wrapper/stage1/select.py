@@ -1,7 +1,7 @@
 """Stage 1: choose the debate and plan the case as a whole.
 
 Two steps:
-  * the DEBATE itself (hypothesis + world + tone): a bank topic (`topics`),
+  * the DEBATE itself (hypothesis + world): a bank topic (`topics`),
     or a saved stage-1 state's (D-01);
   * the PLAN: one call writes the whole plan against the graph's SLOT
     SKETCH (`slots.sketch`): one entry per slot, gate strands included, and
@@ -30,7 +30,7 @@ from .replan import DEF_TRIED, plan_feedback, rejected_lessons, remember, shape_
 from .state import PlanState, found_dump, found_load
 
 
-def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
+def select_branch_subtopics(client, graph, hypothesis, world, *,
                             max_rounds=3, log=None,
                             workers=8, state=None):
     """Returns (BranchPlan, findings still open, rounds): the holistic plan
@@ -61,7 +61,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     `state` (a `PlanState`) is saved after every step — the first plan, the
     shape check, the shape replan and its re-check, each slot check and
     each replan — and a resumed one skips every step it already holds."""
-    run = _PlanRun(client, graph, hypothesis, world, tone, max_rounds=max_rounds,
+    run = _PlanRun(client, graph, hypothesis, world, max_rounds=max_rounds,
                    say=log or (lambda *_a, **_k: None), state=state or PlanState(),
                    workers=workers)
     run.first_plan()
@@ -80,10 +80,10 @@ class _PlanRun:
     inputs, its saved state (`PlanState`) and the plan in hand. Each method
     is one step of the loop."""
 
-    def __init__(self, client, graph, hypothesis, world, tone, *, max_rounds, say,
+    def __init__(self, client, graph, hypothesis, world, *, max_rounds, say,
                  state, workers):
         self.client, self.graph, self.workers = client, graph, workers
-        self.hypothesis, self.world, self.tone = hypothesis, world, tone
+        self.hypothesis, self.world = hypothesis, world
         self.max_rounds, self.say = max_rounds, say
         self.sk = slots.sketch(graph)
         self.st, self.d = state, state.d
@@ -101,7 +101,7 @@ class _PlanRun:
         self.st.save()
 
     def ask(self, **kw):
-        return ask_plan(self.client, self.sk, self.hypothesis, self.world, self.tone, **kw)
+        return ask_plan(self.client, self.sk, self.hypothesis, self.world, **kw)
 
     def first_plan(self):
         """The first plan, or the saved one of a resumed run."""
@@ -303,7 +303,7 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
                  max_rounds=3, log=None, workers=8, state_path=None, resume=False,
                  on_point=None):
     """Return a Topic for the bank topic `seed_topic` (a topics.py entry:
-    hypothesis, hypothesis_neg, world, tone), or for the debate a saved
+    hypothesis, hypothesis_neg, world), or for the debate a saved
     stage-1 state holds; with neither, a ValueError before any call
     (D-01).
 
@@ -317,22 +317,21 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
     st.on_point = on_point
     core = st.d["core"]
     if core is not None:
-        hypothesis, world, tone = core["hypothesis"], core["world"], core["tone"]
+        hypothesis, world = core["hypothesis"], core["world"]
     elif seed_topic is not None:
         hypothesis = (seed_topic["hypothesis_neg"] if negate_hypothesis
                       else seed_topic["hypothesis"])
         world = seed_topic["world"]
-        tone = seed_topic.get("tone", "neutral")
     else:
         raise ValueError("stage 1 needs a bank topic (topics.TOPICS) or a saved "
                          "stage-1 state to resume; invented topics were retired")
     if core is None:
-        st.d["core"] = {"hypothesis": hypothesis, "world": world, "tone": tone,
+        st.d["core"] = {"hypothesis": hypothesis, "world": world,
                         "negate_hypothesis": bool(negate_hypothesis)}
         st.save()
 
     plan, found, rounds = select_branch_subtopics(
-        client, graph, hypothesis, world, tone,
+        client, graph, hypothesis, world,
         max_rounds=max_rounds, log=log, workers=workers, state=st)
     sk = slots.sketch(graph)
     ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
@@ -343,7 +342,7 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
         for ln in lines.get(f"[{s['label']}]", []):
             for n in s["slots"]:
                 notes.setdefault(n, []).append(ln)
-    return Topic(hypothesis=hypothesis, world=world, tone=tone,
+    return Topic(hypothesis=hypothesis, world=world,
                  branch_hints=plan.branch_hints,
                  gate_strands=list(plan.gate_strands or []),
                  subtopic_argumentative=list(found["argumentative"]),
@@ -451,7 +450,6 @@ def stage1_lines(graph, s1):
         f"hypothesis framing: {'negation' if s1.negate_hypothesis else 'affirmative'}",
         f"hypothesis: {_trunc(topic.hypothesis, 120)}",
         f"world: {_trunc(topic.world, 110)}",
-        f"tone:  {topic.tone}",
         "strand plan:",
         *(line for h in topic.branch_hints
           for line in (f"  [{h.branch_id}]",

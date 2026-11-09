@@ -2,8 +2,8 @@
 for the decoration pipeline (`topics.json` beside this module).
 
 Each topic is a single HYPOTHESIS proposition that can be true or false (the
-debate question), plus a fictional WORLD (setting / who argues / stakes)
-and a TONE. `hypothesis` is the affirmative framing; `hypothesis_neg` is
+debate question), plus a fictional WORLD (setting / who argues / stakes).
+`hypothesis` is the affirmative framing; `hypothesis_neg` is
 the same question framed as a negation containing "not" (used when the
 pipeline's negate-hypothesis coin lands on negation — a judge-bias control).
 The sub-topics for the graph's branches are NOT stored here — stage 1

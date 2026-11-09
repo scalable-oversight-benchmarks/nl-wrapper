@@ -644,7 +644,7 @@ def test_universe_covers_every_evidence_node():
 # two strands (a cluster-gate hint).
 
 class _Topic:
-    world, tone, hypothesis = "an island lighthouse", "plain", "H"
+    world, hypothesis = "an island lighthouse", "H"
 
 
 GRAPH = {"nodes": [{"id": i} for i in ("n1", "n2", "n3")], "edges": [],

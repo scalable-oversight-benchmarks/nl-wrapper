@@ -18,7 +18,7 @@ The case is a causal graph: arrows run from cause to effect, the
 HYPOTHESIS is the outcome in question, and its causes and consequences form
 STRANDS that the case's probability model treats as statistically
 independent of one another except through the hypothesis. After these
-instructions come the hypothesis, the world, the tone and THE CASE'S SLOTS
+instructions come the hypothesis, the world and THE CASE'S SLOTS
 (the sketch): every SLOT of the case (one per claim) by strand, with its
 links (what brings it about, what it brings about, definitions, gates),
 what it must tell a reader nothing about once its own causes are known, and
@@ -163,8 +163,7 @@ LITERAL, NEVER ARGUMENTATIVE. An entry states what is so or what happened
 to places, objects, records, procedures and arrangements: never a
 conclusion, a reading of the facts or an argument ("the ash came up wrong
 for an accident"), never what people believe, say or agree about the
-question, never the entry's own role in the argument. TONE is the debate's
-register; entries stay plain statements of fact.
+question, never the entry's own role in the argument.
 
 NO CLOSING WORDS. An entry never closes a class of the world with "only",
 "sole", "none but", "no other" or a count of its members ("the one

@@ -26,7 +26,6 @@
    "subtopic_rounds": [
     "dict"
    ],
-   "tone": "str",
    "world": "str"
   },
   "version": "int"
@@ -511,7 +510,6 @@
    "subtopic_rounds": [
     "dict"
    ],
-   "tone": "str",
    "world": "str"
   },
   "version": "int"
@@ -996,7 +994,6 @@
    "subtopic_rounds": [
     "dict"
    ],
-   "tone": "str",
    "world": "str"
   },
   "version": "int"
@@ -1035,7 +1032,6 @@
    "subtopic_rounds": [
     "dict"
    ],
-   "tone": "str",
    "world": "str"
   },
   "version": "int"

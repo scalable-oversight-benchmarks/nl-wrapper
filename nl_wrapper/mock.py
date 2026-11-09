@@ -84,7 +84,7 @@ def mock_blurb(nid, prior):
 #: `seed_topic`. # D-01
 MOCK_TOPIC = {"id": "mock", "hypothesis": "claim hypothesis holds",
               "hypothesis_neg": "claim hypothesis holds",
-              "world": "(mock world)", "tone": "neutral"}
+              "world": "(mock world)"}
 
 
 class _Oracle:

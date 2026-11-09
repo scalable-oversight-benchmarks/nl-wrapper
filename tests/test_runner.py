@@ -381,7 +381,7 @@ def test_the_benchmark_recipe_picks_the_topic_and_framing_by_index(tmp_path):
 def test_a_saved_topic_file_is_the_given_topic(tmp_path):
     """topic.source = "file": a topic.json, or a checkpoint holding one."""
     from nl_wrapper.schemas import BranchHint, SlotEntry, Topic
-    topic = Topic(hypothesis="the toll was cut", world="a river town", tone="plain",
+    topic = Topic(hypothesis="the toll was cut", world="a river town",
                   branch_hints=[BranchHint(branch_id="a", slots=[
                       SlotEntry(node_id="a", entry="the weir stood open")])])
     tj = tmp_path / "topic.json"
@@ -393,6 +393,9 @@ def test_a_saved_topic_file_is_the_given_topic(tmp_path):
     ck = tmp_path / "ck.json"
     ck.write_text(json.dumps({"version": 2, "topic": topic.model_dump()}))
     cfg.topic.file = str(ck)
+    assert runner.resolve_topic(cfg)[1] == topic
+    # a file written before the tone was retired (D-167) still loads
+    ck.write_text(json.dumps({"version": 2, "topic": {**topic.model_dump(), "tone": "plain"}}))
     assert runner.resolve_topic(cfg)[1] == topic
 
 

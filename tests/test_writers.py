@@ -210,7 +210,7 @@ def test_failed_pair_tolerated_prop_kept():
     result; the proposition still lands."""
     order = structure.claim_order(GRAPH)
     hyp_id, order = order[0], order[1:]
-    topic = Topic(world="w", tone="t", hypothesis="rc", branch_hints=[])
+    topic = Topic(world="w", hypothesis="rc", branch_hints=[])
     base = oracle_mock(GRAPH)
     bad_edge = ("node-6", "hypothesis")
 
@@ -246,7 +246,7 @@ HYP = structure.claim_order(GRAPH)[0]
 NID = structure.claim_order(GRAPH)[-1]          # the last claim written
 
 
-TOPIC = Topic(world="w", tone="neutral", hypothesis="claim r", branch_hints=[])
+TOPIC = Topic(world="w", hypothesis="claim r", branch_hints=[])
 
 
 CASE = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
@@ -604,7 +604,7 @@ def test_the_text_writers_layout_and_inputs():
          "gates": [{"node": "c", "source": "a", "target": "b", "up": 1.0,
                     "down": 1.0, "effect": "removed"}]}
     gl = {"a": "claim a holds", "b": "claim b holds", "c": "claim c holds"}
-    topic = SimpleNamespace(world="a river kingdom", tone="t")
+    topic = SimpleNamespace(world="a river kingdom")
     seen = {}
 
     def stub(kind, schema, system, user):
@@ -660,7 +660,7 @@ def test_every_text_writer_shows_the_text_it_is_told_to_fix():
          "conjunctions": [{"target": "w", "sources": ["a", "c"], "operator": "and"}],
          "evidence": {"b": {"p_if": 0.8, "factor": 3.0}}}
     gl = {i: f"claim {i} holds" for i in ("a", "b", "c", "w")}
-    topic = SimpleNamespace(world="a river kingdom", tone="t")
+    topic = SimpleNamespace(world="a river kingdom")
     seen = {}
     empty = {"edge_reasons": EdgeFactorList(reasons=[]), "gate_texts": GateTextList(gates=[]),
              "prior_blurbs": BlurbList(blurbs=[]), "evidence": EvidenceList(evidence=[]),

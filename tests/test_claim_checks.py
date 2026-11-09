@@ -239,7 +239,7 @@ GL = {"hypothesis": "the hypothesis", "a1": "claim a1", "a2": "claim a2",
       "u2": "claim u2"}
 
 
-TOPIC = Topic(hypothesis="rc", world="w", tone="t",
+TOPIC = Topic(hypothesis="rc", world="w",
               branch_hints=[{"branch_id": "a1", "domain": "dA"},
                             {"branch_id": "b1", "domain": "dB"}],
               gate_hints=[{"edge": "b1->hypothesis",
@@ -990,7 +990,7 @@ def test_argumentative_entries_are_no_longer_audited():
 
     topic = select_topic(
         LLMClient(mock=stub), G_def,
-        seed_topic={"hypothesis": "rc", "world": "w", "tone": "t"})
+        seed_topic={"hypothesis": "rc", "world": "w"})
     assert len(calls["branches"]) == 1                     # no replan
     assert topic.subtopic_argumentative == [] and not topic.slot_notes
 
@@ -1678,7 +1678,7 @@ def test_a_passage_edit_over_the_share_goes_straight_to_the_whole_rewrite():
     from nl_wrapper.schemas import PassageEdit, PassageEdits, Topic
     graph = _example_graph()
     topic = Topic(hypothesis=MOCK_TOPIC["hypothesis"], world=MOCK_TOPIC.get("world", ""),
-                  tone=MOCK_TOPIC.get("tone", ""), branch_hints=[])
+                  branch_hints=[])
     nid = graph["nodes"][1]["id"]
     calls = []
 

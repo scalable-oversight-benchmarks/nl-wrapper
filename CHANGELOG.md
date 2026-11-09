@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Stage 1 (minor, contract): topics carry no tone (D-167). The `tone`
+  field leaves the topic bank (`topics.json`), `Topic`, the oracle mock's
+  topic and stage 1's saved state. The planner's system prompt loses its
+  TONE line and the sentence saying what TONE is (D-112, retired). No text
+  writer saw the tone already (D-77, D-80). Not major: a checkpoint, topic
+  file or stage-1 state that still carries `tone` loads as before, the
+  field ignored, and no run file's shape changes. `planner_system`,
+  `ask_plan` and `select_branch_subtopics` take no tone argument.
+
 - QC (minor, contract): a hypothesis-tie check in the claims phase
   (D-167). Each claim tested against the question in dispute is judged
   every pass, with its own causes held, on just the claim, its causes and

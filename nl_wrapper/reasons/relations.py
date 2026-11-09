@@ -31,8 +31,7 @@ RESERVED_FACTOR_RULE = """\
 """ + "\n".join("  " + ln for ln in C.reserved_words_table("factor").splitlines())
 
 
-#: plain language for every text writer; the topic's tone line is shown to
-#: stage-1 planning only # D-80
+#: plain language for every text writer # D-80
 PLAIN_LANGUAGE_RULE = """\
   - PLAIN LANGUAGE. Write plain, factual, everyday English, like a careful
     clerk's case notes. No figurative or poetic language, no archaic or

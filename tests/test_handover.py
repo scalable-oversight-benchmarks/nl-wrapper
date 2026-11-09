@@ -4,7 +4,7 @@ from nl_wrapper.schemas import Topic
 
 
 def _topic(**kw):
-    return Topic(hypothesis="h holds", world="w", tone="neutral",
+    return Topic(hypothesis="h holds", world="w",
                  branch_hints=[{"branch_id": "b1", "slots": [
                      {"node_id": "b1", "entry": "the ferry ran late",
                       "if_false": "the ferry ran on time"}]}],

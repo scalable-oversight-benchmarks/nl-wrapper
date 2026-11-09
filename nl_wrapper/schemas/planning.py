@@ -161,7 +161,6 @@ class EntryAudit(BaseModel):
 class Topic(BaseModel):
     hypothesis: str         # the contested proposition (the hypothesis node)
     world: str              # setting / who is debating / what's at stake
-    tone: str
     branch_hints: List[BranchHint]
     # the gate strands, planned at stage 1: the planner's own field name
     # (`BranchPlan.gate_strands`), so a topic and a plan read alike; topics

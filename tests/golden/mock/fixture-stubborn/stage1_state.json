@@ -90,7 +90,6 @@
  "core": {
   "hypothesis": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
   "negate_hypothesis": false,
-  "tone": "measured, investigative",
   "world": "An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir."
  },
  "history": {},

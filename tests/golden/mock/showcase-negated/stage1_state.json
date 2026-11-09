@@ -202,7 +202,6 @@
  "core": {
   "hypothesis": "claim hypothesis holds",
   "negate_hypothesis": true,
-  "tone": "neutral",
   "world": "(mock world)"
  },
  "history": {},

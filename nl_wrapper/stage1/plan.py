@@ -19,13 +19,13 @@ def entry_words_ok(entry):
     return lo <= len(str(entry or "").split()) <= hi
 
 
-def planner_system(sk, hypothesis, world, tone):
+def planner_system(sk, hypothesis, world):
     """The planner's system prompt: BRANCH_SYSTEM, then the run-stable
-    hypothesis, world, tone and sketch — the same for the first plan,
-    every replan and every re-ask of a run, so the user message carries
-    only the per-call parts (D-76's layout) # G9 P31"""
+    hypothesis, world and sketch — the same for the first plan, every
+    replan and every re-ask of a run, so the user message carries only the
+    per-call parts (D-76's layout) # G9 P31"""
     return "\n".join([BRANCH_SYSTEM, "", f"HYPOTHESIS under debate: {hypothesis}",
-                      f"WORLD: {world}", f"TONE: {tone}", "",
+                      f"WORLD: {world}", "",
                       *slots.sketch_lines(sk)])
 
 
@@ -68,7 +68,7 @@ def _finish(plan):
     return plan
 
 
-def ask_plan(client, sk, hypothesis, world, tone,
+def ask_plan(client, sk, hypothesis, world,
               feedback=None, previous=None, allowed=None, edit=frozenset()):
     """One planner call. The first plan is kind "branches" (default effort) and
     covers every strand and slot. A REPLAN — `feedback` holding the full
@@ -91,7 +91,7 @@ def ask_plan(client, sk, hypothesis, world, tone,
     gave, else stays as it was; a first plan's slot is left without one."""
     kind = "branches_replan" if feedback else "branches"
     edit = set(edit or ()) & set(allowed or ())
-    system = planner_system(sk, hypothesis, world, tone)
+    system = planner_system(sk, hypothesis, world)
     parts = []
     if feedback:
         parts.append(feedback + "\n")
