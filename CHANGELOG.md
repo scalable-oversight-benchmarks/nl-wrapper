@@ -58,6 +58,14 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Delete (patch): the list of retired checks (`catalogue.RETIRED`:
+  `plan_fidelity_gate`, `observation_overlap`) goes, and nothing in the
+  pipeline mentions plan fidelity. An older run's report carrying them is
+  no longer read correctly. The replay fixtures had those entries stripped
+  from their inputs: their issues files are unchanged, and their viewer
+  lists lose the two kinds. `tools/plan_fidelity.py` stays, a standalone
+  tool on finished runs.
+
 - Review (minor, contract): the next round's editing read and merge get a
   refused edit's suggested change, as "The refusal suggested instead: …",
   cut at 300 characters (D-163). It comes after the refusal reason. To be

@@ -266,8 +266,6 @@ CLAIM_CHECKS = (
           enabled=lambda d: bool(d.iso_ctx),
           # two claims that CANNOT BOTH HOLD (the judgments' majority)
           end_repair=lambda link: bool(link.get("excludes"))),
-    # (a claim's drift from its stage-1 slot entry is measured on completed
-    # runs by tools/plan_fidelity.py: D-48)
     # a gate against the outcome of the link it gates, on the written
     # claims: measure-only (D-48) — stage 1's plan check judges the
     # entries; this measures what still gets past it, and wording that

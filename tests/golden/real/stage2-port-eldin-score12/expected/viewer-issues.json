@@ -2,7 +2,7 @@
  "counts": {
   "error": 0,
   "unconfirmed": 6,
-  "unresolved": 10
+  "unresolved": 7
  },
  "kinds": [
   {
@@ -676,119 +676,6 @@
    "key": "constituent_gate",
    "never_repaired": false,
    "title": "Part texts",
-   "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [
-    {
-     "head": "The observation repeats 5 of its claim's 9 distinctive words (castle, county, court, justice, street) and names no instrument of its own — the claim again behind an instrument wrapper",
-     "refs": [
-      [
-       "node:n15",
-       "n15"
-      ]
-     ],
-     "rows": [
-      [
-       "shared",
-       "Castle, county, court, justice, street"
-      ],
-      [
-       "observation",
-       "The gas company's meter book shows the Castle Street court house burning gas one extra afternoon in each week of that autumn, the whole charge billed to the county justices"
-      ],
-      [
-       "claim",
-       "The Eldin county justices granted the borough the free use of a room in their Castle Street court house for the borough's weekly police court that autumn."
-      ],
-      [
-       "also",
-       "Score 0.556"
-      ]
-     ],
-     "status": "unresolved",
-     "tag": null
-    }
-   ],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [
-    {
-     "head": "Fraction re-based from rated burgesses to the port workforce, and the ratepayer-body claim is dropped.",
-     "refs": [
-      [
-       "node:n5",
-       "n5"
-      ]
-     ],
-     "rows": [
-      [
-       "entry",
-       "The Eldin foreshore trades of ballasting, lighterage and mooring employed near a third of the port's rated burgesses, the largest single body of ratepayers in the borough."
-      ],
-      [
-       "claim",
-       "The Eldin foreshore trades of ballasting, lighterage and mooring found work for near a third of the men employed in the port."
-      ],
-      [
-       "changed",
-       "The measured population: the port's rated burgesses (ratepayers) -> the men employed in the port, dropped: largest single body of ratepayers in the borough"
-      ],
-      [
-       "tally",
-       "2 of 2 judgments"
-      ],
-      [
-       "why open",
-       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-      ]
-     ],
-     "status": "unresolved",
-     "tag": "departed"
-    },
-    {
-     "head": "Claim keeps the removal-expense charge but drops the pier-house refitting, leaving the pier house only as the place of possession.",
-     "refs": [
-      [
-       "node:n19",
-       "n19"
-      ]
-     ],
-     "rows": [
-      [
-       "entry",
-       "The incoming harbourmaster's removal expenses and the refitting of the pier house were charged to the borough on his taking possession."
-      ],
-      [
-       "claim",
-       "The removal expenses of the incoming Port Eldin harbourmaster were charged to the borough's account when he took possession of the pier house."
-      ],
-      [
-       "changed",
-       "The charges: removal expenses and pier-house refitting -> removal expenses only (refitting charge dropped), the pier house: object of a refit charged to the borough -> merely the premises taken possession of"
-      ],
-      [
-       "tally",
-       "2 of 2 judgments"
-      ],
-      [
-       "why open",
-       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-      ]
-     ],
-     "status": "unresolved",
-     "tag": "departed"
-    }
-   ],
-   "key": "plan_fidelity_gate",
-   "never_repaired": false,
-   "title": "Plan fidelity",
    "unjudged": []
   }
  ],

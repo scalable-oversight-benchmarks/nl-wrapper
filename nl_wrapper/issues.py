@@ -18,7 +18,7 @@ import re
 
 from . import catalogue
 from . import layout as L
-from .catalogue import EXCLUDED, GROUPS, KINDS, RETIRED, kind_of
+from .catalogue import EXCLUDED, GROUPS, KINDS, kind_of
 
 FORMAT, VERSION = "nl-wrapper/issues", 1
 
@@ -337,7 +337,7 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
         out.append(x)
 
     for check, v in final.items():
-        if (check in EXCLUDED or check in RETIRED
+        if (check in EXCLUDED
                 or check in ("coverage", "issues", "warnings", "unwritten",
                              "judge_failures", "final_pass", "sweep")):
             continue

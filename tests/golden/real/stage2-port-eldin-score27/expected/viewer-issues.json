@@ -2,7 +2,7 @@
  "counts": {
   "error": 0,
   "unconfirmed": 7,
-  "unresolved": 19
+  "unresolved": 17
  },
  "kinds": [
   {
@@ -1058,89 +1058,6 @@
    "key": "constituent_gate",
    "never_repaired": false,
    "title": "Part texts",
-   "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [
-    {
-     "head": "Same distress-and-stipend fact, but pinned to the poll's box-carrier rather than the declared winner.",
-     "refs": [
-      [
-       "node:n14",
-       "n14"
-      ]
-     ],
-     "rows": [
-      [
-       "entry",
-       "The declared winner's ship-chandlery stood under a landlord's distress for rent, the harbourmaster's stipend exceeding the arrears owed."
-      ],
-      [
-       "claim",
-       "Tarling, the sworn box-carrier for Port Eldin's harbourmaster poll, kept an east shore ship-chandlery that fell under a landlord's distress for rent arrears smaller than the harbourmaster's stipend."
-      ],
-      [
-       "changed",
-       "The actor: the declared winner of the poll -> Tarling, the sworn box-carrier"
-      ],
-      [
-       "tally",
-       "2 of 2 judgments"
-      ],
-      [
-       "why open",
-       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-      ]
-     ],
-     "status": "unresolved",
-     "tag": "departed"
-    },
-    {
-     "head": "Claim is about a different crew leaving, not curing crews on short time.",
-     "refs": [
-      [
-       "node:n15",
-       "n15"
-      ]
-     ],
-     "rows": [
-      [
-       "entry",
-       "Two of the three curing crews were put on short time through that winter."
-      ],
-      [
-       "claim",
-       "The gutting crews brought in for Port Eldin's east shore curing yards went home to the Ivar coast villages before that salting run closed."
-      ],
-      [
-       "changed",
-       "The actors: two of three curing crews -> gutting crews brought in for the east shore curing yards, the event: put on short time through the winter -> went home to the Ivar coast villages before the salting run closed, the condition: two of three crews on reduced hours -> dropped entirely"
-      ],
-      [
-       "tally",
-       "2 of 2 judgments"
-      ],
-      [
-       "why open",
-       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-      ]
-     ],
-     "status": "unresolved",
-     "tag": "departed"
-    }
-   ],
-   "key": "plan_fidelity_gate",
-   "never_repaired": false,
-   "title": "Plan fidelity",
    "unjudged": []
   }
  ],

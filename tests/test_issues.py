@@ -39,13 +39,6 @@ def _final(i):
                         "carrier_in": A}]},
             {"check": "isolation_gate", "node": C, "held": [], "advisory": True,
              "links": [{"other": A, "inference": "x"}]}]},
-        "plan_fidelity_gate": {"remaining": [], "gate_errors": [], "advisory": [
-            {"check": "plan_fidelity_gate", "node": A, "measure_only": True,
-             "advisory": True, "confirmed": True}]},
-        # an older run's retired screen (removed 2026-11-09)
-        "observation_overlap": [{"check": "observation_overlap", "node": A,
-                                 "level": "failure", "shared": ["yard"],
-                                 "note": "the observation repeats its claim's words"}],
         "edge_gate": {"remaining": [{
             "check": "edge_gate", "source": B, "target": H, "kind": "magnitude",
             "note": "judge landed 2 bands from gold (powerful vs moderate); "
@@ -80,12 +73,9 @@ def test_the_issues_file_speaks_to_outsiders(decorated):
     # report's (`judge_failures`), not an issue
     assert set(f["counts"]) >= {"unresolved", "disputed"} and "unchecked" not in f["counts"]
     assert f["not_shown"]["unconfirmed_flags"] == 1
-    assert "plan fidelity" not in f["not_shown"]["kinds"]      # retired: skipped, not hidden
     by = {x["kind"]: x for x in f["issues"]}
     assert set(by) == {"link_strength", "cross_strand_coupling", "claims_inform_each_other",
                        "restatement"}
-    assert "plan_fidelity" not in json.dumps(f["kinds"])
-    assert "observation_overlap" not in json.dumps(f)           # retired: skipped
     assert "report_restates_claim" not in json.dumps(f["kinds"])
     # numbered by group, then kind: text and numbers come first
     assert [x["id"] for x in f["issues"]] == [f"I{n}" for n in range(1, 5)]

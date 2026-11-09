@@ -1887,9 +1887,6 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     assert "claims:1" in {c for (k, c) in seen if k == "qc_gate_alone"}
     end = res["qc"]["claims"]["rounds"][-1]["end_of_phase"]
     assert "isolation" in end["checks"]
-    # plan fidelity runs on completed runs only (tools/plan_fidelity.py)
-    assert "plan_fidelity" not in end["checks"]
-    assert not any(k == "qc_plan_fidelity" for (k, _c) in seen)
     assert "isolation_gate" in res["qc"]["final"]
 
 

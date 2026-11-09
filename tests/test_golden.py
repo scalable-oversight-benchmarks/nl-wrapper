@@ -366,7 +366,7 @@ def test_the_check_and_call_catalogues():
               "stale_blurb_frames", "entity_names", "prose_warnings"]
     check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
         "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "WHY_OPEN", "JUDGMENT_RULE",
-        "EXCLUDED", "RETIRED")} | {"kind_of": {c: issues.kind_of(c) for c in checks}})
+        "EXCLUDED")} | {"kind_of": {c: issues.kind_of(c) for c in checks}})
     # "_BARE": the bare-id notes, one table since §H3 (`catalogue.bare_note`)
     check_json("catalogue/viewer.json", {n: _plain(getattr(viewer.qc_issues, n)) for n in (
         "ISSUE_KINDS", "_EVIDENCE_KINDS", "CONFIRM_RULE", "ISSUE_STATUS")}

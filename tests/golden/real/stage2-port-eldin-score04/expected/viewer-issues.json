@@ -2,7 +2,7 @@
  "counts": {
   "error": 0,
   "unconfirmed": 6,
-  "unresolved": 8
+  "unresolved": 6
  },
  "kinds": [
   {
@@ -684,89 +684,6 @@
    "key": "constituent_gate",
    "never_repaired": false,
    "title": "Part texts",
-   "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [
-    {
-     "head": "Eviction and sheriff court survive, but it is credited to a different actor than the sitting harbourmaster.",
-     "refs": [
-      [
-       "node:n7",
-       "n7"
-      ]
-     ],
-     "rows": [
-      [
-       "entry",
-       "The sitting harbourmaster had turned the Battery sailmaker out of the harbour office building the year before, in a dispute carried to the sheriff court."
-      ],
-      [
-       "claim",
-       "The harbour trust's property factor turned the Battery sailmaker out of the harbour office building, in a dispute taken to the sheriff court."
-      ],
-      [
-       "changed",
-       "The actor: the sitting harbourmaster -> the harbour trust's property factor, the timing: the year before -> unstated"
-      ],
-      [
-       "tally",
-       "2 of 2 judgments"
-      ],
-      [
-       "why open",
-       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-      ]
-     ],
-     "status": "unresolved",
-     "tag": "departed"
-    },
-    {
-     "head": "The claim drops the link between the harbourmaster-elect and the deaconship, so it is about a different outcome of the vote.",
-     "refs": [
-      [
-       "node:n19",
-       "n19"
-      ]
-     ],
-     "rows": [
-      [
-       "entry",
-       "The candidate declared elected harbourmaster was chosen deacon of the Port Eldin shipmasters' society at that body's own autumn vote."
-      ],
-      [
-       "claim",
-       "At that autumn's vote the Port Eldin shipmasters' society put a new man into its deacon's office in place of the deacon then sitting."
-      ],
-      [
-       "changed",
-       "The person chosen deacon: the candidate declared elected harbourmaster -> an unidentified \"new man\", added content: replacement of the deacon then sitting, not in the material"
-      ],
-      [
-       "tally",
-       "2 of 2 judgments"
-      ],
-      [
-       "why open",
-       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-      ]
-     ],
-     "status": "unresolved",
-     "tag": "departed"
-    }
-   ],
-   "key": "plan_fidelity_gate",
-   "never_repaired": false,
-   "title": "Plan fidelity",
    "unjudged": []
   }
  ],

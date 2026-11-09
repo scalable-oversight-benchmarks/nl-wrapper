@@ -48,7 +48,7 @@ CREDENCE_BINS = [
 # direction (the odds rise or fall) is carried by the sentence, not the word.
 #
 # RE-CUT 2026-10-14 from two probes with the production judge (Opus through
-# the harness; runs/probes/templates-14-oct, runs/probes/words-14-oct). The
+# the harness; runs/old/probes/templates-14-oct, runs/old/probes/words-14-oct). The
 # template probe showed the old scale (faint / weak / noticeable / moderate /
 # firm / strong / compelling at 1.3 / 2 / 3 / 5 / 8 / 12 / 30) read
 # compressed: "moderate" ~2.5 like "noticeable", "compelling" ~6. A word
@@ -63,7 +63,7 @@ CREDENCE_BINS = [
 # canonical word); each was measured in-band in the true half.
 #
 # KNOWN POSITIONAL LEAN — accepted (user, 2026-10-14), one word per band in
-# every position. Validation probe (runs/probes/templates-recut-14-oct):
+# every position. Validation probe (runs/old/probes/templates-recut-14-oct):
 # relation TRUE halves 97% in band, bias -0.04 b; FALSE halves 50% in band,
 # bias -0.29 b — a down factor of "powerful" / "dramatic" reads ~0.7 b weak
 # (the same word reads ~0.7x in a false half); reports on file read strong
@@ -219,7 +219,7 @@ def conditional_phrase(credence, up, down):
 # its band (user ruling 2026-10-14). A generated text MAY use its own band's
 # words and MUST NOT use another band's: a moderate clause saying
 # "substantially" or a weak one saying "slightly" pulls the reader a band
-# off. The r2 lighthouse run (runs/gen20-s142/opus-14-oct-r2) wrote 13 of 15
+# off. The r2 lighthouse run (runs/old/gen20-s142/opus-14-oct-r2) wrote 13 of 15
 # relations with a neighbouring band's adverb; the probe read its moderate
 # true halves +0.88 b strong. Checked by qc.band_word_screen (zero calls).
 

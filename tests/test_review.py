@@ -626,7 +626,7 @@ def test_the_ledger_reads_in_the_rubrics_words():
 
 
 @needs_pf
-def test_the_ledger_skips_plan_fidelity_and_missing_stances_get_one_follow_up(
+def test_missing_stances_get_one_follow_up(
         plain_run, tmp_path):
     from nl_wrapper.schemas import FindingStance
     st = _state(plain_run, tmp_path)
@@ -638,12 +638,6 @@ def test_the_ledger_skips_plan_fidelity_and_missing_stances_get_one_follow_up(
                        findings_list=[FindingStance(ref="P1", stance="dismiss")])
     left = R.rounds.complete_stances(st, res, st.doc, plist, R.legality(st.d))
     assert left == [] and {s.ref for s in res.findings_list} == {"P1", "P2"}
-    # an older run's report still carries the retired plan-fidelity check
-    # (tools/plan_fidelity.py since 2026-11-05): it never reaches the ledger
-    final = {"plan_fidelity_gate": {"advisory": [{"node": "K", "note": "drifted"}]},
-             "edge_gate": {"remaining": [{"source": "A0", "target": "A1", "note": "x"}]}}
-    checks = {p["check"] for p in R.findings_list(st.d, final)}
-    assert "plan_fidelity_gate" not in checks and "edge_gate" in checks
 
 
 # ── one rewrite per element per round, informed by every finding ────────────

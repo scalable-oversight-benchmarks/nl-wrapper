@@ -820,14 +820,6 @@
    "never_repaired": false,
    "title": "Part texts",
    "unjudged": []
-  },
-  {
-   "desc": "",
-   "items": [],
-   "key": "observation_overlap",
-   "never_repaired": false,
-   "title": "Observation overlap",
-   "unjudged": []
   }
  ],
  "rule": "How a judged check confirms a flag: one judgment; if it flags, a second; if both flag, it is confirmed; if they split, a third decides. Confirmed means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. The zero-call screens (duplicate claims, band words …) are rule-based: what they find is unresolved.",
