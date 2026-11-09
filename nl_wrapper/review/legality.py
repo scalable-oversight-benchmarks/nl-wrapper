@@ -313,8 +313,8 @@ def check_proposal(st, a):
             return "a link may be added only within one cluster"
         if (x, y) in d.emap or (y, x) in d.emap:
             return "the two claims are already linked"
-        if any(x in k or y in k for k in d.gate_keys if k[0] in (x, y)):
-            return "no link into or out of a gate condition"
+        # a gate claim takes links in its own side branch like any claim: the
+        # cluster rule above keeps them there (D-157)
         if y in d.parts_of:
             return "a definition's whole takes no causal link (its parts settle it)"
         if not action_direction(a):

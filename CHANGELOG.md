@@ -58,6 +58,10 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): `add_edge` may link a gate claim to or from
+  a claim of its own side branch (D-157). Links across a branch's
+  boundary stay illegal. Rubric B3 says so.
+
 - Fix (patch, issues file): a stage-2 flag that stage 3 raised after the
   review's edits says what the review did with it (D-156): "the review
   then judged it no defect", "the review agreed it is a defect and did not

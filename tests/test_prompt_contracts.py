@@ -243,7 +243,8 @@ CONTRACTS = [
      "G9 REV-01: the real review read its own case's n17 in the rubric"),
     ("add_edge's stated legality is the coded one",
      lambda: _flat(R.rubric("AB")),
-     ["never into or out of the hypothesis or a gate claim, never into a definition's whole",
+     ["never into or out of the hypothesis, a gate claim only to or from claims of its "
+      "own side branch, never into a definition's whole",
       "never one whose loss cuts claims off"],
      ["The legality index lists what each allows"], "G9 REV-17"),
     ("the merge and the stances call each say what they return",

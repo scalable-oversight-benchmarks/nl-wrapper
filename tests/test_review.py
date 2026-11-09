@@ -2224,6 +2224,31 @@ def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
     assert all(x["severity"] for x in res["review"]["final_issues"]["issues"])
 
 
+@needs_pf
+def test_add_edge_works_inside_a_gate_side_branch_and_never_across_it(tmp_path):
+    """D-157 (user, 2026-11-10): a gate with a sub-graph takes add_edge like
+    any claim, within its own side branch (the gate claim included); a link
+    between the side branch and the rest of the case stays illegal."""
+    run = tmp_path / "run"
+    run.mkdir()
+    _finished_run(NESTED.read_text(), run)
+    st = _state(run, tmp_path)
+    d = st.d
+    g = next(k[0] for k in sorted(d.gate_keys) if len(R.gate_cluster(d, k[0])) > 2)
+    tag = next(n["cluster"] for n in d.graph["nodes"] if n["id"] == g)
+    same = sorted(n["id"] for n in d.graph["nodes"] if n.get("cluster") == tag and n["id"] != g)
+    legal = [it for x in same for it in ([x, g], [g, x])
+             if R.check_proposal(st, ReviewAction(type="add_edge", items=it,
+                                                  direction="promotes", to_band="weak")) is None]
+    assert legal                                  # e.g. the gate on to a claim of its branch
+    outside = next(n["id"] for n in d.graph["nodes"]
+                   if n["id"] != d.hyp_id and n.get("cluster") != tag
+                   and not str(n.get("cluster") or "").startswith(f"{tag}."))
+    why = R.check_proposal(st, ReviewAction(type="add_edge", items=[outside, g],
+                                          direction="promotes", to_band="weak"))
+    assert why == "a link may be added only within one cluster"
+
+
 # ── the vote rules (cleanup E15-E17: rulings Q14a, Q14b, Q34) ──────────────
 def _vote_state(answers):
     """A review state whose client answers each judgment in turn."""
