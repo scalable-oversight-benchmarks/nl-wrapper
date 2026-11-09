@@ -1665,6 +1665,36 @@ def _example_graph():
                        "examples" / "example-graph.json").read_text())
 
 
+def test_a_passage_edit_over_the_share_goes_straight_to_the_whole_rewrite():
+    """G4 5.5 R2 (replace_fact on n4): after a too-large passage edit, the
+    retry squeezed under the share by splicing fragments of the old wording
+    into the new. An edit over the share now ends the passage attempts at
+    once, and the whole rewrite takes the change."""
+    from nl_wrapper.schemas import PassageEdit, PassageEdits, Topic
+    graph = _example_graph()
+    topic = Topic(hypothesis=MOCK_TOPIC["hypothesis"], world=MOCK_TOPIC.get("world", ""),
+                  tone=MOCK_TOPIC.get("tone", ""), branch_hints=[])
+    nid = graph["nodes"][1]["id"]
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append(kind)
+        if kind == "annotate_edit":
+            return PassageEdits(edits=[PassageEdit(old=f"claim {nid} holds",
+                                                   new="an entirely new fact stands")])
+        return NodeAnnotationWithFactors(propositions=[NodeProp(
+            node_id=nid, proposition=f"claim {nid} holds, rewritten whole")], reasons=[])
+
+    case = {n["id"]: f"claim {n['id']} holds" for n in graph["nodes"]}
+    fallbacks = []
+    new = annotate.reannotate(LLMClient(mock=stub), graph, nid, topic,
+                              graph.get("hypothesis") or "hypothesis",
+                              "- replace the fact", case, {}, mode="passage",
+                              fallbacks=fallbacks)
+    assert calls == ["annotate_edit", "annotate_repair"]
+    assert new.endswith("rewritten whole") and fallbacks == [nid]
+
+
 def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_extra_round(
         monkeypatch, tmp_path):
     """node-10's isolation finding is fixed in round 1; node-9's — judged

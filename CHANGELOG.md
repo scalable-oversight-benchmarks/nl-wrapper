@@ -73,6 +73,11 @@ turns that heading into its version.
   account clashes with ANY account at the outcome, not only with its
   partner. On G4 5.5, an alignment at n9 left a new n10/n7 clash that the
   re-check didn't look at.
+- Fix (minor, stages 2 and 3): a passage edit that replaces more than the
+  allowed share of a claim goes straight to the whole rewrite. Before, it
+  was retried once with "change only the words the findings name", and on
+  G4 5.5 (`replace_fact` on n4) the squeezed retry spliced fragments of the
+  old wording into the new and produced a garbled claim.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

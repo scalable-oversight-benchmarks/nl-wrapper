@@ -42,6 +42,9 @@ def _repair_context(graph, nid, topic, *, case_props, case_reasons,
 #: a passage edit may replace at most this share of the claim's characters —
 #: beyond it, the "edit" is a rewrite (the cascade the edit exists to stop)
 PASSAGE_MAX_SHARE = 0.6
+#: how `apply_passage_edits` starts the error for edits over the share: a
+#: change that large is a whole rewrite's job, never a squeezed retry
+TOO_LARGE = "the edits replace "
 
 
 def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
@@ -68,7 +71,7 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
         return None, "two edits overlap — merge them into one"
     replaced = sum(j - i for i, j, _n in spans)
     if replaced > max_share * len(current):
-        return None, (f"the edits replace {replaced} of {len(current)} "
+        return None, (f"{TOO_LARGE}{replaced} of {len(current)} "
                       f"characters — change only the words the findings name")
     out, pos = [], 0
     for i, j, new in spans:
@@ -114,9 +117,10 @@ def edit_node(client, graph, nid, topic, *, current, feedback,
     `repair_node`, but the model returns replacements for exact passages of
     the current text and the code splices them in — everything else stays
     word for word (`apply_passage_edits`). Two attempts with the error
-    quoted back; the result must pass the proposition rules and differ
-    from every other proposition. Returns the new proposition; raises
-    ValueError when both attempts fail."""
+    quoted back, except that edits over the share end it at once (the
+    caller's whole rewrite takes a change that large); the result must pass
+    the proposition rules and differ from every other proposition. Returns
+    the new proposition; raises ValueError when the attempts fail."""
     sysp, lines, case = _repair_context(
         graph, nid, topic, case_props=case_props,
         case_reasons=case_reasons, hypothesis=hypothesis,
@@ -144,6 +148,10 @@ def edit_node(client, graph, nid, topic, *, current, feedback,
                                 system=sysp, user=user)
         new, err = apply_passage_edits(
             current, [(e.old, e.new) for e in got.edits])
+        if new is None and err.startswith(TOO_LARGE):
+            # a squeezed retry splices fragments of the old wording into the
+            # new (G4 5.5 R2, replace_fact on n4): the whole rewrite takes it
+            break
         if new is not None:
             err = prop_error(new, min_words=min_words, max_words=max_words)
             if err is None and " ".join(new.lower().split()) in taken_keys:
