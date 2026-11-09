@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): the next round's editing read and merge get a
+  refused edit's suggested change, as "The refusal suggested instead: …",
+  cut at 300 characters (D-163). It comes after the refusal reason. To be
+  rolled back if the token or time cost is too high.
+
 - Review (minor, contract): minimal setting edits (D-162). A new
   restricted action, `add_setting_fact`, adds one sentence (at most 40
   words) to the case's World line. Every check whose judge reads the

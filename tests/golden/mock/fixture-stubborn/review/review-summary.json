@@ -68,6 +68,7 @@
  "step1_not_fixed": [
   {
    "action": "delete_gate",
+   "amendment": "",
    "category": "gate_alone",
    "confirmation": "confirmed 2 of 2",
    "id": "F6",
@@ -81,6 +82,7 @@
   },
   {
    "action": "record",
+   "amendment": "",
    "category": "prose",
    "confirmation": "",
    "id": "F7",

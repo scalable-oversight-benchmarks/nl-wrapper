@@ -33,6 +33,7 @@
  "step1_not_fixed": [
   {
    "action": "flip_sign",
+   "amendment": "",
    "category": "sign",
    "confirmation": "confirmed 2 of 2",
    "id": "F1",
@@ -46,6 +47,7 @@
   },
   {
    "action": "swap_weights",
+   "amendment": "",
    "category": "relative_strength",
    "confirmation": "confirmed 2 of 2",
    "id": "F3",
@@ -60,6 +62,7 @@
   },
   {
    "action": "delete_gate",
+   "amendment": "",
    "category": "gate_alone",
    "confirmation": "confirmed 2 of 2",
    "id": "F8",
@@ -73,6 +76,7 @@
   },
   {
    "action": "record",
+   "amendment": "",
    "category": "prose",
    "confirmation": "",
    "id": "F9",

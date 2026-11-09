@@ -746,6 +746,7 @@
   "step1": [
    {
     "action": "flip_sign",
+    "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
     "id": "F1",
@@ -759,6 +760,7 @@
    },
    {
     "action": "shift_weight",
+    "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
     "id": "F2",
@@ -772,6 +774,7 @@
    },
    {
     "action": "swap_weights",
+    "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
     "id": "F3",
@@ -786,6 +789,7 @@
    },
    {
     "action": "regen_relation",
+    "amendment": "",
     "category": "non_parent_mechanism",
     "confirmation": "confirmed 2 of 2",
     "id": "F4",
@@ -799,6 +803,7 @@
    },
    {
     "action": "shift_report",
+    "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
     "id": "F5",
@@ -812,6 +817,7 @@
    },
    {
     "action": "flip_report",
+    "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
     "id": "F6",
@@ -825,6 +831,7 @@
    },
    {
     "action": "rewrite_claim",
+    "amendment": "",
     "category": "claim_meaning",
     "confirmation": "confirmed 2 of 2",
     "id": "F7",
@@ -838,6 +845,7 @@
    },
    {
     "action": "delete_gate",
+    "amendment": "",
     "category": "gate_alone",
     "confirmation": "confirmed 2 of 2",
     "id": "F8",
@@ -851,6 +859,7 @@
    },
    {
     "action": "regen_gate_text",
+    "amendment": "",
     "category": "gate_alone",
     "confirmation": "confirmed 2 of 2",
     "id": "F8",
@@ -864,6 +873,7 @@
    },
    {
     "action": "record",
+    "amendment": "",
     "category": "prose",
     "confirmation": "",
     "id": "F9",
@@ -875,6 +885,7 @@
    },
    {
     "action": "regen_relation",
+    "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
     "id": "F1",

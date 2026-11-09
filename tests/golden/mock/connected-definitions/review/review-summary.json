@@ -56,6 +56,7 @@
  "step1_not_fixed": [
   {
    "action": "flip_sign",
+   "amendment": "",
    "category": "sign",
    "confirmation": "confirmed 2 of 2",
    "id": "F1",
@@ -69,6 +70,7 @@
   },
   {
    "action": "delete_gate",
+   "amendment": "",
    "category": "gate_alone",
    "confirmation": "confirmed 2 of 2",
    "id": "F8",
@@ -82,6 +84,7 @@
   },
   {
    "action": "record",
+   "amendment": "",
    "category": "prose",
    "confirmation": "",
    "id": "F9",

@@ -51,6 +51,8 @@ def round_report(st, planned, pre_final, swept, cold):
         r1.append({"id": f.id, "severity": f.severity, "category": f.category,
                    "items": list(f.items), "action": p.action.type if p.action else None,
                    "status": p.status, "outcome": state, "reason": p.reason,
+                   # a refusal's suggested change, for the next round (D-163)
+                   "amendment": p.amendment if p.status == "refused" else "",
                    "confirmation": confirmation_note(st, f.id)})
     agree = sorted({i for i in cold_items} & {item_label(k, r) for k, r in post})
 

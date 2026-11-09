@@ -1917,6 +1917,25 @@ def test_rounds_run_on_their_own_output_until_the_cap_and_resume_finished(plain_
     assert again["review"]["rounds"] == rv["rounds"]
 
 
+def test_the_next_round_reads_a_refusals_suggested_change():
+    """D-163 (user, 2026-11-10): an edit the permission check refused with
+    a suggested change reaches the next editing read with that change; the
+    judge that made it read the whole case."""
+    from nl_wrapper.review.state import History
+    h = History(of=3)
+    h.rounds.append({"round": 1, "findings": [
+        {"id": "F3", "severity": "major", "category": "hidden_link", "items": ["n7"],
+         "action": "regen_relation", "outcome": "refused",
+         "reason": "permission refused (the edit does not fix it): the route stays",
+         "amendment": "Rewrite n7 as an oversight rule that names no basis for the levy",
+         "why": "w"}]})
+    text = R.earlier_rounds_text(h)
+    assert "refused (permission refused" in text
+    assert "The refusal suggested instead: Rewrite n7 as an oversight rule" in text
+    h.rounds[0]["findings"][0]["amendment"] = ""
+    assert "suggested instead" not in R.earlier_rounds_text(h)
+
+
 @needs_pf
 def test_rounds_stop_when_no_confirmed_cold_finding_is_left(plain_run, tmp_path):
     doc = (plain_run / DOCUMENT_FILE).read_text()

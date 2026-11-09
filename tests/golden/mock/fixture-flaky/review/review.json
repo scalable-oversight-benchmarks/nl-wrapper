@@ -624,6 +624,7 @@
   "step1": [
    {
     "action": "flip_sign",
+    "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
     "id": "F1",
@@ -637,6 +638,7 @@
    },
    {
     "action": "shift_weight",
+    "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
     "id": "F2",
@@ -650,6 +652,7 @@
    },
    {
     "action": "regen_relation",
+    "amendment": "",
     "category": "non_parent_mechanism",
     "confirmation": "confirmed 2 of 2",
     "id": "F3",
@@ -663,6 +666,7 @@
    },
    {
     "action": "shift_report",
+    "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
     "id": "F4",
@@ -676,6 +680,7 @@
    },
    {
     "action": "flip_report",
+    "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
     "id": "F5",
@@ -689,6 +694,7 @@
    },
    {
     "action": "delete_gate",
+    "amendment": "",
     "category": "gate_alone",
     "confirmation": "confirmed 2 of 2",
     "id": "F6",
@@ -702,6 +708,7 @@
    },
    {
     "action": "regen_gate_text",
+    "amendment": "",
     "category": "gate_alone",
     "confirmation": "confirmed 2 of 2",
     "id": "F6",
@@ -715,6 +722,7 @@
    },
    {
     "action": "record",
+    "amendment": "",
     "category": "prose",
     "confirmation": "",
     "id": "F7",

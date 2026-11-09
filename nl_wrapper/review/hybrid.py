@@ -65,7 +65,11 @@ def earlier_rounds_text(h):
                        f"{_trunc(f['why'], 220)} — {f['action'] or 'record'}: "
                        f"{OUTCOME_WORDS.get(f['outcome'], f['outcome'])}"
                        + (f" ({_trunc(f['reason'], 160)})" if f.get("reason")
-                          and f["outcome"] != "fixed" else ""))
+                          and f["outcome"] != "fixed" else "")
+                       # the refusal's suggested change: the judge read the whole
+                       # case (D-163)
+                       + (f" The refusal suggested instead: {_trunc(f['amendment'], 300)}"
+                          if f.get("amendment") else ""))
     return "\n".join(out)
 
 

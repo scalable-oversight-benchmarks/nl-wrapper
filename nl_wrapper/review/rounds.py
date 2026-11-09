@@ -262,8 +262,9 @@ def _round_record(st, planned, report):
     """One round, as the next editing review reads it (`earlier_rounds_text`)."""
     why = {p.finding.id: p.finding.why_it_misleads for p in planned}
     return {"round": st.history.round,
-            "findings": [{**{k: r[k] for k in ("id", "severity", "category", "items",
-                                                 "action", "outcome", "reason")},
+            "findings": [{**{k: r.get(k, "") for k in ("id", "severity", "category", "items",
+                                                         "action", "outcome", "reason",
+                                                         "amendment")},
                           "why": why.get(r["id"], "")} for r in report["step1"]],
             "committed": len(st.edits)}
 
