@@ -428,17 +428,22 @@ class _UnitTexts:
 
     def check_aligned(self):
         """An aligned pair: the outcome's accounts are read together again
-        (the link-consistency check) and the pair must no longer clash; each
-        account must still read at its number (the edge check)."""
+        (the link-consistency check), and neither rewritten account may clash
+        with any account at the outcome: not with each other, nor with a
+        co-cause the rewrite now contradicts (G4 5.5: an n7/n9 alignment left
+        a new n10/n7 clash at n9 unchecked). Each account must still read at
+        its number (the edge check)."""
         st = self.st
         for y, x1, x2 in self.aligned:
             _l, found, err = run_recheck(st, "link_consistency", y)
             if err:
                 raise UnitFailed(f"the link-consistency check of {y} gave no verdict")
             clash = next((c for f in found for c in (f.get("conflicts") or [])
-                          if set(c.get("pair") or ()) == {x1, x2}), None)
+                          if {x1, x2} & set(c.get("pair") or ())), None)
             if clash is not None:
-                raise UnitFailed(f"{x1}->{y} and {x2}->{y} still assume opposite things about "
+                p, q = sorted(clash.get("pair") or (x1, x2))
+                still = "still " if {p, q} == {x1, x2} else "now "
+                raise UnitFailed(f"{p}->{y} and {q}->{y} {still}assume opposite things about "
                                  + _trunc(repr(clash.get("fact") or ""), 160))
             for k in ((x1, y), (x2, y)):
                 _l, found, err = run_recheck(st, "edge", k)

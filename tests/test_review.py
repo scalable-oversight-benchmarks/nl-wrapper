@@ -1026,9 +1026,9 @@ def test_align_links_is_legal_on_two_written_causes_and_rewrites_both_on_one_fac
     # the rewrite cap covers both accounts before any call (cleanup E3)
     st.history.rewrites[("link", b, y)] = R.REWRITE_CAP
     assert f"link text of {b}/{y} was already rewritten" in R.check_action(st, ok)
-    def check(still_clashing):
+    def check(clash):
         with pytest.MonkeyPatch.context() as monkeypatch:
-            st = _row_state(plain_run, tmp_path, f"clash-{still_clashing}")
+            st = _row_state(plain_run, tmp_path, f"clash-{clash}")
             y, a, b = _two_causes(st)
             fact = "the district had no money for new sets that year"
             rel0 = dict(st.d.relations)
@@ -1040,10 +1040,14 @@ def test_align_links_is_legal_on_two_written_causes_and_rewrites_both_on_one_fac
                 return real(st_, keys, note)
             _patch(monkeypatch, "regen_relations", spy)
 
+            # "pair": the aligned pair still clashes; "new": a rewritten account
+            # now clashes with another account at the outcome (G4 5.5 n10/n7)
+            pair = {"pair": sorted([a, b]), "new": sorted([a, "z9"])}.get(clash)
+
             def recheck(st_, g, k):
-                if g == "link_consistency" and still_clashing:
+                if g == "link_consistency" and pair:
                     return ["- clash"], [{"target": y, "conflicts": [
-                        {"pair": sorted([a, b]), "fact": "money for new sets"}]}], False
+                        {"pair": pair, "fact": "money for new sets"}]}], False
                 return [], [], False
             st.recheck = recheck
             units, _ = _run(st, _finding(1, "major", ReviewAction(
@@ -1052,12 +1056,13 @@ def test_align_links_is_legal_on_two_written_causes_and_rewrites_both_on_one_fac
             written = {k for ks, _n in notes for k in ks}
             assert written == {(a, y), (b, y)}
             assert all(fact in n for _k, n in notes)
-            if still_clashing:
-                assert not ok and "still assume opposite things" in units[0][0].reason
+            if pair:
+                word = "still" if clash == "pair" else "now"
+                assert not ok and f"{word} assume opposite things" in units[0][0].reason
                 assert st.d.relations == rel0
             else:
                 assert ok, units[0][0].reason
-    failed = _failing_rows([(f"still_clashing={c}", c) for c in (False, True)], check)
+    failed = _failing_rows([(f"clash={c}", c) for c in (None, "pair", "new")], check)
     assert not failed, failed
 
 

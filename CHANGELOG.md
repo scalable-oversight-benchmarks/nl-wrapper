@@ -69,6 +69,10 @@ turns that heading into its version.
   impact limit (`OverImpact`). Before, any failed number unit got it, and
   its rationale both claimed the hypothesis had moved too far and kept the
   reviewer's "raise it two steps" (G4 5.5 R1 F5).
+- Fix (minor, review): an `align_links` unit fails when either rewritten
+  account clashes with ANY account at the outcome, not only with its
+  partner. On G4 5.5, an alignment at n9 left a new n10/n7 clash that the
+  re-check didn't look at.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with
