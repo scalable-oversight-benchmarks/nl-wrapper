@@ -1,0 +1,96 @@
+{
+ "advisory": {
+  "era": {
+   "cold_review": 0,
+   "review": 0
+  },
+  "insinuation": {
+   "cold_review": 0,
+   "review": 0
+  }
+ },
+ "cold_confirmation": {},
+ "cold_review": [],
+ "counts": {
+  "cold_review": {
+   "critical_major": 0,
+   "minor": 0
+  },
+  "step1_not_fixed": {
+   "critical_major": 1,
+   "minor": 1
+  }
+ },
+ "edits_committed": 7,
+ "issues": 0,
+ "pipeline_checks": {
+  "persisting": {},
+  "regressions": {},
+  "spill_over": {}
+ },
+ "plan_entries": {
+  "n5": {
+   "after": "claim n5 holds, as revised",
+   "before": "sub n5 as planned",
+   "round": 1
+  }
+ },
+ "rounds": [
+  {
+   "calls": 178,
+   "cold_verdict": "ready",
+   "committed": 7,
+   "confirmed": 8,
+   "confirmed_open": 0,
+   "cost": 0.0,
+   "findings": 8,
+   "issues": 0,
+   "minor_findings": 1,
+   "not_confirmed": 0,
+   "open_critical_major": 0,
+   "open_minor": 0,
+   "round": 1,
+   "total_shift_bits": 0.2204429174310834
+  }
+ ],
+ "step1_not_fixed": [
+  {
+   "action": "delete_gate",
+   "category": "gate_alone",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F8",
+   "items": [
+    "n6"
+   ],
+   "outcome": "proposal",
+   "reason": "illegal proposal: the gate's cluster has other claims",
+   "severity": "major",
+   "status": "proposal"
+  },
+  {
+   "action": "record",
+   "category": "prose",
+   "confirmation": "",
+   "id": "F9",
+   "items": [],
+   "outcome": "record",
+   "reason": "",
+   "severity": "minor",
+   "status": "record"
+  }
+ ],
+ "stopped": "the cold review after the edits raised no critical or major finding that its confirmation found real",
+ "structure_proposals": [
+  {
+   "action": "delete_gate",
+   "also_resolves": [],
+   "id": "F8",
+   "items": [
+    "n6"
+   ],
+   "legal": false,
+   "note": "illegal proposal: the gate's cluster has other claims"
+  }
+ ],
+ "verdict": "ready"
+}

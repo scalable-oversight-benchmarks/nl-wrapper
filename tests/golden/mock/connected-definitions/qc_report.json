@@ -1,0 +1,1209 @@
+{
+ "claims": {
+  "plan": {
+   "claims_changed": [],
+   "deferred_unattempted": [],
+   "extra_round": false,
+   "passage_edits": 0,
+   "rewrite_escalated": 0,
+   "rewrite_fallback": 0,
+   "rewrites": 0
+  },
+  "repair_rounds": 0,
+  "residuals": {},
+  "rounds": [
+   {
+    "advisory": {},
+    "end_of_phase": {
+     "checks": [
+      "cause_order",
+      "isolation",
+      "gate_alone"
+     ],
+     "usage": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "calls": 27,
+      "cost": 0.0,
+      "in": 0,
+      "out": 0
+     }
+    },
+    "findings": {},
+    "pass": 1,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 70,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   }
+  ]
+ },
+ "final": {
+  "band_words": [],
+  "blurb_echo": [],
+  "blurb_variety": [],
+  "cause_order_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "claim_inference": [],
+  "cluster_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "constituent_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "constituent_screen": [],
+  "coparent_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "coverage": {
+   "cause_order_gate": {
+    "items": 5,
+    "unjudged_final": []
+   },
+   "cluster_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "constituent_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "coparent_gate": {
+    "items": 4,
+    "unjudged_final": []
+   },
+   "credence_gate": {
+    "items": 20,
+    "unjudged_final": []
+   },
+   "definition_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "edge_gate": {
+    "items": 25,
+    "unjudged_final": []
+   },
+   "evidence_gate": {
+    "items": 19,
+    "unjudged_final": []
+   },
+   "gate_alone_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "gate_family_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "gate_text_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "isolation_gate": {
+    "items": 20,
+    "unjudged_final": []
+   },
+   "link_consistency_gate": {
+    "items": 6,
+    "unjudged_final": []
+   },
+   "mechanism_gate": {
+    "items": 25,
+    "unjudged_final": []
+   },
+   "observation_gate": {
+    "items": 19,
+    "unjudged_final": []
+   },
+   "restatement_gate": {
+    "items": 31,
+    "unjudged_final": []
+   }
+  },
+  "credence_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "dangling": [],
+  "dangling_observation": [],
+  "definition_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "duplicate": [],
+  "edge_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "entity_names": [],
+  "entity_sources": [],
+  "evidence_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "final_pass": {
+   "checks": {}
+  },
+  "gate_alone_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_family_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_text_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "inference_language": [],
+  "isolation_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "issues": 0,
+  "judge_failures": {},
+  "link_consistency_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "mechanism_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "necessity_words": [],
+  "negation": [],
+  "observation_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "prop_variety": [],
+  "prose_warnings": [],
+  "restatement_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "stale_blurb_frames": [],
+  "unreasoned_edges": [],
+  "unwritten": {},
+  "verdict": [],
+  "warnings": {
+   "band_words": [],
+   "blurb_echo": [],
+   "blurb_variety": [],
+   "claim_inference": [],
+   "constituent_screen": [],
+   "dangling": [],
+   "dangling_observation": [],
+   "duplicate": [],
+   "entity_names": [],
+   "entity_sources": [],
+   "inference_language": [],
+   "necessity_words": [],
+   "negation": [],
+   "prop_variety": [],
+   "prose_warnings": [
+    {
+     "check": "prose_warnings",
+     "item": "n0->n18/if_false",
+     "kind": "model_vocabulary",
+     "note": "n0->n18/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n0->n18/if_true",
+     "kind": "model_vocabulary",
+     "note": "n0->n18/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n0->n3/if_false",
+     "kind": "model_vocabulary",
+     "note": "n0->n3/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n0->n3/if_true",
+     "kind": "model_vocabulary",
+     "note": "n0->n3/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n1->n2/if_false",
+     "kind": "model_vocabulary",
+     "note": "n1->n2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n1->n2/if_true",
+     "kind": "model_vocabulary",
+     "note": "n1->n2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n1/evidence",
+     "kind": "model_vocabulary",
+     "note": "n1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n10/evidence",
+     "kind": "model_vocabulary",
+     "note": "n10/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n11->n0/if_false",
+     "kind": "model_vocabulary",
+     "note": "n11->n0/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n11->n0/if_true",
+     "kind": "model_vocabulary",
+     "note": "n11->n0/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n11->n4/if_false",
+     "kind": "model_vocabulary",
+     "note": "n11->n4/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n11->n4/if_true",
+     "kind": "model_vocabulary",
+     "note": "n11->n4/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n11/evidence",
+     "kind": "model_vocabulary",
+     "note": "n11/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n12/evidence",
+     "kind": "model_vocabulary",
+     "note": "n12/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n12|n11->n4/gate",
+     "kind": "model_vocabulary",
+     "note": "n12|n11->n4/gate uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13->n19/if_false",
+     "kind": "model_vocabulary",
+     "note": "n13->n19/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13->n19/if_true",
+     "kind": "model_vocabulary",
+     "note": "n13->n19/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13->n4/if_false",
+     "kind": "model_vocabulary",
+     "note": "n13->n4/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13->n4/if_true",
+     "kind": "model_vocabulary",
+     "note": "n13->n4/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13->n9/if_false",
+     "kind": "model_vocabulary",
+     "note": "n13->n9/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13->n9/if_true",
+     "kind": "model_vocabulary",
+     "note": "n13->n9/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n13/evidence",
+     "kind": "model_vocabulary",
+     "note": "n13/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n14/evidence",
+     "kind": "model_vocabulary",
+     "note": "n14/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n15->n0/if_false",
+     "kind": "model_vocabulary",
+     "note": "n15->n0/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n15->n0/if_true",
+     "kind": "model_vocabulary",
+     "note": "n15->n0/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n15->n2/if_false",
+     "kind": "model_vocabulary",
+     "note": "n15->n2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n15->n2/if_true",
+     "kind": "model_vocabulary",
+     "note": "n15->n2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n15/evidence",
+     "kind": "model_vocabulary",
+     "note": "n15/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n16/evidence",
+     "kind": "model_vocabulary",
+     "note": "n16/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n17/evidence",
+     "kind": "model_vocabulary",
+     "note": "n17/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n18->n13/if_false",
+     "kind": "model_vocabulary",
+     "note": "n18->n13/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n18->n13/if_true",
+     "kind": "model_vocabulary",
+     "note": "n18->n13/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n18/evidence",
+     "kind": "model_vocabulary",
+     "note": "n18/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n19/evidence",
+     "kind": "model_vocabulary",
+     "note": "n19/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n2/evidence",
+     "kind": "model_vocabulary",
+     "note": "n2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3->n17/if_false",
+     "kind": "model_vocabulary",
+     "note": "n3->n17/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3->n17/if_true",
+     "kind": "model_vocabulary",
+     "note": "n3->n17/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3->n2/if_false",
+     "kind": "model_vocabulary",
+     "note": "n3->n2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3->n2/if_true",
+     "kind": "model_vocabulary",
+     "note": "n3->n2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3->n9/if_false",
+     "kind": "model_vocabulary",
+     "note": "n3->n9/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3->n9/if_true",
+     "kind": "model_vocabulary",
+     "note": "n3->n9/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n3/evidence",
+     "kind": "model_vocabulary",
+     "note": "n3/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4->n1/if_false",
+     "kind": "model_vocabulary",
+     "note": "n4->n1/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4->n1/if_true",
+     "kind": "model_vocabulary",
+     "note": "n4->n1/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4->n14/if_false",
+     "kind": "model_vocabulary",
+     "note": "n4->n14/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4->n14/if_true",
+     "kind": "model_vocabulary",
+     "note": "n4->n14/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4->n5/if_false",
+     "kind": "model_vocabulary",
+     "note": "n4->n5/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4->n5/if_true",
+     "kind": "model_vocabulary",
+     "note": "n4->n5/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n4/evidence",
+     "kind": "model_vocabulary",
+     "note": "n4/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n5->n3/if_false",
+     "kind": "model_vocabulary",
+     "note": "n5->n3/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n5->n3/if_true",
+     "kind": "model_vocabulary",
+     "note": "n5->n3/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n5->n8/if_false",
+     "kind": "model_vocabulary",
+     "note": "n5->n8/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n5->n8/if_true",
+     "kind": "model_vocabulary",
+     "note": "n5->n8/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n5/evidence",
+     "kind": "model_vocabulary",
+     "note": "n5/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n2/if_false",
+     "kind": "model_vocabulary",
+     "note": "n6->n2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n2/if_true",
+     "kind": "model_vocabulary",
+     "note": "n6->n2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n3/if_false",
+     "kind": "model_vocabulary",
+     "note": "n6->n3/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n3/if_true",
+     "kind": "model_vocabulary",
+     "note": "n6->n3/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n4/if_false",
+     "kind": "model_vocabulary",
+     "note": "n6->n4/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n4/if_true",
+     "kind": "model_vocabulary",
+     "note": "n6->n4/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n5/if_false",
+     "kind": "model_vocabulary",
+     "note": "n6->n5/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6->n5/if_true",
+     "kind": "model_vocabulary",
+     "note": "n6->n5/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n6/evidence",
+     "kind": "model_vocabulary",
+     "note": "n6/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n7/evidence",
+     "kind": "model_vocabulary",
+     "note": "n7/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n7|n6->n5/gate",
+     "kind": "model_vocabulary",
+     "note": "n7|n6->n5/gate uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n8->n2/if_false",
+     "kind": "model_vocabulary",
+     "note": "n8->n2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n8->n2/if_true",
+     "kind": "model_vocabulary",
+     "note": "n8->n2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n8->n3/if_false",
+     "kind": "model_vocabulary",
+     "note": "n8->n3/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n8->n3/if_true",
+     "kind": "model_vocabulary",
+     "note": "n8->n3/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n8/evidence",
+     "kind": "model_vocabulary",
+     "note": "n8/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "n9/evidence",
+     "kind": "model_vocabulary",
+     "note": "n9/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    }
+   ],
+   "stale_blurb_frames": [],
+   "verdict": []
+  }
+ },
+ "format": "nl-wrapper/qc-report",
+ "input_warnings": [
+  "parts n4 and n2 of n10 are linked (n4 leads to n2)",
+  "parts n11 and n2 of n10 are linked (n11 leads to n2)",
+  "parts n11 and n4 of n10 are linked (n11 leads to n4)",
+  "parts n5 and n17 of n16 are linked (n5 leads to n17)"
+ ],
+ "pass-1": {
+  "band_words": {
+   "checked": 66,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "blurb_echo": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "blurb_variety": {
+   "checked": 39,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "cause_order_gate": {
+   "advisory_first": 0,
+   "checked": 5,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "claim_inference": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "cluster_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "constituent_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "constituent_screen": {
+   "checked": 6,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "coparent_gate": {
+   "advisory_first": 0,
+   "checked": 4,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "credence_gate": {
+   "advisory_first": 0,
+   "checked": 20,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "dangling": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "dangling_observation": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "definition_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "duplicate": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "edge_gate": {
+   "advisory_first": 0,
+   "checked": 25,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "entity_names": {
+   "checked": 0,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "entity_sources": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "evidence_gate": {
+   "advisory_first": 0,
+   "checked": 19,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_alone_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_family_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_text_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "inference_language": {
+   "checked": 25,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "isolation_gate": {
+   "advisory_first": 0,
+   "checked": 20,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "link_consistency_gate": {
+   "advisory_first": 0,
+   "checked": 6,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "mechanism_gate": {
+   "advisory_first": 0,
+   "checked": 25,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "necessity_words": {
+   "checked": 46,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "negation": {
+   "checked": 25,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "observation_gate": {
+   "advisory_first": 0,
+   "checked": 19,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "prop_variety": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "prose_warnings": {
+   "checked": 66,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 71
+  },
+  "restatement_gate": {
+   "advisory_first": 0,
+   "checked": 31,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "stale_blurb_frames": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "verdict": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  }
+ },
+ "planning": {
+  "residuals": {
+   "argumentative": [],
+   "overlaps": []
+  },
+  "rounds": [
+   {
+    "argumentative": 0,
+    "borrowed": 0,
+    "broken_links": 0,
+    "cross_refs": 0,
+    "incumbent": 0,
+    "judged_slots": 20,
+    "kept": true,
+    "one_object": 0,
+    "pairs": 0,
+    "repaired": false,
+    "round": 0,
+    "shape": {
+     "one_object": 0,
+     "reshaped": false
+    },
+    "unconfirmed": 0
+   }
+  ]
+ },
+ "qc_rounds": {
+  "requested": {
+   "claims": 3,
+   "planning": 3,
+   "texts": 3
+  },
+  "run": {
+   "claims": 0,
+   "planning": 0,
+   "texts": 0
+  }
+ },
+ "semantics": "factors",
+ "texts": {
+  "plan": {
+   "claims_changed": [],
+   "deferred_unattempted": [],
+   "extra_round": false,
+   "passage_edits": 0,
+   "rewrite_escalated": 0,
+   "rewrite_fallback": 0,
+   "rewrites": 0
+  },
+  "repair_rounds": 0,
+  "residuals": {},
+  "rounds": [
+   {
+    "advisory": {},
+    "findings": {},
+    "pass": 1,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 140,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   }
+  ]
+ },
+ "usage": {
+  "claims": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 70,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "decoration_total": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 253,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "final": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 0,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "generation": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 43,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "texts": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 140,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  }
+ },
+ "version": 1
+}

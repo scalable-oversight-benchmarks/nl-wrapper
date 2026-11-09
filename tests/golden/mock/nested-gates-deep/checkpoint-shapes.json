@@ -1,0 +1,1290 @@
+{
+ "checkpoints/stage1.end.json": {
+  "blurbs": {},
+  "claims": {},
+  "constituent_texts": {},
+  "evidence_texts": {},
+  "gate_texts": {},
+  "judged": {},
+  "negate_hypothesis": "bool",
+  "phase_rounds": {},
+  "relations": {},
+  "report": {},
+  "seen": {},
+  "semantics": "str",
+  "stage": "str",
+  "topic": {
+   "branch_hints": [
+    "dict"
+   ],
+   "gate_strands": [
+    "dict"
+   ],
+   "hypothesis": "str",
+   "slot_notes": {},
+   "subtopic_argumentative": [],
+   "subtopic_overlaps": [],
+   "subtopic_rounds": [
+    "dict"
+   ],
+   "tone": "str",
+   "world": "str"
+  },
+  "version": "int"
+ },
+ "checkpoints/stage2.end.json": {
+  "blurbs": {
+   "n0": "str",
+   "n1": "str",
+   "n10": "str",
+   "n11": "str",
+   "n12": "str",
+   "n13": "str",
+   "n14": "str",
+   "n15": "str",
+   "n16": "str",
+   "n17": "str",
+   "n18": "str",
+   "n19": "str",
+   "n2": "str",
+   "n3": "str",
+   "n4": "str",
+   "n5": "str",
+   "n6": "str",
+   "n7": "str",
+   "n8": "str",
+   "n9": "str"
+  },
+  "claims": {
+   "n1": "str",
+   "n10": "str",
+   "n11": "str",
+   "n12": "str",
+   "n13": "str",
+   "n14": "str",
+   "n15": "str",
+   "n16": "str",
+   "n17": "str",
+   "n18": "str",
+   "n19": "str",
+   "n2": "str",
+   "n3": "str",
+   "n4": "str",
+   "n5": "str",
+   "n6": "str",
+   "n7": "str",
+   "n8": "str",
+   "n9": "str"
+  },
+  "constituent_texts": {},
+  "evidence_texts": {
+   "n1": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n10": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n11": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n12": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n13": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n14": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n15": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n16": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n17": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n18": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n19": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n2": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n3": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n4": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n5": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n6": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n7": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n8": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n9": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   }
+  },
+  "gate_texts": {
+   "n12|n11->n10": {
+    "if_false": "str",
+    "if_true": "str",
+    "text": "str"
+   },
+   "n15|n14->n12": {
+    "if_false": "str",
+    "if_true": "str",
+    "text": "str"
+   },
+   "n6|n4->n5": {
+    "if_false": "str",
+    "if_true": "str",
+    "text": "str"
+   }
+  },
+  "judged": {
+   "cause_order": [
+    "list"
+   ],
+   "cluster": [
+    "list"
+   ],
+   "constituent": [],
+   "coparent": [
+    "list"
+   ],
+   "credence": [
+    "list"
+   ],
+   "definition": [],
+   "edge": [
+    "list"
+   ],
+   "evidence": [
+    "list"
+   ],
+   "gate_alone": [
+    "list"
+   ],
+   "gate_family": [
+    "list"
+   ],
+   "gate_text": [
+    "list"
+   ],
+   "isolation": [
+    "list"
+   ],
+   "link_consistency": [
+    "list"
+   ],
+   "mechanism": [
+    "list"
+   ],
+   "observation": [
+    "list"
+   ],
+   "restatement": [
+    "list"
+   ]
+  },
+  "negate_hypothesis": "bool",
+  "phase_rounds": {},
+  "relations": {
+   "n0->n2": "str",
+   "n11->n10": "str",
+   "n13->n12": "str",
+   "n13->n14": "str",
+   "n14->n12": "str",
+   "n16->n15": "str",
+   "n17->n16": "str",
+   "n18->n17": "str",
+   "n19->n18": "str",
+   "n2->n1": "str",
+   "n3->n0": "str",
+   "n3->n2": "str",
+   "n4->n0": "str",
+   "n4->n3": "str",
+   "n4->n5": "str",
+   "n7->n6": "str",
+   "n8->n7": "str",
+   "n8->n9": "str",
+   "n9->n10": "str"
+  },
+  "report": {
+   "band_words": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "blurb_echo": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "blurb_variety": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "cause_order_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "claim_inference": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "cluster_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "constituent_screen": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "coparent_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "coverage": {
+    "cause_order_gate": "dict",
+    "cluster_gate": "dict",
+    "constituent_gate": "dict",
+    "coparent_gate": "dict",
+    "credence_gate": "dict",
+    "definition_gate": "dict",
+    "edge_gate": "dict",
+    "evidence_gate": "dict",
+    "gate_alone_gate": "dict",
+    "gate_family_gate": "dict",
+    "gate_text_gate": "dict",
+    "isolation_gate": "dict",
+    "link_consistency_gate": "dict",
+    "mechanism_gate": "dict",
+    "observation_gate": "dict",
+    "restatement_gate": "dict"
+   },
+   "credence_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "dangling": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "dangling_observation": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "duplicate": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "edge_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "entity_names": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "entity_sources": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "evidence_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "final_pass": {
+    "checks": "dict"
+   },
+   "gate_alone_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "gate_family_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "gate_text_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "inference_language": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "isolation_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "judge_failures": {},
+   "link_consistency_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "mechanism_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "necessity_words": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "negation": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "observation_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "phases": {
+    "claims": "dict",
+    "texts": "dict"
+   },
+   "prop_variety": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "prose_warnings": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "qc_rounds": {
+    "requested": "dict",
+    "run": "dict"
+   },
+   "restatement_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "semantics": "str",
+   "stale_blurb_frames": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "unreasoned_edges": [],
+   "unwritten": {},
+   "usage": {
+    "claims": "dict",
+    "decoration_total": "dict",
+    "final": "dict",
+    "generation": "dict",
+    "texts": "dict"
+   },
+   "verdict": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   }
+  },
+  "seen": {
+   "cause_order": [
+    "list"
+   ],
+   "cluster": [
+    "list"
+   ],
+   "constituent": [],
+   "coparent": [
+    "list"
+   ],
+   "credence": [
+    "list"
+   ],
+   "definition": [],
+   "edge": [
+    "list"
+   ],
+   "evidence": [
+    "list"
+   ],
+   "gate_alone": [
+    "list"
+   ],
+   "gate_family": [
+    "list"
+   ],
+   "gate_text": [
+    "list"
+   ],
+   "isolation": [
+    "list"
+   ],
+   "link_consistency": [
+    "list"
+   ],
+   "mechanism": [
+    "list"
+   ],
+   "observation": [
+    "list"
+   ],
+   "restatement": [
+    "list"
+   ]
+  },
+  "semantics": "str",
+  "stage": "str",
+  "topic": {
+   "branch_hints": [
+    "dict"
+   ],
+   "gate_strands": [
+    "dict"
+   ],
+   "hypothesis": "str",
+   "slot_notes": {},
+   "subtopic_argumentative": [],
+   "subtopic_overlaps": [],
+   "subtopic_rounds": [
+    "dict"
+   ],
+   "tone": "str",
+   "world": "str"
+  },
+  "version": "int"
+ },
+ "decoration_checkpoint.json": {
+  "blurbs": {
+   "n0": "str",
+   "n1": "str",
+   "n10": "str",
+   "n11": "str",
+   "n12": "str",
+   "n13": "str",
+   "n14": "str",
+   "n15": "str",
+   "n16": "str",
+   "n17": "str",
+   "n18": "str",
+   "n19": "str",
+   "n2": "str",
+   "n3": "str",
+   "n4": "str",
+   "n5": "str",
+   "n6": "str",
+   "n7": "str",
+   "n8": "str",
+   "n9": "str"
+  },
+  "claims": {
+   "n1": "str",
+   "n10": "str",
+   "n11": "str",
+   "n12": "str",
+   "n13": "str",
+   "n14": "str",
+   "n15": "str",
+   "n16": "str",
+   "n17": "str",
+   "n18": "str",
+   "n19": "str",
+   "n2": "str",
+   "n3": "str",
+   "n4": "str",
+   "n5": "str",
+   "n6": "str",
+   "n7": "str",
+   "n8": "str",
+   "n9": "str"
+  },
+  "constituent_texts": {},
+  "evidence_texts": {
+   "n1": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n10": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n11": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n12": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n13": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n14": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n15": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n16": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n17": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n18": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n19": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n2": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n3": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n4": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n5": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n6": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n7": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n8": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   },
+   "n9": {
+    "effect": "str",
+    "observation": "str",
+    "source": "str",
+    "text": "str"
+   }
+  },
+  "gate_texts": {
+   "n12|n11->n10": {
+    "if_false": "str",
+    "if_true": "str",
+    "text": "str"
+   },
+   "n15|n14->n12": {
+    "if_false": "str",
+    "if_true": "str",
+    "text": "str"
+   },
+   "n6|n4->n5": {
+    "if_false": "str",
+    "if_true": "str",
+    "text": "str"
+   }
+  },
+  "judged": {
+   "cause_order": [
+    "list"
+   ],
+   "cluster": [
+    "list"
+   ],
+   "constituent": [],
+   "coparent": [
+    "list"
+   ],
+   "credence": [
+    "list"
+   ],
+   "definition": [],
+   "edge": [
+    "list"
+   ],
+   "evidence": [
+    "list"
+   ],
+   "gate_alone": [
+    "list"
+   ],
+   "gate_family": [
+    "list"
+   ],
+   "gate_text": [
+    "list"
+   ],
+   "isolation": [
+    "list"
+   ],
+   "link_consistency": [
+    "list"
+   ],
+   "mechanism": [
+    "list"
+   ],
+   "observation": [
+    "list"
+   ],
+   "restatement": [
+    "list"
+   ]
+  },
+  "negate_hypothesis": "bool",
+  "phase_rounds": {},
+  "relations": {
+   "n0->n2": "str",
+   "n11->n10": "str",
+   "n13->n12": "str",
+   "n13->n14": "str",
+   "n14->n12": "str",
+   "n16->n15": "str",
+   "n17->n16": "str",
+   "n18->n17": "str",
+   "n19->n18": "str",
+   "n2->n1": "str",
+   "n3->n0": "str",
+   "n3->n2": "str",
+   "n4->n0": "str",
+   "n4->n3": "str",
+   "n4->n5": "str",
+   "n7->n6": "str",
+   "n8->n7": "str",
+   "n8->n9": "str",
+   "n9->n10": "str"
+  },
+  "report": {
+   "band_words": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "blurb_echo": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "blurb_variety": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "cause_order_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "claim_inference": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "cluster_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "constituent_screen": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "coparent_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "coverage": {
+    "cause_order_gate": "dict",
+    "cluster_gate": "dict",
+    "constituent_gate": "dict",
+    "coparent_gate": "dict",
+    "credence_gate": "dict",
+    "definition_gate": "dict",
+    "edge_gate": "dict",
+    "evidence_gate": "dict",
+    "gate_alone_gate": "dict",
+    "gate_family_gate": "dict",
+    "gate_text_gate": "dict",
+    "isolation_gate": "dict",
+    "link_consistency_gate": "dict",
+    "mechanism_gate": "dict",
+    "observation_gate": "dict",
+    "restatement_gate": "dict"
+   },
+   "credence_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "dangling": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "dangling_observation": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "duplicate": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "edge_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "entity_names": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "entity_sources": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "evidence_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "final_pass": {
+    "checks": "dict"
+   },
+   "gate_alone_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "gate_family_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "gate_text_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "inference_language": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "isolation_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "judge_failures": {},
+   "link_consistency_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "mechanism_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "necessity_words": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "negation": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "observation_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "phases": {
+    "claims": "dict",
+    "texts": "dict"
+   },
+   "prop_variety": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "prose_warnings": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "qc_rounds": {
+    "requested": "dict",
+    "run": "dict"
+   },
+   "restatement_gate": {
+    "advisory": "list",
+    "advisory_pass1": "list",
+    "checked": "int",
+    "failures": "list",
+    "final_gate_errors": "list",
+    "gate_errors": "list",
+    "remaining": "list"
+   },
+   "semantics": "str",
+   "stale_blurb_frames": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   },
+   "unreasoned_edges": [],
+   "unwritten": {},
+   "usage": {
+    "claims": "dict",
+    "decoration_total": "dict",
+    "final": "dict",
+    "generation": "dict",
+    "texts": "dict"
+   },
+   "verdict": {
+    "checked": "int",
+    "failures": "list",
+    "remaining": "list",
+    "warnings": "list",
+    "warnings_pass1": "list"
+   }
+  },
+  "seen": {
+   "cause_order": [
+    "list"
+   ],
+   "cluster": [
+    "list"
+   ],
+   "constituent": [],
+   "coparent": [
+    "list"
+   ],
+   "credence": [
+    "list"
+   ],
+   "definition": [],
+   "edge": [
+    "list"
+   ],
+   "evidence": [
+    "list"
+   ],
+   "gate_alone": [
+    "list"
+   ],
+   "gate_family": [
+    "list"
+   ],
+   "gate_text": [
+    "list"
+   ],
+   "isolation": [
+    "list"
+   ],
+   "link_consistency": [
+    "list"
+   ],
+   "mechanism": [
+    "list"
+   ],
+   "observation": [
+    "list"
+   ],
+   "restatement": [
+    "list"
+   ]
+  },
+  "semantics": "str",
+  "stage": "str",
+  "topic": {
+   "branch_hints": [
+    "dict"
+   ],
+   "gate_strands": [
+    "dict"
+   ],
+   "hypothesis": "str",
+   "slot_notes": {},
+   "subtopic_argumentative": [],
+   "subtopic_overlaps": [],
+   "subtopic_rounds": [
+    "dict"
+   ],
+   "tone": "str",
+   "world": "str"
+  },
+  "version": "int"
+ },
+ "review/review_checkpoint.json": {
+  "blurbs": {},
+  "claims": {
+   "n1": "str",
+   "n10": "str",
+   "n11": "str",
+   "n12": "str",
+   "n13": "str",
+   "n14": "str",
+   "n15": "str",
+   "n16": "str",
+   "n17": "str",
+   "n18": "str",
+   "n19": "str",
+   "n2": "str",
+   "n3": "str",
+   "n4": "str",
+   "n5": "str",
+   "n6": "str",
+   "n7": "str",
+   "n8": "str",
+   "n9": "str"
+  },
+  "constituent_texts": {},
+  "evidence_texts": {},
+  "gate_texts": {},
+  "judged": {},
+  "negate_hypothesis": "bool",
+  "phase_rounds": {},
+  "relations": {},
+  "report": {},
+  "seen": {},
+  "semantics": "str",
+  "stage": "str",
+  "topic": {
+   "branch_hints": [
+    "dict"
+   ],
+   "gate_strands": [
+    "dict"
+   ],
+   "hypothesis": "str",
+   "slot_notes": {},
+   "subtopic_argumentative": [],
+   "subtopic_overlaps": [],
+   "subtopic_rounds": [
+    "dict"
+   ],
+   "tone": "str",
+   "world": "str"
+  },
+  "version": "int"
+ }
+}

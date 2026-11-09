@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Tests: two more mock golden runs, `connected-definitions` (definition
+  parts linked directly and through a connector) and `nested-gates-deep`
+  (gates three deep). The fingerprint drift test runs on the
+  connected-definitions graph too. It catches a connector claim missing
+  from the definition check's read set. Suite about 30 s.
+
 - Definition check (minor; the judge's message): when two parts are
   linked through other claims (a connector), the judge is told the path's
   claims with their text: "Part n5 leads to part n17 in the case through

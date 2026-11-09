@@ -204,6 +204,11 @@ MOCK = {
     "fixture-flaky": ("causal-graph-fixture.json", "affirmative", "golden_flaky", STUB),
     "showcase-negated": ("showcase-20.causal-graph.json", "negated", "mock", []),
     "nested-gates": ("nested-gates-20.causal-graph.json", "affirmative", "mock", []),
+    # definition parts linked directly and through a connector (D-135, D-137)
+    "connected-definitions": ("connected-definitions-20.causal-graph.json", "affirmative",
+                              "mock", []),
+    # gates nested three deep, in components of 14, 8 and 5 claims (D-136)
+    "nested-gates-deep": ("nested-gates-deep-20.causal-graph.json", "affirmative", "mock", []),
 }
 
 #: output files compared as normalized JSON / as text; checkpoints by shape

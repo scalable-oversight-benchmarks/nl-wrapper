@@ -27,6 +27,9 @@ from nl_wrapper.layout import DOCUMENT_FILE
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 
 SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
+#: definitions whose parts are linked directly and through a connector
+#: (D-135, D-137): the drift test runs on it too
+CONNECTED = SHOWCASE.parent / "connected-definitions-20.causal-graph.json"
 TAG = re.compile(r"QQ\d+Q")
 
 
@@ -40,15 +43,14 @@ def _recording_client(doc, seen):
     return LLMClient(mock=rec)
 
 
-@pytest.fixture(scope="module")
-def finished(tmp_path_factory):
-    """A finished mock run folder of the showcase graph (stages 1-2), and its
-    qc report."""
+def _finished(tmp_path_factory, graph):
+    """A finished mock run folder of `graph` (stages 1-2), and its qc
+    report."""
     pytest.importorskip("probability_flow")
     from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     folder = tmp_path_factory.mktemp("fp")
-    doc = SHOWCASE.read_text()
+    doc = graph.read_text()
     res = pipeline.run(LLMClient(mock=oracle_mock(json.loads(doc))), json.loads(doc),
                        negate_hypothesis=False,
                        checkpoint_path=str(folder / "decoration_checkpoint.json"),
@@ -64,7 +66,24 @@ def _load(folder, client, tmp):
 
 
 @pytest.fixture(scope="module")
+def finished(tmp_path_factory):
+    """The showcase graph's finished mock run."""
+    return _finished(tmp_path_factory, SHOWCASE)
+
+
+@pytest.fixture(scope="module")
 def tagged(finished, tmp_path_factory):
+    """The showcase run, reloaded and tagged (`_tagged`)."""
+    return _tagged(finished, tmp_path_factory)
+
+
+@pytest.fixture(scope="module")
+def tagged_connected(tmp_path_factory):
+    """The connected-definitions graph's run, reloaded and tagged."""
+    return _tagged(_finished(tmp_path_factory, CONNECTED), tmp_path_factory)
+
+
+def _tagged(finished, tmp_path_factory):
     """The finished run, reloaded, with every text a check can read tagged:
     {tag: where} and the tagged glossary."""
     folder, res = finished
@@ -154,8 +173,16 @@ def _fingerprint_gaps(tagged, g):
 
 
 @needs_pf
-def test_every_fingerprint_holds_every_text_its_judge_reads(tagged):
-    gaps = {g.name: gap for g in D.CHECK_ROWS if (gap := _fingerprint_gaps(tagged, g))}
+def test_every_fingerprint_holds_every_text_its_judge_reads(tagged, tagged_connected):
+    """On the showcase graph, and on one whose definition parts are linked
+    directly and through a connector (D-137: the connector's claims)."""
+    gaps = {}
+    for graph, t in (("showcase", tagged), ("connected-definitions", tagged_connected)):
+        for g in D.CHECK_ROWS:
+            gap = _fingerprint_gaps(t, g)
+            # a check this graph does not exercise is the showcase's to cover
+            if gap and not (graph != "showcase" and isinstance(gap, str)):
+                gaps[f"{graph}: {g.name}"] = gap
     assert not gaps, f"texts each judge reads, not in its fingerprint: {gaps}"
 
 
