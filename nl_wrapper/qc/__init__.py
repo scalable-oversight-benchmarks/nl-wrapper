@@ -118,10 +118,12 @@ from .isolation import (  # noqa: F401  (the package's API)
     check_gate_strand,
     check_isolation,
     gate_strand_claims,
+    hyp_tie_pairs,
     isolation_case_system,
     isolation_user,
     run_gate_alone_check,
     run_gate_strand_check,
+    run_hyp_tie_check,
     run_isolation_check,
     run_plan_isolation,
 )

@@ -1931,18 +1931,63 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     exc, = [x for x in stage2.measure_only(iso, f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
-    # a claim tied to the question in dispute is repaired too (D-164), the
-    # claim rewritten, never the hypothesis, whichever side carries the tie
+    # a claim tied to the question in dispute is the hypothesis-tie
+    # check's, judged every pass (D-167): the end of phase no longer repairs it
     g = {"check": "isolation_gate", "node": "a", "confirmed": True,
-         "links": [{"other": "H", "excludes": False, "carrier": "w", "carrier_in": "H",
-                    "inference": "it reads as the deed"}, {"other": "b"}]}
-    tie, = [x for x in stage2.measure_only(iso, g, "H") if x.get("kind") == "hypothesis_tie"]
-    adv, = [x for x in stage2.measure_only(iso, g, "H") if x.get("advisory")]
-    assert [x["other"] for x in tie["links"]] == ["H"]
-    assert [x["other"] for x in adv["links"]] == ["b"]
-    view = FakeView(claims={"a": "c", "b": "c", "H": "h"}, glossary={"a": "c", "b": "c", "H": "h"})
-    (item,) = stage2.route_isolation(view, tie)
-    assert item[0] == ("prop", "a")
+         "links": [{"other": "H", "excludes": False}]}
+    (only,) = stage2.measure_only(iso, g, "H")
+    assert only.get("advisory") and only.get("measure_only")
+
+
+def test_a_claims_tie_to_the_hypothesis_is_judged_and_repaired_every_pass():
+    """D-167: each claim the isolation contexts test against the question in
+    dispute is judged against it every claims pass, reading only the claim,
+    its causes and the hypothesis; a confirmed tie is repaired in the
+    normal rounds, the claim rewritten, never the hypothesis, and the claim
+    judged again; the end-of-phase isolation measure no longer asks it."""
+    from nl_wrapper import causal_graph as cg
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient, call_context
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    doc = (Path(__file__).resolve().parent.parent / "examples"
+           / "showcase-20.causal-graph.json").read_text()
+    graph = json.loads(doc)
+    sk = cg.skeleton(cg.load(doc))
+    hyp, pairs = qc.hypothesis_of(sk), qc.hyp_tie_pairs(sk)
+    assert pairs, "the showcase has claims tested against the hypothesis"
+    base = oracle_mock(graph)
+    asked, repaired, iso_users = [], [], []
+    target = sorted(pairs)[0]
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_hyp_tie":
+            node = re.search(r"under test, (\S+):", user).group(1)
+            asked.append((node, call_context(), system))
+            # one claim, both votes of its first judgment (the judges run
+            # in parallel: counted per claim)
+            if node == target and sum(n == target for n, _c, _s in asked) <= 2:
+                return IsolationVerdict(links=[IsolationLink(
+                    other=hyp, inference="reads as the deed", carrier="the deed",
+                    carrier_in=hyp)])
+        if kind in ("annotate_repair", "annotate_edit"):
+            repaired.append(user)
+        if kind == "qc_isolation":
+            iso_users.append(user)
+        return base(kind=kind, schema=schema, system=system, user=user)
+    res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(1, 1, 1),
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    first = target
+    assert first != hyp and {c for _n, c, _s in asked} >= {"claims:1", "claims:2"}
+    # the judge reads the claim, its causes and the hypothesis, no other claim
+    others = set(res["glossary"]) - {first, hyp, *pairs[first]}
+    system = next(sy for n, _c, sy in asked if n == first)
+    assert not any(f"  - {o}:" in system for o in others)
+    assert any(f"your claim {first}" in u for u in repaired)
+    assert not any(f"your claim {hyp}" in u for u in repaired)
+    assert sum(n == first for n, _c, _s in asked) >= 3      # judged again after the repair
+    assert res["qc"]["final"]["hyp_tie_gate"]["remaining"] == []
+    assert not any(f"to check: {hyp}" in u or f", {hyp}" in u.split("to check:")[-1]
+                   for u in iso_users if "to check:" in u and f"under test, {hyp}" not in u)
 
 
 def test_one_condition_along_a_chain_is_one_flag():

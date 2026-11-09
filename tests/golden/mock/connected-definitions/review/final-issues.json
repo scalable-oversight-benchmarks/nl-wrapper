@@ -265,6 +265,13 @@
    "repaired": true,
    "title": "Inference language"
   },
+  "insinuation": {
+   "description": "A claim's wording hints at the answer to the question through a route the case's links do not contain.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Insinuation"
+  },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
    "found": 1,

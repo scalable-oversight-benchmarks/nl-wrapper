@@ -34,7 +34,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 100,
+     "calls": 114,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -117,6 +117,10 @@
     "items": 6,
     "unjudged_final": []
    },
+   "hyp_tie_gate": {
+    "items": 14,
+    "unjudged_final": []
+   },
    "isolation_gate": {
     "items": 20,
     "unjudged_final": []
@@ -186,6 +190,11 @@
    "remaining": []
   },
   "gate_text_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "hyp_tie_gate": {
    "advisory": [],
    "gate_errors": [],
    "remaining": []
@@ -843,6 +852,13 @@
    "gate_errors_first": 0,
    "left_at_end": 0
   },
+  "hyp_tie_gate": {
+   "advisory_first": 0,
+   "checked": 14,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
   "inference_language": {
    "checked": 13,
    "failed_first": 0,
@@ -999,7 +1015,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 100,
+   "calls": 114,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1007,7 +1023,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 264,
+   "calls": 278,
    "cost": 0.0,
    "in": 0,
    "out": 0

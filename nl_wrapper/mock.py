@@ -342,6 +342,7 @@ _KINDS = {
     "qc_cause_order": _fixed(lambda: CauseOrderVerdict(pairs=[])),
     "qc_premise": _fixed(lambda: PremiseVerdict(links=[])),
     "qc_isolation": _fixed(lambda: IsolationVerdict(links=[])),
+    "qc_hyp_tie": _fixed(lambda: IsolationVerdict(links=[])),
     "qc_screening": _fixed(lambda: ScreeningVerdict(beyond=[])),
     "qc_mechanism": _fixed(lambda: MechanismVerdict(nearby=False)),
     "qc_link_consistency": _fixed(lambda: LinkConsistencyVerdict(conflicts=[])),

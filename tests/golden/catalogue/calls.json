@@ -56,6 +56,9 @@
   "gate_strand_gate": [
    "qc_gate_strand"
   ],
+  "hyp_tie_gate": [
+   "qc_hyp_tie"
+  ],
   "isolation_gate": [
    "qc_isolation"
   ],

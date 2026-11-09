@@ -788,6 +788,13 @@
     "repaired": true,
     "title": "Inference language"
    },
+   "insinuation": {
+    "description": "A claim's wording hints at the answer to the question through a route the case's links do not contain.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Insinuation"
+   },
    "link_strength": {
     "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
     "found": 2,
@@ -2064,6 +2071,11 @@
     "gate_errors": [],
     "remaining": []
    },
+   "hyp_tie_gate": {
+    "advisory": [],
+    "gate_errors": [],
+    "remaining": []
+   },
    "inference_language": [],
    "isolation_gate": {
     "advisory": [],
@@ -2220,6 +2232,11 @@
     "gate_text_gate": {
      "flags_carried_over": 0,
      "kept": 1,
+     "rejudged": 0
+    },
+    "hyp_tie_gate": {
+     "flags_carried_over": 0,
+     "kept": 0,
      "rejudged": 0
     },
     "isolation_gate": {
@@ -2532,6 +2549,13 @@
     "left_at_end": 0
    },
    "gate_text_gate": {
+    "advisory_first": 0,
+    "checked": 0,
+    "failed_first": 0,
+    "gate_errors_first": 0,
+    "left_at_end": 0
+   },
+   "hyp_tie_gate": {
     "advisory_first": 0,
     "checked": 0,
     "failed_first": 0,

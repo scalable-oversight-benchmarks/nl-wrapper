@@ -58,6 +58,17 @@ turns that heading into its version.
 
 ## Unreleased
 
+- QC (minor, contract): a hypothesis-tie check in the claims phase
+  (D-167). Each claim tested against the question in dispute is judged
+  every pass, with its own causes held, on just the claim, its causes and
+  the hypothesis. A confirmed tie is repaired in the normal rounds,
+  rewriting the claim, never the hypothesis.
+  - The end-of-phase isolation measure no longer asks those pairs, and
+    D-164's end-of-phase repair of them is gone.
+  - New check `hyp_tie_gate` (public kind `insinuation`, now marked
+    repaired) and call kind `qc_hyp_tie`.
+  - Mock graphs: 4–19 more calls, almost all in the first pass.
+
 - Stage 2 (minor, run files): one judgment map (D-166). `Decoration.judged`
   holds each item's last judgment as (fingerprint, passed); `seen` is
   gone. A checkpoint's `judged` rows become [key, fingerprint, passed],

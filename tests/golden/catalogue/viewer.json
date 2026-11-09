@@ -85,6 +85,10 @@
    "Gate text",
    "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …)."
   ],
+  "hyp_tie_gate": [
+   "Hypothesis tie",
+   "With its own causes known either way, a claim must tell a reader nothing about the question in dispute: no motive, plan or payoff, and no detail that reads as the deed itself."
+  ],
   "inference_language": [
    "Inference language",
    "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about."

@@ -264,11 +264,24 @@ CLAIM_CHECKS = (
           reads=lambda d, k: {k, *d.iso_anc.get(k, ())},
           route=route_isolation,
           enabled=lambda d: bool(d.iso_ctx),
-          # two claims that CANNOT BOTH HOLD (the judgments' majority), and
-          # a claim tied to the question in dispute beyond the case's links
-          # (D-164): the route rewrites the claim, never the hypothesis
-          end_repair=lambda link, f, hyp: bool(link.get("excludes")) or (
-              hyp is not None and hyp in (f.get("node"), link.get("other")))),
+          # two claims that CANNOT BOTH HOLD (the judgments' majority)
+          end_repair=lambda link, f, hyp: bool(link.get("excludes"))),
+    # each claim against the question in dispute, its causes held: judged
+    # every pass and repaired like any claim finding, the claim rewritten,
+    # never the hypothesis (D-167). The judge reads the claim, its causes
+    # and the hypothesis only
+    Check("hyp_tie", "hypothesis-tie check",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_hyp_tie_check(
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              pairs=qc_checks.hyp_tie_pairs(d.graph, d.iso_ctx)),
+          universe=lambda d, gl: {a for a, held in qc_checks.hyp_tie_pairs(
+              d.graph, d.iso_ctx).items() if a in gl and all(p in gl for p in held)},
+          fkey=lambda f: f.get("node"),
+          fp=lambda d, k, gl: (gl.get(k), gl.get(d.hyp_id), tuple(
+              (p, gl.get(p)) for p in (d.iso_ctx.get(k) or ((),))[0])),
+          reads=lambda d, k: {k, *(d.iso_ctx.get(k) or ((),))[0]},
+          route=route_isolation,
+          enabled=lambda d: bool(d.iso_ctx)),
     # a gate against the outcome of the link it gates, on the written
     # claims: measure-only (D-48) — stage 1's plan check judges the
     # entries; this measures what still gets past it, and wording that
@@ -429,7 +442,8 @@ _KEY_FIELDS = {"coparent": "target", "cluster": "strands",
                "restatement": ("source", "target"), "gate_family": "edge",
                "definition": "whole", "cause_order": "target", "premise": "target",
                "isolation": "node",
-               "gate_alone": "key", "gate_strand": "key", "edge": ("source", "target"),
+               "gate_alone": "key", "gate_strand": "key", "hyp_tie": "node",
+               "edge": ("source", "target"),
                "mechanism": ("source", "target"), "link_consistency": "target",
                "credence": "node", "evidence": "node", "observation": "node",
                "gate_text": ("gate", "source", "target"), "constituent": "whole"}

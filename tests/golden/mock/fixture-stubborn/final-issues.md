@@ -38,7 +38,7 @@ Checked, none found: Cause order, Gate text, Report strength, Starting credence.
 
 The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.
 
-Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate acts alone, Gate family, Gate strand acts on the link, Link consistency, Part texts.
+Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate acts alone, Gate family, Gate strand acts on the link, Insinuation, Link consistency, Part texts.
 
 ## Claim soundness
 

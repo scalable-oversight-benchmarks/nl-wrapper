@@ -117,6 +117,10 @@
     "items": 1,
     "unjudged_final": []
    },
+   "hyp_tie_gate": {
+    "items": 0,
+    "unjudged_final": []
+   },
    "isolation_gate": {
     "items": 7,
     "unjudged_final": []
@@ -186,6 +190,11 @@
    "remaining": []
   },
   "gate_text_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "hyp_tie_gate": {
    "advisory": [],
    "gate_errors": [],
    "remaining": []
@@ -511,6 +520,13 @@
   "gate_text_gate": {
    "advisory_first": 0,
    "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "hyp_tie_gate": {
+   "advisory_first": 0,
+   "checked": 0,
    "failed_first": 0,
    "gate_errors_first": 0,
    "left_at_end": 0

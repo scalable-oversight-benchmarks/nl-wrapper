@@ -228,6 +228,40 @@ def run_isolation_check(client, graph, glossary, workers, only=None,
     return run_jobs(jobs, workers, prime=prime)
 
 
+def hyp_tie_pairs(graph, contexts=None):
+    """{claim: its held causes} for every claim the isolation contexts test
+    against the question in dispute: a claim neither cause nor descendant
+    of it (D-167)."""
+    contexts = contexts if contexts is not None else isolation_contexts(graph)
+    hyp = hypothesis_of(graph)
+    return {a: held for a, (held, _u, targets) in contexts.items()
+            if hyp is not None and a != hyp and hyp in targets}
+
+
+def run_hyp_tie_check(client, graph, glossary, workers, only=None, prime=True,
+                      pairs=None):
+    """Each claim against the question in dispute, its own causes held
+    (`check_isolation` with one target, call kind qc_hyp_tie, D-167). The
+    judge reads only the claim, its causes and the hypothesis, so a claim is
+    judged again only when one of those changes. Returns (checked claims,
+    failures)."""
+    hyp = hypothesis_of(graph)
+    pairs = pairs if pairs is not None else hyp_tie_pairs(graph)
+    jobs = {}
+    for a, held in pairs.items():
+        if (only is not None and a not in only) or a not in glossary or hyp not in glossary:
+            continue
+        held = [h for h in held if h in glossary]
+        mine = {n: glossary[n] for n in (a, *held, hyp)}
+        system = isolation_case_system(mine, hyp)
+        jobs[a] = ({"check": "hyp_tie_gate", "node": a},
+                   lambda a=a, held=held, mine=mine, system=system: [
+                       {**f, "check": "hyp_tie_gate"} for f in check_isolation(
+                           client, a, mine, held, [], [hyp], system=system, hyp_id=hyp,
+                           kind="qc_hyp_tie")])
+    return run_jobs(jobs, workers, prime=prime)
+
+
 PLAN_ISOLATION_SYSTEM = """\
 You are checking the PLAN of a fictional debate's case before any claim is
 written. Each ENTRY below is the statement one claim of the case will be

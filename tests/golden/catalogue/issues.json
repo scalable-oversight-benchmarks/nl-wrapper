@@ -141,7 +141,7 @@
    "Insinuation",
    "independence",
    "A claim's wording hints at the answer to the question through a route the case's links do not contain.",
-   false
+   true
   ],
   "knows_truth": [
    "Knows the answer",
@@ -298,6 +298,7 @@
   "gate_family_gate": "gate_coupling",
   "gate_strand_gate": "gate_strand",
   "gate_text_gate": "gate_strength",
+  "hyp_tie_gate": "insinuation",
   "inference_language": "inference_language",
   "isolation_gate": "claims_inform_each_other",
   "link_consistency_gate": "opposed_link_accounts",
@@ -335,6 +336,7 @@
   "gate_family_gate": "gate_coupling",
   "gate_strand_gate": "gate_strand",
   "gate_text_gate": "gate_strength",
+  "hyp_tie_gate": "insinuation",
   "inference_language": "inference_language",
   "isolation_gate": "claims_inform_each_other",
   "link_consistency_gate": "opposed_link_accounts",

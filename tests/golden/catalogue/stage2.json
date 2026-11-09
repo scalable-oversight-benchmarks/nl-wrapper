@@ -34,6 +34,7 @@
   "cause_order_gate",
   "premise_gate",
   "isolation_gate",
+  "hyp_tie_gate",
   "gate_alone_gate",
   "gate_strand_gate",
   "edge_gate",
@@ -164,6 +165,10 @@
   {
    "name": "isolation",
    "title": "isolation gate"
+  },
+  {
+   "name": "hyp_tie",
+   "title": "hypothesis-tie check"
   },
   {
    "name": "gate_alone",

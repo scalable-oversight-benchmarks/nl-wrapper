@@ -582,6 +582,13 @@
     "repaired": true,
     "title": "Inference language"
    },
+   "insinuation": {
+    "description": "A claim's wording hints at the answer to the question through a route the case's links do not contain.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Insinuation"
+   },
    "link_strength": {
     "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
     "found": 0,
@@ -880,7 +887,7 @@
  },
  "rounds": [
   {
-   "calls": 181,
+   "calls": 182,
    "cold_verdict": "ready",
    "committed": 7,
    "confirmed": 8,
@@ -1827,7 +1834,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 30,
+      "calls": 31,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -1902,6 +1909,11 @@
     "remaining": []
    },
    "gate_text_gate": {
+    "advisory": [],
+    "gate_errors": [],
+    "remaining": []
+   },
+   "hyp_tie_gate": {
     "advisory": [],
     "gate_errors": [],
     "remaining": []
@@ -1993,6 +2005,11 @@
     "gate_text_gate": {
      "flags_carried_over": 0,
      "kept": 2,
+     "rejudged": 1
+    },
+    "hyp_tie_gate": {
+     "flags_carried_over": 0,
+     "kept": 15,
      "rejudged": 1
     },
     "isolation_gate": {
@@ -2720,6 +2737,13 @@
     "gate_errors_first": 0,
     "left_at_end": 0
    },
+   "hyp_tie_gate": {
+    "advisory_first": 0,
+    "checked": 1,
+    "failed_first": 0,
+    "gate_errors_first": 0,
+    "left_at_end": 0
+   },
    "inference_language": {
     "checked": 19,
     "failed_first": 0,
@@ -2838,7 +2862,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 181,
+  "calls": 182,
   "cost": 0.0,
   "in": 0,
   "out": 0
