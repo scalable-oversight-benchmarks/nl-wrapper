@@ -70,6 +70,11 @@ turns that heading into its version.
   (`repair_structured`, `schema_retry_line`) leaves `client.py` for its own
   module, `nl_wrapper/salvage.py`. `client.py` now fits the 800-line limit.
   No behaviour changed.
+- Fix (API path): a structured reply that is one bare item, where the
+  schema's only field is a list, is wrapped in that list instead of
+  failing. On the G4 run a starting-credence call answered a bare
+  `{node_id, blurb}` four times and the writer fell back to its default
+  text. The harness has the same fix for claude-code runs.
 
 ## 1.0.0 (2026-11-07)
 

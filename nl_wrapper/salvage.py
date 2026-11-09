@@ -20,6 +20,8 @@ def repair_structured(schema: Type, err: Exception):
     or stuffed under a single key (e.g. ``{"propositions": '{"theme": ...}'}``).
     The error object carries the full raw payload in ``.raw``; if any string in
     it parses as JSON that validates against ``schema``, return that instance.
+    A bare item where the schema's one field is a list is wrapped
+    (`wrap_bare_item`), as sent or once decoded.
     Costs no API call. Returns None when nothing salvages (caller re-raises).
     """
     import json as _json
@@ -31,10 +33,46 @@ def repair_structured(schema: Type, err: Exception):
         candidates.extend(v for v in raw.values() if isinstance(v, str))
     for cand in candidates:
         try:
-            return schema.model_validate(_json.loads(cand))
+            obj = _json.loads(cand)
         except Exception:
             continue
-    return _xml_param_salvage(schema, raw)
+        out = _first_valid(schema, (obj, wrap_bare_item(schema, obj)))
+        if out is not None:
+            return out
+    out = _first_valid(schema, (wrap_bare_item(schema, raw),))
+    return out if out is not None else _xml_param_salvage(schema, raw)
+
+
+def wrap_bare_item(schema: Type, obj):
+    """``{field: [obj]}`` when `schema`'s only field is a list and `obj` is
+    one bare item (a bare list: ``{field: obj}``); else None. On the G4 run
+    (2026-11-07, claude-opus-5) a starting-credence call answered a bare
+    ``{node_id, blurb}`` four times instead of ``{blurbs: [...]}``. The
+    result is still validated, so the item itself must fit."""
+    import typing
+    fields = getattr(schema, "model_fields", {})
+    if len(fields) != 1 or obj is None:
+        return None
+    (name, field), = fields.items()
+    if typing.get_origin(field.annotation) is not list:
+        return None
+    if isinstance(obj, list):
+        return {name: obj}
+    if isinstance(obj, dict) and name not in obj:
+        return {name: [obj]}
+    return None
+
+
+def _first_valid(schema: Type, shapes):
+    """The first of `shapes` that validates against `schema`, or None."""
+    for shape in shapes:
+        if shape is None:
+            continue
+        try:
+            return schema.model_validate(shape)
+        except Exception:
+            continue
+    return None
 
 
 def _bad_fields(schema: Type, raw):

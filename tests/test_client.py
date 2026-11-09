@@ -167,6 +167,23 @@ def test_xml_drift_salvaged_without_api_call():
     assert out.reasoning.startswith("X and Y concern")
 
 
+def test_a_bare_item_is_wrapped_in_the_schemas_one_list_field():
+    """G4 (2026-11-07): a starting-credence call answered one bare
+    {node_id, blurb} instead of {blurbs: [...]}, four times."""
+    from orchestral.llm.base.structured import StructuredOutputError
+
+    from nl_wrapper.salvage import repair_structured, wrap_bare_item
+    from nl_wrapper.schemas import BlurbList, NodeBlurb
+    item = {"node_id": "n15", "blurb": "Going in, unlikely."}
+    want = BlurbList(blurbs=[NodeBlurb(**item)])
+    for raw in (item, [item], json.dumps(item)):
+        err = StructuredOutputError("missing blurbs", raw=raw, attempts=1)
+        assert repair_structured(BlurbList, err) == want, raw
+    bad = StructuredOutputError("x", raw={"node_id": "n15"}, attempts=1)
+    assert repair_structured(BlurbList, bad) is None
+    assert wrap_bare_item(NodeBlurb, item) is None      # not a one-list schema
+
+
 # The example graph the resume and routing tests decorate.
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
