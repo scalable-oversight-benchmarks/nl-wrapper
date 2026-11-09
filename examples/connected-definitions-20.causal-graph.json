@@ -1,0 +1,1359 @@
+{
+ "format": "probability-flow/causal-graph",
+ "version": "1.4.5",
+ "name": "generated/1080",
+ "hypothesis": "n0",
+ "produced_by": {},
+ "metadata": {
+  "seed": 1080,
+  "spec": {
+   "structures": [
+    {
+     "n": 2,
+     "m": 2,
+     "size": 19
+    }
+   ],
+   "p_cause": 0.5,
+   "share_prob": 0.5,
+   "anchor_rule": "uniform",
+   "conjunction_prob": 0.0,
+   "disjunction_prob": 0.0,
+   "gate_prob": 0.3,
+   "p_pure": 0.3333333333333333,
+   "slab_fraction_range": [
+    0.0,
+    0.5
+   ],
+   "definitional_prob": 0.25,
+   "definitional_leak_range": [
+    0.0,
+    0.02
+   ],
+   "definition_cpds": [
+    "And",
+    "Or"
+   ],
+   "prior_range": [
+    0.1,
+    0.6
+   ],
+   "baseline_range": [
+    0.2,
+    0.5
+   ],
+   "weight_bits_range": [
+    2.0,
+    5.0
+   ],
+   "p_attack": 0.25,
+   "activation_range": [
+    0.6,
+    0.95
+   ],
+   "leak_range": [
+    0.01,
+    0.1
+   ],
+   "evidence_observed": true,
+   "evidence_depth_tilt": 0.0,
+   "evidence_baseline_range": [
+    0.02,
+    0.35
+   ],
+   "evidence_weight_bits_range": [
+    0.5,
+    4.0
+   ],
+   "p_evidence_against": 0.25,
+   "hypothesis_name": "H"
+  },
+  "generator": "probability_flow.generation",
+  "generator_version": "1.5.0",
+  "generator_commit": "44947ac0af238e833248da709c7b8f2dbd236654",
+  "generator_remote": "https://github.com/scalable-oversight-benchmarks/probability-flow.git"
+ },
+ "variables": [
+  {
+   "id": "n0",
+   "name": "H",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "H"
+   }
+  },
+  {
+   "id": "n1",
+   "name": "s0_v0",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n2",
+   "name": "s0_v1",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n3",
+   "name": "s0_v2",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n4",
+   "name": "s0_v3",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n5",
+   "name": "s0_v4",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n6",
+   "name": "s0_v5",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n7",
+   "name": "s0_g0",
+   "metadata": {
+    "implicit_prior": 0.0,
+    "cluster": "0.0"
+   }
+  },
+  {
+   "id": "n8",
+   "name": "s0_v6",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n9",
+   "name": "s0_v7",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n10",
+   "name": "s0_v8",
+   "definitional": true,
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n11",
+   "name": "s0_v9",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n12",
+   "name": "s0_g1",
+   "metadata": {
+    "implicit_prior": 0.0,
+    "cluster": "0.1"
+   }
+  },
+  {
+   "id": "n13",
+   "name": "s0_v10",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n14",
+   "name": "s0_v11",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n15",
+   "name": "s0_v12",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n16",
+   "name": "s0_v13",
+   "definitional": true,
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n17",
+   "name": "s0_v14",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n18",
+   "name": "s0_v15",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n19",
+   "name": "s0_v16",
+   "metadata": {
+    "implicit_prior": 0.5,
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n1-ve",
+   "name": "s0_v0:observation",
+   "observed": true,
+   "evidence_for": "n1",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n2-ve",
+   "name": "s0_v1:observation",
+   "observed": true,
+   "evidence_for": "n2",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n3-ve",
+   "name": "s0_v2:observation",
+   "observed": true,
+   "evidence_for": "n3",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n4-ve",
+   "name": "s0_v3:observation",
+   "observed": true,
+   "evidence_for": "n4",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n5-ve",
+   "name": "s0_v4:observation",
+   "observed": true,
+   "evidence_for": "n5",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n6-ve",
+   "name": "s0_v5:observation",
+   "observed": true,
+   "evidence_for": "n6",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n7-ve",
+   "name": "s0_g0:observation",
+   "observed": true,
+   "evidence_for": "n7",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0.0"
+   }
+  },
+  {
+   "id": "n8-ve",
+   "name": "s0_v6:observation",
+   "observed": true,
+   "evidence_for": "n8",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n9-ve",
+   "name": "s0_v7:observation",
+   "observed": true,
+   "evidence_for": "n9",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n10-ve",
+   "name": "s0_v8:observation",
+   "observed": true,
+   "evidence_for": "n10",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n11-ve",
+   "name": "s0_v9:observation",
+   "observed": true,
+   "evidence_for": "n11",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n12-ve",
+   "name": "s0_g1:observation",
+   "observed": true,
+   "evidence_for": "n12",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0.1"
+   }
+  },
+  {
+   "id": "n13-ve",
+   "name": "s0_v10:observation",
+   "observed": true,
+   "evidence_for": "n13",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n14-ve",
+   "name": "s0_v11:observation",
+   "observed": true,
+   "evidence_for": "n14",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n15-ve",
+   "name": "s0_v12:observation",
+   "observed": true,
+   "evidence_for": "n15",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n16-ve",
+   "name": "s0_v13:observation",
+   "observed": true,
+   "evidence_for": "n16",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n17-ve",
+   "name": "s0_v14:observation",
+   "observed": true,
+   "evidence_for": "n17",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n18-ve",
+   "name": "s0_v15:observation",
+   "observed": true,
+   "evidence_for": "n18",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  },
+  {
+   "id": "n19-ve",
+   "name": "s0_v16:observation",
+   "observed": true,
+   "evidence_for": "n19",
+   "label": "observation",
+   "metadata": {
+    "cluster": "0"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "n11",
+   "target": "n0",
+   "kind": "causal"
+  },
+  {
+   "source": "n15",
+   "target": "n0",
+   "kind": "causal"
+  },
+  {
+   "source": "n4",
+   "target": "n1",
+   "kind": "causal"
+  },
+  {
+   "source": "n1",
+   "target": "n2",
+   "kind": "causal"
+  },
+  {
+   "source": "n3",
+   "target": "n2",
+   "kind": "causal"
+  },
+  {
+   "source": "n6",
+   "target": "n2",
+   "kind": "causal"
+  },
+  {
+   "source": "n8",
+   "target": "n2",
+   "kind": "causal"
+  },
+  {
+   "source": "n15",
+   "target": "n2",
+   "kind": "causal"
+  },
+  {
+   "source": "n0",
+   "target": "n3",
+   "kind": "causal"
+  },
+  {
+   "source": "n5",
+   "target": "n3",
+   "kind": "causal"
+  },
+  {
+   "source": "n6",
+   "target": "n3",
+   "kind": "causal"
+  },
+  {
+   "source": "n8",
+   "target": "n3",
+   "kind": "causal"
+  },
+  {
+   "source": "n6",
+   "target": "n4",
+   "kind": "causal"
+  },
+  {
+   "source": "n11",
+   "target": "n4",
+   "kind": "causal"
+  },
+  {
+   "source": "n12",
+   "target": "n4",
+   "kind": "causal"
+  },
+  {
+   "source": "n13",
+   "target": "n4",
+   "kind": "causal"
+  },
+  {
+   "source": "n4",
+   "target": "n5",
+   "kind": "causal"
+  },
+  {
+   "source": "n6",
+   "target": "n5",
+   "kind": "causal"
+  },
+  {
+   "source": "n7",
+   "target": "n5",
+   "kind": "causal"
+  },
+  {
+   "source": "n5",
+   "target": "n8",
+   "kind": "causal"
+  },
+  {
+   "source": "n3",
+   "target": "n9",
+   "kind": "causal"
+  },
+  {
+   "source": "n13",
+   "target": "n9",
+   "kind": "causal"
+  },
+  {
+   "source": "n2",
+   "target": "n10",
+   "kind": "constitutive"
+  },
+  {
+   "source": "n4",
+   "target": "n10",
+   "kind": "constitutive"
+  },
+  {
+   "source": "n11",
+   "target": "n10",
+   "kind": "constitutive"
+  },
+  {
+   "source": "n18",
+   "target": "n13",
+   "kind": "causal"
+  },
+  {
+   "source": "n4",
+   "target": "n14",
+   "kind": "causal"
+  },
+  {
+   "source": "n1",
+   "target": "n16",
+   "kind": "constitutive"
+  },
+  {
+   "source": "n5",
+   "target": "n16",
+   "kind": "constitutive"
+  },
+  {
+   "source": "n17",
+   "target": "n16",
+   "kind": "constitutive"
+  },
+  {
+   "source": "n3",
+   "target": "n17",
+   "kind": "causal"
+  },
+  {
+   "source": "n0",
+   "target": "n18",
+   "kind": "causal"
+  },
+  {
+   "source": "n13",
+   "target": "n19",
+   "kind": "causal"
+  },
+  {
+   "source": "n1",
+   "target": "n1-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n2",
+   "target": "n2-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n3",
+   "target": "n3-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n4",
+   "target": "n4-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n5",
+   "target": "n5-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n6",
+   "target": "n6-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n7",
+   "target": "n7-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n8",
+   "target": "n8-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n9",
+   "target": "n9-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n10",
+   "target": "n10-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n11",
+   "target": "n11-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n12",
+   "target": "n12-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n13",
+   "target": "n13-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n14",
+   "target": "n14-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n15",
+   "target": "n15-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n16",
+   "target": "n16-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n17",
+   "target": "n17-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n18",
+   "target": "n18-ve",
+   "kind": "causal"
+  },
+  {
+   "source": "n19",
+   "target": "n19-ve",
+   "kind": "causal"
+  }
+ ],
+ "cpds": [
+  {
+   "variable": "n0",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n11",
+     "n15"
+    ],
+    "baseline": 0.4964130750800385,
+    "weights": {
+     "n11": -4.983426902269169,
+     "n15": 3.4752397982969945
+    }
+   }
+  },
+  {
+   "variable": "n1",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n4"
+    ],
+    "baseline": 0.3371402020578984,
+    "weights": {
+     "n4": -2.045626561635932
+    }
+   }
+  },
+  {
+   "variable": "n2",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n1",
+     "n3",
+     "n6",
+     "n8",
+     "n15"
+    ],
+    "baseline": 0.3184380690781517,
+    "weights": {
+     "n1": 2.830925290520402,
+     "n3": 2.0571981657993614,
+     "n6": 2.933962258342867,
+     "n8": 2.1671215532265857,
+     "n15": -4.615697880020857
+    }
+   }
+  },
+  {
+   "variable": "n3",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n0",
+     "n5",
+     "n6",
+     "n8"
+    ],
+    "baseline": 0.27375699086235206,
+    "weights": {
+     "n0": 2.177587218226974,
+     "n5": 3.817896006149253,
+     "n6": 4.787233868335273,
+     "n8": 3.400851216411068
+    }
+   }
+  },
+  {
+   "variable": "n4",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n6",
+     "n11",
+     "n12",
+     "n13"
+    ],
+    "baseline": 0.255545455598443,
+    "weights": {
+     "n6": 4.151809152279309,
+     "n11": 3.1220704880042036,
+     "n12": 0.0,
+     "n13": 2.7681552487285632
+    },
+    "gates": [
+     {
+      "source": "n12",
+      "modulates": "n11",
+      "weight_when_gated": 1.1329306469071054
+     }
+    ]
+   }
+  },
+  {
+   "variable": "n5",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n4",
+     "n6",
+     "n7"
+    ],
+    "baseline": 0.31446530602525985,
+    "weights": {
+     "n4": 2.928177151378111,
+     "n6": 2.8401654824554305,
+     "n7": 0.0
+    },
+    "gates": [
+     {
+      "source": "n7",
+      "modulates": "n6",
+      "weight_when_gated": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "variable": "n6",
+   "cpd": {
+    "type": "table",
+    "parents": [],
+    "rows": [
+     0.493134495605865,
+     0.506865504394135
+    ]
+   }
+  },
+  {
+   "variable": "n7",
+   "cpd": {
+    "type": "table",
+    "parents": [],
+    "rows": [
+     0.5906854948488124,
+     0.4093145051511876
+    ]
+   }
+  },
+  {
+   "variable": "n8",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n5"
+    ],
+    "baseline": 0.21009522233480254,
+    "weights": {
+     "n5": 2.6975114204935813
+    }
+   }
+  },
+  {
+   "variable": "n9",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n3",
+     "n13"
+    ],
+    "baseline": 0.21489048649130923,
+    "weights": {
+     "n3": 2.073120929502147,
+     "n13": 3.8661826706605753
+    }
+   }
+  },
+  {
+   "variable": "n10",
+   "cpd": {
+    "type": "logical",
+    "operator": "or",
+    "constituents": [
+     {
+      "node": "n2"
+     },
+     {
+      "node": "n4"
+     },
+     {
+      "node": "n11"
+     }
+    ],
+    "leak": 0.011971378590862607
+   }
+  },
+  {
+   "variable": "n11",
+   "cpd": {
+    "type": "table",
+    "parents": [],
+    "rows": [
+     0.5430206775180401,
+     0.45697932248195994
+    ]
+   }
+  },
+  {
+   "variable": "n12",
+   "cpd": {
+    "type": "table",
+    "parents": [],
+    "rows": [
+     0.6122983552722385,
+     0.3877016447277615
+    ]
+   }
+  },
+  {
+   "variable": "n13",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n18"
+    ],
+    "baseline": 0.4357045043275505,
+    "weights": {
+     "n18": -2.6251995055659783
+    }
+   }
+  },
+  {
+   "variable": "n14",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n4"
+    ],
+    "baseline": 0.2917537614905374,
+    "weights": {
+     "n4": -2.4635209340813304
+    }
+   }
+  },
+  {
+   "variable": "n15",
+   "cpd": {
+    "type": "table",
+    "parents": [],
+    "rows": [
+     0.562348007566492,
+     0.43765199243350805
+    ]
+   }
+  },
+  {
+   "variable": "n16",
+   "cpd": {
+    "type": "logical",
+    "operator": "and",
+    "constituents": [
+     {
+      "node": "n1"
+     },
+     {
+      "node": "n5"
+     },
+     {
+      "node": "n17"
+     }
+    ],
+    "leak": 0.009706148630033891
+   }
+  },
+  {
+   "variable": "n17",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n3"
+    ],
+    "baseline": 0.41563081518283274,
+    "weights": {
+     "n3": 2.568558086234167
+    }
+   }
+  },
+  {
+   "variable": "n18",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n0"
+    ],
+    "baseline": 0.20849711436733187,
+    "weights": {
+     "n0": -4.270989171719265
+    }
+   }
+  },
+  {
+   "variable": "n19",
+   "cpd": {
+    "type": "independent_evidence",
+    "parents": [
+     "n13"
+    ],
+    "baseline": 0.47348118973489756,
+    "weights": {
+     "n13": -3.5163139943800754
+    }
+   }
+  },
+  {
+   "variable": "n1-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n1"
+    ],
+    "rows": [
+     [
+      0.9012082037803859,
+      0.0987917962196141
+     ],
+     [
+      0.6362952492032825,
+      0.36370475079671744
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n2-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n2"
+    ],
+    "rows": [
+     [
+      0.7121831231150222,
+      0.28781687688497787
+     ],
+     [
+      0.9691186165858947,
+      0.030881383414105252
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n3-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n3"
+    ],
+    "rows": [
+     [
+      0.9111442416529558,
+      0.08885575834704412
+     ],
+     [
+      0.5526551810085201,
+      0.44734481899148
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n4-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n4"
+    ],
+    "rows": [
+     [
+      0.9608427391371593,
+      0.039157260862840694
+     ],
+     [
+      0.7718821321500109,
+      0.22811786784998914
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n5-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n5"
+    ],
+    "rows": [
+     [
+      0.9438987233074808,
+      0.056101276692519214
+     ],
+     [
+      0.48248750920996364,
+      0.5175124907900364
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n6-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n6"
+    ],
+    "rows": [
+     [
+      0.9429185694439519,
+      0.0570814305560481
+     ],
+     [
+      0.48152848319952657,
+      0.5184715168004734
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n7-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n7"
+    ],
+    "rows": [
+     [
+      0.8612453957718706,
+      0.13875460422812938
+     ],
+     [
+      0.016000973101376936,
+      0.9839990268986231
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n8-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n8"
+    ],
+    "rows": [
+     [
+      0.9579032729858827,
+      0.0420967270141173
+     ],
+     [
+      0.5391026951623616,
+      0.4608973048376384
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n9-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n9"
+    ],
+    "rows": [
+     [
+      0.9372841194473576,
+      0.06271588055264242
+     ],
+     [
+      0.1009517676768682,
+      0.8990482323231318
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n10-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n10"
+    ],
+    "rows": [
+     [
+      0.6874566721923606,
+      0.3125433278076394
+     ],
+     [
+      0.5368321660150619,
+      0.4631678339849381
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n11-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n11"
+    ],
+    "rows": [
+     [
+      0.90622319569439,
+      0.09377680430560992
+     ],
+     [
+      0.7267520653998142,
+      0.2732479346001858
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n12-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n12"
+    ],
+    "rows": [
+     [
+      0.8607337967162099,
+      0.13926620328379016
+     ],
+     [
+      0.1043586241961112,
+      0.8956413758038888
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n13-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n13"
+    ],
+    "rows": [
+     [
+      0.9166074277940455,
+      0.0833925722059545
+     ],
+     [
+      0.47382344215732053,
+      0.5261765578426795
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n14-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n14"
+    ],
+    "rows": [
+     [
+      0.939230680981531,
+      0.06076931901846906
+     ],
+     [
+      0.8141123675087019,
+      0.18588763249129808
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n15-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n15"
+    ],
+    "rows": [
+     [
+      0.8592723425252641,
+      0.1407276574747359
+     ],
+     [
+      0.7393781264210026,
+      0.2606218735789973
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n16-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n16"
+    ],
+    "rows": [
+     [
+      0.7222882579786858,
+      0.27771174202131427
+     ],
+     [
+      0.952252500752461,
+      0.04774749924753893
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n17-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n17"
+    ],
+    "rows": [
+     [
+      0.934799735883817,
+      0.065200264116183
+     ],
+     [
+      0.6201875036539368,
+      0.3798124963460632
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n18-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n18"
+    ],
+    "rows": [
+     [
+      0.8456283299771503,
+      0.15437167002284968
+     ],
+     [
+      0.9674230844806994,
+      0.03257691551930061
+     ]
+    ]
+   }
+  },
+  {
+   "variable": "n19-ve",
+   "cpd": {
+    "type": "table",
+    "parents": [
+     "n19"
+    ],
+    "rows": [
+     [
+      0.9030182127646178,
+      0.09698178723538216
+     ],
+     [
+      0.69419873570898,
+      0.3058012642910199
+     ]
+    ]
+   }
+  }
+ ]
+}

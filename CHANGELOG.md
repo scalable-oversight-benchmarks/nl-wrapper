@@ -58,6 +58,21 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Stage 1 (minor; the planner's slot ROLEs):
+  - A definition part that the case links to another part of its
+    definition, directly or through other claims (a connector), is told
+    "its link with X is the case's own (… acts on …): it is X's reason or
+    consequence only by that link". Before, it was told "never X's reason
+    or consequence", against the graph. For an OR definition, "tells
+    exactly what the whole tells and no more" now adds "beyond the links
+    the case draws to and from it" (D-135).
+  - A gate nested in another gate's strand gets that strand's rule as well
+    as the gate rule. A slot falling under several roles now gets all of
+    them (D-136).
+  - `examples/connected-definitions-20.causal-graph.json` (benchmark-1
+    v2.2 `mediation-1080`) and `examples/nested-gates-deep-20.causal-graph.json`
+    (v2.1 `anchor-recent-1008`) hold the two shapes.
+
 - Review (minor): when a unit of two or more edits fails, each edit runs
   again on its own, so one edit's failure no longer undoes the others
   (D-134). An internal error is never split. On G4 5.5 round 1, a sound

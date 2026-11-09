@@ -2086,3 +2086,38 @@ def test_a_gate_strand_is_its_tagged_component_side_effects_included():
     assert sorted(covered) == ["a", "b", "c", "d", "g", "u"]
     order = check_order(g)
     assert order.index("b") < order.index("g") and order.index("c") < order.index("u")
+
+
+def test_part_roles_name_the_links_between_parts_and_nested_gates_get_both_rules():
+    """D-135: a part the case links to another part of its definition
+    (directly, or through other claims) is told the link is the case's own,
+    never forbidden to be that part's reason or consequence (benchmark-1
+    v2.2 mediation-1080). D-136: a gate nested in another gate's strand gets
+    that strand's rule as well as the gate rule (v2.1 anchor-recent-1008)."""
+    from nl_wrapper import causal_graph as cg
+    from nl_wrapper.stage1 import slots
+
+    def roles(name):
+        path = Path(__file__).resolve().parent.parent / "examples" / name
+        sk = slots.sketch(cg.skeleton(cg.load(path.read_text())))
+        return lambda n: slots.slot_line(sk, n).split("ROLE:", 1)[1]
+    defs = roles("connected-definitions-20.causal-graph.json")
+    wrong = {}
+    want = {"n4": ["its link with n11 is the case's own (n11 acts on n4)",
+                   "beyond the links the case draws to and from it"],
+            "n5": ["its link with n17 is the case's own (n5 acts on n17 through n3)",
+                   "never n1's reason or consequence"],
+            "n1": ["never n5 or n17's reason or consequence"]}
+    for n, bits in want.items():
+        missing = [b for b in bits if b not in defs(n)]
+        if missing:
+            wrong[n] = missing
+    if "never n11" in defs("n4") or "n17's reason or consequence;" in defs("n5"):
+        wrong["forbidden link"] = defs("n4")
+    gates = roles("nested-gates-deep-20.causal-graph.json")
+    for n, outer in (("n12", "n6"), ("n15", "n12")):
+        if f"it sits inside the gate strand of {outer}" not in gates(n):
+            wrong[n] = gates(n)[:200]
+    if "it sits inside" in gates("n6"):
+        wrong["n6"] = "an outermost gate sits inside no strand"
+    assert not wrong, wrong

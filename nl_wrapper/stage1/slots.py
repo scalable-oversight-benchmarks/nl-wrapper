@@ -90,6 +90,47 @@ def _names(sk, ids, last="and"):
 _STAKES = "no stakes over the hypothesis"
 
 
+def _part_links(sk, n, others, whole):
+    """{other part: (source, middle claims, target)}: the parts of `whole`
+    the case links to part `n` by a causal path that does not pass through
+    the whole — directly or through other claims (a connector; D-135)."""
+    def path(a, b):
+        prev, todo = {a: None}, [a]
+        while todo:
+            x = todo.pop(0)
+            for y in sorted(sk["children"].get(x, ()), key=natural_key):
+                if y in prev or y == whole:
+                    continue
+                prev[y] = x
+                if y == b:
+                    out = [y]
+                    while prev[out[-1]] is not None:
+                        out.append(prev[out[-1]])
+                    return out[::-1]
+                todo.append(y)
+        return None
+    out = {}
+    for o in others:
+        p = path(n, o) or path(o, n)
+        if p:
+            out[o] = (p[0], p[1:-1], p[-1])
+    return out
+
+
+def _linked_clause(sk, links):
+    """The part rule's words for the parts the case links to this one: the
+    link is the case's own, so it is that part's reason or consequence by
+    that link only (D-135)."""
+    def one(o, link):
+        s, mid, t = link
+        via = f" through {_names(sk, mid)}" if mid else ""
+        return f"{_names(sk, [s])} acts on {_names(sk, [t])}{via}"
+    return "; ".join(f"its link with {_names(sk, [o])} is the case's own "
+                     f"({one(o, link)}): it is {_names(sk, [o])}'s reason or "
+                     f"consequence only by that link, never by sharing a fact "
+                     f"with it" for o, link in links.items())
+
+
 def hyp_definition(sk):
     """(operator, parts) when the hypothesis is a definition's WHOLE (pf's
     generator leaves it out of definitions; tools/generate_cg.py
@@ -202,12 +243,16 @@ def _hyp_part_role(sk, n):
             f"least one of {_names(sk, parts)} does, so this entry states "
             f"one full way for what the hypothesis asserts to be so, in the "
             f"hypothesis's terms")
+    links = _part_links(sk, n, others, hyp)
+    free = [x for x in others if x not in links]
+    never = (f"never {_names(sk, free, 'or')}'s reason or consequence nor "
+             f"one of them again in other words" if free else
+             "never one of them again in other words")
+    linked = f"; {_linked_clause(sk, links)}" if links else ""
     return (f"{what}; NOT a neutral condition — these parts are the "
             f"hypothesis spelled out; {_part_rule(sk, hyp, op)}; a separate "
-            f"fact from {_names(sk, others)}'s, never "
-            f"{_names(sk, others, 'or')}'s reason or consequence nor one of "
-            f"them again in other words — {_STAKES} (those are the material "
-            f"of its parts' causes)")
+            f"fact from {_names(sk, others)}'s, {never}{linked} — {_STAKES} "
+            f"(those are the material of its parts' causes)")
 
 
 def _def_part_role(sk, n, wholes):
@@ -218,6 +263,8 @@ def _def_part_role(sk, n, wholes):
     w = wholes[0]
     op, parts = sk["defs"][w]
     others = [x for x in parts if x != n]
+    links = _part_links(sk, n, others, w)
+    free = [x for x in others if x not in links]
     alone = (f"NEUTRAL on its own: what {_names(sk, [w])} carries appears "
              f"only when {_names(sk, others)} also "
              f"hold{'s' if len(others) == 1 else ''} — alone it gives no "
@@ -226,17 +273,19 @@ def _def_part_role(sk, n, wholes):
              if op == "and" else
              f"one of the interchangeable ways {_names(sk, [w])} can hold: "
              f"about the rest of the case it tells exactly what "
-             f"{_names(sk, [w])} tells and no more, so which part made "
-             f"{_names(sk, [w])} hold must not matter")
+             f"{_names(sk, [w])} tells and no more"
+             + (", beyond the links the case draws to and from it" if links else "")
+             + f", so which part made {_names(sk, [w])} hold must not matter")
     apart = (f"a fact about a different institution, arrangement or "
              f"circumstance from {_names(sk, others)}'s"
              if op == "and" else
              f"a separate event from {_names(sk, others)}'s: it may share "
              f"{_names(sk, [w])}'s own subject (the one ferry, the one fund), "
              f"never as a state or reading of that subject")
+    never = f", never {_names(sk, free, 'or')}'s reason or consequence" if free else ""
+    linked = f"; {_linked_clause(sk, links)}" if links else ""
     return (f"a condition of {_names(sk, wholes)}, {alone}; "
-            f"{_part_rule(sk, w, op)}; {apart}, never "
-            f"{_names(sk, others, 'or')}'s reason or consequence")
+            f"{_part_rule(sk, w, op)}; {apart}{never}{linked}")
 
 
 def _path_role(sk, n, up):
@@ -303,17 +352,29 @@ def _role(sk, n):
     gate_heads = {g for gnodes in sk["gated"].values() for g in gnodes}
     in_gate = {m for g in sk["gates"] for m in g["slots"]}
     up = sk["ancestors"].get(hyp, set())      # everything upstream of the hypothesis
-    if n in gate_heads:
-        return _gate_head_role(sk, n, up)
-    if n in in_gate:
-        return (f"inside a gate strand: it bears on nothing outside the strand "
-                f"except through its gate; {_gate_path(sk, n, up)} — {_STAKES}")
     wholes = [w for w, (_o, ps) in sk["defs"].items() if n in ps]
-    if hyp in wholes:
-        return _hyp_part_role(sk, n)
-    if wholes:
-        return _def_part_role(sk, n, wholes)
-    return _path_role(sk, n, up)
+    part = (_hyp_part_role(sk, n) if hyp in wholes else
+            _def_part_role(sk, n, wholes) if wholes else None)
+    # every rule a slot falls under, in one ROLE: a gate nested in another
+    # gate's strand, a definition part inside a gate strand (D-136)
+    if n in gate_heads:
+        # the gates whose strand holds a link this gate gates: it is nested
+        # in theirs (pf's cluster tags put it in a strand of its own)
+        links = [k for k, gnodes in sk["gated"].items() if n in gnodes]
+        outer = sorted({g for gt in sk["gates"] if n not in gt["gates"]
+                        and any(s in gt["slots"] or t in gt["slots"] for s, t in links)
+                        for g in gt["gates"]}, key=natural_key)
+        roles = [_gate_head_role(sk, n, up)]
+        if outer:
+            roles.append(f"it sits inside the gate strand of {_names(sk, outer)}: "
+                         f"it bears on nothing outside that strand except through "
+                         f"{_names(sk, outer)}")
+    elif n in in_gate:
+        roles = [f"inside a gate strand: it bears on nothing outside the strand "
+                 f"except through its gate; {_gate_path(sk, n, up)} — {_STAKES}"]
+    else:
+        return part or _path_role(sk, n, up)
+    return "; ".join([*roles, *([f"it is also {part}"] if part else [])])
 
 
 def slot_line(sk, n):
