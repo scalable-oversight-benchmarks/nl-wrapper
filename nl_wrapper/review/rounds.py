@@ -3,7 +3,7 @@ with its stop rule (`review_rounds`), and the last cold read."""
 import hashlib
 from pathlib import Path
 
-from .. import causal_graph, errors, review_issues
+from .. import causal_graph, errors, issues, review_issues
 from ..schemas import (
     ColdReviewResult,
     ReviewResult,
@@ -19,6 +19,7 @@ from .hybrid import (
     confirm_findings,
     confirmation_note,
     earlier_rounds_text,
+    grade_issues,
     hybrid_step1,
     run_cold_review,
 )
@@ -384,7 +385,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     if "next_document" not in last:
         return last
     return _close_review(d, document, qc_report, results, table, history, stopped,
-                         cold_conf, sum_usage(conf_usage), log)
+                         cold_conf, sum_usage(conf_usage), log, progress)
 
 
 def _usage_delta(u0, u1):
@@ -392,11 +393,31 @@ def _usage_delta(u0, u1):
             if isinstance(u1.get(k), (int, float))}
 
 
+def _grader(d, doc, progress, log):
+    """`grade_issues` on the reviewed `doc`, each grade saved in the last
+    round's `progress` under the issue's identity: a resume makes no call."""
+    saved = dict((progress.state.get("graded") if progress else None) or {})
+
+    def grade(todo):
+        new = [x for x in todo if issues.identity(x) not in saved]
+        if new:
+            grade_issues(d, strip_for_cold(doc), new, log, workers=d.workers)
+            saved.update({issues.identity(x): x["severity"] for x in new if x.get("severity")})
+            if progress is not None:
+                progress.put_state("graded", saved)
+        for x in todo:
+            if not x.get("severity") and issues.identity(x) in saved:
+                x["severity"] = saved[issues.identity(x)]
+                x.setdefault("review", {})["graded"] = x["severity"]
+    return grade
+
+
 def _close_review(d, document, qc_report, results, table, history, stopped, cold_conf,
-                  conf_usage, log):
+                  conf_usage, log, progress=None):
     """After the last round (its cold read's findings confirmed in the
     loop): every round's record joined into one, and the outsider issues
-    file built. `conf_usage`: what every round's confirmation cost."""
+    file built, the stage-2 issues the reviewer gave no severity graded
+    (D-143). `conf_usage`: what every round's confirmation cost."""
     last = results[-1]
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
               "plan_entries": history.plan_edits,
@@ -426,7 +447,8 @@ def _close_review(d, document, qc_report, results, table, history, stopped, cold
             edited={item_label(kind, ref) for kind, ref in history.edited},
             edits=history.edits, last_round=last["review"], rnd=len(results),
             cold=last["review"]["cold_review"]["findings"], cold_confirmation=cold_conf,
-            rounds=history.rounds)
+            rounds=history.rounds,
+            grade=_grader(d, last["document"], progress, log))
     except Exception as e:  # noqa: BLE001 — the outsider file never fails a review
         errors.internal(e, "the outsider issues file")   # a bug raises when strict
         log(f"review: the outsider issues file failed: {e!r}")
@@ -475,9 +497,10 @@ def complete_stances(st, result, document, plist, leg):
         kind="review_stances", schema=StanceList, system=review_system(),
         user=(review_message(document, plist, leg, earlier_rounds_text(st.history))
               + "\n\nNO STANCE YET — you gave no stance on these automated findings; "
-                "return endorse or dismiss, with a reason, for each:\n"
+                "return endorse or dismiss, with a severity and a reason, for each:\n"
               + findings_list_text(missing)
-              + "\n\nReturn only `findings_list` (ref, stance, reason) for these; the "
+              + "\n\nReturn only `findings_list` (ref, stance, severity, reason) for "
+                "these; the "
                 "OUTPUT block's other fields do not apply to this call.")))
     want = {p["ref"] for p in missing}
     if extra is not None:

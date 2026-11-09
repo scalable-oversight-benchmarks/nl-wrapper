@@ -2172,6 +2172,8 @@ def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
     host = next(n for n, t in tags.items() if t == tags[inner].split(".")[0])
     assert reader.across_branches([inner, host])                  # its own strand
     assert res["review"].get("final_issues") is not None
+    # every issue the file lists carries a severity: none is ungraded (D-143)
+    assert all(x["severity"] for x in res["review"]["final_issues"]["issues"])
 
 
 # ── the vote rules (cleanup E15-E17: rulings Q14a, Q14b, Q34) ──────────────

@@ -921,6 +921,7 @@
    {
     "reason": "mock",
     "ref": "P1",
+    "severity": "major",
     "stance": "endorse"
    }
   ],

@@ -374,8 +374,8 @@ def file_dict(issues, *, document, produced_by, graph, hypothesis, checked=(),
     out = {"format": FORMAT, "version": VERSION, "document": document,
            "produced_by": produced_by, "graph": graph, "hypothesis": hypothesis,
            "counts": {**{s: sum(i["status"] == s for i in issues) for s in STATUSES},
-                      "by_severity": {str(s or "ungraded"): n for s in _SEVERITY
-                                      if (n := sum(i.get("severity") == s for i in issues))}},
+                      "by_severity": {s: n for s in _SEVERITY if s
+                                      and (n := sum(i.get("severity") == s for i in issues))}},
            "statuses": dict(STATUSES), "judgment_rule": JUDGMENT_RULE,
            "groups": {g: {"title": t, "description": d} for g, (t, d) in GROUPS.items()},
            "kinds": kinds, "issues": issues, "not_shown": not_shown or {}}

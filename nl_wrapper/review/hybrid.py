@@ -9,6 +9,7 @@ One call merges them, and every critical or major finding that proposes an
 edit is confirmed by separate judgments before any edit is planned.
 """
 
+from .. import issues as issues_file
 from .. import qc as qc_checks
 from ..schemas import (
     ColdReviewResult,
@@ -16,6 +17,7 @@ from ..schemas import (
     MergeResult,
     ReviewAction,
     ReviewResult,
+    SeverityGrade,
 )
 from ..util import ThreadPool
 from ..util import trunc as _trunc
@@ -29,6 +31,7 @@ from .prompts import (
     cold_message,
     cold_system,
     confirm_system,
+    grade_system,
     merge_system,
     review_message,
     review_system,
@@ -325,3 +328,34 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
     st.say(f"review confirmation: {sum(c['real'] for c in conf.values())} of {len(conf)} "
            f"confirmed, {moved} with a changed severity")
     return result, rec
+
+
+def _issue_lines(x):
+    """One stage-2 issue as the grader reads it: its kind, summary, items
+    and details, the way the issues file states them."""
+    title = (issues_file.KINDS.get(x["kind"]) or (x["kind"].replace("_", " "),))[0]
+    lines = [f"{title}: {x.get('summary') or ''}"]
+    lines += [f"- {i['id']}: \"{i.get('text', '')}\"" for i in x.get("items") or []]
+    lines += [f"{d['label']}: {d['text']}" for d in x.get("details") or []
+              if d.get("label") and d.get("text")]
+    return "\n".join(lines)
+
+
+def grade_issues(d, doc, todo, log, workers=8):
+    """The severity of each stage-2 issue in `todo` the reviewer gave none
+    (D-143): one grading call each, by A5, set in place. An issue whose call
+    fails keeps no severity, and the log says so."""
+    system = grade_system(doc)
+
+    def one(x):
+        return d.try_(f"grade {x['kind']}", lambda: d.client.structured(
+            kind="review_grade", schema=SeverityGrade, system=system,
+            user="THE FINDING:\n" + _issue_lines(x)))
+    with ThreadPool(max_workers=max(1, min(8, workers))) as ex:
+        res = list(ex.map(one, todo))
+    for x, g in zip(todo, res):
+        if g is not None:
+            x["severity"] = g.severity
+            x.setdefault("review", {})["graded"] = g.severity
+    n = sum(g is not None for g in res)
+    log(f"review: graded {n} of {len(todo)} stage-2 issue(s) the reviewer gave no severity")

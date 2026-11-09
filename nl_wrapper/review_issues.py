@@ -50,6 +50,8 @@ _MEANING = [("verdict_claim", r"\bverdict\b|rules? on (?:the|whether)|causal den
                                    r"(?:\w+ ){0,3}(?:never|not) (?:stated|named)|unresolv"),
             ("restatement", r"\brestat|\brewords?\b|\bentails?\b|says the same|same fact")]
 _SEV = ("critical", "major")
+#: the severities a stage-2 issue is graded with (D-143)
+_GRADES = ("critical", "major", "minor")
 
 
 class Reader:
@@ -473,8 +475,8 @@ def _ids_of_issue(issue):
 
 def stance_rows(last_round, rnd):
     """The last round's stances on stage 2's flags: [(check, claim ids,
-    stance, reason, ref)], from its findings list (the ledger) and the
-    editing review's endorse-or-dismiss answer to each entry."""
+    stance, reason, ref, severity)], from its findings list (the ledger)
+    and the editing review's endorse-or-dismiss answer to each entry."""
     s = (last_round or {}).get("step1") or {}
     led = {e["ref"]: e for e in s.get("ledger") or []}
     out = []
@@ -483,7 +485,7 @@ def stance_rows(last_round, rnd):
         if e:
             out.append((e.get("check"), _ids_of_entry(e), (st.get("stance") or "").lower(),
                         " ".join(str(st.get("reason") or "").split()),
-                        f"round {rnd} {st['ref']}"))
+                        f"round {rnd} {st['ref']}", (st.get("severity") or "").lower()))
     return out
 
 
@@ -502,9 +504,11 @@ def ruled(x, stances):
     unconfirmed = x["status"] == "unconfirmed"
     if hit is None or hit[2] not in ("endorse", "dismiss"):
         return None if unconfirmed else x
-    _c, _ids, stance, reason, ref = hit
+    _c, _ids, stance, reason, ref, sev = hit
     x = dict(x)
     x["review"] = {"stance": stance, "stance_ref": ref}
+    if sev in _GRADES:                # the reviewer grades stage 2's flags (D-143)
+        x["severity"] = sev
     if stance == "dismiss":
         if unconfirmed:
             return None
@@ -609,11 +613,13 @@ CHANGES_NOTE = ("This document's numbers are the answer key; the review changed 
 # ── the file ────────────────────────────────────────────────────────────────
 
 def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
-          cold, cold_confirmation, rounds, graph=None):
+          cold, cold_confirmation, rounds, graph=None, grade=None):
     """The issues file (a dict) for the reviewed graph `document`.
     `sweep_final`: the last round's sweep (`final`); `pre_review`: (the
     pipeline's document, its QC `final`) before the review; `edited`: the
-    item labels any round edited (`review.ledger.item_label`)."""
+    item labels any round edited (`review.ledger.item_label`). `grade`
+    sets the severity of the stage-2 issues the reviewer gave none (the
+    review's grading call, D-143), in place."""
     reader = Reader(document)
     p = issues.pipeline_issues(document, {"final": sweep_final or {}}, graph=graph,
                                with_unconfirmed=True)
@@ -632,6 +638,8 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
             x["why_open"] = SWEPT_AFTER
         plist.append(x)
     plist = one_per_defect(plist)
+    if grade is not None and (todo := [x for x in plist if x.get("severity") not in _GRADES]):
+        grade(todo)
     rlist, n_minor, n_unconf = review_findings(
         reader, last_round=last_round, rnd=rnd, cold=cold,
         cold_confirmation=cold_confirmation, rounds=rounds)

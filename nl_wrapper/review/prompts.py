@@ -12,7 +12,9 @@ OUTPUT. Return, as A9 and B4 describe:
 - verdict: "ready" or "not_ready";
 - case_map_notes: the short map of the branches;
 - findings_list: one entry per automated finding: ref (P1, P2, …), stance
-  ("endorse" or "dismiss") and reason;
+  ("endorse" or "dismiss"), severity (critical / major / minor, by A5;
+  for a dismissed entry, the severity it would have if it were a defect)
+  and reason;
 - findings: yours, each with id (F1, F2, …), severity (critical / major /
   minor), category, items (claim ids and "x->y" links), quote (the words at
   fault), why_it_misleads, summary (one plain sentence for a reader who
@@ -139,12 +141,26 @@ reading the whole case yourself by Part A of the rubric above. Answer:
 - reason: one paragraph."""
 
 
+GRADE_TASK = """\
+You are GRADING one finding the case's automated checks raised about the
+case below, reading the whole case yourself by Part A of the rubric above.
+Answer:
+- severity: its severity by A5 (critical / major / minor): how far the
+  defect, as the finding states it, would mislead a careful judge;
+- reason: one paragraph."""
+
+
 def merge_system():
     return review_system() + "\n\n" + MERGE_TASK
 
 
 def confirm_system(doc):
     return (rubric("A") + "\n\n" + CONFIRM_TASK
+            + "\n\nTHE CASE — the decorated graph JSON:\n" + _compact(doc))
+
+
+def grade_system(doc):
+    return (rubric("A") + "\n\n" + GRADE_TASK
             + "\n\nTHE CASE — the decorated graph JSON:\n" + _compact(doc))
 
 

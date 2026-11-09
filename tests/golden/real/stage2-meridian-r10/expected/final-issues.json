@@ -1,8 +1,6 @@
 {
  "counts": {
-  "by_severity": {
-   "ungraded": 12
-  },
+  "by_severity": {},
   "disputed": 0,
   "unresolved": 12
  },

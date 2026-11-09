@@ -269,7 +269,7 @@
   "counts": {
    "by_severity": {
     "major": 1,
-    "ungraded": 7
+    "minor": 7
    },
    "disputed": 0,
    "unresolved": 8
@@ -329,10 +329,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up",
     "why_open": "Stage 2's repairs ran out."
@@ -375,10 +376,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "The link account reads as faint; the number behind it is substantial.",
     "why_open": "Stage 2's repairs ran out."
@@ -448,10 +450,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "Source is the target (or its negation/verdict) in different words",
     "why_open": "Stage 2's repairs ran out."
@@ -484,10 +487,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
     "why_open": "Stage 2's repairs ran out."
@@ -520,10 +524,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
     "why_open": "Stage 2's repairs ran out."
@@ -557,10 +562,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "Source is the target (or its negation/verdict) in different words",
     "why_open": "Stage 2's repairs ran out."
@@ -594,10 +600,11 @@
      "stage": "pipeline"
     },
     "review": {
+     "graded": "minor",
      "history": "persisting",
      "round": null
     },
-    "severity": null,
+    "severity": "minor",
     "status": "unresolved",
     "summary": "Source is the target (or its negation/verdict) in different words",
     "why_open": "Stage 2's repairs ran out."
@@ -1206,41 +1213,49 @@
    {
     "reason": "mock",
     "ref": "P1",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P2",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P3",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P4",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P5",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P6",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P7",
+    "severity": "major",
     "stance": "endorse"
    },
    {
     "reason": "mock",
     "ref": "P8",
+    "severity": "major",
     "stance": "endorse"
    }
   ],

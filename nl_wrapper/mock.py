@@ -59,6 +59,7 @@ from .schemas import (
     ReviewFinding,
     ReviewResult,
     ScreeningVerdict,
+    SeverityGrade,
     SlotEntry,
     StanceList,
     StrandScreen,
@@ -305,7 +306,7 @@ def _review(o, schema, user):
 
 def _review_stances(o, schema, user):
     refs = re.findall(r"^(P\d+) ", user.split("NO STANCE YET", 1)[-1], flags=re.M)
-    return StanceList(findings_list=[FindingStance(ref=r, stance="endorse",
+    return StanceList(findings_list=[FindingStance(ref=r, stance="endorse", severity="major",
                                                    reason="mock") for r in refs])
 
 
@@ -377,6 +378,7 @@ _KINDS = {
     "review_edit": lambda o, schema, user: _mock_review_edit(user),
     "review_merge": _fixed(MergeResult),
     "review_confirm": _review_confirm,
+    "review_grade": _fixed(lambda: SeverityGrade(severity="minor", reason="mock: graded")),
     "review_gate_alone": _gates_only,
     "review_claim_edit": _fixed(lambda: ClaimEditCheck(kind="substitutive",
                                                        reason="mock: no new content")),
@@ -459,7 +461,8 @@ def _mock_review_plan(user):
             ReviewAction(type="regen_gate_text", items=[g, t]))
     add("minor", "prose", [], ReviewAction(type="record"))
     return ReviewResult(verdict="not_ready", case_map_notes="mock",
-                        findings_list=[FindingStance(ref=r, stance="endorse", reason="mock")
+                        findings_list=[FindingStance(ref=r, stance="endorse",
+                                                     severity="major", reason="mock")
                                        for r in refs],
                         findings=out)
 

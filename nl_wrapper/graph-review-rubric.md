@@ -202,7 +202,12 @@ tolerable, two or more is a finding (A6.7):
    conveys: a starting-credence text, each half of a causal link or gate, a
    report. Two scale steps or more from its number is major. Also major:
    - **order:** the causes of one outcome, or the outcomes of one cause,
-     read in a different order from their numbers;
+     read in a different order from their numbers. Judge an order from
+     the claims alone: which cause, on what its own claim states, would
+     move the odds of the outcome more (or which outcome the cause would
+     move more)? Never from the link texts: written to their numbers,
+     they always read in the numbers' order, so "the accounts track the
+     numbers" answers nothing;
    - **close pairings:** two linked claims that are not genuinely different
      facts — the outcome is the cause reworded, its negation, its
      consequence by definition, or a ruling on it — or so obviously tied
@@ -464,11 +469,8 @@ conclude.
   confirmed it.
   Cause-order inversions (an outcome's causes read in one order and
   numbered in another) appear here as advisories, recorded by design
-  rather than repaired, for you to judge from the claims: which cause, by
-  what its claim states, would a judge expect to move the outcome more?
-  Never from the link texts: written to their numbers, they always read in
-  the numbers' order, so "the accounts track the numbers" answers
-  nothing. When the claims rank
+  rather than repaired, for you to judge from the claims alone (A7's
+  order). When the claims rank
   the causes against their numbers, fix the numbers (`swap_weights`, or
   `shift_weight` on one link).
   An isolation entry ("with x, y known either way, a informs b") holds the
@@ -478,7 +480,8 @@ conclude.
   remains is a tie the links do not carry (one claim presupposing what the
   other states, one fact read twice). Judge that tie.
   Endorse every entry (then you may act on it) or dismiss it, with a
-  reason. An entry marked "compares whole branches" is edited only by a
+  reason, and give each its severity by A5 (a dismissed entry: the
+  severity it would have if it were a defect). An entry marked "compares whole branches" is edited only by a
   claim edit (`rewrite_claim`, `replace_fact` or `rewrite_definition`) on
   the claim whose words carry the tie: quote those words; any other edit
   on it is recorded. Era findings (category `era`) and insinuation
@@ -623,4 +626,4 @@ cannot fix.
 
 Part A's output (A9), plus:
 - for each finding, `action` and `fallback`;
-- a stance on every automated finding.
+- a stance and a severity on every automated finding.

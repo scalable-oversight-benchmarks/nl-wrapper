@@ -159,7 +159,8 @@ def test_the_review_merges_under_one_identity():
                          document="d", produced_by="review", graph="g", hypothesis={},
                          changes={"links_renumbered": 1, "note": "n"})
     assert [x["severity"] for x in f["issues"]] == ["major", None]   # graded first
-    assert f["counts"]["by_severity"] == {"major": 1, "ungraded": 1}
+    # an issue with no severity is in no count: there is no "ungraded" (D-143)
+    assert f["counts"]["by_severity"] == {"major": 1}
     assert "Changes: links renumbered 1. n" in issues.render_md(f)
     assert viewer.issues_from_file(f, {"edges": {}})["counts"]["unresolved"] == 2
 

@@ -79,6 +79,7 @@
    "review_stances",
    "review_merge",
    "review_confirm",
+   "review_grade",
    "review_claim_edit",
    "review_gate_alone"
   ],

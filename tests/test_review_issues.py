@@ -249,10 +249,20 @@ def test_the_reviewed_file_and_graph(decorated):
     j["variables"][0].setdefault("metadata", {})["review_edited"] = True
     reviewed = json.dumps(j)
     edits = [{"actions": [], "numbers": [], "texts": {"relations": {f"{B}|{H}": {}}}}]
+    graded = []
+
+    def grade(todo):                      # the review's grading call (D-143)
+        graded.extend(x["kind"] for x in todo)
+        for x in todo:
+            x["severity"] = "minor"
     f = review_issues.build(
         reviewed, sweep_final=after, pre_review=(text, before), edited={f"{B}->{H}"},
         edits=edits, last_round={"step1": {"findings": []}, "report": {"step1": []}},
-        rnd=1, cold=[], cold_confirmation={}, rounds=[])
+        rnd=1, cold=[], cold_confirmation={}, rounds=[], grade=grade)
+    # no stance gave them a severity: each stage-2 issue is graded once
+    assert sorted(graded) == ["link_strength", "verdict_claim"]
+    assert all(x["severity"] == "minor" for x in f["issues"])
+    assert f["counts"]["by_severity"] == {"minor": 2}
     assert f["produced_by"] == "review" and f["document"] == "final-graph.json"
     hist = {x["kind"]: x["review"]["history"] for x in f["issues"]}
     assert hist == {"verdict_claim": "persisting", "link_strength": "new_on_edited"}
@@ -288,8 +298,10 @@ def test_the_reviews_stance_rules_on_stage_twos_flags():
                    {"ref": "P4", "check": "cause_order_gate", "items": [],
                     "note": "advisory (for the whole-case review): n6 (faint) read as moving "
                             "n0 more than n14 (weak): a reason"}],
-        "findings_list": [{"ref": "P1", "stance": "dismiss", "reason": "the chain carries it"},
-                          {"ref": "P2", "stance": "endorse", "reason": "a real tie"},
+        "findings_list": [{"ref": "P1", "stance": "dismiss", "severity": "Minor",
+                           "reason": "the chain carries it"},
+                          {"ref": "P2", "stance": "endorse", "severity": "major",
+                           "reason": "a real tie"},
                           {"ref": "P3", "stance": "endorse", "reason": "real after all"},
                           {"ref": "P4", "stance": "dismiss", "reason": "texts track numbers"}]}}
     st = review_issues.stance_rows(last, 2)
@@ -298,6 +310,8 @@ def test_the_reviews_stance_rules_on_stage_twos_flags():
     assert "the review dismissed it" in d["judgments"]
     e = review_issues.ruled(iso("unresolved", "n2", "n4"), st)
     assert e["status"] == "unresolved" and e["details"][-1]["label"] == "The review agreed"
+    # the reviewer grades stage 2's flags, a dismissed one too (D-143)
+    assert (e["severity"], d["severity"]) == ("major", "minor")
     u = review_issues.ruled(iso("unconfirmed", "n3", "n5"), st)
     assert u["status"] == "disputed" and u["_promoted"] == 1
     assert review_issues.ruled(iso("unconfirmed", "n9", "n7"), st) is None   # dismissed

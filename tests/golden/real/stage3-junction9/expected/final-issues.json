@@ -10,8 +10,7 @@
  },
  "counts": {
   "by_severity": {
-   "major": 4,
-   "ungraded": 10
+   "major": 4
   },
   "disputed": 5,
   "unresolved": 9

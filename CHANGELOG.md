@@ -58,6 +58,23 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): the confirmers judge a cause order from the
+  claims, like the reviewer and stage 2's check (D-144). The claims-only
+  rule moved from rubric B1 into A7's "order" bullet, so every Part A
+  reader gets it: the confirmers, the cold reads, the permission check and
+  the grader. Before, the confirmers judged by the link texts, which track
+  the numbers, and rejected every cause-order fix.
+
+- Issues file (minor, contract): no stage-2 issue the review ships is
+  ungraded (D-143).
+  - The editing review gives a severity with each stance on an automated
+    finding (`findings_list[].severity`; a dismissed entry gets the
+    severity it would have as a defect).
+  - A stage-2 issue still without one gets one grading call after the
+    last round (new call kind `review_grade`), saved for resume.
+  - `counts.by_severity` no longer has an "ungraded" key. A stage-2-only
+    file lists no severity.
+
 - Prompts (minor, contract): every prompt that writes text stays away from
   times and dates (D-142). One rule, FEW TIMES AND DATES, goes to the
   planner, the claim and link writer, the link, gate, report,

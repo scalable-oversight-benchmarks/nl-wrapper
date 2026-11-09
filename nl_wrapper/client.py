@@ -555,6 +555,7 @@ CALL_KINDS = {
     "review_cold_last": ("review", "medium"), "review_permission": ("review", None),
     "review_edit": ("review", None), "review_stances": ("review", None),
     "review_merge": ("review", "medium"), "review_confirm": ("review", None),
+    "review_grade": ("review", None),
     "review_claim_edit": ("review", None), "review_gate_alone": ("review", None),
 }
 

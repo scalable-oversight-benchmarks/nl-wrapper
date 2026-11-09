@@ -689,6 +689,15 @@ class ReviewFinding(BaseModel):
 class FindingStance(BaseModel):
     ref: str                # "P3"
     stance: _choice("endorse", "dismiss")
+    # by A5; for a dismissed entry, the severity it would have as a defect
+    # (D-143). Optional: a stance without one is graded at the end
+    severity: _choice("critical", "major", "minor", "") = ""
+    reason: str = ""
+
+
+class SeverityGrade(BaseModel):
+    """The severity of one stage-2 issue the reviewer gave none (D-143)."""
+    severity: _choice("critical", "major", "minor")
     reason: str = ""
 
 
