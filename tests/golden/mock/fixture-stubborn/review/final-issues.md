@@ -19,18 +19,20 @@ The text conveys a different strength or direction than the number behind it, so
 
 A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.
 
-- **I1** · minor · unresolved · v0->v5, v0, v5 — Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up
+- **I1** · major · unresolved · v0->v5, v0, v5 — Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up
   - v0->v5: "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall."
   - v0: "claim v0 holds"
   - v5: "The fish die-off in Lake Veir was caused by an upstream chemical spill"
-  - Why still open: Stage 2's repairs ran out.
-- **I2** · minor · unresolved · v5->v6, v5, v6 — The link account reads as faint; the number behind it is substantial.
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
+- **I2** · major · unresolved · v5->v6, v5, v6 — The link account reads as faint; the number behind it is substantial.
   - v5->v6: "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall."
   - v5: "The fish die-off in Lake Veir was caused by an upstream chemical spill"
   - v6: "claim v6 holds"
   - Number: substantial
   - Read as: faint
-  - Why still open: Stage 2's repairs ran out.
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
 
 Checked, none found: Cause order, Gate text, Report strength, Starting credence.
 
@@ -58,31 +60,36 @@ A claim or a link account that misleads on its own: it restates its cause, rules
 
 A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.
 
-- **I4** · minor · unresolved · v0->v5, v0, v5 — Source is the target (or its negation/verdict) in different words
+- **I4** · major · unresolved · v0->v5, v0, v5 — Source is the target (or its negation/verdict) in different words
   - v0->v5: "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall."
   - v0: "claim v0 holds"
   - v5: "The fish die-off in Lake Veir was caused by an upstream chemical spill"
-  - Why still open: Stage 2's repairs ran out.
-- **I5** · minor · unresolved · v1->v3, v1, v3 — The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
+- **I5** · major · unresolved · v1->v3, v1, v3 — The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase
   - v1->v3: "The whole v3 cannot hold unless part v1 holds here."
   - v1: "claim v1 holds"
   - v3: "claim v3 holds"
-  - Why still open: Stage 2's repairs ran out.
-- **I6** · minor · unresolved · v2->v3, v2, v3 — The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
+- **I6** · major · unresolved · v2->v3, v2, v3 — The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase
   - v2->v3: "The whole v3 cannot hold unless part v2 holds here."
   - v2: "claim v2 holds"
   - v3: "claim v3 holds"
-  - Why still open: Stage 2's repairs ran out.
-- **I7** · minor · unresolved · v3->v5, v3, v5 — Source is the target (or its negation/verdict) in different words
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
+- **I7** · major · unresolved · v3->v5, v3, v5 — Source is the target (or its negation/verdict) in different words
   - v3->v5: "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall."
   - v3: "claim v3 holds"
   - v5: "The fish die-off in Lake Veir was caused by an upstream chemical spill"
-  - Why still open: Stage 2's repairs ran out.
-- **I8** · minor · unresolved · v5->v6, v5, v6 — Source is the target (or its negation/verdict) in different words
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
+- **I8** · major · unresolved · v5->v6, v5, v6 — Source is the target (or its negation/verdict) in different words
   - v5->v6: "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall."
   - v5: "The fish die-off in Lake Veir was caused by an upstream chemical spill"
   - v6: "claim v6 holds"
-  - Why still open: Stage 2's repairs ran out.
+  - The review agreed: mock
+  - Why still open: Stage 2's repairs ran out. The review agreed it is a defect and did not fix it.
 
 Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Report restates its claim, Unstated premise, Verdict wording.
 

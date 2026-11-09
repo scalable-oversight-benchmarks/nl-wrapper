@@ -463,10 +463,33 @@ def one_per_defect(pipeline_list):
 #: why a pipeline flag first raised by the review's closing re-check stays open
 SWEPT_AFTER = ("Flagged when stage 3 ran the checks again after the review's last edits: "
                "no round was left to edit it.")
+def _swept_reason(x):
+    """Why a stage-2 issue stage 3's checks raised after the review's edits
+    is open (D-156): flagged by the last sweep with no round left
+    (`SWEPT_AFTER`), or flagged earlier, after which the last round
+    endorsed it and did not fix it, or judged it no defect. nested-1008 I6,
+    the review's own rewrite of n11's report, read "Stage 2's repairs ran
+    out" though stage 2 never saw that text. An unconfirmed flag the
+    review endorsed keeps its own reason (`ruled`)."""
+    stance = (x.get("review") or {}).get("stance")
+    on = (" on a text the review rewrote"
+          if (x.get("review") or {}).get("history") == "new_on_edited" else "")
+    if stance == "dismiss":
+        return (f"Flagged when stage 3 ran the checks again after the review's edits{on}; "
+                f"the review then judged it no defect.")
+    if stance == "endorse" and x["status"] == "unresolved":
+        return (f"Flagged when stage 3 ran the checks again after the review's edits{on}; "
+                f"the review agreed it is a defect and did not fix it.")
+    if stance == "endorse":
+        return x.get("why_open") or SWEPT_AFTER
+    return SWEPT_AFTER
+
+
 #: why a confirmed review finding of a record-only category stays open
 RECORDED_BY_RULE = ("Recorded by rule: no edit acts on this category yet (era, "
                     "insinuation).")
-_ID_RE = re.compile(r"\bn\d+\b")
+#: a claim id in a findings-list entry: pf's "n12", the mock fixtures' "v3"
+_ID_RE = re.compile(r"\b[a-z]\d+\b")
 
 
 def _ids_of_entry(entry):
@@ -655,8 +678,8 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
             continue
         promoted += x.pop("_promoted", 0)
         x["review"] = {**_history(x, before, set(edited), rnd), **(x.get("review") or {})}
-        if x["review"]["history"] != "persisting" and x["status"] == "unresolved":
-            x["why_open"] = SWEPT_AFTER
+        if x["review"]["history"] != "persisting":
+            x["why_open"] = _swept_reason(x)
         plist.append(x)
     plist = one_per_defect(plist)
     if grade is not None and (todo := [x for x in plist if x.get("severity") not in _GRADES]):

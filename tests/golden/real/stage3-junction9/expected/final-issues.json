@@ -921,7 +921,7 @@
    "severity": null,
    "status": "unresolved",
    "summary": "Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)",
-   "why_open": "Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it."
+   "why_open": "Flagged when stage 3 ran the checks again after the review's edits; the review agreed it is a defect and did not fix it."
   },
   {
    "details": [

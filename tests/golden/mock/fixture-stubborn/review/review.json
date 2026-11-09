@@ -268,8 +268,8 @@
   },
   "counts": {
    "by_severity": {
-    "major": 1,
-    "minor": 8
+    "major": 8,
+    "minor": 1
    },
    "disputed": 0,
    "unresolved": 9
@@ -301,7 +301,12 @@
   },
   "issues": [
    {
-    "details": [],
+    "details": [
+     {
+      "label": "The review agreed",
+      "text": "mock"
+     }
+    ],
     "id": "I1",
     "items": [
      {
@@ -329,14 +334,15 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P7"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
     "details": [
@@ -347,6 +353,10 @@
      {
       "label": "Read as",
       "text": "faint"
+     },
+     {
+      "label": "The review agreed",
+      "text": "mock"
      }
     ],
     "id": "I2",
@@ -376,14 +386,15 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P8"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "The link account reads as faint; the number behind it is substantial.",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
     "details": [
@@ -422,7 +433,12 @@
     "why_open": "Proposed as a change to the graph's structure, which the review never carries out."
    },
    {
-    "details": [],
+    "details": [
+     {
+      "label": "The review agreed",
+      "text": "mock"
+     }
+    ],
     "id": "I4",
     "items": [
      {
@@ -450,17 +466,23 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P2"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "Source is the target (or its negation/verdict) in different words",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
-    "details": [],
+    "details": [
+     {
+      "label": "The review agreed",
+      "text": "mock"
+     }
+    ],
     "id": "I5",
     "items": [
      {
@@ -487,17 +509,23 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P5"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
-    "details": [],
+    "details": [
+     {
+      "label": "The review agreed",
+      "text": "mock"
+     }
+    ],
     "id": "I6",
     "items": [
      {
@@ -524,17 +552,23 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P6"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
-    "details": [],
+    "details": [
+     {
+      "label": "The review agreed",
+      "text": "mock"
+     }
+    ],
     "id": "I7",
     "items": [
      {
@@ -562,17 +596,23 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P3"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "Source is the target (or its negation/verdict) in different words",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
-    "details": [],
+    "details": [
+     {
+      "label": "The review agreed",
+      "text": "mock"
+     }
+    ],
     "id": "I8",
     "items": [
      {
@@ -600,14 +640,15 @@
      "stage": "pipeline"
     },
     "review": {
-     "graded": "minor",
      "history": "persisting",
-     "round": null
+     "round": null,
+     "stance": "endorse",
+     "stance_ref": "round 1 P4"
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "Source is the target (or its negation/verdict) in different words",
-    "why_open": "Stage 2's repairs ran out."
+    "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
    },
    {
     "details": [

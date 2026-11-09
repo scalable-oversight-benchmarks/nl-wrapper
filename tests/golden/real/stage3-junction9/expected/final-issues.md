@@ -201,7 +201,7 @@ A claim or report that points at something (“for that quarter”, “those ent
 - **I20** · unresolved · n15 — Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)
   - n15: "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter."
   - The review agreed: n15 does contain 'for that quarter', a reference nothing in the claim or the setting fixes. It stays minor: a judge reads it as the quarter of the scheme's work and concludes nothing differently, so I record it (F8).
-  - Why still open: Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it.
+  - Why still open: Flagged when stage 3 ran the checks again after the review's edits; the review agreed it is a defect and did not fix it.
 
 ### Out of period — 1
 

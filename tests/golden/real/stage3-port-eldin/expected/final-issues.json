@@ -1284,7 +1284,7 @@
    "severity": null,
    "status": "unresolved",
    "summary": "Re-assertion: the record read is the very letting the claim asserts.",
-   "why_open": "Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it."
+   "why_open": "Flagged when stage 3 ran the checks again after the review's edits on a text the review rewrote; the review agreed it is a defect and did not fix it."
   },
   {
    "details": [

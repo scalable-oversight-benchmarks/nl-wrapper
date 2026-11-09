@@ -275,7 +275,7 @@ A report must not merely restate, deny or say nothing about its claim, and must 
   - n8-ve: "The Links club house letting book enters its large hall given over to the burgh for the harbourmaster poll, keys handed out and returned the following morning. Given this, a keeper's own letting book, written up for charge, would carry no such entry unless the burgh took that hall for the poll, so the odds rise dramatically."
   - n8: "Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held."
   - The review agreed: The report of n8 is close to the claim read back off the letting book; its dramatic number matches that closeness, so the judge is not misled and it is recorded (F15).
-  - Why still open: Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it.
+  - Why still open: Flagged when stage 3 ran the checks again after the review's edits on a text the review rewrote; the review agreed it is a defect and did not fix it.
 
 ### Underdescribed — 1
 

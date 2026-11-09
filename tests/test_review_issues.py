@@ -303,6 +303,34 @@ def test_the_reviewed_file_and_graph(decorated):
     assert review_issues.final_files(reviewed, {}) == {}
 
 
+@needs_pf
+def test_a_flag_on_a_text_the_review_rewrote_says_so(decorated):
+    """D-156 (nested-1008 I6): a stage-2 flag the sweep raised on a text
+    the review rewrote, which the last round then judged no defect, says
+    so, never "Stage 2's repairs ran out"."""
+    i, text = decorated
+    B, H = i["B"], i["H"]
+    after = {"edge_gate": {"remaining": [{
+        "check": "edge_gate", "source": B, "target": H, "kind": "magnitude",
+        "note": "judge landed 2 bands from gold (powerful vs moderate); "
+                "CONFIRMED (2 of 3 judgments)"}], "advisory": [], "gate_errors": []}}
+    before = {"edge_gate": {"remaining": [], "advisory": [], "gate_errors": []}}
+    last = {"step1": {"findings": [],
+                      "ledger": [{"ref": "P1", "check": "edge_gate", "items": [f"{B}->{H}"],
+                                  "note": "reads moderate"}],
+                      "findings_list": [{"ref": "P1", "stance": "dismiss", "severity": "minor",
+                                         "reason": "it reads at its number"}]},
+            "report": {"step1": []}}
+    f = review_issues.build(
+        text, sweep_final=after, pre_review=(text, before), edited={f"{B}->{H}"},
+        edits=[], last_round=last, rnd=2, cold=[], cold_confirmation={}, rounds=[])
+    (x,) = [y for y in f["issues"] if y["kind"] == "link_strength"]
+    assert x["status"] == "disputed"
+    assert x["why_open"] == ("Flagged when stage 3 ran the checks again after the review's "
+                             "edits on a text the review rewrote; the review then judged it "
+                             "no defect.")
+
+
 def test_the_reviews_stance_rules_on_stage_twos_flags():
     """User, 2026-11-05: a confirmed stage-2 flag the reviewer dismissed is
     disputed, one it endorsed stays unresolved; an unconfirmed flag it

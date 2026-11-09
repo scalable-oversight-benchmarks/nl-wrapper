@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Fix (patch, issues file): a stage-2 flag that stage 3 raised after the
+  review's edits says what the review did with it (D-156): "the review
+  then judged it no defect", "the review agreed it is a defect and did not
+  fix it", or, when only the last sweep found it, "no round was left to
+  edit it". It adds "on a text the review rewrote" when the review edited
+  the item. nested-1008 I6 read "Stage 2's repairs ran out" for a report
+  the review itself had written. Findings-list ids are matched as any one
+  letter and digits, so the mock runs' stances apply; the stubborn mock
+  no longer needs its 7 grading calls (164 -> 157).
+
 - Review (minor): a report the review writes or fits is judged by the
   observation check before the edit is kept (D-155). A flag gets one
   rewrite with the check's feedback, and a flag left fails the unit.
