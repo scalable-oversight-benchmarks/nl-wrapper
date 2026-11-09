@@ -560,9 +560,10 @@ of one cause read out of order are fixed with `shift_weight`.
 | `regen_report_effect(x)` | the report's effect sentence ("Given this, …"), rewritten to carry its scale word only, when it adds a fact the observation does not state (A6.12); when the observation alone supports a different step, `shift_report` comes first (the sentence then follows the new number) |
 
 **Restricted edits** (critical or major findings only — except a claim or
-definition-member edit that only removes words — when no number,
-link-text or structure edit resolves them; at most 5 a round; never the
-hypothesis's own wording or starting-credence text):
+definition-member edit that only removes words, and `regen_credence` for
+a minor `credence_text` finding — when no number, link-text or structure
+edit resolves them; at most 5 a round; never the hypothesis's own wording
+or starting-credence text):
 
 | Action | Changes |
 |---|---|

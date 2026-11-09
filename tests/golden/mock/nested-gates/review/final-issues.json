@@ -11,10 +11,11 @@
  "counts": {
   "by_severity": {
    "critical": 1,
-   "major": 2
+   "major": 2,
+   "minor": 1
   },
   "disputed": 0,
-  "unresolved": 3
+  "unresolved": 4
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -185,6 +186,36 @@
    "status": "unresolved",
    "summary": "(mock)",
    "why_open": "Proposed as a change to the graph's structure, which the review never carries out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I4",
+   "items": [],
+   "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
+   "kind": "prose",
+   "origin": {
+    "check": "prose",
+    "ref": "round 1 F9",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "Recorded as minor in round 1: no edit was made for it.",
+    "round": 1
+   },
+   "severity": "minor",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "Recorded as minor in round 1: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -322,6 +353,13 @@
    "repaired": true,
    "title": "Part texts"
   },
+  "prose": {
+   "description": "Wording that obscures what a text says.",
+   "found": 1,
+   "group": "wording",
+   "repaired": false,
+   "title": "Prose"
+  },
   "report_restates_claim": {
    "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
    "found": 0,
@@ -384,14 +422,13 @@
    "entity names",
    "prose warnings"
   ],
-  "minor_review_findings": 1,
   "unconfirmed_flags": 0,
   "unconfirmed_review_findings": 0
  },
  "produced_by": "review",
  "statuses": {
   "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
  },
  "version": 1
 }

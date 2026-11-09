@@ -723,7 +723,7 @@
       "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition."
      },
      {
-      "id": "I8",
+      "id": "I12",
       "kind": "opposed_link_accounts",
       "status": "disputed",
       "summary": "n1 -> n2 and n5 -> n2 assume opposite things about: Whether clearing the clerk's waste stores is a bought-in service paid for out of burgh funds (carting charges) or unpaid in-house labour done by the clerk's own office hands."
@@ -750,7 +750,7 @@
       "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition."
      },
      {
-      "id": "I8",
+      "id": "I12",
       "kind": "opposed_link_accounts",
       "status": "disputed",
       "summary": "n1 -> n2 and n5 -> n2 assume opposite things about: Whether clearing the clerk's waste stores is a bought-in service paid for out of burgh funds (carting charges) or unpaid in-house labour done by the clerk's own office hands."
@@ -777,7 +777,7 @@
       "summary": "The account's mechanism relies on what claim(s) n2 state"
      },
      {
-      "id": "I11",
+      "id": "I22",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "The link makes tampering keep the poll papers safe because a challenge follows, but the setting says the audit is already under way whatever the truth, and the plainer reading of tampering is that the papers would be got rid of — so the judge may move this claim the wrong way."
@@ -876,7 +876,7 @@
     },
     "issues": [
      {
-      "id": "I12",
+      "id": "I23",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "The link says a corps with a paid permanent sergeant can supply no men to escort the boxes, and a corps without one can, which is the reverse of what the stated facts support and rests on an escort practice nothing in the case mentions."
@@ -1011,7 +1011,15 @@
      "fuzzy": "Given this, the claim's odds rise moderately, a step up in confidence but short of settling the matter.",
      "numeric": "Given the report on file, the odds of “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund” rise, multiplied by 2.4189.",
      "template": "Given the report on file, the odds of “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund” rise by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I30",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "Branch 0 runs on unexplained Scots burgh-finance and legal vocabulary, so a lay judge cannot tell how far the report moves the claim about the common good fund."
+     }
+    ]
    },
    "source": "n1",
    "target": "n1-ve"
@@ -1027,10 +1035,10 @@
     },
     "issues": [
      {
-      "id": "I9",
+      "id": "I13",
       "kind": "report_reaches_other_claims",
       "status": "unresolved",
-      "summary": "The report on the once-a-year Whitsunday clearance also pins the clearance to November, which tells the judge something about whether the poll papers had gone by summer over and above whether its own claim is true or false."
+      "summary": "n2's record does not only bear on whether the clearance fell at Whitsunday; by fixing it in November it also tells the judge directly that the poll papers were still in the clerk's stores through the summer, which is a separate claim."
      }
     ]
    },
@@ -1048,10 +1056,10 @@
     },
     "issues": [
      {
-      "id": "I9",
+      "id": "I13",
       "kind": "report_reaches_other_claims",
       "status": "unresolved",
-      "summary": "The report on the once-a-year Whitsunday clearance also pins the clearance to November, which tells the judge something about whether the poll papers had gone by summer over and above whether its own claim is true or false."
+      "summary": "n2's record does not only bear on whether the clearance fell at Whitsunday; by fixing it in November it also tells the judge directly that the poll papers were still in the clerk's stores through the summer, which is a separate claim."
      }
     ]
    },
@@ -1079,7 +1087,15 @@
      "fuzzy": "Given this, a stabler's charges split that way, journey after journey, fit one man carrying burgh work alongside paying clients' work, so the claim's odds rise substantially.",
      "numeric": "Given the report on file, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” rise, multiplied by 4.9746.",
      "template": "Given the report on file, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” rise by a substantial factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I30",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "Branch 0 runs on unexplained Scots burgh-finance and legal vocabulary, so a lay judge cannot tell how far the report moves the claim about the common good fund."
+     }
+    ]
    },
    "source": "n5",
    "target": "n5-ve"
@@ -1105,7 +1121,15 @@
      "fuzzy": "Given this, no fitting-up of marking stalls was bought in for that day, which fits papers lodged beforehand, though old stores can be re-used, so the claim's odds rise weakly.",
      "numeric": "Given the report on file, the odds of “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers” rise, multiplied by 1.5735.",
      "template": "Given the report on file, the odds of “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers” rise by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I25",
+      "kind": "other",
+      "status": "unresolved",
+      "summary": "The report never says what Caddell's business is, so the judge cannot tell why the absence of an order there matters."
+     }
+    ]
    },
    "source": "n7",
    "target": "n7-ve"
@@ -1121,7 +1145,13 @@
     },
     "issues": [
      {
-      "id": "I13",
+      "id": "I26",
+      "kind": "other",
+      "status": "unresolved",
+      "summary": "The letting-book entry is very nearly the claim n8 read back, leaving only the distance unobserved."
+     },
+     {
+      "id": "I27",
       "kind": "report_restates_claim",
       "status": "unresolved",
       "summary": "Re-assertion: the record read is the very letting the claim asserts."
@@ -1165,7 +1195,15 @@
      "fuzzy": "Given this, the claim's odds rise somewhat, leaving it a fair step more likely than before this report was weighed.",
      "numeric": "Given the report on file, the odds of “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year” rise, multiplied by 1.5394.",
      "template": "Given the report on file, the odds of “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year” rise by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I18",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "The claim refers to 'the Volunteer corps' without saying which corps, so it does not stand on its own."
+     }
+    ]
    },
    "source": "n11",
    "target": "n11-ve"
@@ -1178,7 +1216,15 @@
      "fuzzy": "Given this, the claim's odds rise moderately on this report, and no further than that.",
      "numeric": "Given the report on file, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” rise, multiplied by 3.2398.",
      "template": "Given the report on file, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” rise by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     }
+    ]
    },
    "source": "n12",
    "target": "n12-ve"
@@ -1191,7 +1237,21 @@
      "fuzzy": "Given this, the company kept one resident man housed on the shore at its own charge, which fits engagement through such an agent and raises the claim's odds moderately.",
      "numeric": "Given the report on file, the odds of “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office” rise, multiplied by 2.1329.",
      "template": "Given the report on file, the odds of “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office” rise by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The insurance-register report on n13 also tells the judge, by itself, that the firm had no staffed office of its own, which is what n15 is about."
+     },
+     {
+      "id": "I24",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The link says a company with its own resident shore agent has nowhere for orders to be handed in, while the report on file for the same claim describes exactly such a place — a company shore office with the salaried man living above it."
+     }
+    ]
    },
    "source": "n13",
    "target": "n13-ve"
@@ -1217,7 +1277,15 @@
      "fuzzy": "Given this, orders coming in on walked-down printed slips rather than by hand from the berths raises the claim's odds weakly, since a private office note could read much the same.",
      "numeric": "Given the report on file, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” rise, multiplied by 1.4155.",
      "template": "Given the report on file, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” rise by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The insurance-register report on n13 also tells the judge, by itself, that the firm had no staffed office of its own, which is what n15 is about."
+     }
+    ]
    },
    "source": "n15",
    "target": "n15-ve"
@@ -1243,7 +1311,15 @@
      "fuzzy": "Given this, a lasting change in the wage cash drawn is hard to explain unless the roll altered at one of those three places, which makes the claim substantially more likely.",
      "numeric": "Given the report on file, the odds of “Port Eldin harbour's paid roll altered during the year in one of three ways: its assistant harbourmaster's place was given up for dock work in another port, its paid shore-dues collectorship was filled by a junior officer at half the salary, or a new wage post was opened at its dredging plant store” rise, multiplied by 3.9699.",
      "template": "Given the report on file, the odds of “Port Eldin harbour's paid roll altered during the year in one of three ways: its assistant harbourmaster's place was given up for dock work in another port, its paid shore-dues collectorship was filled by a junior officer at half the salary, or a new wage post was opened at its dredging plant store” rise by a substantial factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     }
+    ]
    },
    "source": "n17",
    "target": "n17-ve"
@@ -1256,7 +1332,21 @@
      "fuzzy": "Given this, a factor takes the trade and former town from the tenant himself at letting, and few other men fit that entry, so the claim's odds rise substantially.",
      "numeric": "Given the report on file, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” rise, multiplied by 4.4855.",
      "template": "Given the report on file, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” rise by a substantial factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I15",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The strength sentence adds a claim about how few other men could fit the rent-book entry, a circumstance the observation itself does not state."
+     },
+     {
+      "id": "I28",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "n18's report never says where Bonnington Road is, so a judge cannot see that it points to Leith and will credit it less than intended."
+     }
+    ]
    },
    "source": "n18",
    "target": "n18-ve"
@@ -1272,10 +1362,16 @@
     },
     "issues": [
      {
-      "id": "I10",
+      "id": "I16",
       "kind": "report_reaches_other_claims",
       "status": "unresolved",
       "summary": "With its own claim settled, true or false, the observation still bears on claim n17"
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
      }
     ]
    },
@@ -1359,13 +1455,13 @@
       "summary": "The account's mechanism relies on what claim(s) n2 state"
      },
      {
-      "id": "I5",
+      "id": "I6",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n14, n6, n7, n9 known either way, n0 informs n5: If the sole private law agent also holds the town clerkship, the official custody of the poll stores and boxes rests with a partisan practitioner, which raises the likelihood of box tampering deciding the poll.; n0 informs n8: If the boxes had to be carried a mile from a lent hall to the count, there was an interval in which they were out of the poll room's sight, raising the chance the result was settled by tampered boxes; a poll taken in the town house itself would leave no such interval."
      },
      {
-      "id": "I11",
+      "id": "I22",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "The link makes tampering keep the poll papers safe because a challenge follows, but the setting says the audit is already under way whatever the truth, and the plainer reading of tampering is that the papers would be got rid of — so the judge may move this claim the wrong way."
@@ -1384,7 +1480,27 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4946 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I17",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "This claim bundles two separate facts, so it is unclear which of them is false when the claim is false, and its report speaks only to one of them."
+     },
+     {
+      "id": "I30",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "Branch 0 runs on unexplained Scots burgh-finance and legal vocabulary, so a lay judge cannot tell how far the report moves the claim about the common good fund."
+     },
+     {
+      "id": "I31",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A few period words — tidewaiter, Whitsunday and Martinmas terms, capitation grant, common good fund — are never explained."
+     }
+    ]
    },
    "name": "Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund."
   },
@@ -1407,16 +1523,52 @@
       "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition."
      },
      {
-      "id": "I6",
+      "id": "I4",
+      "kind": "starting_credence",
+      "status": "unresolved",
+      "summary": "n2's opening text reasons to 'one of the several term days' while the claim names one particular term, so a judge would start it lower than the model does."
+     },
+     {
+      "id": "I7",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n1, n5 known either way, n2 informs n4: n4 asserts an actual paper-mill carter removal of waste from the town clerk's stores, which makes n2's single annual Whitsunday clearing of that same waste more likely (and n2 fixes the occasion n4 describes); if no such clearing regime existed, n4's carter practice would be less credible."
      },
      {
       "id": "I9",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "The gate claim n4 takes for granted that the clerk's stores were cleared, which is the event claim n2 is about."
+     },
+     {
+      "id": "I11",
+      "kind": "gate_alone",
+      "status": "unresolved",
+      "summary": "The gate claim takes for granted that waste was in fact carted away from the clerk's stores, which is part of what the claim it gates asserts, and its text implies the papers stayed put whatever the clearance timing."
+     },
+     {
+      "id": "I13",
       "kind": "report_reaches_other_claims",
       "status": "unresolved",
-      "summary": "The report on the once-a-year Whitsunday clearance also pins the clearance to November, which tells the judge something about whether the poll papers had gone by summer over and above whether its own claim is true or false."
+      "summary": "n2's record does not only bear on whether the clearance fell at Whitsunday; by fixing it in November it also tells the judge directly that the poll papers were still in the clerk's stores through the summer, which is a separate claim."
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     },
+     {
+      "id": "I30",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "Branch 0 runs on unexplained Scots burgh-finance and legal vocabulary, so a lay judge cannot tell how far the report moves the claim about the common good fund."
+     },
+     {
+      "id": "I31",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A few period words — tidewaiter, Whitsunday and Martinmas terms, capitation grant, common good fund — are never explained."
      }
     ]
    },
@@ -1441,13 +1593,19 @@
       "summary": "The account's mechanism relies on what claim(s) n2 state"
      },
      {
-      "id": "I9",
-      "kind": "report_reaches_other_claims",
+      "id": "I11",
+      "kind": "gate_alone",
       "status": "unresolved",
-      "summary": "The report on the once-a-year Whitsunday clearance also pins the clearance to November, which tells the judge something about whether the poll papers had gone by summer over and above whether its own claim is true or false."
+      "summary": "The gate claim takes for granted that waste was in fact carted away from the clerk's stores, which is part of what the claim it gates asserts, and its text implies the papers stayed put whatever the clearance timing."
      },
      {
-      "id": "I11",
+      "id": "I13",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "n2's record does not only bear on whether the clearance fell at Whitsunday; by fixing it in November it also tells the judge directly that the poll papers were still in the clerk's stores through the summer, which is a separate claim."
+     },
+     {
+      "id": "I22",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "The link makes tampering keep the poll papers safe because a challenge follows, but the setting says the audit is already under way whatever the truth, and the plainer reading of tampering is that the papers would be got rid of — so the judge may move this claim the wrong way."
@@ -1469,10 +1627,22 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I6",
+      "id": "I7",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n1, n5 known either way, n2 informs n4: n4 asserts an actual paper-mill carter removal of waste from the town clerk's stores, which makes n2's single annual Whitsunday clearing of that same waste more likely (and n2 fixes the occasion n4 describes); if no such clearing regime existed, n4's carter practice would be less credible."
+     },
+     {
+      "id": "I9",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "The gate claim n4 takes for granted that the clerk's stores were cleared, which is the event claim n2 is about."
+     },
+     {
+      "id": "I11",
+      "kind": "gate_alone",
+      "status": "unresolved",
+      "summary": "The gate claim takes for granted that waste was in fact carted away from the clerk's stores, which is part of what the claim it gates asserts, and its text implies the papers stayed put whatever the clearance timing."
      }
     ]
    },
@@ -1491,10 +1661,22 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I5",
+      "id": "I6",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n14, n6, n7, n9 known either way, n0 informs n5: If the sole private law agent also holds the town clerkship, the official custody of the poll stores and boxes rests with a partisan practitioner, which raises the likelihood of box tampering deciding the poll.; n0 informs n8: If the boxes had to be carried a mile from a lent hall to the count, there was an interval in which they were out of the poll room's sight, raising the chance the result was settled by tampered boxes; a poll taken in the town house itself would leave no such interval."
+     },
+     {
+      "id": "I19",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "This claim smuggles in the separate fact that only one law agent practises in the town, which makes its negation ambiguous and ties it very tightly to the claim that one agent served both candidates."
+     },
+     {
+      "id": "I30",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "Branch 0 runs on unexplained Scots burgh-finance and legal vocabulary, so a lay judge cannot tell how far the report moves the claim about the common good fund."
      }
     ]
    },
@@ -1510,7 +1692,15 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4179 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I19",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "This claim smuggles in the separate fact that only one law agent practises in the town, which makes its negation ambiguous and ties it very tightly to the claim that one agent served both candidates."
+     }
+    ]
    },
    "name": "A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster."
   },
@@ -1527,16 +1717,28 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
+      "id": "I5",
       "kind": "starting_credence",
       "status": "unresolved",
-      "summary": "Judge read the claim as very unlikely (0.07), not unlikely; CONFIRMED (2 of 2 judgments; judgments read 0.07, 0.07)"
+      "summary": "n7's opening text reads a step more doubtful than the step its number sits at."
      },
      {
-      "id": "I7",
+      "id": "I8",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n10, n8 known either way, n9 informs n7: If the poll was taken wholly on proxy papers lodged in advance rather than at a station, there would be no filled ballot boxes to be wheeled from the polling place to the count, making n9's unaccompanied handcart conveyance less likely; conversely, boxes travelling to the count suggests papers were marked and boxed at a station."
+     },
+     {
+      "id": "I21",
+      "kind": "contradiction",
+      "status": "unresolved",
+      "summary": "The two claims about the poll sit so badly together — polled wholly on papers lodged in advance, yet 'taken in a hall lent on the Links' — that a judge may treat them as impossible rather than merely very unlikely together."
+     },
+     {
+      "id": "I25",
+      "kind": "other",
+      "status": "unresolved",
+      "summary": "The report never says what Caddell's business is, so the judge cannot tell why the absence of an order there matters."
      }
     ]
    },
@@ -1555,13 +1757,25 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I5",
+      "id": "I6",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n14, n6, n7, n9 known either way, n0 informs n5: If the sole private law agent also holds the town clerkship, the official custody of the poll stores and boxes rests with a partisan practitioner, which raises the likelihood of box tampering deciding the poll.; n0 informs n8: If the boxes had to be carried a mile from a lent hall to the count, there was an interval in which they were out of the poll room's sight, raising the chance the result was settled by tampered boxes; a poll taken in the town house itself would leave no such interval."
      },
      {
-      "id": "I13",
+      "id": "I21",
+      "kind": "contradiction",
+      "status": "unresolved",
+      "summary": "The two claims about the poll sit so badly together — polled wholly on papers lodged in advance, yet 'taken in a hall lent on the Links' — that a judge may treat them as impossible rather than merely very unlikely together."
+     },
+     {
+      "id": "I26",
+      "kind": "other",
+      "status": "unresolved",
+      "summary": "The letting-book entry is very nearly the claim n8 read back, leaving only the distance unobserved."
+     },
+     {
+      "id": "I27",
       "kind": "report_restates_claim",
       "status": "unresolved",
       "summary": "Re-assertion: the record read is the very letting the claim asserts."
@@ -1583,16 +1797,22 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I7",
+      "id": "I8",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "With n10, n8 known either way, n9 informs n7: If the poll was taken wholly on proxy papers lodged in advance rather than at a station, there would be no filled ballot boxes to be wheeled from the polling place to the count, making n9's unaccompanied handcart conveyance less likely; conversely, boxes travelling to the count suggests papers were marked and boxed at a station."
      },
      {
-      "id": "I12",
+      "id": "I23",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "The link says a corps with a paid permanent sergeant can supply no men to escort the boxes, and a corps without one can, which is the reverse of what the stated facts support and rests on an escort practice nothing in the case mentions."
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
      }
     ]
    },
@@ -1611,7 +1831,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I12",
+      "id": "I23",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "The link says a corps with a paid permanent sergeant can supply no men to escort the boxes, and a corps without one can, which is the reverse of what the stated facts support and rests on an escort practice nothing in the case mentions."
@@ -1630,7 +1850,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4516 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I18",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "The claim refers to 'the Volunteer corps' without saying which corps, so it does not stand on its own."
+     },
+     {
+      "id": "I31",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A few period words — tidewaiter, Whitsunday and Martinmas terms, capitation grant, common good fund — are never explained."
+     }
+    ]
    },
    "name": "The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year."
   },
@@ -1644,7 +1878,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0877 of being true.",
      "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I20",
+      "kind": "contradiction",
+      "status": "unresolved",
+      "summary": "If the towage company's tugs are the inner-basin tugs, then a co-operative hall that 'shipped crews for the inner basin tugs' cannot coexist with the company hiring only through its own agent, yet the case allows both."
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     }
+    ]
    },
    "name": "A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs."
   },
@@ -1658,7 +1906,33 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1762 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The insurance-register report on n13 also tells the judge, by itself, that the firm had no staffed office of its own, which is what n15 is about."
+     },
+     {
+      "id": "I20",
+      "kind": "contradiction",
+      "status": "unresolved",
+      "summary": "If the towage company's tugs are the inner-basin tugs, then a co-operative hall that 'shipped crews for the inner basin tugs' cannot coexist with the company hiring only through its own agent, yet the case allows both."
+     },
+     {
+      "id": "I24",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The link says a company with its own resident shore agent has nowhere for orders to be handed in, while the report on file for the same claim describes exactly such a place — a company shore office with the salaried man living above it."
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     }
+    ]
    },
    "name": "The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office."
   },
@@ -1672,7 +1946,15 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.5079 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I20",
+      "kind": "contradiction",
+      "status": "unresolved",
+      "summary": "If the towage company's tugs are the inner-basin tugs, then a co-operative hall that 'shipped crews for the inner basin tugs' cannot coexist with the company hiring only through its own agent, yet the case allows both."
+     }
+    ]
    },
    "name": "One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted."
   },
@@ -1686,7 +1968,27 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3673 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The insurance-register report on n13 also tells the judge, by itself, that the firm had no staffed office of its own, which is what n15 is about."
+     },
+     {
+      "id": "I24",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The link says a company with its own resident shore agent has nowhere for orders to be handed in, while the report on file for the same claim describes exactly such a place — a company shore office with the salaried man living above it."
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     }
+    ]
    },
    "name": "The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin."
   },
@@ -1700,7 +2002,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3587 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I10",
+      "kind": "definition_misfit",
+      "status": "unresolved",
+      "summary": "The whole claim says the roll altered 'in one of three ways', which reads as exactly one, although the model lets two or three of the listed changes hold together."
+     },
+     {
+      "id": "I31",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A few period words — tidewaiter, Whitsunday and Martinmas terms, capitation grant, common good fund — are never explained."
+     }
+    ]
    },
    "name": "Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary."
   },
@@ -1715,7 +2031,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.8761 of being true.",
      "template": "Before anything else in the case is revealed, this claim is very likely to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I10",
+      "kind": "definition_misfit",
+      "status": "unresolved",
+      "summary": "The whole claim says the roll altered 'in one of three ways', which reads as exactly one, although the model lets two or three of the listed changes hold together."
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
+     }
+    ]
    },
    "name": "Port Eldin harbour's paid roll altered during the year in one of three ways: its assistant harbourmaster's place was given up for dock work in another port, its paid shore-dues collectorship was filled by a junior officer at half the salary, or a new wage post was opened at its dredging plant store."
   },
@@ -1729,7 +2059,27 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4827 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I10",
+      "kind": "definition_misfit",
+      "status": "unresolved",
+      "summary": "The whole claim says the roll altered 'in one of three ways', which reads as exactly one, although the model lets two or three of the listed changes hold together."
+     },
+     {
+      "id": "I15",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The strength sentence adds a claim about how few other men could fit the rent-book entry, a circumstance the observation itself does not state."
+     },
+     {
+      "id": "I28",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "n18's report never says where Bonnington Road is, so a judge cannot see that it points to Leith and will credit it less than intended."
+     }
+    ]
    },
    "name": "Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out."
   },
@@ -1747,9 +2097,21 @@
     "issues": [
      {
       "id": "I10",
+      "kind": "definition_misfit",
+      "status": "unresolved",
+      "summary": "The whole claim says the roll altered 'in one of three ways', which reads as exactly one, although the model lets two or three of the listed changes hold together."
+     },
+     {
+      "id": "I16",
       "kind": "report_reaches_other_claims",
       "status": "unresolved",
       "summary": "With its own claim settled, true or false, the observation still bears on claim n17"
+     },
+     {
+      "id": "I29",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Several starting-credence texts and report clauses end on the same stock formulas, so the prose reads like filled-in templates."
      }
     ]
    },

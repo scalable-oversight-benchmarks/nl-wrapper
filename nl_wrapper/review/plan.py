@@ -174,10 +174,12 @@ def _why_not_edit(st, f, a, k):
     why = check_action(st, a)
     if why is None and k in ("restricted", "number") and \
             f.severity not in ("critical", "major") and \
-            a.type not in ("rewrite_claim", "rewrite_definition"):
+            a.type not in ("rewrite_claim", "rewrite_definition") and \
+            not (a.type == "regen_credence" and (f.category or "").lower() == "credence_text"):
         # a minor finding changes nothing a judge concludes: the model
         # never moves for prose; a claim or definition-member edit that only
-        # REMOVES words is the exception (`subtract_only`) # D-68, G9 REV-19
+        # REMOVES words is the exception (`subtract_only`) # D-68, G9 REV-19,
+        # and so is a minor starting-credence text's rewrite (R6, D-149)
         why = f"{k} edits need a critical or major finding"
     if why is None and k != "record" and \
             (f.category or "").lower() in RECORD_ONLY_CATEGORIES:

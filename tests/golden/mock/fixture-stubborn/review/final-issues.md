@@ -2,11 +2,11 @@
 
 Hypothesis: The fish die-off in Lake Veir was caused by an upstream chemical spill
 
-8 unresolved · 0 disputed — not shown: minor_review_findings: 1; entity names; prose warnings
+9 unresolved · 0 disputed — not shown: entity names; prose warnings
 
 Changes: links renumbered 2, reports renumbered 2, gates renumbered 1, texts rewritten 2. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
-- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
+- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings.
 - **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.
 
 A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.
@@ -89,5 +89,14 @@ Checked, none found: Dangling reference, Duplicate claims, Inference in a claim,
 ## Wording
 
 Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.
+
+### Prose — 1
+
+Wording that obscures what a text says.
+
+- **I9** · minor · unresolved ·  — (mock)
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+  - Why still open: Recorded as minor in round 1: no edit was made for it.
 
 Checked, none found: Band words, Empty starting-credence text, Inference language, Necessity words, Reused source, Shared invented entity.

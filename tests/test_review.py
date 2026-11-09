@@ -329,7 +329,9 @@ def test_review_folder_end_to_end(plain_run, full_review):
     fi = json.loads((out / "final-issues.json").read_text())
     assert fi["produced_by"] == "review" and fi["document"] == "final-graph.json"
     assert fi["changes"]["texts_rewritten"] > 0 and fi["changes"]["links_renumbered"] > 0
-    assert {"unconfirmed_review_findings", "minor_review_findings"} <= set(fi["not_shown"])
+    # minor findings are listed, no longer counted aside (user, 2026-11-10)
+    assert "unconfirmed_review_findings" in fi["not_shown"]
+    assert "minor_review_findings" not in fi["not_shown"]
     fg = json.loads((out / "final-graph.json").read_text())
     assert set(fg["metadata"]["review"]) == {"changes"}      # no internal record
     assert not any("unresolved" in (v.get("metadata") or {}) or "review_edited"
@@ -457,11 +459,15 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
         # a definition member's minor edit is a rewrite_definition that only
         # removes words, like a claim's (G9 REV-19)
         _finding(5, "minor", ReviewAction(type="rewrite_claim", items=[parts[1]])),
+        # a minor starting-credence finding may rewrite that text (R6, D-149)
+        ReviewFinding(id="F6", severity="minor", category="credence_text", items=[leaf],
+                      action=ReviewAction(type="regen_credence", items=[leaf])),
     ])
     _units, planned = R.prescreen(st, res)
     by = {p.finding.id: p for p in planned}
     assert by["F1"].action.type == by["F2"].action.type == "rewrite_definition"
     assert by["F3"].status == "record" and "critical or major" in by["F3"].reason
+    assert by["F6"].status == "pending" and by["F6"].action.type == "regen_credence"
     assert by["F4"].status == "pending" and R.subtract_only(by["F4"])
     assert by["F5"].status == "pending" and by["F5"].action.type == "rewrite_definition"
     assert R.subtract_only(by["F5"])

@@ -58,6 +58,19 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): `regen_credence` is allowed for a minor
+  `credence_text` finding (D-149, the shelved R6). It is the only
+  restricted edit a minor finding may make that adds words. It is still
+  within the round's 5 restricted slots and behind the permission check.
+
+- Issues file (minor, contract): the review's minor findings are listed
+  (D-150). Each one is `unresolved`, with severity minor and judgments "a
+  minor finding, listed as the reviewer raised it (never confirmed)".
+  `not_shown.minor_review_findings` is removed. A merged minor finding
+  never lowers a severity or turns a dispute into an unresolved issue.
+  The replay goldens grow from 13 to 31 issues (Port Eldin) and from 14 to
+  29 (Junction 9).
+
 - Review (minor, contract): the claim-edit ties judge is told which other
   claims the case's links reach from the edited claim, and through which
   claims (D-148). A claim reached by a chain, or another effect of one of

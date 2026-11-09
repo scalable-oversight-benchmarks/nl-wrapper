@@ -283,6 +283,22 @@ def _tally(rec):
     return f"confirmed {sum(bool(v.get('real')) for v in vs)} of {len(vs)}" if vs else None
 
 
+#: a minor review finding's judgments: the review confirms only critical
+#: and major findings
+MINOR_AS_RAISED = "a minor finding, listed as the reviewer raised it (never confirmed)"
+
+
+def _harsher(a, b):
+    """The harsher of two severities (None loses)."""
+    return min((x for x in (a, b) if x in _GRADES), key=_GRADES.index, default=a or b)
+
+
+def _judged(c):
+    """A review finding's judgments: its confirmation's tally, or (a minor
+    finding, never confirmed) `MINOR_AS_RAISED`."""
+    return _tally(c) or MINOR_AS_RAISED
+
+
 def _cat_kind(cat):
     c = (cat or "").lower()
     return CATEGORY_KIND.get(c, c)
@@ -316,12 +332,15 @@ def _earlier(rounds, f):
 
 
 def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds):
-    """The review's issues (confirmed, critical or major, not fixed) and the
-    counts it leaves out. `last_round`: the last round's review record
-    (`step1` with its hybrid confirmation, `report`); `cold`: the last
-    cold review's findings (dicts); `cold_confirmation`: {cold id: record};
-    `rounds`: every round's record (`History.rounds`)."""
-    out, minor, unconfirmed = [], set(), set()
+    """The review's issues it did not fix: the confirmed critical and major
+    findings, and every minor one as the reviewer raised it (user,
+    2026-11-10; the review confirms only critical and major findings) —
+    and the count of unconfirmed critical/major findings it leaves out.
+    `last_round`: the last round's review record (`step1` with its hybrid
+    confirmation, `report`); `cold`: the last cold review's findings
+    (dicts); `cold_confirmation`: {cold id: record}; `rounds`: every
+    round's record (`History.rounds`)."""
+    out, unconfirmed = [], set()
     conf = ((last_round.get("step1") or {}).get("hybrid") or {}).get("confirmation") or {}
     by_id = {f["id"]: f for f in (last_round.get("step1") or {}).get("findings") or []}
     # the last round's findings it did not fix
@@ -334,17 +353,16 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
         key = (kind, tuple(sorted(x["id"] for x in items)))
         c = conf.get(r["id"])
         sev = ((c or {}).get("severity") or r.get("severity") or "").lower()
-        if sev not in _SEV:
-            minor.add(key)
+        if sev not in _GRADES:
             continue
-        if not (c and c.get("real")):
+        if sev in _SEV and not (c and c.get("real")):
             unconfirmed.add(key)
             continue
         cat = (f.get("category") or "").lower()
         first, _g, _r = _earlier(rounds, f)
         why = (RECORDED_BY_RULE if r["outcome"] == "record" and cat in RECORD_ONLY
                else _reason(r, rnd=rnd))
-        out.append(_review_issue(f, kind, items, "unresolved", sev, _tally(c), "not_fixed",
+        out.append(_review_issue(f, kind, items, "unresolved", sev, _judged(c), "not_fixed",
                                  first or rnd, why, f"round {rnd} {r['id']}"))
     # the last cold review, confirmed after the last round
     for f in cold or []:
@@ -354,20 +372,21 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
         c = (cold_confirmation or {}).get(f["id"])
         sev = ((c or {}).get("severity") if (c or {}).get("real") else None) \
             or (f.get("severity") or "").lower()
-        if sev not in _SEV:
-            minor.add(key)
+        if sev not in _GRADES:
             continue
-        if not (c and c.get("real")):
+        if sev in _SEV and not (c and c.get("real")):
             unconfirmed.add(key)
             continue
-        x = _review_issue(f, kind, items, "unresolved", sev, _tally(c), "found_after_review",
+        x = _review_issue(f, kind, items, "unresolved", sev, _judged(c), "found_after_review",
                           rnd, RECORDED_BY_RULE if (f.get("category") or "").lower()
                           in RECORD_ONLY else None,
                           f"cold review after round {rnd} {f['id']}")
         same = next((y for y in out if same_defect(x, y)), None)
         if same is not None:          # the round raised it and did not fix it
             same["origin"] = [*_origins(same), x["origin"]]
-            same["severity"] = sev
+            # a confirmed severity is the later reading; an unconfirmed
+            # minor one never lowers a confirmed one
+            same["severity"] = sev if (c or {}).get("real") else _harsher(same["severity"], sev)
             same["judgments"] = f"{same.get('judgments') or 'confirmed'}; again after the " \
                                 f"round, {x['judgments']}"
             continue
@@ -378,8 +397,7 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
             x["why_open"] = x["review"]["reason"]
         out.append(x)
     seen = {issues.identity(x) for x in out}
-    return (out, len(minor - seen - unconfirmed),
-            len(unconfirmed - seen))
+    return out, len(unconfirmed - seen)
 
 
 def _origins(x):
@@ -401,8 +419,11 @@ def merge(pipeline_list, review_list):
         p["judgments"] = "; ".join(
             s for s in (f"pipeline {p['judgments']}" if p.get("judgments") else None,
                         f"review {r['judgments']}" if r.get("judgments") else None) if s)
-        p["severity"] = r["severity"]
-        if r["status"] == "unresolved":
+        # a minor finding as the reviewer raised it (never confirmed) neither
+        # lowers a severity nor settles a dispute
+        raised = r.get("judgments") == MINOR_AS_RAISED
+        p["severity"] = _harsher(p.get("severity"), r["severity"]) if raised else r["severity"]
+        if r["status"] == "unresolved" and not raised:
             p["status"] = "unresolved"
         if p.get("summary") and p["summary"] != r["summary"]:
             p["details"] = [{"label": "Automated check", "text": p["summary"]},
@@ -640,7 +661,7 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
     plist = one_per_defect(plist)
     if grade is not None and (todo := [x for x in plist if x.get("severity") not in _GRADES]):
         grade(todo)
-    rlist, n_minor, n_unconf = review_findings(
+    rlist, n_unconf = review_findings(
         reader, last_round=last_round, rnd=rnd, cold=cold,
         cold_confirmation=cold_confirmation, rounds=rounds)
     merged = merge(plist, rlist)
@@ -648,7 +669,7 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
     ns = dict(p.get("not_shown") or {})
     if ns.get("unconfirmed_flags"):
         ns["unconfirmed_flags"] -= promoted
-    ns.update({"unconfirmed_review_findings": n_unconf, "minor_review_findings": n_minor})
+    ns.update({"unconfirmed_review_findings": n_unconf})
     return issues.file_dict(
         merged, document=issues.FINAL_GRAPH, produced_by="review", graph=p.get("graph"),
         hypothesis=p.get("hypothesis"),

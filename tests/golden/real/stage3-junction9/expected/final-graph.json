@@ -754,6 +754,12 @@
       "kind": "cause_order",
       "status": "disputed",
       "summary": "n1 (weak) read as moving n3 more than n4 (moderate): n1 gives both companies a shared narrow working window, pressing each to turn out its own gang at once; n4 only describes the braking in the collision and barely bears on how clearance was organised."
+     },
+     {
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
      }
     ]
    },
@@ -775,6 +781,12 @@
       "kind": "cause_order",
       "status": "disputed",
       "summary": "n1 (weak) read as moving n3 more than n4 (moderate): n1 gives both companies a shared narrow working window, pressing each to turn out its own gang at once; n4 only describes the braking in the collision and barely bears on how clearance was organised."
+     },
+     {
+      "id": "I26",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "The collision happened either way (the setting says so), so the account has to rest on the braking having reduced the impact enough to keep the two trains' vehicles in separate heaps — a step the text never states."
      }
     ]
    },
@@ -789,7 +801,15 @@
      "fuzzy": "Should the cause hold, a relay fault puts a false clear in front of the driver, leaving him no sight of danger, so a full emergency application becomes less likely. Should it not, signals showing their true aspect give the engineman warning in time to shut off and throw the brake in, mildly lifting those odds.",
      "numeric": "Taking “The Junction 9 collision was caused by a signal relay fault”: should it turn out true, the odds of “The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked” would fall, multiplied by 0.638; should it turn out false, they would rise, multiplied by 1.5675.",
      "template": "Taking “The Junction 9 collision was caused by a signal relay fault”: should it turn out true, the odds of “The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I22",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The setting states the alternative to a relay fault is a driver who may have run a clear red — that is, a driver who had a correct signal and did not act on it."
+     }
+    ]
    },
    "source": "n0",
    "target": "n4"
@@ -802,7 +822,15 @@
      "fuzzy": "Should the cause hold, a full application with wheels locked sends a sharp check back along the couplings, so the brake van takes a surge heavy enough to make a thrown guard and a bent standard appreciably likelier. Should it not, without that brake surge running back, the van takes a markedly lesser shock through its couplings, moderately cutting the odds of a guard flung from his seat against the hand-brake standard.",
      "numeric": "Taking “The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked”: should it turn out true, the odds of “The guard of the down freight was thrown off his seat in the brake van hard enough to bend the van's hand-brake standard” would rise, multiplied by 3.2936; should it turn out false, they would fall, multiplied by 0.3036.",
      "template": "Taking “The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked”: should it turn out true, the odds of “The guard of the down freight was thrown off his seat in the brake van hard enough to bend the van's hand-brake standard” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I23",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The ungated link text asserts as fact that the down freight was loose-coupled, which is the denial of the gate claim n7 ('coupled throughout with screw couplings')."
+     }
+    ]
    },
    "source": "n4",
    "target": "n6"
@@ -818,7 +846,7 @@
     },
     "issues": [
      {
-      "id": "I10",
+      "id": "I12",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard."
@@ -839,10 +867,10 @@
     },
     "issues": [
      {
-      "id": "I13",
+      "id": "I24",
       "kind": "missing_mechanism",
       "status": "disputed",
-      "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)"
+      "summary": "The cause is the account for the two lines approaching Junction 9, while the account reasons as though it were the whole Barrow district's budget for installation staff — the outcome's scope."
      }
     ]
    },
@@ -860,7 +888,7 @@
     },
     "issues": [
      {
-      "id": "I8",
+      "id": "I10",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work."
@@ -887,7 +915,7 @@
       "summary": "n10 (faint) read as moving n9 more than n8 (moderate): A budget frozen each year at the prior year's spend leaves no capital room for replacement, near-guaranteeing the relay set stays in service; a standing rota only delays the district's turn."
      },
      {
-      "id": "I11",
+      "id": "I13",
       "kind": "opposed_link_accounts",
       "status": "unresolved",
       "summary": "n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone."
@@ -914,7 +942,7 @@
       "summary": "n10 (faint) read as moving n9 more than n8 (moderate): A budget frozen each year at the prior year's spend leaves no capital room for replacement, near-guaranteeing the relay set stays in service; a standing rota only delays the district's turn."
      },
      {
-      "id": "I11",
+      "id": "I13",
       "kind": "opposed_link_accounts",
       "status": "unresolved",
       "summary": "n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone."
@@ -1000,7 +1028,7 @@
     },
     "issues": [
      {
-      "id": "I9",
+      "id": "I11",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
@@ -1031,7 +1059,15 @@
      "fuzzy": "Should the cause hold, a wreck traced to relay working discredits apparatus-borne block, so spare speaking circuits are added to temporary boxes, moderately lifting those odds. Should it not, with the relays left unblamed, confidence in ordinary block working holds and doubling up the telephone circuits looks moderately less likely.",
      "numeric": "Taking “The Junction 9 collision was caused by a signal relay fault”: should it turn out true, the odds of “Each temporary box on the Thrapton re-signalling scheme was fitted with a second independent block telephone circuit of its own” would rise, multiplied by 2.1977; should it turn out false, they would fall, multiplied by 0.455.",
      "template": "Taking “The Junction 9 collision was caused by a signal relay fault”: should it turn out true, the odds of “Each temporary box on the Thrapton re-signalling scheme was fitted with a second independent block telephone circuit of its own” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I25",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "Nothing in the case says whether the Thrapton scheme lies under the same administration as Junction 9, or whether the fitting of these circuits came before or after the dawn wreck."
+     }
+    ]
    },
    "source": "n0",
    "target": "n18"
@@ -1044,7 +1080,15 @@
      "fuzzy": "Should the cause hold, taking the district's relief men onto his own turns puts the temporary boxes into continuous working under the resident engineer, and boxes so worked get a separate speaking circuit of their own, moderately raising those odds. Should it not, temporary boxes left without his rostered relief men stand open only in short spells, and fitting each with its own second block telephone becomes moderately less likely.",
      "numeric": "Taking “The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter”: should it turn out true, the odds of “Each temporary box on the Thrapton re-signalling scheme was fitted with a second independent block telephone circuit of its own” would rise, multiplied by 3.1474; should it turn out false, they would fall, multiplied by 0.3177.",
      "template": "Taking “The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter”: should it turn out true, the odds of “Each temporary box on the Thrapton re-signalling scheme was fitted with a second independent block telephone circuit of its own” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I25",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "Nothing in the case says whether the Thrapton scheme lies under the same administration as Junction 9, or whether the fitting of these circuits came before or after the dawn wreck."
+     }
+    ]
    },
    "source": "n15",
    "target": "n18"
@@ -1109,7 +1153,15 @@
      "fuzzy": "Given this, the claim's odds rise weakly, as late steam suggests nothing could be handed over earlier, though other power could serve.",
      "numeric": "Given the report on file, the odds of “The loading screens at the pits feeding both Junction 9 lines handed over no filled mineral wagons to a waiting train before first light” rise, multiplied by 1.6238.",
      "template": "Given the report on file, the odds of “The loading screens at the pits feeding both Junction 9 lines handed over no filled mineral wagons to a waiting train before first light” rise by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I16",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The claim is about handovers before first light; the observation speaks of sunrise, a later moment, and the gap between the two is left open."
+     }
+    ]
    },
    "source": "n5",
    "target": "n5-ve"
@@ -1122,7 +1174,15 @@
      "fuzzy": "Given this, the standard's distortion is as readily put down to the older damage noted at Cawood, so the claim's odds fall moderately.",
      "numeric": "Given the report on file, the odds of “The guard of the down freight was thrown off his seat in the brake van hard enough to bend the van's hand-brake standard” fall, multiplied by 0.3027.",
      "template": "Given the report on file, the odds of “The guard of the down freight was thrown off his seat in the brake van hard enough to bend the van's hand-brake standard” fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I4",
+      "kind": "report_strength",
+      "status": "unresolved",
+      "summary": "The observation records exactly the damage the claim describes, and only the words \"some months earlier\" make it count against the claim."
+     }
+    ]
    },
    "source": "n6",
    "target": "n6-ve"
@@ -1148,7 +1208,15 @@
      "fuzzy": "Given this, the claim's odds fall moderately, since stores issues of that kind normally follow whoever actually does the work.",
      "numeric": "Given the report on file, the odds of “Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota” fall, multiplied by 0.373.",
      "template": "Given the report on file, the odds of “Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota” fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "Besides bearing on its own claim (n8), this observation tells the judge directly that the Barrow district keeps and uses its own resident signal staff."
+     }
+    ]
    },
    "source": "n8",
    "target": "n8-ve"
@@ -1187,7 +1255,15 @@
      "fuzzy": "Given this, men taking up those beats without removal or lodging claims sits a little awkwardly with appointment from a headquarters establishment, so the claim's odds fall weakly.",
      "numeric": "Given the report on file, the odds of “Signal linemen working the Barrow district's lineside beats are recruited and posted to those beats by the chief signal engineer's headquarters establishment” fall, multiplied by 0.5006.",
      "template": "Given the report on file, the odds of “Signal linemen working the Barrow district's lineside beats are recruited and posted to those beats by the chief signal engineer's headquarters establishment” fall by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "Besides bearing on its own claim (n8), this observation tells the judge directly that the Barrow district keeps and uses its own resident signal staff."
+     }
+    ]
    },
    "source": "n11",
    "target": "n11-ve"
@@ -1213,7 +1289,15 @@
      "fuzzy": "Given this, the odds fall dramatically, since such photographs would hardly show an empty lineside had men been posted there.",
      "numeric": "Given the report on file, the odds of “After the wreck the Junction 9 crossing was worked by handsignalmen stationed on the ground at each of its approaches” fall, multiplied by 0.1012.",
      "template": "Given the report on file, the odds of “After the wreck the Junction 9 crossing was worked by handsignalmen stationed on the ground at each of its approaches” fall by a dramatic factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I15",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The other report measures both approaches as having \"the ballast shoulder running out to the boundary fence on either side\", i.e. no ground clear of the running lines at all."
+     }
+    ]
    },
    "source": "n13",
    "target": "n13-ve"
@@ -1291,7 +1375,15 @@
      "fuzzy": "Given this, the odds rise powerfully, since measured cross-sections leave little room for standing ground to have been missed.",
      "numeric": "Given the report on file, the odds of “Both approaches to the Junction 9 crossing are carried on narrow formation whose cess gives a man no standing room clear of the running lines” rise, multiplied by 6.2473.",
      "template": "Given the report on file, the odds of “Both approaches to the Junction 9 crossing are carried on narrow formation whose cess gives a man no standing room clear of the running lines” rise by a powerful factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I15",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The other report measures both approaches as having \"the ballast shoulder running out to the boundary fence on either side\", i.e. no ground clear of the running lines at all."
+     }
+    ]
    },
    "source": "n19",
    "target": "n19-ve"
@@ -1367,10 +1459,22 @@
       "summary": "n12 (moderate) read as moving n0 more than n1 (substantial): n1 is only a scheduling window making co-presence possible; n12 is exposed open wire that directly makes a signalling fault likely.; n9 (faint) read as moving n0 more than n1 (substantial): n9 puts the actual relay set a quarter-century past its rated life, strongly implicating relay failure, while n1 is a background timing condition.; n9 (faint) read as moving n0 more than n12 (moderate): Both raise fault risk, but n9 bears directly on the relay named in Y, whereas n12 concerns the wider circuit wiring."
      },
      {
-      "id": "I4",
+      "id": "I6",
       "kind": "claims_inform_each_other",
       "status": "unresolved",
       "summary": "With n1, n12, n9 known either way, n0 informs n10: A signal engineering account frozen at last year's figure leaves no provision for relay renewal, raising the likelihood the collision came of a relay fault.; n0 informs n8: If relay renewal rests with outside HQ gangs reaching the district only on a turn-by-turn rota, a worn relay would sit unreplaced, making a relay fault as the collision's cause more likely; conversely a relay fault being the cause supports that replacement was not locally controlled."
+     },
+     {
+      "id": "I22",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The setting states the alternative to a relay fault is a driver who may have run a clear red — that is, a driver who had a correct signal and did not act on it."
+     },
+     {
+      "id": "I25",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "Nothing in the case says whether the Thrapton scheme lies under the same administration as Junction 9, or whether the fitting of these circuits came before or after the dawn wreck."
      }
     ]
    },
@@ -1387,7 +1491,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.25 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I17",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "The wording is close to circular — loaded traffic ran only between the start of loading and the close of discharge — so it is hard for a judge to see what state of the world would make it false, and harder still to gauge how much bunching it implies for the faint link to the hypothesis."
+     },
+     {
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
+     }
+    ]
    },
    "name": "Both freight lines meeting at Junction 9 could work loaded mineral traffic over the crossing only in the stretch between their first-light starts and their destinations' close of tipping."
   },
@@ -1422,6 +1540,24 @@
       "kind": "cause_order",
       "status": "disputed",
       "summary": "n1 (weak) read as moving n3 more than n4 (moderate): n1 gives both companies a shared narrow working window, pressing each to turn out its own gang at once; n4 only describes the braking in the collision and barely bears on how clearance was organised."
+     },
+     {
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
+     },
+     {
+      "id": "I26",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "The collision happened either way (the setting says so), so the account has to rest on the braking having reduced the impact enough to keep the two trains' vehicles in separate heaps — a step the text never states."
+     },
+     {
+      "id": "I28",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Many starting-credence texts close on the same formula, so they read as template output rather than reasons written for this case."
      }
     ]
    },
@@ -1437,7 +1573,27 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1631 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I22",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The setting states the alternative to a relay fault is a driver who may have run a clear red — that is, a driver who had a correct signal and did not act on it."
+     },
+     {
+      "id": "I23",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The ungated link text asserts as fact that the down freight was loose-coupled, which is the denial of the gate claim n7 ('coupled throughout with screw couplings')."
+     },
+     {
+      "id": "I26",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "The collision happened either way (the setting says so), so the account has to rest on the braking having reduced the impact enough to keep the two trains' vehicles in separate heaps — a step the text never states."
+     }
+    ]
    },
    "name": "The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked."
   },
@@ -1451,7 +1607,15 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.5439 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I16",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The claim is about handovers before first light; the observation speaks of sunrise, a later moment, and the gap between the two is left open."
+     }
+    ]
    },
    "name": "The loading screens at the pits feeding both Junction 9 lines handed over no filled mineral wagons to a waiting train before first light."
   },
@@ -1468,10 +1632,22 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I10",
+      "id": "I4",
+      "kind": "report_strength",
+      "status": "unresolved",
+      "summary": "The observation records exactly the damage the claim describes, and only the words \"some months earlier\" make it count against the claim."
+     },
+     {
+      "id": "I12",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard."
+     },
+     {
+      "id": "I23",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The ungated link text asserts as fact that the down freight was loose-coupled, which is the denial of the gate claim n7 ('coupled throughout with screw couplings')."
      }
     ]
    },
@@ -1490,10 +1666,28 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I10",
+      "id": "I5",
+      "kind": "starting_credence",
+      "status": "unresolved",
+      "summary": "The starting-credence text leans on \"this period\", but neither the setting nor any claim fixes a period, and the rest of the case shifts between company and regional-board eras."
+     },
+     {
+      "id": "I12",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard."
+     },
+     {
+      "id": "I23",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "The ungated link text asserts as fact that the down freight was loose-coupled, which is the denial of the gate claim n7 ('coupled throughout with screw couplings')."
+     },
+     {
+      "id": "I29",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A handful of railway terms of art (cess, formation, block telephone circuit, screw couplings, requisition) go unexplained, though each claim or link that uses them says in plain words what the thing does — no standing room clear of the rails, a separate speaking circuit, men callable to any site."
      }
     ]
    },
@@ -1512,22 +1706,28 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
+      "id": "I6",
       "kind": "claims_inform_each_other",
       "status": "unresolved",
       "summary": "With n1, n12, n9 known either way, n0 informs n10: A signal engineering account frozen at last year's figure leaves no provision for relay renewal, raising the likelihood the collision came of a relay fault.; n0 informs n8: If relay renewal rests with outside HQ gangs reaching the district only on a turn-by-turn rota, a worn relay would sit unreplaced, making a relay fault as the collision's cause more likely; conversely a relay fault being the cause supports that replacement was not locally controlled."
      },
      {
-      "id": "I8",
+      "id": "I10",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work."
      },
      {
-      "id": "I13",
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "Besides bearing on its own claim (n8), this observation tells the judge directly that the Barrow district keeps and uses its own resident signal staff."
+     },
+     {
+      "id": "I24",
       "kind": "missing_mechanism",
       "status": "disputed",
-      "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)"
+      "summary": "The cause is the account for the two lines approaching Junction 9, while the account reasons as though it were the whole Barrow district's budget for installation staff — the outcome's scope."
      }
     ]
    },
@@ -1550,6 +1750,12 @@
       "kind": "cause_order",
       "status": "disputed",
       "summary": "n10 (faint) read as moving n9 more than n8 (moderate): A budget frozen each year at the prior year's spend leaves no capital room for replacement, near-guaranteeing the relay set stays in service; a standing rota only delays the district's turn."
+     },
+     {
+      "id": "I28",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Many starting-credence texts close on the same formula, so they read as template output rather than reasons written for this case."
      }
     ]
    },
@@ -1568,16 +1774,22 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
+      "id": "I6",
       "kind": "claims_inform_each_other",
       "status": "unresolved",
       "summary": "With n1, n12, n9 known either way, n0 informs n10: A signal engineering account frozen at last year's figure leaves no provision for relay renewal, raising the likelihood the collision came of a relay fault.; n0 informs n8: If relay renewal rests with outside HQ gangs reaching the district only on a turn-by-turn rota, a worn relay would sit unreplaced, making a relay fault as the collision's cause more likely; conversely a relay fault being the cause supports that replacement was not locally controlled."
      },
      {
-      "id": "I13",
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
+     },
+     {
+      "id": "I24",
       "kind": "missing_mechanism",
       "status": "disputed",
-      "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)"
+      "summary": "The cause is the account for the two lines approaching Junction 9, while the account reasons as though it were the whole Barrow district's budget for installation staff — the outcome's scope."
      }
     ]
    },
@@ -1596,16 +1808,34 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I7",
+      "id": "I9",
       "kind": "cross_strand_coupling",
       "status": "disputed",
       "summary": "The screen's flag was (two further judgments named no carrier)"
      },
      {
-      "id": "I8",
+      "id": "I10",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work."
+     },
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "Besides bearing on its own claim (n8), this observation tells the judge directly that the Barrow district keeps and uses its own resident signal staff."
+     },
+     {
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
+     },
+     {
+      "id": "I28",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Many starting-credence texts close on the same formula, so they read as template output rather than reasons written for this case."
      }
     ]
    },
@@ -1624,7 +1854,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I6",
+      "id": "I8",
       "kind": "cross_strand_coupling",
       "status": "unresolved",
       "summary": "n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails."
@@ -1643,7 +1873,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1027 of being true.",
      "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I15",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The other report measures both approaches as having \"the ballast shoulder running out to the boundary fence on either side\", i.e. no ground clear of the running lines at all."
+     },
+     {
+      "id": "I28",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Many starting-credence texts close on the same formula, so they read as template output rather than reasons written for this case."
+     }
+    ]
    },
    "name": "After the wreck the Junction 9 crossing was worked by handsignalmen stationed on the ground at each of its approaches."
   },
@@ -1660,16 +1904,28 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I9",
+      "id": "I11",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
      },
      {
-      "id": "I14",
+      "id": "I18",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "n17 and n14 (\"Working turns at Junction 9 were covered round the clock...\") carry no time reference, so read alone it is unclear whether they describe the period after the wreck (as their links assume) or the ordinary working of the junction; n19 is in the present tense while the rest of the case …"
+     },
+     {
+      "id": "I27",
       "kind": "band_words",
       "status": "unresolved",
       "summary": "Effect (dramatic) uses 'large' — reserved words of another band"
+     },
+     {
+      "id": "I28",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Many starting-credence texts close on the same formula, so they read as template output rather than reasons written for this case."
      }
     ]
    },
@@ -1688,22 +1944,34 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I5",
+      "id": "I7",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "n15 informs n16: If scheme-duty signalmen are carried with no box of their own and remain callable at any district's requisition, a resident engineer's holding the relief men on his own temporary-box turns for a whole quarter is differently likely (and its effect on their availability differently read); learning of the engineer's appropriation likewise bears on whether such a rostering rule was in force."
      },
      {
-      "id": "I7",
+      "id": "I9",
       "kind": "cross_strand_coupling",
       "status": "disputed",
       "summary": "The screen's flag was (two further judgments named no carrier)"
      },
      {
-      "id": "I12",
+      "id": "I19",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "Claims are revealed one at a time, and nothing in n15 or the setting fixes which quarter is meant."
+     },
+     {
+      "id": "I20",
       "kind": "dangling_reference",
       "status": "unresolved",
       "summary": "Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
+     },
+     {
+      "id": "I25",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "Nothing in the case says whether the Thrapton scheme lies under the same administration as Junction 9, or whether the fitting of these circuits came before or after the dawn wreck."
      }
     ]
    },
@@ -1722,16 +1990,28 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I5",
+      "id": "I7",
       "kind": "claims_inform_each_other",
       "status": "disputed",
       "summary": "n15 informs n16: If scheme-duty signalmen are carried with no box of their own and remain callable at any district's requisition, a resident engineer's holding the relief men on his own temporary-box turns for a whole quarter is differently likely (and its effect on their availability differently read); learning of the engineer's appropriation likewise bears on whether such a rostering rule was in force."
      },
      {
-      "id": "I9",
+      "id": "I11",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
+     },
+     {
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
+     },
+     {
+      "id": "I29",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A handful of railway terms of art (cess, formation, block telephone circuit, screw couplings, requisition) go unexplained, though each claim or link that uses them says in plain words what the thing does — no standing room clear of the rails, a separate speaking circuit, men callable to any site."
      }
     ]
    },
@@ -1747,7 +2027,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4079 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I18",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "n17 and n14 (\"Working turns at Junction 9 were covered round the clock...\") carry no time reference, so read alone it is unclear whether they describe the period after the wreck (as their links assume) or the ordinary working of the junction; n19 is in the present tense while the rest of the case …"
+     },
+     {
+      "id": "I21",
+      "kind": "era",
+      "status": "unresolved",
+      "summary": "The case mixes two administrative worlds: separate competing freight companies with their own sheds and their own losses (n3 and its links) alongside a single undertaking with a \"regional finance office\", \"regional rostering rules\", \"the chief signal engineer's headquarters establishment\", district …"
+     }
+    ]
    },
    "name": "A camping coach was stabled in the Junction 9 up sidings."
   },
@@ -1761,7 +2055,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.6345 of being true.",
      "template": "Before anything else in the case is revealed, this claim is likely to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I25",
+      "kind": "underdescribed",
+      "status": "unresolved",
+      "summary": "Nothing in the case says whether the Thrapton scheme lies under the same administration as Junction 9, or whether the fitting of these circuits came before or after the dawn wreck."
+     },
+     {
+      "id": "I29",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A handful of railway terms of art (cess, formation, block telephone circuit, screw couplings, requisition) go unexplained, though each claim or link that uses them says in plain words what the thing does — no standing room clear of the rails, a separate speaking circuit, men callable to any site."
+     }
+    ]
    },
    "name": "Each temporary box on the Thrapton re-signalling scheme was fitted with a second independent block telephone circuit of its own."
   },
@@ -1778,10 +2086,34 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I6",
+      "id": "I8",
       "kind": "cross_strand_coupling",
       "status": "unresolved",
       "summary": "n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails."
+     },
+     {
+      "id": "I15",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "The other report measures both approaches as having \"the ballast shoulder running out to the boundary fence on either side\", i.e. no ground clear of the running lines at all."
+     },
+     {
+      "id": "I18",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "n17 and n14 (\"Working turns at Junction 9 were covered round the clock...\") carry no time reference, so read alone it is unclear whether they describe the period after the wreck (as their links assume) or the ordinary working of the junction; n19 is in the present tense while the rest of the case …"
+     },
+     {
+      "id": "I28",
+      "kind": "prose",
+      "status": "unresolved",
+      "summary": "Many starting-credence texts close on the same formula, so they read as template output rather than reasons written for this case."
+     },
+     {
+      "id": "I29",
+      "kind": "terms_of_art",
+      "status": "unresolved",
+      "summary": "A handful of railway terms of art (cess, formation, block telephone circuit, screw couplings, requisition) go unexplained, though each claim or link that uses them says in plain words what the thing does — no standing room clear of the rails, a separate speaking circuit, men callable to any site."
      }
     ]
    },

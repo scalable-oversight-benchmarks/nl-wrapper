@@ -104,9 +104,9 @@ def test_statuses_come_from_why_a_finding_was_not_fixed(decorated):
     rounds = [{"round": 1, "findings": [_record("F9", "minor", "underdescribed", [B],
                                                 "record")]},
               {"round": 2, "findings": report}]
-    out, n_minor, n_unconf = review_issues.review_findings(
+    out, n_unconf = review_issues.review_findings(
         r, last_round=last, rnd=2, cold=cold, cold_confirmation=cold_conf, rounds=rounds)
-    by = {x["kind"]: x for x in out}
+    by = {x["kind"]: x for x in out if x["severity"] != "minor"}
     assert set(by) == {"gate_alone", "era", "cross_strand_coupling", "underdescribed"}
     # an edit tried and undone: unresolved, with the reason in plain words;
     # the cold review raised it again: ONE issue, both origins, its severity
@@ -129,12 +129,20 @@ def test_statuses_come_from_why_a_finding_was_not_fixed(decorated):
     assert un["review"]["round"] == 1 and "Recorded as minor in round 1" in un["review"]["reason"]
     # a reviewer's one-sentence summary, else the first sentence of its reason
     assert un["summary"] == "It misleads."
-    # minor and unconfirmed findings are counted, never shown
-    assert n_minor == 2                   # F4, C4
+    # minor findings are listed as the reviewer raised them (user,
+    # 2026-11-10); unconfirmed critical/major ones are counted, never shown
+    minor = sorted((x["origin"]["ref"], x["why_open"], x["judgments"])
+                   for x in out if x["severity"] == "minor")
+    assert minor == [
+        ("cold review after round 2 C4",
+         "Found by the last cold review, after the last round's edits: no round was left "
+         "to edit it.", review_issues.MINOR_AS_RAISED),
+        ("round 2 F4", "Recorded as minor in round 2: no edit was made for it.",
+         review_issues.MINOR_AS_RAISED)]
     assert n_unconf == 2                  # F5 (not real), C3 (not real)
     for x in out:
         assert x["details"][0]["label"] == "Why it misleads"
-        assert x["judgments"].startswith("confirmed")
+        assert x["judgments"].startswith("confirmed") or x["severity"] == "minor"
 
 
 @needs_pf
@@ -147,12 +155,31 @@ def test_a_finding_fixed_then_raised_again_says_so(decorated):
     rounds = [{"round": 1, "findings": [_record("F2", "major", "era", [A], "fixed")]},
               {"round": 2, "findings": []}]
     last = {"step1": {"findings": []}, "report": {"step1": []}}
-    out, _m, _u = review_issues.review_findings(
+    out, _u = review_issues.review_findings(
         r, last_round=last, rnd=2, cold=[_finding("C1", "major", "era", [A])],
         cold_confirmation={"C1": _confirmed("major")}, rounds=rounds)
     (x,) = out
     assert x["review"] == {"history": "not_fixed", "round": 1, "reason": x["why_open"]}
     assert x["why_open"].startswith("Fixed in round 1, but the last cold review")
+
+
+def test_a_minor_finding_as_raised_neither_lowers_nor_settles():
+    """User, 2026-11-10: minor review findings are listed, never confirmed.
+    Merged into a stage-2 issue, one never lowers its severity or turns a
+    dispute into an unresolved issue; it grades one that had none."""
+    def stage2(status, sev):
+        return {"kind": "link_strength", "status": status, "severity": sev,
+                "items": [{"type": "link", "id": "a->b"}], "summary": "s", "details": [],
+                "origin": {"stage": "pipeline", "check": "edge_gate"}, "review": {}}
+    minor = {"kind": "link_strength", "status": "unresolved", "severity": "minor",
+             "items": [{"type": "link", "id": "a->b"}], "summary": "r", "details": [],
+             "origin": {"stage": "review", "check": "relative_strength", "ref": "round 1 F2"},
+             "review": {"history": "not_fixed", "round": 1},
+             "judgments": review_issues.MINOR_AS_RAISED, "why_open": "Recorded."}
+    (x,) = review_issues.merge([stage2("disputed", "major")], [minor])
+    assert (x["status"], x["severity"]) == ("disputed", "major")
+    (y,) = review_issues.merge([stage2("unresolved", None)], [minor])
+    assert y["severity"] == "minor"
 
 
 @needs_pf
