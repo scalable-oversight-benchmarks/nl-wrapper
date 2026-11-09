@@ -15,7 +15,7 @@ from _support import HAVE_PF, needs_pf, pf
 
 from nl_wrapper import calibration as C
 from nl_wrapper import causal_graph as cg
-from nl_wrapper import pipeline, reasons, viewer
+from nl_wrapper import pipeline, viewer
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.preflight import preflight, preflight_files, preflight_report
@@ -49,7 +49,10 @@ PF_EXAMPLES = (os.path.join(os.path.dirname(pf.__file__), "..", "examples")
 
 
 @needs_pf
-def test_load_reads_skeleton_evidence_and_gates():
+def test_load_reads_the_graph_its_factors_and_gates():
+    """The adapter reads every node, report and gate; the factors come from
+    the weight (bits) and q (metadata wins over the default 0.5); the
+    calibration phrases word them."""
     g = build()
     L = cg.load(g.to_json())
     i = ids(g)
@@ -78,14 +81,6 @@ def test_load_reads_skeleton_evidence_and_gates():
     g_h = L.edge(i["G"], i["H"])
     assert g_h.is_gate_edge and g_h.factors is None
     assert L.node(i["H"]).gates[0].modulates == i["A"]
-
-
-@needs_pf
-def test_factors_and_q_from_metadata():
-    g = build()
-    L = cg.load(g.to_json())
-    i = ids(g)
-    a_h = L.edge(i["A"], i["H"])
     assert a_h.kind == "causal" and a_h.factors.q == 0.25      # metadata wins
     assert a_h.factors.weight == pytest.approx(3.0)             # log2(8)
     assert a_h.factors.up == pytest.approx(2 ** 2.25)
@@ -97,6 +92,11 @@ def test_factors_and_q_from_metadata():
     assert b_h.factors.up == pytest.approx(b_h.factors.down ** -1)   # reciprocal at q=.5
     assert cg.factors(-2.0).direction == "inhibits"
     assert cg.factors(-2.0).up == pytest.approx(0.5) and cg.factors(-2.0).down == pytest.approx(2.0)
+    assert "promotes T" in C.factor_phrase(2.83, 0.354, "T")
+    assert "divides" in C.factor_phrase(2.83, 0.354, "T")
+    assert C.factor_phrase(1.0, 1.0, "T").startswith("has no bearing")
+    assert C.factor_to_phrase(1.0) == ("none", "no")
+    assert C.factor_to_phrase(0.3)[0] == "down"
 
 
 @needs_pf
@@ -160,7 +160,16 @@ def test_load_refusals_and_schema_detection():
 
 
 @needs_pf
-def test_write_back_renames_and_round_trips():
+def test_write_back_renames_round_trips_and_its_options():
+    """The write-back renames, keeps ids and numbers, and puts edge text on
+    exactly the edges given. Its options: pf reads an evidence node's name as
+    free text (5427484): a name given here is written as is; an evidence
+    node not named keeps the conventional "claim name:label". Metadata
+    merges into what the item already has, `drop_evidence_labels` leaves no
+    `label` on evidence nodes, and the
+    document agrees with its text: under the "true" observation policy every
+    report is written observed positive, other policies leave the recorded
+    outcomes alone."""
     g = build()
     i = ids(g)
     before = {v.id: float(v.posterior()) for v in g.variables if v.is_binary}
@@ -174,8 +183,7 @@ def test_write_back_renames_and_round_trips():
     assert {v.id for v in g2.variables} == {v.id for v in g.variables}     # ids stable
     # edge text lands on exactly the edges given; the rest keep three keys
     assert g2.edge(g2[i["A"]], g2[i["H"]]).description == "A relation for A -> H."
-    import json as _json
-    assert sum("description" in e for e in _json.loads(out)["edges"]) == 1
+    assert sum("description" in e for e in json.loads(out)["edges"]) == 1
     assert cg.load(out).edge(i["A"], i["H"]).description == "A relation for A -> H."
     with pytest.raises(KeyError):
         cg.write_back(L, edge_descriptions={(i["H"], i["A"]): "no such edge"})
@@ -192,17 +200,6 @@ def test_write_back_renames_and_round_trips():
     for k, p in before.items():
         assert after[k] == pytest.approx(p, abs=1e-12)                        # numbers untouched
 
-
-@needs_pf
-def test_write_back_options():
-    """pf reads an evidence node's name as free text (5427484): a name given
-    here is written as is; an evidence node not named keeps the conventional
-    "claim name:label". Metadata merges into what the item already has,
-    `drop_evidence_labels` leaves no `label` on evidence nodes, and the
-    document agrees with its text: under the "true" observation policy every
-    report is written observed positive, other policies leave the recorded
-    outcomes alone."""
-    import json as _json
     g = build()
     i = ids(g)
     L = cg.load(g)
@@ -217,7 +214,7 @@ def test_write_back_options():
     assert g2[i["A"]].metadata["decorations"] == {"numeric": "n"}
     assert g2[i["A"]].metadata["implicit_prior"] == 0.25              # merged, not replaced
     assert g2.edge(g2[i["A"]], g2[i["H"]]).metadata["decorations"] == {"fuzzy": "f"}
-    assert not any("label" in v for v in _json.loads(out)["variables"]
+    assert not any("label" in v for v in json.loads(out)["variables"]
                    if "evidence_for" in v)
 
     from probability_flow.evidence import Evidence
@@ -282,10 +279,34 @@ SHOWCASE = os.path.join(os.path.dirname(__file__), "..", "examples",
                         "showcase-20.causal-graph.json")
 
 
+def _doc_shape(doc):
+    """Every key set a document uses, per record type — the thing that must
+    not drift between the hand-built showcase and pf's own generator."""
+    claims = [v for v in doc["variables"] if "evidence_for" not in v]
+    evidence = [v for v in doc["variables"] if "evidence_for" in v]
+    return {
+        "top": set(doc),
+        "metadata": set(doc.get("metadata") or {}),
+        "claim": {k for v in claims for k in v},
+        "claim_meta": {k for v in claims for k in (v.get("metadata") or {})},
+        "evidence": {k for v in evidence for k in v},
+        "evidence_meta": {k for v in evidence for k in (v.get("metadata") or {})},
+        "cpd": {k for c in doc["cpds"] for k in c["cpd"]},
+        "gate": {k for c in doc["cpds"] for g in c["cpd"].get("gates", []) for k in g},
+        "edge": {k for e in doc["edges"] for k in e},
+    }
+
+
 @needs_pf
-def test_showcase_skeleton_structures():
+def test_the_showcase_structures_and_document_shape():
     """The 20-claim showcase (examples/showcase-20.causal-graph.json): every structure
-    the mode decorates, read back through the adapter and the bridge."""
+    the mode decorates, read back through the adapter and the bridge.
+    The hand-built showcase must carry everything a generated document
+    carries (top-level metadata, implicit priors, observed evidence) and
+    nothing pf's writer would not emit — it is written by pf's own writer and
+    round-trips through pf's reader — carries no sampled world (pf 1.4's
+    rule), and every virtual evidence node is observed True (the game's
+    rule)."""
     from nl_wrapper import pf_core
     from nl_wrapper.stage1 import structure
     L = cg.load(SHOWCASE)
@@ -326,35 +347,6 @@ def test_showcase_skeleton_structures():
     order = structure.claim_order(leg)
     assert order[0] == "H" and sorted(order) == sorted(L.nodes)
 
-
-def _doc_shape(doc):
-    """Every key set a document uses, per record type — the thing that must
-    not drift between the hand-built showcase and pf's own generator."""
-    claims = [v for v in doc["variables"] if "evidence_for" not in v]
-    evidence = [v for v in doc["variables"] if "evidence_for" in v]
-    return {
-        "top": set(doc),
-        "metadata": set(doc.get("metadata") or {}),
-        "claim": {k for v in claims for k in v},
-        "claim_meta": {k for v in claims for k in (v.get("metadata") or {})},
-        "evidence": {k for v in evidence for k in v},
-        "evidence_meta": {k for v in evidence for k in (v.get("metadata") or {})},
-        "cpd": {k for c in doc["cpds"] for k in c["cpd"]},
-        "gate": {k for c in doc["cpds"] for g in c["cpd"].get("gates", []) for k in g},
-        "edge": {k for e in doc["edges"] for k in e},
-    }
-
-
-@needs_pf
-def test_showcase_has_the_generators_document_shape():
-    """The hand-built showcase must carry everything a generated document
-    carries (top-level metadata, implicit priors, observed evidence) and
-    nothing pf's writer would not emit — it is written by pf's own writer and
-    round-trips through pf's reader — carries no sampled world (pf 1.4's
-    rule), and every virtual evidence node is observed True (the game's
-    rule)."""
-    import json
-
     from probability_flow.generation import (
         GraphSpec,
         StructureSpec,
@@ -391,37 +383,6 @@ def test_showcase_has_the_generators_document_shape():
     assert json.loads(g.to_json()) == show
 
 
-@needs_pf
-@pytest.mark.skipif(not os.path.isdir(PF_EXAMPLES), reason="pf examples not alongside the package")
-def test_shipped_examples_load():
-    # pf 1.4 replaced spare-key with Twelve Angry Men: counted and logical
-    # definitions, removed / weakened / strengthened gates, authored tables
-    L = cg.load(os.path.join(PF_EXAMPLES, "twelve-angry-men.json"))
-    assert L.hypothesis == "v6"
-    v9 = L.node("v9")
-    assert (v9.kind, v9.operator, v9.k) == ("definitional", "exactly", 1)
-    assert set(v9.constituents) == {"v6", "v8"}
-    assert {n.operator for n in L.nodes.values() if n.kind == "definitional"} == {
-        "exactly", "and", "or"}
-    assert L.edge("v15", "v26").gate.source == "v14"                        # hard gate
-    effects = {e.gate.classify(e.factors.weight) for e in L.edges if e.gate}
-    assert effects == {"removed", "weakened", "strengthened"}
-    assert any(n.kind == "table" for n in L.nodes.values())                 # authored tables
-    assert all(0 < n.starting_credence < 1 for n in L.nodes.values()
-               if n.starting_credence is not None)
-
-    S = cg.load(os.path.join(PF_EXAMPLES, "speeding-camera.json"))
-    v2_v5 = S.edge("v2", "v5")
-    assert v2_v5.gate.source == "v3"
-    assert v2_v5.gate.weight_gated == pytest.approx(math.log2(441.0))
-    assert v2_v5.gate.classify(v2_v5.factors.weight) == "strengthened"
-    assert S.edge("v3", "v5").is_gate_edge and S.edge("v3", "v5").factors is None
-    v4 = S.node("v4")                                   # the hypothesis is definitional here
-    assert (v4.kind, v4.operator, set(v4.constituents)) == ("definitional", "and", {"v1", "v2"})
-    for n in S.nodes.values():
-        assert n.credence_source == "reveal" and 0 < n.starting_credence < 1
-
-
 # ── from test_causal_graph_pipeline.py ─────────────────────────────────────────────
 # The full mock pipeline on a probability-flow 1.x document (build step 2).
 # Skips itself unless the 1.x package is on the path (see test_causal_graph).
@@ -433,77 +394,26 @@ def _run(doc, **kw):
 
 
 @needs_pf
-def test_mock_run_end_to_end():
-    g = build()
-    doc = g.to_json()
-    i = ids(g)
-    _, res = _run(doc, qc=True)
-    assert res["semantics"] == "factors"
-    gold = res["gold"]
-    assert gold["schema"] == "causal-graph" and gold["hypothesis"] == i["H"]
-    # every skeleton node annotated; evidence nodes are not skeleton nodes
-    assert set(res["glossary"]) == set(i.values())
-    # every edge carries the two-factor relation, assembled in the frames
-    for e in gold["edges"]:
-        assert "up" in e and "down" in e
-        assert reasons.split_factor_relation(e["relation_reason"]) is not None
-        assert e["relation_template"].startswith("Taking ")
-    # the gate rides on the modulated edge as its gate node, the gate
-    # node's own edge is not a skeleton edge, the gate has text
-    a_h = next(e for e in gold["edges"] if e["source"] == i["A"])
-    assert a_h["gate_id"] == i["G"]
-    assert not any(e["source"] == i["G"] for e in gold["edges"])
-    (gate,) = gold["gates"]
-    assert gate["effect"] == "removed" and gate["gate_reason"]
-    # the constitutive whole is a conjunction group with operator and parts
-    (grp,) = gold["conjunctions"]
-    assert grp["operator"] == "and" and set(grp["parts"]) == {i["C"], i["D"]}
-    assert all(p["reason"] for p in grp["parts"].values())
-    # every node (bar the hypothesis) has a sourceless starting-credence blurb
-    for n in gold["nodes"]:
-        if n.get("hypothesis"):
-            assert "Before anything else is revealed" in n["fuzzy"]
-            continue
-        assert n["credence_reason"] and "Before anything else in the case" in n["credence_template"]
-    # evidence text on every node with evidence (every node but H)
-    assert set(gold["evidence"]) == set(i.values()) - {i["H"]}
-    for ev in gold["evidence"].values():
-        assert ev["observation_reason"].startswith(ev["observation"][:-1])
-        # the fact on file + one effect clause, then the factor template
-        assert "Given this," in ev["fuzzy"] and "given the report on file" in ev["fuzzy"].lower()
-        assert ev["observed"] is True and ev["factor"] == pytest.approx(ev["lr_plus"])
-    # gates all green under the oracle
-    final = res["qc"]["final"]
-    assert final["issues"] == 0, final
-    for gate_name in ("edge_gate", "evidence_gate", "gate_text_gate",
-                      "restatement_gate"):
-        assert final[gate_name]["remaining"] == [], gate_name
-    cov = final["coverage"]
-    assert cov["evidence_gate"]["items"] == len(i) - 1          # H carries none
-    assert cov["evidence_gate"]["unjudged_final"] == []
-    assert cov["gate_text_gate"]["items"] == 1 and cov["gate_text_gate"]["unjudged_final"] == []
-
-
-@needs_pf
-def test_document_write_back_and_sidecar():
-    import json as _json
-
+def test_a_mock_run_writes_the_decorated_document():
+    """The decorated document's format rules, whatever the text (the
+    goldens pin the text itself): every claim and edge decorated, its
+    description the template then the fuzzy text, the template never
+    restating the proposition; evidence nodes named by their observation
+    and otherwise bare; the numbers untouched by the write-back."""
     from probability_flow.evidence import Evidence
 
     from nl_wrapper import describe
     g = build()
     i = ids(g)
     _, res = _run(g.to_json(), qc=False)
-    doc = _json.loads(res["document"])
+    doc = json.loads(res["document"])
     g2 = pf.CausalGraph.from_json(res["document"])
     gold = res["gold"]
+    assert res["semantics"] == "factors"
+    assert gold["schema"] == "causal-graph" and gold["hypothesis"] == i["H"]
+    assert set(res["glossary"]) == set(i.values())
     assert {v.id for v in g2.variables} == {v.id for v in g.variables}
-    assert all(e["relation_reason"] for e in gold["edges"])
-    assert gold["gates"][0]["node"] == i["G"] and gold["gates"][0]["gate_reason"]
     (grp,) = [c for c in gold["conjunctions"] if c.get("operator")]
-    assert grp["operator"] == "and"
-    assert {ev["id"] for ev in gold["evidence"].values()} == {
-        g[k].evidence.id for k in i.values() if k != i["H"]}
 
     # claims: name = proposition; decorations; description = template + fuzzy;
     # the template never restates the proposition; the blurb carries no frame
@@ -562,18 +472,6 @@ def test_document_write_back_and_sidecar():
             assert float(g2[v.id].posterior()) == pytest.approx(float(v.posterior()), abs=1e-12)
 
 
-@needs_pf
-def test_factor_phrase_and_templates():
-    assert "promotes T" in C.factor_phrase(2.83, 0.354, "T")
-    assert "divides" in C.factor_phrase(2.83, 0.354, "T")
-    assert C.factor_phrase(1.0, 1.0, "T").startswith("has no bearing")
-    assert C.factor_to_phrase(1.0) == ("none", "no")
-    assert C.factor_to_phrase(0.3)[0] == "down"
-
-
-PF_EXAMPLES_cgp = Path("/Users/chatrik/Claude/probability-flow/examples")
-
-
 def _no_calls(kind, schema, system, user):
     raise AssertionError(f"a model call ({kind}) before the refusal")
 
@@ -603,15 +501,41 @@ def _refused_up_front(path, tmp_path):
 
 
 @needs_pf
-def test_every_hand_authored_table_cpd_example_is_refused_up_front(tmp_path):
-    """pf's hand-authored examples carry table CPDs over parents (no odds
-    factors to word): run refuses them with every problem listed and no
-    model call; the adapter's skeleton raises a clear error, not an
-    AttributeError."""
-    paths = [p for name in ("twelve-angry-men", "speeding-camera")
-             if (p := PF_EXAMPLES_cgp / f"{name}.json").exists()]
-    if not paths:
-        pytest.skip("probability-flow examples not present")
+@pytest.mark.skipif(not os.path.isdir(PF_EXAMPLES), reason="pf examples not alongside the package")
+def test_pfs_hand_authored_examples_load_and_are_refused_up_front(tmp_path):
+    """pf's hand-authored examples load: counted and logical definitions,
+    removed / weakened / strengthened gates, authored tables. They carry
+    table CPDs over parents (no odds factors to word): run refuses them with
+    every problem listed and no model call; the adapter's skeleton raises a
+    clear error, not an AttributeError."""
+    # pf 1.4 replaced spare-key with Twelve Angry Men: counted and logical
+    # definitions, removed / weakened / strengthened gates, authored tables
+    L = cg.load(os.path.join(PF_EXAMPLES, "twelve-angry-men.json"))
+    assert L.hypothesis == "v6"
+    v9 = L.node("v9")
+    assert (v9.kind, v9.operator, v9.k) == ("definitional", "exactly", 1)
+    assert set(v9.constituents) == {"v6", "v8"}
+    assert {n.operator for n in L.nodes.values() if n.kind == "definitional"} == {
+        "exactly", "and", "or"}
+    assert L.edge("v15", "v26").gate.source == "v14"                        # hard gate
+    effects = {e.gate.classify(e.factors.weight) for e in L.edges if e.gate}
+    assert effects == {"removed", "weakened", "strengthened"}
+    assert any(n.kind == "table" for n in L.nodes.values())                 # authored tables
+    assert all(0 < n.starting_credence < 1 for n in L.nodes.values()
+               if n.starting_credence is not None)
+
+    S = cg.load(os.path.join(PF_EXAMPLES, "speeding-camera.json"))
+    v2_v5 = S.edge("v2", "v5")
+    assert v2_v5.gate.source == "v3"
+    assert v2_v5.gate.weight_gated == pytest.approx(math.log2(441.0))
+    assert v2_v5.gate.classify(v2_v5.factors.weight) == "strengthened"
+    assert S.edge("v3", "v5").is_gate_edge and S.edge("v3", "v5").factors is None
+    v4 = S.node("v4")                                   # the hypothesis is definitional here
+    assert (v4.kind, v4.operator, set(v4.constituents)) == ("definitional", "and", {"v1", "v2"})
+    for n in S.nodes.values():
+        assert n.credence_source == "reveal" and 0 < n.starting_credence < 1
+
+    paths = [Path(PF_EXAMPLES) / f"{name}.json" for name in ("twelve-angry-men", "speeding-camera")]
 
     def check(path):
         (tmp_path / path.stem).mkdir()
@@ -653,15 +577,25 @@ def test_preflight_names_every_problem_at_once():
 # and no ground truth reaches a prompt, the sidecar or the written document
 # (pf 1.4 no longer writes the sampled world). Needs probability-flow 1.4.
 
-ROOT = Path(__file__).resolve().parent.parent
-
-
 @needs_pf
-def test_generated_document_hides_the_world_and_decorates(tmp_path):
+def test_a_generated_document_hides_the_world_and_decorates(tmp_path):
     """One generated document: it loads with the policy's observations and
     pf's weights, and neither it, the decorated document, the gold, nor any
-    prompt carries a world."""
+    prompt carries a world.
+
+    The 2026-10-07 ruling is pf's generator's own rule since 2026-10-08:
+    a gate source carries no weight into the gated target, its only edge
+    out is the one onto that target, and its component (cluster tag
+    "<cluster>.<i>") meets the rest of the graph nowhere else. Definitional
+    nodes appear with constitutive edges and logical rules, and the adapter,
+    the claim order and oracle pipeline take all of it.
+
+    pf draws each report from the sampled world by default; the tool sets
+    `evidence_observed` so every report is positive — the reveal game's
+    rule — unless asked for the drawn outcomes."""
     from probability_flow.generation import leaks_ground_truth
+
+    from nl_wrapper.stage1 import structure
     (path,) = generate_cg.generate_documents(
         [11], generate_cg.make_spec("medium", {"gate_prob": 0.8}), tmp_path,
         log=lambda *_: None)
@@ -693,7 +627,6 @@ def test_generated_document_hides_the_world_and_decorates(tmp_path):
     assert drawn and all(o is True for o in drawn.values())
     by_doc = cg.skeleton(L, evidence_observed="document")["evidence"]
     assert all(ev["observed"] == drawn[ev["id"]] for ev in by_doc.values())
-
     client = LLMClient(mock=oracle_mock(text), log_path=str(tmp_path / "log.csv"))
     res = pipeline.run(client, text, qc=True, qc_rounds=1, log=lambda *_: None,
                        seed_topic=MOCK_TOPIC)
@@ -707,12 +640,28 @@ def test_generated_document_hides_the_world_and_decorates(tmp_path):
     assert not any("observed" in r.get("user", "").lower() for r in rows
                    if r.get("kind") in ("evidence", "qc_evidence"))
 
+    # a pure gate and a definition: the pf rule itself is pf's to test; here
+    # the adapter, claim order and oracle pipeline must take both (seed 0
+    # draws both at these knobs)
+    (path,) = generate_cg.generate_documents(
+        [0], generate_cg.make_spec("medium", {"gate_prob": 0.7, "definitional_prob": 0.6}),
+        tmp_path / "gd", log=lambda *_: None)
+    text = path.read_text()
+    doc = json.loads(text)
+    gates = [g for c in doc["cpds"] for g in c["cpd"].get("gates", [])]
+    defs = [c for c in doc["cpds"] if c["cpd"]["type"] == "logical"]
+    assert gates and defs
+    assert all(c["cpd"]["operator"] in ("and", "or") for c in defs)
+    L = cg.load(text)
+    assert all(e.factors is None for e in L.edges if e.is_gate_edge)
+    leg = cg.skeleton(L)
+    assert {x["operator"] for x in leg["conjunctions"]} <= {"and", "or"}
+    assert sorted(structure.claim_order(leg)) == sorted(L.nodes)
+    res = pipeline.run(LLMClient(mock=oracle_mock(text)), text, qc=True, qc_rounds=1,
+                       log=lambda *_: None, seed_topic=MOCK_TOPIC)
+    assert res["qc"]["final"]["issues"] == 0
 
-@needs_pf
-def test_generated_reports_are_all_positive_unless_drawn(tmp_path):
-    """pf draws each report from the sampled world by default; the tool sets
-    `evidence_observed` so every report is positive — the reveal game's
-    rule — unless asked for the drawn outcomes."""
+    # the drawn outcomes, when asked for
     from probability_flow import CausalGraph
     from probability_flow.evidence import Evidence
     spec = generate_cg.make_spec("small")
@@ -723,48 +672,6 @@ def test_generated_reports_are_all_positive_unless_drawn(tmp_path):
     assert obs and all(o is not None for o in obs)
     with pytest.raises(ValueError, match="observations"):
         generate_cg.generate_documents([3], spec, tmp_path / "c", observations="maybe")
-
-
-@needs_pf
-def test_generator_gates_are_pure_closed_components(tmp_path):
-    """The 2026-10-07 ruling is pf's generator's own rule since 2026-10-08:
-    a gate source carries no weight into the gated target, its only edge
-    out is the one onto that target, and its component (cluster tag
-    "<cluster>.<i>") meets the rest of the graph nowhere else. Definitional
-    nodes appear with constitutive edges and logical rules, and the adapter,
-    the claim order and oracle pipeline take all of it."""
-    from nl_wrapper import causal_graph as cg
-    from nl_wrapper.stage1 import structure
-    found = None
-    for seed in range(30):
-        paths = generate_cg.generate_documents(
-            [seed], generate_cg.make_spec("medium", {"gate_prob": 0.7,
-                                                      "definitional_prob": 0.6}),
-            tmp_path / str(seed), log=lambda *_: None)
-        if not paths:
-            continue
-        doc = json.loads(paths[0].read_text())
-        gates = [(c["variable"], g["source"], g["modulates"])
-                 for c in doc["cpds"] for g in c["cpd"].get("gates", [])]
-        defs = [c for c in doc["cpds"] if c["cpd"]["type"] == "logical"]
-        if gates and defs:
-            found = (paths[0], doc, gates, defs)
-            break
-    assert found, "no seed produced both a gate and a definition"
-    path, doc, gates, defs = found
-    # the pf rule itself is pf's to test; here the adapter, claim order and
-    # oracle pipeline must take a pure gate and a definition
-    assert all(c["cpd"]["operator"] in ("and", "or") for c in defs)
-    L = cg.load(path.read_text())
-    assert all(e.factors is None for e in L.edges if e.is_gate_edge)
-    leg = cg.skeleton(L)
-    ops = {x["operator"] for x in leg["conjunctions"]}
-    assert ops <= {"and", "or"}
-    assert sorted(structure.claim_order(leg)) == sorted(L.nodes)
-    client = LLMClient(mock=oracle_mock(path.read_text()))
-    res = pipeline.run(client, path.read_text(), qc=True, qc_rounds=1, log=lambda *_: None,
-                       seed_topic=MOCK_TOPIC)
-    assert res["qc"]["final"]["issues"] == 0
 
 
 # ── from test_viewer.py ─────────────────────────────────────────────────────────
@@ -855,12 +762,22 @@ def test_panel_text_comes_from_the_document(decorated, tmp_path):
 @needs_pf
 def test_both_pictures_have_a_hit_area_per_item(decorated, tmp_path):
     """Both pictures — the layered one and pf's matplotlib tree (the default
-    left panel) — carry one hit area per item, on the viewer's ids."""
+    left panel) — carry one hit area per item, on the viewer's ids. The
+    layered layout puts causes above effects."""
     pictures = [("layered", 'class="wrap "')]
     if importlib.util.find_spec("matplotlib"):
         pictures.append((None, 'class="wrap mpl"'))
     wrong = _failing_rows(pictures, lambda row: _hit_areas(decorated, tmp_path, *row))
     assert not wrong, wrong
+    i, text = decorated
+    data = viewer.prepare(text)
+    pos, w, h = viewer.layout(data)
+    y = {k: pos[i[k]][1] for k in ("A", "B", "H", "E", "C")}
+    assert y["A"] < y["H"] < y["E"]               # cause, hypothesis, effect
+    assert y["C"] < y["B"] < y["H"]               # part above its definitional whole
+    evid = data["nodes"][i["A"]]["evidence"]
+    assert pos[evid][0] > pos[i["A"]][0]          # evidence beside its claim
+    assert w > 0 and h > 0
 
 
 def _hit_areas(decorated, tmp_path, layout, wrap):
@@ -878,19 +795,6 @@ def _hit_areas(decorated, tmp_path, layout, wrap):
     if layout == "layered":
         assert page.count('id="badge:hit:edge:') == n_causal
         assert "const DATA" in page and "<script" in page
-
-
-@needs_pf
-def test_layout_is_layered_causes_above_effects(decorated):
-    i, text = decorated
-    data = viewer.prepare(text)
-    pos, w, h = viewer.layout(data)
-    y = {k: pos[i[k]][1] for k in ("A", "B", "H", "E", "C")}
-    assert y["A"] < y["H"] < y["E"]               # cause, hypothesis, effect
-    assert y["C"] < y["B"] < y["H"]               # part above its definitional whole
-    evid = data["nodes"][i["A"]]["evidence"]
-    assert pos[evid][0] > pos[i["A"]][0]          # evidence beside its claim
-    assert w > 0 and h > 0
 
 
 @needs_pf
@@ -1046,9 +950,12 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
 
 
 @needs_pf
-def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path):
+def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path, capsys):
     """An output folder's qc_report.json becomes the Issues list and its
-    header button; without one the page keeps the per-item marks only."""
+    header button; without one the page keeps the per-item marks only.
+    `python -m nl_wrapper.viewer` (the one viewer CLI since the
+    tools/graph_viewer.py wrapper went, 2026-11-06): a run folder in, its
+    viewer.html out, the path printed."""
     i, text = decorated
     folder = tmp_path / "out"
     folder.mkdir()
@@ -1063,17 +970,6 @@ def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path):
     page = viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
                                   qc_report=folder / "qc_report.json").read_text()
     assert _data(page)["issues"]["counts"]["measured"] == 1
-
-
-@needs_pf
-def test_the_viewer_command_line(decorated, tmp_path, capsys):
-    """`python -m nl_wrapper.viewer` (the one viewer CLI since the
-    tools/graph_viewer.py wrapper went, 2026-11-06): a run folder in, its
-    viewer.html out, the path printed."""
-    _i, text = decorated
-    folder = tmp_path / "out"
-    folder.mkdir()
-    (folder / "decorated-causal-graph.json").write_text(text)
     viewer.main([str(folder), "--layout", "layered", "--title", "t"])
     assert (folder / "viewer.html").exists()
     assert capsys.readouterr().out.strip() == str(folder / "viewer.html")

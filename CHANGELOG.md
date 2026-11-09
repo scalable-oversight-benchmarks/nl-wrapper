@@ -84,6 +84,14 @@ turns that heading into its version.
 - Tests: every per-row parametrization is one test per rule that checks
   every row and lists every failing one (1376 collected tests → 530, the
   same 530 test functions, and the same package lines covered).
+- Tests pruned, 530 → 364: near-duplicates merged, implementation pins
+  (private attributes, spies, literal tables, log lines by index) turned
+  into behaviour checks or dropped where the goldens or the prompt
+  contracts already hold them, and full runs shared through module-scoped
+  fixtures. Every test that guards a ruling or a seen bug keeps its check.
+  No package line lost coverage; the suite runs in about 26 s (was 33 s).
+  The prompt-contract table gained the rules the deleted prompt-phrase
+  tests held.
 
 ## 1.0.0 (2026-11-07)
 

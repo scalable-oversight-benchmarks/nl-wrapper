@@ -30,7 +30,9 @@ def _config(tmp_path, name="run.toml", **sections):
 
 
 # ── settings ───────────────────────────────────────────────────────────────
-def test_defaults_file_and_overrides(tmp_path):
+def test_defaults_file_overrides_and_relative_paths(tmp_path):
+    """A setting comes from the defaults, the file, then --set; a relative
+    path is read against the config's own folder."""
     cfg = S.load(_config(tmp_path, stage2={"claim_rounds": 2}),
                  ["run.end=stage3.end", "stage3.rounds=1", 'topic.framing="negated"'])
     assert cfg.run.backend == "mock" and cfg.run.effort == "medium"
@@ -38,9 +40,6 @@ def test_defaults_file_and_overrides(tmp_path):
     assert cfg.run.end == "stage3.end" and cfg.stage3.rounds == 1
     assert cfg.topic.framing == "negated"
     assert cfg.to_dict()["run"]["from"] == "" and len(cfg.digest()) == 16
-
-
-def test_relative_paths_are_read_against_the_config(tmp_path):
     (tmp_path / "g.json").write_text(FIXTURE.read_text())
     p = tmp_path / "run.toml"
     p.write_text('[run]\ngraph = "g.json"\nout = "out"\nbackend = "mock"\n')
@@ -91,12 +90,6 @@ def test_points_are_ordered_on_the_run_path():
     assert S.point_round("stage2.end") is None and S.point_rank("stage2.claims") is None
 
 
-def test_describe_names_every_setting():
-    text = S.describe()
-    for k in ("[run]", "from = ", "start = ", "[stage3]", "pair_tries = "):
-        assert k in text
-
-
 # ── the runner ─────────────────────────────────────────────────────────────
 def _run(path, sets=(), log=None):
     return runner.execute(S.load(path, list(sets)), log=log or (lambda *_: None))
@@ -110,7 +103,10 @@ def _kinds(out):
 
 
 @needs_pf
-def test_a_run_writes_its_files_and_a_snapshot_at_every_point(tmp_path):
+def test_a_run_writes_its_files_and_stage3_runs_alone_on_it(tmp_path):
+    """A run writes its files and a snapshot at every point, and ends at
+    stage 2 by default; stage 3 then runs alone from the finished run into a
+    new folder. (Stages 1-3 in one run: the golden mock runs.)"""
     s = _run(_config(tmp_path))
     out = tmp_path / "out"
     assert s["status"] == "ok" and s["end"] == "stage2.end" and s["calls"] > 0
@@ -125,10 +121,22 @@ def test_a_run_writes_its_files_and_a_snapshot_at_every_point(tmp_path):
     cfg = json.loads((out / "run-config.json").read_text())
     assert cfg["settings"]["run"]["backend"] == "mock" and cfg["digest"]
     assert not (out / "review").exists()
+    # stage 3 alone, from the finished run, into a new folder
+    s2 = _run(_config(tmp_path, "run2.toml"),
+              [f'run.out="{tmp_path / "out3"}"', "run.start=stage2.end",
+               f'run.from="{out}"', "run.end=stage3.round1.review"])
+    assert s2["status"] == "ok" and (tmp_path / "out3" / "review" / "review.json").exists()
+    assert s2["review"]["folder"] == str(tmp_path / "out3" / "review")
+    assert not (tmp_path / "out3" / "decorated-causal-graph.json").exists()
+    kinds = _kinds(tmp_path / "out3")
+    assert "annotate_edges" not in kinds and any(k.startswith("review") for k in kinds)
 
 
 @needs_pf
 def test_a_run_stops_at_its_end_point_and_another_starts_there(tmp_path):
+    """A run stops at its end point, or at the next point when it never
+    passes it; a new run folder starts from the stopped run's snapshot,
+    which must exist and be of the same graph."""
     s = _run(_config(tmp_path), ["run.end=stage2.annotated"])
     out = tmp_path / "out"
     assert s["status"] == "stopped" and s["stopped_at"] == "stage2.annotated"
@@ -142,13 +150,27 @@ def test_a_run_stops_at_its_end_point_and_another_starts_there(tmp_path):
     assert "annotate_edges" not in kinds and "branches" not in kinds
     assert (tmp_path / "out2" / "decorated-causal-graph.json").exists()
     assert not (out / "decorated-causal-graph.json").exists()     # the source untouched
-
-
-@needs_pf
-def test_an_end_point_the_run_never_passes_stops_at_the_next(tmp_path):
-    """The mock's claims come clean at pass 1, so the claim phase has no
-    round 2: the run stops at the next point instead of running on."""
-    s = _run(_config(tmp_path), ["run.end=stage2.claims.round2"])
+    # no snapshot to start from; a snapshot of another graph
+    cfg = S.load(_config(tmp_path, "run3.toml"), ["run.start=stage2.generated",
+                                                  f'run.from="{tmp_path / "nowhere"}"'])
+    with pytest.raises(S.ConfigError, match="no snapshot"):
+        runner.execute(cfg, log=lambda *_: None)
+    other = tmp_path / "other.json"
+    doc = json.loads(FIXTURE.read_text())
+    doc["variables"] = doc["variables"][:-1] + [{**doc["variables"][-1]}]
+    other.write_text(json.dumps(doc))
+    prev = json.loads((out / "run-config.json").read_text())
+    prev["settings"]["run"]["graph"] = str(other)
+    (out / "run-config.json").write_text(json.dumps(prev))
+    cfg = S.load(_config(tmp_path, "run4.toml"),
+                 [f'run.out="{tmp_path / "out4"}"', "run.start=stage2.annotated",
+                  f'run.from="{out}"'])
+    with pytest.raises(S.ConfigError, match="decorated another graph"):
+        runner.execute(cfg, log=lambda *_: None)
+    # the mock's claims come clean at pass 1, so the claim phase has no
+    # round 2: the run stops at the next point instead of running on
+    s = _run(_config(tmp_path, "run5.toml"), [f'run.out="{tmp_path / "out5"}"',
+                                              "run.end=stage2.claims.round2"])
     assert s["status"] == "stopped" and s["stopped_at"] == "stage2.claims.end"
 
 
@@ -164,50 +186,16 @@ def test_stage1_end_writes_the_plan_and_a_stage1_start_resumes_it(tmp_path):
 
 
 @needs_pf
-def test_a_start_point_needs_its_snapshot_and_the_same_graph(tmp_path):
-    cfg = S.load(_config(tmp_path), ["run.start=stage2.generated",
-                                     f'run.from="{tmp_path / "nowhere"}"'])
-    with pytest.raises(S.ConfigError, match="no snapshot"):
-        runner.execute(cfg, log=lambda *_: None)
-    _run(_config(tmp_path), ["run.end=stage2.annotated"])
-    other = tmp_path / "other.json"
-    doc = json.loads(FIXTURE.read_text())
-    doc["variables"] = doc["variables"][:-1] + [{**doc["variables"][-1]}]
-    other.write_text(json.dumps(doc))
-    prev = json.loads((tmp_path / "out" / "run-config.json").read_text())
-    prev["settings"]["run"]["graph"] = str(other)
-    (tmp_path / "out" / "run-config.json").write_text(json.dumps(prev))
-    cfg = S.load(_config(tmp_path, "run2.toml"),
-                 [f'run.out="{tmp_path / "out2"}"', "run.start=stage2.annotated",
-                  f'run.from="{tmp_path / "out"}"'])
-    with pytest.raises(S.ConfigError, match="decorated another graph"):
-        runner.execute(cfg, log=lambda *_: None)
-
-
-@needs_pf
-def test_stage3_runs_on_the_finished_stage2_and_alone_on_a_finished_run(tmp_path):
-    s = _run(_config(tmp_path), ["run.end=stage3.end", "stage3.rounds=1"])
-    out = tmp_path / "out"
-    assert s["status"] == "ok" and s["review"]["folder"] == str(out / "review")
-    assert (out / "review" / "review.json").exists()
-    # stage 3 alone, from the finished run, into a new folder
-    s2 = _run(_config(tmp_path, "run2.toml"),
-              [f'run.out="{tmp_path / "out3"}"', "run.start=stage2.end",
-               f'run.from="{out}"', "run.end=stage3.round1.review"])
-    assert s2["status"] == "ok" and (tmp_path / "out3" / "review" / "review.json").exists()
-    assert not (tmp_path / "out3" / "decorated-causal-graph.json").exists()
-    kinds = _kinds(tmp_path / "out3")
-    assert "annotate_edges" not in kinds and any(k.startswith("review") for k in kinds)
-
-
-@needs_pf
 def test_the_command_line(tmp_path, capsys, monkeypatch):
     path = _config(tmp_path)
     assert runner.main([str(path), "--check"]) == 0
     assert "config ok" in capsys.readouterr().out
     assert runner.main([str(path), "--set", "run.colour=1"]) == 2
     assert "no such setting" in capsys.readouterr().err
-    assert runner.main(["--describe"]) == 0 and "[advanced]" in capsys.readouterr().out
+    assert runner.main(["--describe"]) == 0
+    text = capsys.readouterr().out
+    for k in ("[run]", "from = ", "start = ", "[stage3]", "pair_tries = ", "[advanced]"):
+        assert k in text, k
     launched = []
 
     class _P:
@@ -219,14 +207,28 @@ def test_the_command_line(tmp_path, capsys, monkeypatch):
     (cmd,) = launched
     assert cmd[-2:] == ["--set", "run.detach=false"] and str(path) in cmd
     assert (tmp_path / "out" / "runner.log").exists()
+    # the installed `nl-wrapper` command names a function that exists (it
+    # pointed at the retired pipeline.main until cleanup E7), and the
+    # example config checks out
+    import importlib
+    import tomllib
+    root = Path(__file__).resolve().parent.parent
+    target = tomllib.loads((root / "pyproject.toml").read_text())["project"]["scripts"][
+        "nl-wrapper"]
+    module, _, attr = target.partition(":")
+    assert callable(getattr(importlib.import_module(module), attr))
+    assert runner.main([str(root / "examples" / "run.toml"), "--check"]) == 0
+    assert "config ok" in capsys.readouterr().out
 
 
 @needs_pf
 def test_a_start_inside_a_check_phase_counts_on_from_its_round(tmp_path, monkeypatch):
     """A link the restatement check never clears keeps the claim phase
-    repairing. A run stopped after claim round 1, then started there with
-    claim_rounds = 2, makes ONE more repair round (rounds done count
-    against the cap), and the phase's record keeps round 1."""
+    repairing. A run started at claim round 1's snapshot with
+    claim_rounds = 2 makes ONE more repair round (rounds done count
+    against the cap) — the same rounds as the run straight through — and
+    the phase's record keeps round 1. The phase's repair memory survives
+    the checkpoint's JSON."""
     from nl_wrapper.client import LLMClient
     from nl_wrapper.mock import oracle_mock
     from nl_wrapper.schemas import RestatementVerdict
@@ -242,17 +244,17 @@ def test_a_start_inside_a_check_phase_counts_on_from_its_round(tmp_path, monkeyp
     monkeypatch.setitem(runner.BACKENDS, "stubborn", stubborn)
     sets = ['run.backend="stubborn"', 'topic.id="lake-veir-dieoff"', "stage2.claim_words=[]",
             "stage2.claim_rounds=2"]
-    s = _run(_config(tmp_path), [*sets, "run.end=stage2.claims.round1"])
-    assert s["status"] == "stopped" and s["stopped_at"] == "stage2.claims.round1"
-    ck = json.loads((tmp_path / "out" / "checkpoints" / "stage2.claims.round1.json").read_text())
+    # straight through; its snapshot at claim round 1 is the start point
+    _run(_config(tmp_path, "run3.toml"), [*sets, f'run.out="{tmp_path / "out3"}"'])
+    ck = json.loads((tmp_path / "out3" / "checkpoints" / "stage2.claims.round1.json")
+                    .read_text())
     assert ck["phase_rounds"]["claims"]["done"] == 1
     s2 = _run(_config(tmp_path, "run2.toml"),
               [*sets, f'run.out="{tmp_path / "out2"}"', "run.start=stage2.claims.round1",
-               f'run.from="{tmp_path / "out"}"'])
+               f'run.from="{tmp_path / "out3"}"'])
     assert s2["status"] == "ok"
     # the same rounds as the run straight through (the extra round for a
     # deferred finding included), not two more on top of round 1
-    _run(_config(tmp_path, "run3.toml"), [*sets, f'run.out="{tmp_path / "out3"}"'])
 
     def rounds(out):
         q = json.loads((tmp_path / out / "qc_report.json").read_text())
@@ -260,33 +262,18 @@ def test_a_start_inside_a_check_phase_counts_on_from_its_round(tmp_path, monkeyp
         return c["repair_rounds"], [(r["pass"], "repaired" in r) for r in c["rounds"]]
     assert rounds("out2") == rounds("out3")
     assert rounds("out2")[1][0] == (1, True)            # round 1's record kept
-
-
-def test_a_phases_repair_memory_survives_its_checkpoint():
+    # the phase's repair memory, through the checkpoint's JSON
     from nl_wrapper.stage2 import Ratchet
     r = Ratchet()
     r.observe(("prop", "n1"), "restatement", "- the line", "old text")
     r.observe(("reason", ("a", "b")), "magnitude", "- reads faint", "a text")
     r.observe(("reason", ("a", "b")), "direction", "- reads reversed", "a new text")
     again = Ratchet()
-    again.load(json.loads(json.dumps(r.dump())))          # through the checkpoint's JSON
-    assert again._items == r._items
+    again.load(json.loads(json.dumps(r.dump())))
+    assert again.dump() == r.dump()
+    for key in (("prop", "n1"), ("reason", ("a", "b"))):
+        assert again.baseline(key) == r.baseline(key) and again.kinds(key) == r.kinds(key)
     assert again.baseline(("reason", ("a", "b"))) == "a text"
-
-
-def test_the_console_script_and_the_example_config(capsys):
-    """The installed `nl-wrapper` command names a function that exists (it
-    pointed at the retired pipeline.main until cleanup E7), and the
-    example config checks out."""
-    import importlib
-    import tomllib
-    root = Path(__file__).resolve().parent.parent
-    target = tomllib.loads((root / "pyproject.toml").read_text())["project"]["scripts"][
-        "nl-wrapper"]
-    module, _, attr = target.partition(":")
-    assert callable(getattr(importlib.import_module(module), attr))
-    assert runner.main([str(root / "examples" / "run.toml"), "--check"]) == 0
-    assert "config ok" in capsys.readouterr().out
 
 
 def test_the_wheel_ships_every_subpackage_and_data_file():
@@ -379,9 +366,7 @@ def test_the_benchmark_recipe_picks_the_topic_and_framing_by_index(tmp_path):
     assert seed == topics.TOPICS[2] and negate is False
     cfg.topic.framing = "affirmative"              # an explicit framing wins
     assert runner.resolve_topic(cfg)[2] is False
-
-
-def test_a_benchmark_graph_without_an_index_is_a_config_error(tmp_path):
+    # a benchmark graph without an index is a config error
     graph = tmp_path / "unnumbered.json"
     graph.write_text(FIXTURE.read_text())
     cfg = S.load(_config(tmp_path, run={"graph": str(graph)}, topic={"source": "benchmark"}))

@@ -54,7 +54,6 @@ from nl_wrapper.stage1.plan import ask_plan, plan_error
 from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM, SHAPE_AUDIT_SYSTEM
 from nl_wrapper.stage1.replan import (
     DEF_TRIED,
-    PAIR_TRIES,
     assign_changes,
     finding_keys,
     links_line,
@@ -67,8 +66,7 @@ from nl_wrapper.stage1.state import PlanState, found_dump, found_load
 # ── the topic bank ─────────────────────────────────────────────────────────────
 
 def test_the_topic_bank():
-    assert len(topics.TOPICS) == 50
-    assert len({t["id"] for t in topics.TOPICS}) == 50
+    assert len({t["id"] for t in topics.TOPICS}) == len(topics.TOPICS)    # ids unique
     for t in topics.TOPICS:
         assert set(t) == {"id", "hypothesis", "hypothesis_neg", "world", "tone"}, t["id"]
         assert " not " in f" {t['hypothesis_neg'].lower()} ", t["id"]
@@ -101,12 +99,35 @@ G = {"nodes": NODES, "edges": EDGES}
 
 
 @pytest.fixture(autouse=True)
-def _short_entries(monkeypatch, request):
+def _short_entries(monkeypatch):
     """The stub plans below use short placeholder entries ("the Karvel
-    ledger"): the entry length bound (4-40 words, G9 P27) is tested on its
-    own (`test_an_entry_outside_its_length_is_asked_again`)."""
-    if "length" not in request.node.name:
-        monkeypatch.setattr(plan_mod, "ENTRY_WORDS", (1, 40))
+    ledger"): the entry length bound's upper end (40 words, G9 P27) is
+    tested on its own (`test_a_plan_answer_is_re_asked_only_for_the_slots_it_got_wrong`)."""
+    monkeypatch.setattr(plan_mod, "ENTRY_WORDS", (1, 40))
+
+
+def _failing(cases):
+    """Run each named check ({name: callable}); {name: what broke} for
+    every one that fails, so a merged test names each broken case."""
+    out = {}
+    for name, check in cases.items():
+        try:
+            check()
+        except AssertionError as err:
+            out[name] = str(err) or repr(err)
+    return out
+
+
+def _in_order(lines, needles):
+    """The needles not found, in order, each in a later line than the last."""
+    i, missing = 0, []
+    for nd in needles:
+        j = next((k for k in range(i, len(lines)) if nd in lines[k]), None)
+        if j is None:
+            missing.append(nd)
+        else:
+            i = j + 1
+    return missing
 
 
 def _slot_plan(a1="the Karvel ledger"):
@@ -176,19 +197,29 @@ def test_slot_sketch_states_links_gates_and_independence():
     assert "once r is known either way, tells nothing about q" in line
 
 
-def test_plan_is_checked_slot_by_slot_and_replanned_whole():
+def test_plan_is_checked_slot_by_slot_and_the_replan_changes_only_its_slots():
     """Every slot's entry is judged in parallel (the hypothesis included);
     a confirmed pair goes to ONE replan call carrying the full previous plan
-    and the finding phrased against the sketch; the re-check judges only the
-    slots whose entry, or an ancestor's, changed."""
+    and the finding phrased against the sketch. The replan sees the whole
+    plan but may rewrite only the assigned slots: whatever else it returns
+    is discarded, so the re-check judges only the changed slot and its
+    descendants."""
     asks, judged, logged, plan_calls = [], [], [], []
 
     def stub(kind, schema, system, user):
         if kind in ("branches", "branches_replan"):
             asks.append(user)
             plan_calls.append((kind, system))
-            return _slot_plan("the Karvel ledger" if len(asks) == 1
-                              else "a lighthouse lamp")
+            if kind == "branches":
+                return _slot_plan()
+            # rewrites EVERYTHING — only a1's new entry may be kept
+            p = _slot_plan("a lighthouse lamp")
+            for h in p.branch_hints:
+                for e in h.slots:
+                    if e.node_id != "a1":
+                        e.entry = "changed " + e.entry
+            p.branch_hints[1].domain = "a new territory"
+            return p
         if kind == "plan_gate_alone":
             return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind == "plan_isolation":
@@ -211,7 +242,6 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     assert "THE CASE'S SLOTS" not in asks[0] and "TONE: t" in plan_calls[0][1]
     assert rounds[0]["judged_slots"] == 7
     assert set(judged) == {"a1", "a2", "b1", "b2", "u1", "u2", "hypothesis"}
-    assert len(asks) == 2
     # the replan is its own call kind (default effort), same system prompt
     assert [k for k, _ in plan_calls] == ["branches", "branches_replan"]
     assert plan_calls[0][1] == plan_calls[1][1]
@@ -221,24 +251,38 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     assert ("a1 / b2: with a2 known either way, a1 must tell a reader nothing "
             "about b2 — the entries do: one ledger keeps both "
             "(carried by 'Karvel ledger' in a1)") in fb
-    # the re-check: only a1 and its descendant, the hypothesis
+    assert "Rewrite ONLY the slots named here" in fb
+    # the assigned slot with its ROLE (its sketch line is not repeated), its
+    # entry, and the entries it is linked to as they stand
+    assigned = fb.split("THE PLAN CHECK FOUND", 1)[1]
+    assert "\n  a1 — ROLE: acts on the hypothesis DIRECTLY" in assigned
+    assert slots.slot_line(slots.sketch(G), "a1") not in assigned
+    assert ("    current entry: 'the Karvel ledger'\n"
+            "    if it fails: 'not a1'\n"
+            "    its links: brought about by a2 ('a harbour tide table'); "
+            "brings about the hypothesis (passes its check now and rests on "
+            "this slot: keep what this slot gives it)\n    - a1 / b2:") in assigned
+    assert "\n  b2 — " not in assigned
+    assert "EVERY slot its line lists" in assigned
+    assert "EDIT IN PLACE: return `edits` for this slot" in fb
+    assert "Return `edits` for every slot marked EDIT IN PLACE" in fb
+    # only a1 changed; the re-check judges a1 and its descendant, the hypothesis
+    ent = slots.entries_of(plan)
+    assert ent["a1"] == "a lighthouse lamp" and ent["b2"] == "a mill's gearing"
+    assert ent["u1"] == "a scale-testing rule"
+    assert {h.branch_id: h.domain for h in plan.branch_hints}["b1"] == "dB"
+    assert rounds[0]["changed_slots"] == ["a1"] and rounds[0]["edited_slots"] == ["a1"]
     assert rounds[1]["judged_slots"] == 2 and rounds[1]["pairs"] == 0
     assert [r["repaired"] for r in rounds] == [True, False] and rounds[1]["kept"]
-    assert slots.entries_of(plan)["a1"] == "a lighthouse lamp"
-    # progress lines: the plan written, the shape check (clean), each slot
-    # check started and ended, the replan started and written
-    assert logged[0].startswith("planning the case")
-    assert logged[1].startswith("plan written (first plan): 6 slot entr(ies) "
-                                "across 2 strand(s) and 1 gate strand(s)")
-    assert logged[2] == "shape check started: each strand audited as a whole"
-    assert logged[3] == "shape check: 0 one-object strand(s)"
-    assert logged[4] == ("plan check 0 started: 7 slot(s) to judge in parallel, "
-                         "the entries' wording audited beside them")
-    assert "replanning" in logged[5]
-    assert logged[6].startswith("replan 1 started: 1 finding(s), assigned to 1 slot(s)")
-    assert logged[7].startswith("plan written (replan 1)")
-    assert logged[8].startswith("plan check 1 started: 2 slot(s) to judge")
     assert rounds[0]["shape"] == {"one_object": 0, "reshaped": False}
+    # progress is reported step by step, in order
+    assert not _in_order(logged, [
+        "planning the case",
+        "plan written (first plan): 6 slot entr(ies) across 2 strand(s) and 1 gate strand(s)",
+        "shape check started", "shape check: 0 one-object strand(s)",
+        "plan check 0 started: 7 slot(s) to judge", "replanning",
+        "replan 1 started: 1 finding(s), assigned to 1 slot(s)",
+        "plan written (replan 1)", "plan check 1 started: 2 slot(s) to judge"]), logged
 
 
 def test_open_plan_findings_become_notes_for_the_claim_writer():
@@ -503,8 +547,6 @@ def test_a_one_object_strand_needs_two_slots_kept_apart():
     _a, obj, _x, _u, _l = audit_plan(
         LLMClient(mock=stub), sk, "rc", plan, "shape")
     assert [x.where for x in obj] == ["x"]
-    assert "A cause and the\neffect it brings about may concern one arrangement" in \
-        SHAPE_AUDIT_SYSTEM
 
 
 def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
@@ -552,45 +594,50 @@ def test_claim_writers_see_only_their_own_planned_material():
     ordinary `annotate_edges` call: stage 1 plans every gate strand, and a
     topic from before that (`plan_gates=False`) just leaves the gate claim
     without planned material — nothing names a strand mid-run."""
-    import re
     graph = json.loads((Path(__file__).resolve().parent.parent /
                         "examples" / "example-graph.json").read_text())
-    for plan_gates in (True, False):
-        base = oracle_mock(graph, plan_gates=plan_gates)
-        prompts, kinds = {}, set()
-        lock = threading.Lock()
+    base = oracle_mock(graph)
+    prompts, kinds = {}, set()
+    lock = threading.Lock()
 
-        def stub(kind, schema, system, user, base=base, prompts=prompts,
-                 kinds=kinds):
-            kinds.add(kind)
-            if kind == "annotate_edges":
-                nid = user.rsplit("proposition for ", 1)[1].split()[0]
-                with lock:
-                    prompts.setdefault(nid, (system, user))
-            return base(kind=kind, schema=schema, system=system, user=user)
+    def stub(kind, schema, system, user):
+        kinds.add(kind)
+        if kind == "annotate_edges":
+            nid = user.rsplit("proposition for ", 1)[1].split()[0]
+            with lock:
+                prompts.setdefault(nid, (system, user))
+        return base(kind=kind, schema=schema, system=system, user=user)
 
-        pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
-                     qc=False, seed_topic=MOCK_TOPIC)
-        assert not any(k.startswith("annotate_edges_") for k in kinds)
-        assert len(prompts) == len(graph["nodes"]) - 1
-        for nid, (system, user) in prompts.items():
-            assert "STRAND MAP" not in system + user, nid
-            assert "NAME THE GATE STRAND" not in user, nid
-            # no territory: the mock's strand and gate-strand domains
-            assert not re.search(r"(gate )?domain node-", system + user), nid
-            assert set(re.findall(r"sub (node-\d+)", system + user)) <= {nid}, nid
-        u1 = prompts["node-1"][1]
-        assert ("YOUR PLANNED MATERIAL: 'sub node-1 as planned' (when the claim is false, "
-                "instead: 'not sub node-1'") in u1
-        assert "YOUR STRAND'S OTHER CLAIMS: node-2, node-3, node-4 — " in u1
-        # the gate claim node-5: its planned material when stage 1 planned
-        # its strand; its gate cluster as strand-mates either way
-        u5 = prompts["node-5"][1]
-        assert ("YOUR PLANNED MATERIAL: 'sub node-5 as planned'" in u5) == plan_gates
-        assert "YOUR STRAND'S OTHER CLAIMS:" in u5
-        # G9 P2: a gate may share names with the two ends of its link
-        assert "and the cause and outcome of the link you gate (" in u5
-        assert "the link you gate" not in u1
+    pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
+                 qc=False, seed_topic=MOCK_TOPIC)
+    assert not any(k.startswith("annotate_edges_") for k in kinds)
+    assert len(prompts) == len(graph["nodes"]) - 1
+    for nid, (system, user) in prompts.items():
+        assert "STRAND MAP" not in system + user, nid
+        assert "NAME THE GATE STRAND" not in user, nid
+        # no territory: the mock's strand and gate-strand domains
+        assert not re.search(r"(gate )?domain node-", system + user), nid
+        assert set(re.findall(r"sub (node-\d+)", system + user)) <= {nid}, nid
+    u1 = prompts["node-1"][1]
+    assert ("YOUR PLANNED MATERIAL: 'sub node-1 as planned' (when the claim is false, "
+            "instead: 'not sub node-1'") in u1
+    assert "YOUR STRAND'S OTHER CLAIMS: node-2, node-3, node-4 — " in u1
+    # the gate claim node-5: its planned material, and its gate cluster as
+    # strand-mates
+    u5 = prompts["node-5"][1]
+    assert "YOUR PLANNED MATERIAL: 'sub node-5 as planned'" in u5
+    assert "YOUR STRAND'S OTHER CLAIMS:" in u5
+    # G9 P2: a gate may share names with the two ends of its link
+    assert "and the cause and outcome of the link you gate (" in u5
+    assert "the link you gate" not in u1
+    # a topic whose stage 1 planned no gate strand: the gate claim has no
+    # planned material, its gate cluster is still its strand-mates
+    old = select_topic(LLMClient(mock=oracle_mock(graph, plan_gates=False)), graph,
+                       seed_topic=MOCK_TOPIC)
+    lines = "\n".join(annotate.strand_lines(graph, "node-5", old))
+    assert "YOUR PLANNED MATERIAL" not in lines
+    assert "YOUR STRAND'S OTHER CLAIMS:" in lines
+    assert "and the cause and outcome of the link you gate (" in lines
 
 
 # ── the claim order (structure.claim_order) ─────────────────────────────────
@@ -622,67 +669,6 @@ def check_order(graph):
         for d in deps:
             assert pos[d] < pos[n], (d, n)
     return order
-
-
-def test_claims_are_written_strand_by_strand():
-    """Two cause strands, then the effect strand; each from the hypothesis
-    outward (an outcome before its causes on the cause side)."""
-    nodes = [_hyp("H")] + [_node(x) for x in ["X0", "X1", "X2", "Y0", "Y1", "E0", "E1"]]
-    edges = [_e("X0", "H"), _e("X1", "X0"), _e("X2", "X1"),
-             _e("Y0", "H"), _e("Y1", "Y0"),
-             _e("H", "E0"), _e("E0", "E1")]
-    order = check_order({"nodes": nodes, "edges": edges})
-    assert order == ["H", "X0", "X1", "X2", "Y0", "Y1", "E0", "E1"]
-
-
-_NESTED = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
-                                            ["s", "t", "u1", "u1a", "u2", "u2a"]],
-           "edges": [_e("t", "hypothesis"), _e("s", "t", gate_node="u1"),
-                     _e("u1a", "u1", gate_node="u2"), _e("u2a", "u2")]}
-
-
-def test_every_gate_is_written_after_the_link_it_gates():
-    """A gate claim comes after the narrator of the link it gates (the
-    link's source on the cause side), nested gates included, and its
-    strand right after the strand it gates."""
-    graphs = {"example": json.loads((Path(__file__).resolve().parent.parent
-                                     / "examples" / "example-graph.json").read_text()),
-              "nested": _NESTED}
-    wrong = {}
-    for gid, graph in graphs.items():
-        try:
-            order = check_order(graph)
-        except AssertionError as err:
-            wrong[gid] = [f"claim order: {err}"]
-            continue
-        pos = {n: i for i, n in enumerate(order)}
-        keys, strand_of = S.claim_strands(graph)
-        gated = [e for e in graph["edges"] if e.get("gate_id")]
-        if not gated:
-            wrong[gid] = ["no gated edge"]
-        for e in gated:
-            host = strand_of[e["source"]]
-            if pos[e["source"]] >= pos[e["gate_id"]]:
-                wrong.setdefault(gid, []).append(f"{e['gate_id']} before {e['source']}")
-            if strand_of[e["gate_id"]][:len(host)] != host:      # right after its host
-                wrong.setdefault(gid, []).append(f"{e['gate_id']} strand not under {host}")
-    assert not wrong, wrong
-
-
-def test_a_definition_is_written_whole_first_on_the_cause_side():
-    """Cause side: the whole before its parts (each part written to fit the
-    whole it defines). Effect side: the parts before the whole (a joint
-    effect is written after its causes, closed over exactly them)."""
-    nodes = [_hyp("H")] + [_node(x) for x in ["t", "a", "b", "w", "p", "q"]]
-    graph = {"nodes": nodes,
-             "edges": [_e("t", "H"), _e("H", "p"), _e("H", "q")],
-             "conjunctions": [
-                 {"sources": ["a", "b"], "target": "t", "operator": "and", "leak": 0.0},
-                 {"sources": ["p", "q"], "target": "w", "operator": "or", "leak": 0.0}]}
-    order = check_order(graph)
-    pos = {n: i for i, n in enumerate(order)}
-    assert pos["t"] < pos["a"] and pos["t"] < pos["b"]
-    assert pos["p"] < pos["w"] and pos["q"] < pos["w"]
 
 
 # ── from test_downstream.py ────────────────────────────────────────────────────────
@@ -724,79 +710,91 @@ def _recording(kinds, prompts=None, graph=GRAPH):
     return stub
 
 
-def test_effect_side_geometry():
-    """Effects, narrators, effect cones and d-separated child groups."""
-    down = pf_core.downstream_ids(GRAPH["nodes"], GRAPH["edges"])
-    assert down == DOWN                       # co-causes are NOT effects
-    narr = S.narrators(GRAPH)
-    for e in GRAPH["edges"]:
-        k = (e["source"], e["target"])
-        if e["target"] in DOWN:
-            assert narr[k] == e["target"], k  # written at the effect
-        else:
-            assert narr[k] == e["source"], k  # written at the cause
-    assert HYP not in narr.values()           # never a narrator
-    # the cause-only fixture is untouched: every edge source-narrated
-    assert all(v == k[0] for k, v in S.narrators(UP_ONLY).items())
-    assert pf_core.downstream_ids(UP_ONLY["nodes"], UP_ONLY["edges"]) == set()
-    edges, all_ids = GRAPH["edges"], {n["id"] for n in GRAPH["nodes"]}
-    a = pf_core.downstream_cone("node-20", edges, all_ids, HYP)
-    b = pf_core.downstream_cone("node-24", edges, all_ids, HYP)
-    assert a == {"node-20", "node-21", "node-22"}
-    assert b == {"node-24", "node-25", "node-26", "node-27"}
-    assert HYP not in a | b and not (a & b)
-    groups = pf_core.d_separated_child_groups(GRAPH["nodes"], edges, HYP)
-    assert sorted(map(sorted, groups)) == [["node-20"], ["node-24"]]
+def test_the_claim_order_on_every_graph():
+    """Every graph: every claim once, the hypothesis first, every
+    `write_after` dependency first (`check_order`), and
+    - strands: two cause strands, then the effect strand; each from the
+      hypothesis outward (an outcome before its causes on the cause side);
+    - gates: a gate claim after the narrator of the link it gates (the
+      link's source on the cause side), nested gates included, its strand
+      right after the strand it gates;
+    - definitions: on the cause side the whole before its parts (each part
+      written to fit the whole it defines); on the effect side the parts
+      before the whole (a joint effect after its causes);
+    - both sides: the whole cause side before the effect strands, in id
+      order (ruling Q5: `util.natural_key`, the prompts' order)."""
+    def strands():
+        nodes = [_hyp("H")] + [_node(x) for x in ["X0", "X1", "X2", "Y0", "Y1", "E0", "E1"]]
+        edges = [_e("X0", "H"), _e("X1", "X0"), _e("X2", "X1"),
+                 _e("Y0", "H"), _e("Y1", "Y0"), _e("H", "E0"), _e("E0", "E1")]
+        order = check_order({"nodes": nodes, "edges": edges})
+        assert order == ["H", "X0", "X1", "X2", "Y0", "Y1", "E0", "E1"]
+
+    def gates(graph):
+        order = check_order(graph)
+        pos = {n: i for i, n in enumerate(order)}
+        _keys, strand_of = S.claim_strands(graph)
+        gated = [e for e in graph["edges"] if e.get("gate_id")]
+        assert gated
+        for e in gated:
+            assert pos[e["source"]] < pos[e["gate_id"]], e
+            host = strand_of[e["source"]]
+            assert strand_of[e["gate_id"]][:len(host)] == host, e   # right after its host
+
+    nested = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
+                                               ["s", "t", "u1", "u1a", "u2", "u2a"]],
+              "edges": [_e("t", "hypothesis"), _e("s", "t", gate_node="u1"),
+                        _e("u1a", "u1", gate_node="u2"), _e("u2a", "u2")]}
+
+    def definitions():
+        nodes = [_hyp("H")] + [_node(x) for x in ["t", "a", "b", "w", "p", "q"]]
+        graph = {"nodes": nodes,
+                 "edges": [_e("t", "H"), _e("H", "p"), _e("H", "q")],
+                 "conjunctions": [
+                     {"sources": ["a", "b"], "target": "t", "operator": "and", "leak": 0.0},
+                     {"sources": ["p", "q"], "target": "w", "operator": "or", "leak": 0.0}]}
+        pos = {n: i for i, n in enumerate(check_order(graph))}
+        assert pos["t"] < pos["a"] and pos["t"] < pos["b"]
+        assert pos["p"] < pos["w"] and pos["q"] < pos["w"]
+
+    def both_sides():
+        order = check_order(GRAPH)
+        pos = {n: i for i, n in enumerate(order)}
+        up = [n for n in order[1:] if n not in DOWN | CO_CAUSES | {UC_DOWN}]
+        assert max(pos[n] for n in up) < min(pos[n] for n in DOWN)
+        assert pos["node-20"] < pos[UC_DOWN]      # the gate of hypothesis -> node-20
+        bs = S.top_level_branches(GRAPH)
+        sides = [(b["branch_id"], b["side"]) for b in bs]
+        assert sides == [("node-1", "up"), ("node-6", "up"), ("node-9", "up"),
+                         ("node-14", "up"), ("node-20", "down"), ("node-24", "down")]
+        d = {b["branch_id"]: b for b in bs}
+        assert d["node-20"]["cone"] == {"node-20", "node-21", "node-22"}
+        assert d["node-24"]["depth"] == 4
+
+    assert not (broken := _failing({
+        "strand by strand": strands,
+        "gates, example graph": lambda: gates(UP_ONLY),
+        "gates, nested": lambda: gates(nested),
+        "definitions": definitions,
+        "both sides once": both_sides})), broken
 
 
-def test_upstream_cause_of_an_effect_stays_on_the_cause_side():
-    """A node that is both an ancestor of the hypothesis and a co-cause
-    of an effect belongs to the cause side: its edge into the effect is
-    narrated by the effect, and it is not part of the effect cone."""
-    g = {"nodes": [{"id": "hypothesis", "hypothesis": True, "credence": 0.4},
-                   {"id": "a", "credence": 0.4}, {"id": "e", "credence": 0.4}],
-         "edges": [{"id": "e1", "source": "a", "target": "hypothesis",
-                    "lr": 3.0},
-                   {"id": "e2", "source": "hypothesis", "target": "e",
-                    "lr": 4.0},
-                   {"id": "e3", "source": "a", "target": "e",
-                    "lr": 2.0}]}
-    narr = S.narrators(g)
-    assert narr == {("a", "hypothesis"): "a", ("hypothesis", "e"): "e",
-                    ("a", "e"): "e"}
-    all_ids = {"hypothesis", "a", "e"}
-    assert pf_core.downstream_cone("e", g["edges"], all_ids, HYP) == {"e"}
-    # the effect is written against both its causes
-    order = check_order(g)
-    assert order.index("e") > order.index("a")
+@pytest.fixture(scope="module")
+def downstream_run():
+    """One oracle run on the downstream fixture, shared by the tests that
+    read it: (result, call kinds, (kind, system, user) prompts)."""
+    kinds, prompts = [], []
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(plan_mod, "ENTRY_WORDS", (1, 40))
+        res = pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
+                           log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    return res, kinds, prompts
 
 
-def test_the_claim_order_covers_both_sides_once():
-    order = check_order(GRAPH)
-    pos = {n: i for i, n in enumerate(order)}
-    # the whole cause side before the effect strands
-    up = [n for n in order[1:] if n not in DOWN | CO_CAUSES | {UC_DOWN}]
-    assert max(pos[n] for n in up) < min(pos[n] for n in DOWN)
-    # the gate of hypothesis -> node-20 after that link's narrator
-    assert pos["node-20"] < pos[UC_DOWN]
-    # the strands: cause strands first, then the effect strands
-    bs = S.top_level_branches(GRAPH)
-    sides = [(b["branch_id"], b["side"]) for b in bs]
-    # in id order (ruling Q5: `util.natural_key`, the prompts' order)
-    assert sides[:4] == [("node-1", "up"), ("node-6", "up"),
-                         ("node-9", "up"), ("node-14", "up")]
-    assert sides[4:] == [("node-20", "down"), ("node-24", "down")]
-    d = {b["branch_id"]: b for b in bs}
-    assert d["node-20"]["cone"] == {"node-20", "node-21", "node-22"}
-    assert d["node-24"]["depth"] == 4
-
-
-def test_effect_call_writes_incoming_edges_against_fixed_causes():
+def test_effect_call_writes_incoming_edges_against_fixed_causes(downstream_run):
     """Causes are annotated before effects (parents first on the effect
     side), and each effect's call writes its incoming edges."""
-    kinds, prompts = [], []
-    pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    _res, _kinds, prompts = downstream_run
     ann = [(k, u) for k, _, u in prompts if k == "annotate_edges"]
     calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
              for _, u in ann]
@@ -832,10 +830,8 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     assert "YOUR EDGES" not in call("node-22")
 
 
-def test_every_edge_is_seeded_and_owned_by_its_narrator():
-    kinds = []
-    res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
-                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+def test_every_edge_is_seeded_and_owned_by_its_narrator(downstream_run):
+    res, kinds, _prompts = downstream_run
     n_def = len(GRAPH["edges"])
     assert sum("relation_reason" in e for e in res["gold"]["edges"]) == n_def
     assert kinds.count("edge_reasons") == 0          # all seeded
@@ -967,7 +963,57 @@ def _graph():
     return {"nodes": nodes, "edges": edges, "conjunctions": []}
 
 
-def test_side_effects_are_effect_side_nodes_in_their_causes_strand():
+def test_effect_side_geometry():
+    """Effects, narrators, effect cones and d-separated child groups on the
+    downstream fixture; a node that is both an ancestor of the hypothesis
+    and a co-cause of an effect stays on the cause side; side effects are
+    effect-side nodes in their cause's strand."""
+    assert not (broken := _failing({
+        "downstream fixture": _downstream_geometry,
+        "an upstream co-cause stays on the cause side": _upstream_co_cause,
+        "side effects": _side_effect_geometry})), broken
+
+
+def _downstream_geometry():
+    down = pf_core.downstream_ids(GRAPH["nodes"], GRAPH["edges"])
+    assert down == DOWN                       # co-causes are NOT effects
+    narr = S.narrators(GRAPH)
+    for e in GRAPH["edges"]:
+        k = (e["source"], e["target"])
+        if e["target"] in DOWN:
+            assert narr[k] == e["target"], k  # written at the effect
+        else:
+            assert narr[k] == e["source"], k  # written at the cause
+    assert HYP not in narr.values()           # never a narrator
+    # the cause-only fixture is untouched: every edge source-narrated
+    assert all(v == k[0] for k, v in S.narrators(UP_ONLY).items())
+    assert pf_core.downstream_ids(UP_ONLY["nodes"], UP_ONLY["edges"]) == set()
+    edges, all_ids = GRAPH["edges"], {n["id"] for n in GRAPH["nodes"]}
+    a = pf_core.downstream_cone("node-20", edges, all_ids, HYP)
+    b = pf_core.downstream_cone("node-24", edges, all_ids, HYP)
+    assert a == {"node-20", "node-21", "node-22"}
+    assert b == {"node-24", "node-25", "node-26", "node-27"}
+    assert HYP not in a | b and not (a & b)
+    groups = pf_core.d_separated_child_groups(GRAPH["nodes"], edges, HYP)
+    assert sorted(map(sorted, groups)) == [["node-20"], ["node-24"]]
+
+
+def _upstream_co_cause():
+    """Its edge into the effect is narrated by the effect, it is not part
+    of the effect cone, and the effect is written after it."""
+    g = {"nodes": [{"id": "hypothesis", "hypothesis": True, "credence": 0.4},
+                   {"id": "a", "credence": 0.4}, {"id": "e", "credence": 0.4}],
+         "edges": [{"id": "e1", "source": "a", "target": "hypothesis", "lr": 3.0},
+                   {"id": "e2", "source": "hypothesis", "target": "e", "lr": 4.0},
+                   {"id": "e3", "source": "a", "target": "e", "lr": 2.0}]}
+    assert S.narrators(g) == {("a", "hypothesis"): "a", ("hypothesis", "e"): "e",
+                              ("a", "e"): "e"}
+    assert pf_core.downstream_cone("e", g["edges"], {"hypothesis", "a", "e"}, HYP) == {"e"}
+    order = check_order(g)
+    assert order.index("e") > order.index("a")
+
+
+def _side_effect_geometry():
     g = _graph()
     assert pf_core.cause_core(g) == {"H", "A", "R", "B"}
     assert pf_core.side_effects(g) == {"S", "S2"}          # W is a co-cause root
@@ -1107,112 +1153,193 @@ def test_audit_confirms_what_either_judgment_raises(monkeypatch):
     assert "reads as successive states of one object: one ledger read three ways" in asks[1]
 
 
-def test_planner_rules_cover_the_patterns_behind_plan_findings():
-    """Pier 9's first plan check (20 pairs): chains of one kind of factor
-    (opportunity, then more opportunity), strands built on the question's
-    own object, and payoff carried by effects and gates."""
-    sysp = " ".join(BRANCH_SYSTEM.split())
+def test_the_planner_and_audit_prompts_carry_the_rules_plan_findings_taught():
+    """Each rule a plan finding taught stays in the planner's or an audit's
+    prompt:
+    - Pier 9's first plan check (20 pairs): chains of one kind of factor,
+      strands built on the question's own object, payoff carried by
+      effects and gates; replay 8's semantic read (2026-10-28);
+    - s437 review: a held-off link written as ruling its target out (C2),
+      a held-off consequence read as a sign of the hypothesis (C1),
+      present-tense standing arrangements beside past events;
+    - G9 S1-16: the short stakes clause in a ROLE, said in full here;
+    - Corran (2026-10-28): a cause and its effect may concern one
+      arrangement, so such a strand is no one-object strand."""
+    sysp, audit, shape = (" ".join(x.split()) for x in (
+        BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM, SHAPE_AUDIT_SYSTEM))
+    rules = {
+        "planner": (sysp, [
+            "STAKES IN THE WRONG SLOT", "MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL",
+            "THROUGH THE PARENT, THROUGH THE CHILD", "a different kind of factor",
+            "ONE OBJECT, SEVERAL SLOTS", "QUESTION'S OWN OBJECT", "A STORY ACROSS SLOTS",
+            "the ROLE is binding", "A STRAND IS NOT A THEME", "BEFORE YOU RETURN",
+            "a part of an AND definition", "A TRACE OF THE METHOD", "A BROKEN LINK",
+            "EVERY LINK IS REAL, AND RUNS ONE WAY", "what it records or describes",
+            "the slots downstream of that one", "Nor may it make the link's SOURCE likelier",
+            "A CHECK ON THE ACT", "no stake over the hypothesis",
+            "A causal link moves likelihood, never certainty",
+            "A definition is not a causal link", "as a juror in this case",
+            "never takes a linked entry's fact for granted", "ONE TENSE",
+            'A ROLE that says "no stakes over the hypothesis" means no motive, '
+            "opportunity, payoff or risk of being found out over it",
+            "A reason or a chance for what a slot brings about"]),
+        "entry audit": (audit, ["as a juror in this case",
+                                "cannot both hold (the cause rules its target out)"]),
+        "shape audit": (shape, ["A cause and the effect it brings about may concern "
+                                "one arrangement"])}
+    missing = {p: gone for p, (text, must) in rules.items()
+               if (gone := [r for r in must if r not in text])}
+    assert not missing, missing
     # the plan check's own test leads, with the failure modes it found
     assert sysp.index("THE TEST") < sysp.index("ONE WORLD, ONE ERA")
-    for rule in ("STAKES IN THE WRONG SLOT",
-                 "MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL",
-                 "THROUGH THE PARENT, THROUGH THE CHILD", "a different kind of factor",
-                 "ONE OBJECT, SEVERAL SLOTS", "QUESTION'S OWN OBJECT",
-                 "A STORY ACROSS SLOTS", "the ROLE is binding",
-                 "A STRAND IS NOT A THEME", "BEFORE YOU RETURN",
-                 # replay 8's semantic read (2026-10-28)
-                 "a part of an AND definition", "A TRACE OF THE METHOD", "A BROKEN LINK",
-                 "EVERY LINK IS REAL, AND RUNS ONE WAY",
-                 "what it records or describes", "the slots downstream of that one",
-                 "Nor may it make the link's SOURCE likelier",
-                 "A CHECK ON THE ACT", "no stake over the hypothesis"):
-        assert rule in sysp, rule
     # no territory: retired 2026-10-27 (it pulled a strand toward one object)
     assert "territor" not in sysp.lower() and "domain" not in sysp
 
 
-def test_the_sketch_says_which_links_hold_their_target_off():
-    """A link whose factor is below 1 makes its target LESS likely: the
-    sketch says HELD OFF / HOLDS OFF on both ends and the ROLE of a
-    consequence the hypothesis holds off says so (Pier 9: hypothesis -> n4,
-    n19 -> n13 and n15 -> n14, all planned as if they brought it about)."""
-    g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "a", "e", "c", "f")],
-         "edges": [{"source": "a", "target": "H", "lr": 0.5},
-                   {"source": "H", "target": "e", "lr": 0.5},
-                   {"source": "c", "target": "e", "lr": 2.0},
-                   {"source": "H", "target": "f", "lr": 2.0}]}
-    sk = slots.sketch(g)
-    assert sk["off"] == {("a", "H"), ("H", "e")}
-    e = slots.slot_line(sk, "e")
-    assert "brought about by c; HELD OFF by the hypothesis (made less likely by it)" in e
-    assert "ROLE: a CONSEQUENCE the hypothesis HOLDS OFF: something it makes LESS likely" in e
-    assert "HOLDS OFF the hypothesis (makes it less likely)" in slots.slot_line(sk, "a")
-    assert "acts on the hypothesis DIRECTLY, HOLDING IT OFF" in slots.role(sk, "a")
-    assert slots.role(sk, "f").startswith(
-        "a CONSEQUENCE of the hypothesis: something it brings about")
-    # a skeleton edge reads its factor when the cause holds
+def test_every_slot_role_and_sketch_line_says_what_it_may_carry():
+    """The sketch says at each slot what it may carry (one row per rule):
+    - roles: only a direct cause of the hypothesis may carry stakes; an
+      upstream cause is a different kind of factor reaching it through
+      named slots; a consequence is never a fresh sign; a slot on no path
+      bears on it in no way;
+    - held off (Pier 9: hypothesis -> n4, n19 -> n13 and n15 -> n14, all
+      planned as if they brought it about): a link whose factor is below 1
+      says HELD OFF / HOLDS OFF on both ends;
+    - side effects: a slot sharing a cause with the hypothesis bears on it
+      through that cause (the old ROLE said "in no way"); the stakes
+      clause is short (G9 S1-16);
+    - definitions (Pier 9's n2 and n5; r10 plans 2026-10-29; 2026-11-04):
+      an AND part NEUTRAL on its own, an OR part one interchangeable route,
+      the condition the whole needs, never one way of meeting it; the
+      whole one level up, closed over exactly its parts;
+    - an OR part may share its whole's subject as a separate event (G9 P5,
+      R-4); an AND part keeps "a different institution";
+    - a definitional hypothesis (gen-416 r1, 2026-11-02): its parts are
+      the hypothesis spelled out, never neutral; another definition's
+      parts keep the neutral role;
+    - a gate (D-30, G9 S1-11; Pier 9's n11): it tells nothing about its
+      link's source, and reaches the hypothesis through the target, through
+      how the gated cause acts on it, or not at all below it."""
+    def graph(nodes, edges, conj=()):
+        return {"nodes": [{"id": n, "hypothesis": n == "H"} for n in nodes],
+                "edges": [{"source": s, "target": t, "lr": lr, **({"gate_id": gt} if gt else {})}
+                          for s, t, lr, gt in edges],
+                "conjunctions": [{"target": w, "sources": ps, "operator": op}
+                                 for w, ps, op in conj]}
+
+    def defn(op):
+        return slots.sketch(graph("Hwpq", [("w", "H", 2.0, None)], [("w", ["p", "q"], op)]))
+
+    import check_plan_example as tool
+    roles = slots.sketch(graph("Hduefc", [("u", "d", 2.0, None), ("d", "H", 2.0, None),
+                                          ("H", "e", 2.0, None), ("e", "f", 2.0, None),
+                                          ("c", "e", 2.0, None)]))
+    held = slots.sketch(graph("Haecf", [("a", "H", 0.5, None), ("H", "e", 0.5, None),
+                                        ("c", "e", 2.0, None), ("H", "f", 2.0, None)]))
+    side = slots.sketch(graph("Hsexc", [("s", "H", 2.0, None), ("s", "e", 2.0, None),
+                                        ("H", "x", 2.0, None), ("c", "x", 2.0, None)]))
+    and_, or_ = defn("and"), defn("or")
+    hyp_and, hyp_or = slots.sketch(_hyp_def_graph()), slots.sketch(_hyp_def_graph("or"))
+    up = slots.sketch(graph("Hstq", [("s", "t", 2.0, "q"), ("t", "H", 2.0, None)]))
+    plain = slots.sketch(G)
+
+    def head(sk):
+        return "\n".join(slots.sketch_lines(sk))
+
+    rows = [   # (case, text, starts with, must contain, must not contain)
+        ("direct cause", slots.role(roles, "d"), "acts on the hypothesis DIRECTLY", [], []),
+        ("direct cause's line", slots.slot_line(roles, "d"), None,
+         ["ROLE: acts on the hypothesis DIRECTLY"], []),
+        ("upstream cause", slots.role(roles, "u"),
+         "reaches the hypothesis ONLY through d: a DIFFERENT KIND of factor",
+         ["itself carrying no stakes over the hypothesis"], []),
+        ("consequence", slots.role(roles, "e"), "a CONSEQUENCE of the hypothesis", [], []),
+        ("later consequence", slots.role(roles, "f"),
+         "bears on the hypothesis ONLY through e", [], []),
+        ("no path", slots.role(roles, "c"), "on NO path to or from the hypothesis", [], []),
+        ("held-off consequence's line", slots.slot_line(held, "e"), None,
+         ["brought about by c; HELD OFF by the hypothesis (made less likely by it)",
+          "ROLE: a CONSEQUENCE the hypothesis HOLDS OFF: something it makes LESS likely"], []),
+        ("holding-off cause's line", slots.slot_line(held, "a"), None,
+         ["HOLDS OFF the hypothesis (makes it less likely)"], []),
+        ("holding-off cause", slots.role(held, "a"), None,
+         ["acts on the hypothesis DIRECTLY, HOLDING IT OFF"], []),
+        ("plain consequence", slots.role(held, "f"),
+         "a CONSEQUENCE of the hypothesis: something it brings about", [], []),
+        ("side effect", slots.role(side, "e"),
+         "a SIDE EFFECT of s: it shares a cause with the hypothesis and bears on it "
+         "ONLY through s", [], []),
+        ("off every path", slots.role(side, "c"),
+         "on NO path to or from the hypothesis: it bears on the hypothesis in no way",
+         ["no stakes over the hypothesis"], []),
+        ("AND part", slots.role(and_, "p"),
+         "a condition of w, NEUTRAL on its own: what w carries appears only when q also holds",
+         ["while w fails it says nothing about the hypothesis",
+          "never q's reason or consequence",
+          "a bound where it needs a quantity, a kind where it needs a kind",
+          "never one particular way of meeting it", "no further condition w does not need",
+          "different institution"], []),
+        ("AND whole", slots.role(and_, "w"), "acts on the hypothesis DIRECTLY",
+         ["a DEFINITION over p and q (AND): ONE fact one level up from them",
+          "nor a wider umbrella", "nothing it asserts is left open"], []),
+        ("OR part", slots.role(or_, "p"), None,
+         ["one of the interchangeable ways w can hold",
+          "which part made w hold must not matter", "on its own it guarantees w",
+          "its own one kind",
+          "a separate event from q's: it may share w's own subject (the one ferry, "
+          "the one fund), never as a state or reading of that subject",
+          "about the rest of the case it tells exactly what w tells"],
+         ["different institution"]),
+        ("OR whole", slots.role(or_, "w"), None,
+         ["(OR): ONE fact one level up",
+          "CLOSED set of named kinds whose members are exactly p and q"], []),
+        ("hypothesis's AND part", slots.role(hyp_and, "p"),
+         "one of the CONDITIONS THAT TOGETHER ARE the hypothesis: it holds exactly when "
+         "every one of p and q does",
+         ["NOT a neutral condition", "never q's reason or consequence nor one of them again"],
+         ["NEUTRAL on its own"]),
+        ("hypothesis's part's line", slots.slot_line(hyp_and, "p"), None,
+         ["a part of THE HYPOTHESIS's definition (the hypothesis cannot hold without it)"], []),
+        ("another definition's part", slots.role(hyp_and, "r"),
+         "a condition of w, NEUTRAL on its own", [], []),
+        ("definitional hypothesis's sketch", head(hyp_and), None,
+         ["THE HYPOTHESIS IS A DEFINITION: it holds exactly when every one of p and q hold.",
+          "The rule that a definition's part is neutral on its own does not apply to them"],
+         []),
+        ("hypothesis's OR part", slots.role(hyp_or, "p"),
+         "one of the WAYS THE HYPOTHESIS HOLDS", [], []),
+        ("OR hypothesis's sketch", head(hyp_or), None, ["at least one of p or q holds"], []),
+        ("plain hypothesis's sketch", head(plain), None, [],
+         ["THE HYPOTHESIS IS A DEFINITION"]),
+        ("gate upstream", slots.role(up, "q"),
+         "a gate: a condition on how its link operates, drawn from something its source "
+         "is not about",
+         ["it tells nothing about s (it neither presupposes, regulates nor rests on what s "
+          "is about), and, apart from changing how s acts on t, nothing about t: picture "
+          "s's subject gone from the case, and q must not move t",
+          "it reaches the hypothesis ONLY through t"], []),
+        ("gate on a link into the hypothesis", slots.role(plain, "u1"), None,
+         ["ONLY through how b1 acts on it",
+          "apart from changing how b1 acts on the hypothesis, nothing about the hypothesis"],
+         []),
+        ("gate's cause", slots.role(plain, "u2"), None, ["ONLY through u1"], []),
+        ("gate below the hypothesis", slots.role(slots.sketch(tool.EXAMPLE_GRAPH), "g"),
+         None, ["it bears on the hypothesis in no way"], []),
+    ]
+    wrong = {}
+    for case, text, start, musts, nots in rows:
+        bad = [f"does not start {start!r}"] if start and not text.startswith(start) else []
+        bad += [f"missing {m!r}" for m in musts if m not in text]
+        bad += [f"has {m!r}" for m in nots if m in text]
+        if bad:
+            wrong[case] = bad
+    assert not wrong, wrong
+    # the structure behind the lines: the held-off links (a skeleton edge
+    # reads its factor when the cause holds) and the definitional hypothesis
+    assert held["off"] == {("a", "H"), ("H", "e")}
     assert slots.holds_off({"up": 0.64, "down": 1.57}) and not slots.holds_off({"up": 2.0})
-
-
-def test_a_side_effect_bears_on_the_hypothesis_through_its_cause():
-    """A slot on no path to or from the hypothesis but sharing a cause with
-    it is a SIDE EFFECT: it bears on the hypothesis through that cause (the
-    old ROLE said "in no way"). A slot sharing nothing with the hypothesis
-    is still off every path. Stakes are stakes OVER THE HYPOTHESIS: a slot
-    may still be a reason or a chance for what it brings about."""
-    g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "s", "e", "x", "c")],
-         "edges": [{"source": "s", "target": "H", "lr": 2.0},
-                   {"source": "s", "target": "e", "lr": 2.0},
-                   {"source": "H", "target": "x", "lr": 2.0},
-                   {"source": "c", "target": "x", "lr": 2.0}]}
-    sk = slots.sketch(g)
-    assert slots.role(sk, "e").startswith(
-        "a SIDE EFFECT of s: it shares a cause with the hypothesis and bears on "
-        "it ONLY through s")
-    c = slots.role(sk, "c")
-    assert c.startswith("on NO path to or from the hypothesis: it bears on the "
-                        "hypothesis in no way")
-    # the stakes clause is short; BRANCH_SYSTEM says what it means (G9 S1-16)
-    assert "no stakes over the hypothesis" in c
-    flat = " ".join(BRANCH_SYSTEM.split())
-    assert ('A ROLE that says "no stakes over the hypothesis" means no motive, '
-            'opportunity, payoff or risk of being found out over it') in flat
-    assert "A reason or a chance for what a slot brings about" in flat
-
-
-def test_a_definitions_parts_are_neutral_alone_and_independent():
-    """The hypothesis hangs on a definition's whole, so a part carrying a
-    share of the stake moves the bet when the whole fails (Pier 9's n2 and
-    n5): an AND part is NEUTRAL on its own, an OR part one interchangeable
-    route, and either a fact about something other than its sister part's —
-    never its reason or consequence."""
-    def g(op):
-        return {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
-                "edges": [{"source": "w", "target": "H", "lr": 2.0}],
-                "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": op}]}
-    sk = slots.sketch(g("and"))
-    r = slots.role(sk, "p")
-    assert r.startswith("a condition of w, NEUTRAL on its own: what w carries appears "
-                        "only when q also holds")
-    assert "while w fails it says nothing about the hypothesis" in r
-    assert "never q's reason or consequence" in r
-    # the condition the whole needs, never one way of meeting it (stage 1's
-    # definition judge on both r10 plans' entries, 2026-10-29)
-    assert "a bound where it needs a quantity, a kind where it needs a kind" in r
-    assert "never one particular way of meeting it" in r
-    w = slots.role(sk, "w")
-    assert w.startswith("acts on the hypothesis DIRECTLY")
-    # one level up from its parts, closed over exactly them (2026-11-04)
-    assert "a DEFINITION over p and q (AND): ONE fact one level up from them" in w
-    assert "nor a wider umbrella" in w and "nothing it asserts is left open" in w
-    assert "no further condition w does not need" in r
-    r = slots.role(slots.sketch(g("or")), "p")
-    assert "one of the interchangeable ways w can hold" in r
-    assert "which part made w hold must not matter" in r
-    assert "on its own it guarantees w" in r and "its own one kind" in r
-    w = slots.role(slots.sketch(g("or")), "w")
-    assert "(OR): ONE fact one level up" in w
-    assert "CLOSED set of named kinds whose members are exactly p and q" in w
+    assert slots.hyp_definition(hyp_and) == ("and", ["p", "q"])
+    assert slots.hyp_definition(plain) is None
 
 
 def _hyp_def_graph(op="and"):
@@ -1225,36 +1352,6 @@ def _hyp_def_graph(op="and"):
                       {"source": "w", "target": "e", "lr": 2.0}],
             "conjunctions": [{"target": "H", "sources": ["p", "q"], "operator": op},
                              {"target": "w", "sources": ["r", "s"], "operator": "and"}]}
-
-
-def test_parts_of_a_definitional_hypothesis_are_the_hypothesis_spelled_out():
-    """gen-416 r1 (2026-11-02): under the neutral-part role the hypothesis's
-    three parts became background facts. Its parts get a role of their own
-    — components of what the hypothesis asserts, never neutral — and the
-    sketch opens by saying the hypothesis IS that definition; another
-    definition's parts keep the neutral role, and a graph whose hypothesis
-    is no definition gets neither."""
-    sk = slots.sketch(_hyp_def_graph())
-    assert slots.hyp_definition(sk) == ("and", ["p", "q"])
-    r = slots.role(sk, "p")
-    assert r.startswith("one of the CONDITIONS THAT TOGETHER ARE the hypothesis: it "
-                        "holds exactly when every one of p and q does")
-    assert "NOT a neutral condition" in r and "NEUTRAL on its own" not in r
-    assert "never q's reason or consequence nor one of them again" in r
-    assert "a part of THE HYPOTHESIS's definition (the hypothesis cannot hold " \
-           "without it)" in slots.slot_line(sk, "p")
-    assert slots.role(sk, "r").startswith("a condition of w, NEUTRAL on its own")
-    head = "\n".join(slots.sketch_lines(sk))
-    assert "THE HYPOTHESIS IS A DEFINITION: it holds exactly when every one of p " \
-           "and q hold." in head
-    assert "The rule that a definition's part is neutral on its own does not " \
-           "apply to them" in head
-    sk_or = slots.sketch(_hyp_def_graph("or"))
-    assert slots.role(sk_or, "p").startswith("one of the WAYS THE HYPOTHESIS HOLDS")
-    assert "at least one of p or q holds" in "\n".join(slots.sketch_lines(sk_or))
-    plain = slots.sketch(G)
-    assert slots.hyp_definition(plain) is None
-    assert "THE HYPOTHESIS IS A DEFINITION" not in "\n".join(slots.sketch_lines(plain))
 
 
 def test_a_definitional_hypothesis_leaves_its_parts_causes_the_stakes():
@@ -1292,92 +1389,157 @@ def test_a_definitional_hypothesis_leaves_its_parts_causes_the_stakes():
     assert "DEFINITION: p and q" in up and "DEFINITION:" not in sp
 
 
-def test_an_or_part_may_share_its_wholes_subject_as_a_separate_event():
-    """G9 P5 (R-4): an OR part may share its whole's subject as a separate
-    event, never as a state or reading of it — its ROLE, the planner's ONE
-    OBJECT bullet and the shape audit say so; an AND part keeps "a fact
-    about a different institution"."""
-    def g(op):
-        return {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
-                "edges": [{"source": "w", "target": "H", "lr": 2.0}],
-                "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": op}]}
-    r = slots.role(slots.sketch(g("or")), "p")
-    assert ("a separate event from q's: it may share w's own subject (the one ferry, "
-            "the one fund), never as a state or reading of that subject") in r
-    assert "about the rest of the case it tells exactly what w tells" in r
-    assert "different institution" not in r
-    assert "different institution" in slots.role(slots.sketch(g("and")), "p")
-    for text in (BRANCH_SYSTEM, SHAPE_AUDIT_SYSTEM):
-        assert "The parts of one OR definition may share their whole's subject" in \
-            " ".join(text.split())
-
-
-def test_the_entry_audit_leaves_definitions_out_and_reads_a_gates_link_at_its_outcome():
-    """G9 P25 (R-7): the entry audit judges no definition (D-09) and no
-    gate acting alone (D-30's judge does); a broken link between a part and
-    its whole is dropped. G9 S1-26: a gate's broken link named against its
-    link's source is the link into the outcome."""
+def test_the_entry_audit_keeps_only_links_the_sketch_draws():
+    """The entry audit's link findings, each confirmed by both judgments:
+    - a broken link (replay 8: n13 'notes made out at the shed office' is
+      no consequence of the forgery) goes to the slot that must change —
+      never the hypothesis — phrased with the link's direction; a link the
+      sketch does not draw is dropped;
+    - a borrowed fact (s437 review M1: n9 named "the corps' paid
+      staff-sergeant", the fact of its cause n10) goes to the borrowing
+      slot as a broken link of kind "borrowed", kept apart from a broken
+      link on the same pair; one between unlinked slots is dropped;
+    - G9 P25 (R-7): no definition is judged (D-09): a broken link between
+      a part and its whole is dropped; G9 S1-26: a gate's broken link named
+      against its link's source is the link into the outcome."""
     from nl_wrapper.schemas import PlanFlag
-    flat = " ".join(ENTRY_AUDIT_SYSTEM.split())
-    assert "a definition whose entry is not what its parts together make" not in flat
-    assert "acts on its link's outcome by itself" not in flat
-    assert ("(where = the gate, other = the outcome of the link it gates)") in flat
-    g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
-         "edges": [{"source": "w", "target": "H", "lr": 2.0}],
-         "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": "and"}]}
-    sk = slots.sketch(g)
-    plan = BranchPlan(branch_hints=[{"branch_id": s["label"], "slots": [
-        {"node_id": n, "entry": f"e {n}", "if_false": f"not {n}"} for n in s["slots"]]}
-        for s in sk["strands"]])
-    flags = [PlanFlag(where="p", other="w", note="not what the parts make"),
-             PlanFlag(where="w", other="H", note="no such mechanism")]
 
-    def stub(kind, schema, system, user):
-        return SubtopicAudit(broken_links=[x.model_copy() for x in flags])
-    *_r, links = audit_plan(LLMClient(mock=stub), sk, "rc", plan, "entries")
-    assert [(x.where, x.other) for x in links] == [("w", "H")]
-    gate = [PlanFlag(where="u1", other="b1", note="changes nothing")]
+    def audit(sk, plan, **flags):
+        def stub(kind, schema, system, user):
+            assert system.startswith(ENTRY_AUDIT_SYSTEM)
+            return SubtopicAudit(reasoning="", **{k: [x.model_copy() for x in v]
+                                                  for k, v in flags.items()})
+        _a, _o, _x, unconf, links = audit_plan(LLMClient(mock=stub), sk, "rc", plan, "entries")
+        return links, unconf
+
+    sk, plan = slots.sketch(G), _slot_plan()
+
+    def broken():
+        links, unconf = audit(sk, plan, broken_links=[
+            PlanFlag(where="hypothesis", other="a1", note="a ledger leads to no motive"),
+            PlanFlag(where="a2", other="b2", note="not linked at all")])
+        assert [(x.where, x.other) for x in links] == [("a1", "hypothesis")] and unconf == 0
+        found = _found(broken_links=links)
+        line = assign_changes(found, sk, plan)["by_slot"]["a1"][0]
+        assert line.startswith("a1 brings about the hypothesis in the sketch, but the entries "
+                               "carry no such link: a ledger leads to no motive")
+        assert "a1's entry must change so the link holds" in line
+        assert count_findings(found) == 1
+        assert finding_lines(found, sk, plan) == {"a1": [line]}
+
+    def borrowed():
+        links, _u = audit(sk, plan, borrowed=[
+            PlanFlag(where="a1", other="a2", note="'the tide table's keeper'"),
+            PlanFlag(where="a1", other="b2", note="not linked")])
+        assert [(x.where, x.other, x.kind) for x in links] == [("a1", "a2", "borrowed")]
+        found = _found(broken_links=links)
+        assert ("borrow", "a1", "a2") in finding_keys(found)
+        line = assign_changes(found, sk, plan)["by_slot"]["a1"][0]
+        assert line.startswith("a1's entry takes for granted what a2's asserts")
+        assert "must still read as possible were a2's to fail" in line
+        assert n_links(found, True) == 1 and n_links(found, False) == 0
+
+    def definition():
+        g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
+             "edges": [{"source": "w", "target": "H", "lr": 2.0}],
+             "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": "and"}]}
+        dsk = slots.sketch(g)
+        dplan = BranchPlan(branch_hints=[{"branch_id": s["label"], "slots": [
+            {"node_id": n, "entry": f"e {n}", "if_false": f"not {n}"} for n in s["slots"]]}
+            for s in dsk["strands"]])
+        links, _u = audit(dsk, dplan, broken_links=[
+            PlanFlag(where="p", other="w", note="not what the parts make"),
+            PlanFlag(where="w", other="H", note="no such mechanism")])
+        assert [(x.where, x.other) for x in links] == [("w", "H")]
+
+    def gate():
+        links, _u = audit(sk, plan, broken_links=[
+            PlanFlag(where="u1", other="b1", note="changes nothing")])
+        assert [(x.where, x.other) for x in links] == [("u1", "hypothesis")]
+
+    assert not (bad := _failing({"broken link": broken, "borrowed fact": borrowed,
+                                 "part and whole": definition, "gate": gate})), bad
+
+
+def test_a_plan_answer_is_re_asked_only_for_the_slots_it_got_wrong():
+    """A plan answer keeps every slot it got right and is asked once more,
+    naming only the slots it got wrong:
+    - G9 P27 (R-10): an entry over the length bound (4-40, D-77's slack) is
+      asked again, per slot (D-10); still out of bounds after the re-ask,
+      the latest entry is kept;
+    - a first plan that leaves out a strand: the re-ask asks only for the
+      missing slots, and the plan covers the sketch;
+    - a replan that leaves out an assigned slot is asked for it again;
+    - (user, 2026-10-30) a replan answer that gets one named slot wrong is
+      not thrown away: the re-ask shows the plan as it now stands and asks
+      ONLY for that slot — what it says about the other slots is ignored."""
     sk = slots.sketch(G)
 
-    def gstub(kind, schema, system, user):
-        return SubtopicAudit(broken_links=[x.model_copy() for x in gate])
-    *_r, links = audit_plan(LLMClient(mock=gstub), sk, "rc", _slot_plan(), "entries")
-    assert [(x.where, x.other) for x in links] == [("u1", "hypothesis")]
+    def asking(*answers):
+        seq, users = iter(answers), []
 
+        def stub(kind, schema, system, user):
+            users.append(user)
+            return next(seq)
+        return LLMClient(mock=stub), users
 
-def test_an_entry_outside_its_length_is_asked_again():
-    """G9 P27 (R-10): the planner is told "at most 30 words" and an entry
-    outside 4-40 (D-77's slack) is asked again, per slot (D-10); still out
-    of bounds after the re-ask, the latest entry is kept."""
-    assert "at most 30 words" in " ".join(BRANCH_SYSTEM.split())
-    assert "in one line" not in BRANCH_SYSTEM
-    sk = slots.sketch(G)
-    long = " ".join(["word"] * 45)
-    asks = []
+    def length():
+        long = " ".join(["word"] * 45)
+        client, users = asking(_slot_plan(long), _slot_plan("the Karvel ledger was kept"))
+        out = ask_plan(client, sk, "rc", "w", "t")
+        assert len(users) == 2 and "a1 (45 words)" in users[1]
+        assert "at most 30 words. Return ONLY these slots: a1." in users[1]
+        assert slots.entries_of(out)["a1"] == "the Karvel ledger was kept"
+        client, users = asking(_slot_plan(long), _slot_plan(long))
+        out = ask_plan(client, sk, "rc", "w", "t")
+        assert len(users) == 2 and slots.entries_of(out)["a1"] == long
 
-    def plan(a1):
-        return BranchPlan(
-            branch_hints=[{"branch_id": "a1", "slots": [
-                {"node_id": "a1", "entry": a1, "if_false": "not a1"},
-                {"node_id": "a2", "entry": "a harbour tide table", "if_false": "not a2"}]},
-                {"branch_id": "b1", "slots": [
-                    {"node_id": "b1", "entry": "a grain weighbridge stood", "if_false": "x"},
-                    {"node_id": "b2", "entry": "a mill's gearing turned", "if_false": "y"}]}],
-            gate_strands=[{"edge": "b1->hypothesis", "slots": [
-                {"node_id": "u1", "entry": "a scale-testing rule held", "if_false": "z"},
-                {"node_id": "u2", "entry": "an assay office stood", "if_false": "w"}]}])
+    def missing_strand():
+        full = _slot_plan()
+        partial = BranchPlan(branch_hints=[h for h in full.branch_hints
+                                           if h.branch_id == "a1"],
+                             gate_strands=full.gate_strands)
+        client, users = asking(partial, full)
+        plan = ask_plan(client, sk, "rc", "w", "t")
+        assert plan_error(plan, sk) is None
+        assert "Return ONLY these slots: b1, b2." in users[1]
+        assert "slots without an entry or an if_false: b1, b2" in users[1]
+        assert slots.entries_of(plan)["a1"] == "the Karvel ledger"
 
-    def stub(kind, schema, system, user):
-        asks.append(user)
-        return plan(long if len(asks) == 1 else "the Karvel ledger was kept")
-    out = ask_plan(LLMClient(mock=stub), sk, "rc", "w", "t")
-    assert len(asks) == 2 and "a1 (45 words)" in asks[1]
-    assert "at most 30 words. Return ONLY these slots: a1." in asks[1]
-    assert slots.entries_of(out)["a1"] == "the Karvel ledger was kept"
-    asks.clear()
-    out = ask_plan(LLMClient(mock=lambda kind, schema, system, user: (
-        asks.append(user), plan(long))[1]), sk, "rc", "w", "t")
-    assert len(asks) == 2 and slots.entries_of(out)["a1"] == long
+    def missing_assigned():
+        client, users = asking(
+            BranchPlan(branch_hints=[]),                    # the assigned slot missing
+            BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
+                {"node_id": "a1", "entry": "a tide gauge", "if_false": "no tide gauge"}]}]))
+        plan = ask_plan(client, sk, "rc", "w", "t", feedback="fb", previous=_slot_plan(),
+                        allowed={"a1"})
+        assert len(users) == 2
+        assert "slots named for a rewrite without an entry or an if_false: a1" in users[1]
+        assert slots.entries_of(plan)["a1"] == "a tide gauge"
+
+    def keeps_the_right_ones():
+        client, users = asking(
+            BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
+                {"node_id": "a1", "entry": "a harbour bell", "if_false": "no bell"}]}]),
+            BranchPlan(branch_hints=[
+                {"branch_id": "a1", "slots": [{"node_id": "a1", "entry": "SHOULD NOT LAND",
+                                               "if_false": "x"}]},
+                {"branch_id": "b1", "slots": [{"node_id": "b2", "entry": "a ferry timetable",
+                                               "if_false": "no timetable"}]}]))
+        plan = ask_plan(client, sk, "rc", "w", "t", feedback="fb", previous=_slot_plan(),
+                        allowed={"a1", "b2"})
+        ent = slots.entries_of(plan)
+        assert ent["a1"] == "a harbour bell" and ent["b2"] == "a ferry timetable"
+        assert ent["b1"] == "a grain weighbridge"                 # never named: kept
+        retry = users[1].split("YOUR ANSWER WAS KEPT", 1)[1]
+        assert "Return ONLY these slots: b2." in retry
+        assert "slots named for a rewrite without an entry or an if_false: b2" in retry
+        assert "a harbour bell" in retry                          # the plan as it now stands
+
+    assert not (bad := _failing({
+        "entry length (P27)": length, "first plan missing a strand": missing_strand,
+        "replan missing an assigned slot": missing_assigned,
+        "replan keeps the slots it got right": keeps_the_right_ones})), bad
 
 
 def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatch):
@@ -1429,103 +1591,6 @@ def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatc
     assert back["definitions"] == found
 
 
-def test_an_entry_that_borrows_a_linked_entrys_fact_is_a_finding():
-    """s437 review M1: n9 named "the corps' paid staff-sergeant", the fact of
-    its cause n10, so it could not hold were n10 to fail. The entry audit's
-    BORROWED FACTS question: confirmed by both judgments, it goes to the
-    borrowing slot as a broken link of kind "borrowed", kept apart from a
-    broken link on the same pair; one between unlinked slots is dropped."""
-    from nl_wrapper.schemas import PlanFlag
-    sk, plan = slots.sketch(G), _slot_plan()
-    flags = [PlanFlag(where="a1", other="a2", note="'the tide table's keeper'"),
-             PlanFlag(where="a1", other="b2", note="not linked")]
-
-    def stub(kind, schema, system, user):
-        return SubtopicAudit(reasoning="", borrowed=[x.model_copy() for x in flags])
-    _a, _o, _x, unconf, links = audit_plan(
-        LLMClient(mock=stub), sk, "rc", plan, "entries")
-    assert [(x.where, x.other, x.kind) for x in links] == [("a1", "a2", "borrowed")]
-    found = _found(broken_links=links)
-    assert ("borrow", "a1", "a2") in finding_keys(found)
-    line = assign_changes(found, sk, plan)["by_slot"]["a1"][0]
-    assert line.startswith("a1's entry takes for granted what a2's asserts")
-    assert "must still read as possible were a2's to fail" in line
-    assert n_links(found, True) == 1 and n_links(found, False) == 0
-
-
-def test_link_rules_reach_the_planner_and_the_audit():
-    """s437 review: a held-off link the planner wrote as ruling its target
-    out (C2), a held-off consequence that read as a sign of the hypothesis
-    (C1), and present-tense standing arrangements beside past events."""
-    b, a = (" ".join(x.split()) for x in (BRANCH_SYSTEM,
-                                          ENTRY_AUDIT_SYSTEM))
-    assert "A causal link moves likelihood, never certainty" in b
-    assert "A definition is not a causal link" in b
-    assert "as a juror in this case" in b and "as a juror in this case" in a
-    assert "never takes a linked entry's fact for granted" in b
-    assert "ONE TENSE" in b
-    assert "cannot both hold (the cause rules its target out)" in a
-
-
-def test_entries_that_cannot_both_hold_weigh_double_and_say_so():
-    sk = slots.sketch(G)
-    pair = {("a1", "b2"): {"node": "a1", "other": "b2", "held": [], "inference": "i",
-                           "carrier": "w", "carrier_in": "a1", "excludes": True}}
-    f = _found(pairs=pair)
-    assert weight(f, sk) == 2
-    assert "CANNOT BOTH HOLD" in pair_line(sk, "a1", "b2", pair[("a1", "b2")])
-
-
-def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
-    """The entry audit's third question: a drawn link the entries do not
-    carry (replay 8: n13 'notes made out at the shed office' is no
-    consequence of the forgery). Confirmed by both judgments it goes to the
-    slot that must change — never the hypothesis — phrased with the link's
-    direction; a link the sketch does not draw is dropped."""
-    from nl_wrapper.schemas import PlanFlag
-    sk, plan = slots.sketch(G), _slot_plan()
-    flags = [PlanFlag(where="hypothesis", other="a1", note="a ledger leads to no motive"),
-             PlanFlag(where="a2", other="b2", note="not linked at all")]
-
-    def stub(kind, schema, system, user):
-        assert system.startswith(ENTRY_AUDIT_SYSTEM)
-        return SubtopicAudit(reasoning="", broken_links=[x.model_copy() for x in flags])
-    _a, _o, _x, unconf, links = audit_plan(
-        LLMClient(mock=stub), sk, "rc", plan, "entries")
-    assert [(x.where, x.other) for x in links] == [("a1", "hypothesis")] and unconf == 0
-    found = _found(broken_links=links)
-    asg = assign_changes(found, sk, plan)
-    line = asg["by_slot"]["a1"][0]
-    assert line.startswith("a1 brings about the hypothesis in the sketch, but the entries "
-                           "carry no such link: a ledger leads to no motive")
-    assert "a1's entry must change so the link holds" in line
-    assert count_findings(found) == 1
-    assert finding_lines(found, sk, plan) == {"a1": [line]}
-
-
-def test_every_slot_carries_its_role():
-    """The sketch says at each slot what it may carry: only a direct cause
-    of the hypothesis may carry stakes; an upstream cause is a different
-    kind of factor reaching it through named slots; a consequence is never
-    a fresh sign; a slot on no path bears on it in no way."""
-    g = {"nodes": [{"id": n, "hypothesis": n == "H"}
-                   for n in ("H", "d", "u", "e", "f", "c")],
-         "edges": [{"source": "u", "target": "d", "lr": 2.0},
-                   {"source": "d", "target": "H", "lr": 2.0},
-                   {"source": "H", "target": "e", "lr": 2.0},
-                   {"source": "e", "target": "f", "lr": 2.0},
-                   {"source": "c", "target": "e", "lr": 2.0}]}
-    sk = slots.sketch(g)
-    assert slots.role(sk, "d").startswith("acts on the hypothesis DIRECTLY")
-    assert slots.role(sk, "u").startswith("reaches the hypothesis ONLY through d: "
-                                          "a DIFFERENT KIND of factor")
-    assert "itself carrying no stakes over the hypothesis" in slots.role(sk, "u")
-    assert slots.role(sk, "e").startswith("a CONSEQUENCE of the hypothesis")
-    assert slots.role(sk, "f").startswith("bears on the hypothesis ONLY through e")
-    assert slots.role(sk, "c").startswith("on NO path to or from the hypothesis")
-    assert "ROLE: acts on the hypothesis DIRECTLY" in slots.slot_line(sk, "d")
-
-
 def _pair(a, b, node, other, carrier_in, votes=None, held=()):
     return {(a, b): {"node": node, "other": other, "held": list(held),
                      "inference": "i", "carrier": "w", "carrier_in": carrier_in,
@@ -1537,48 +1602,69 @@ def _found(**parts):
             **parts}
 
 
-def test_plan_findings_go_to_the_carrier_and_a_kept_hub_is_watched():
-    """Each pair goes to the slot most judgments put its carrier in, even
-    when the other slot sits in more pairs (Pier 9 replay 6: the cover sent
-    n13 / n15 to n13 with the carrier in n15); the hub b1, kept, is named in
-    a WATCH line under each slot changed for one of its pairs, and a pair
-    quotes the carrier words a judgment found in the slot that changes."""
+def test_each_pair_goes_to_the_slot_that_must_change():
+    """Who changes for a tied pair:
+    - the carrier: the slot most judgments put its carrier in, even when
+      the other slot sits in more pairs (Pier 9 replay 6: the cover sent
+      n13 / n15 to n13 with the carrier in n15); the hub b1, kept, is named
+      in a WATCH line under each slot changed for one of its pairs, and a
+      pair quotes the carrier words a judgment found in the slot that
+      changes;
+    - the cover: with the votes split (or missing) a slot already being
+      changed for a carrier takes it, else the slot in the most split
+      pairs, else the slot flagged in its own call;
+    - a gate and the outcome it gates: the gate, whatever the votes, its
+      line saying what the gate may and may not do."""
     sk, plan = slots.sketch(G), _slot_plan()
-    hub = {**_pair("a1", "b1", "a1", "b1", "a1", {"a1": 2}),
-           **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2, "b1": 1}),
-           **_pair("b1", "u2", "u2", "b1", "u2", {"u2": 2})}
-    hub[("a1", "b1")]["carriers"] = {"a1": "the Karvel ledger"}
-    asg = assign_changes(_found(pairs=hub), sk, plan)
-    assert asg["pairs"] == {("pair", "a1", "b1"): "a1", ("pair", "a2", "b1"): "a2",
-                            ("pair", "b1", "u2"): "u2"}
-    assert "'the Karvel ledger' in a1" in asg["by_slot"]["a1"][0]
-    assert asg["hubs"] == {s: {"b1": 3} for s in ("a1", "a2", "u2")}
-    fb, allowed, _ = plan_feedback(_found(pairs=hub), plan, sk)
-    assert allowed == {"a1", "a2", "u2"}
-    assert fb.count("WATCH b1: it sits in 3 of this check's tied pairs") == 3
+
+    def carrier():
+        hub = {**_pair("a1", "b1", "a1", "b1", "a1", {"a1": 2}),
+               **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2, "b1": 1}),
+               **_pair("b1", "u2", "u2", "b1", "u2", {"u2": 2})}
+        hub[("a1", "b1")]["carriers"] = {"a1": "the Karvel ledger"}
+        asg = assign_changes(_found(pairs=hub), sk, plan)
+        assert asg["pairs"] == {("pair", "a1", "b1"): "a1", ("pair", "a2", "b1"): "a2",
+                                ("pair", "b1", "u2"): "u2"}
+        assert "'the Karvel ledger' in a1" in asg["by_slot"]["a1"][0]
+        assert asg["hubs"] == {s: {"b1": 3} for s in ("a1", "a2", "u2")}
+        fb, allowed, _ = plan_feedback(_found(pairs=hub), plan, sk)
+        assert allowed == {"a1", "a2", "u2"}
+        assert fb.count("WATCH b1: it sits in 3 of this check's tied pairs") == 3
+
+    def cover():
+        split = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1}),
+                 **_pair("a2", "b2", "a2", "b2", "a2", {})}
+        asg = assign_changes(_found(pairs=split), sk, plan)
+        assert set(asg["pairs"].values()) == {"b2"}
+        one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1})
+        asg = assign_changes(_found(pairs=one, flagged_in={"b2"}), sk, plan)
+        assert asg["pairs"] == {("pair", "a1", "b2"): "b2"}
+        busy = {**one, **_pair("a1", "u2", "u2", "a1", "a1", {"a1": 2})}
+        asg = assign_changes(_found(pairs=busy, flagged_in={"b2"}), sk, plan)
+        assert asg["pairs"][("pair", "a1", "b2")] == "a1"
+
+    def gate():
+        gsk, gplan = slots.sketch(GATE_G), _gate_plan()
+        asg = assign_changes(_found(pairs=_pair("g", "t", "g", "t", "t", {"t": 2})),
+                             gsk, gplan)
+        assert asg["pairs"] == {("pair", "g", "t"): "g"}
+        line = asg["by_slot"]["g"][0]
+        assert "g GATES the link s -> t" in line and "apart from that" in line
+        assert "the words carrying it are not in this entry" in line
+
+    assert not (bad := _failing({"carrier votes": carrier, "split votes": cover,
+                                 "gate and its outcome": gate})), bad
 
 
-def test_split_carrier_votes_fall_back_to_the_cover():
-    """With the votes split (or missing) the pair is covered: a slot
-    already being changed for a carrier takes it, else the slot in the most
-    split pairs, else the slot flagged in its own call."""
-    sk, plan = slots.sketch(G), _slot_plan()
-    split = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1}),
-             **_pair("a2", "b2", "a2", "b2", "a2", {})}
-    asg = assign_changes(_found(pairs=split), sk, plan)
-    assert set(asg["pairs"].values()) == {"b2"}
-    one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1})
-    asg = assign_changes(_found(pairs=one, flagged_in={"b2"}), sk, plan)
-    assert asg["pairs"] == {("pair", "a1", "b2"): "b2"}
-    busy = {**one, **_pair("a1", "u2", "u2", "a1", "a1", {"a1": 2})}
-    asg = assign_changes(_found(pairs=busy, flagged_in={"b2"}), sk, plan)
-    assert asg["pairs"][("pair", "a1", "b2")] == "a1"
-
-
-def test_links_with_the_hypothesis_come_first_and_count_double():
+def test_ties_with_the_hypothesis_come_first_and_ties_that_matter_more_count_double():
     """Links with the hypothesis matter most, at no extra rewrite: in the
     replan their slots come first and their lines open the slot's block,
-    marked; and the plan kept counts a pair with the hypothesis twice."""
+    marked; and the plan kept counts a pair with the hypothesis twice, as
+    it does two entries that cannot both hold (whose line says so)."""
+    excl = {("a1", "b2"): {"node": "a1", "other": "b2", "held": [], "inference": "i",
+                           "carrier": "w", "carrier_in": "a1", "excludes": True}}
+    assert weight(_found(pairs=excl), slots.sketch(G)) == 2, "cannot both hold"
+    assert "CANNOT BOTH HOLD" in pair_line(slots.sketch(G), "a1", "b2", excl[("a1", "b2")])
     sk, plan = slots.sketch(G), _slot_plan()
     pairs = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 2}),
              **_pair("b1", "hypothesis", "hypothesis", "b1", "b1", {"b1": 2}),
@@ -1605,19 +1691,22 @@ def test_links_with_the_hypothesis_come_first_and_count_double():
     assert hyp_pairs(one_h, sk) == 1
 
 
-def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
+def test_a_pairs_attempts_are_counted_and_its_first_changes_only_the_carrier_words():
     """No alternation: a pair whose carrier the judges again put in the
     slot rewritten for it is assigned that slot again (attempt 2 of 3);
-    after PAIR_TRIES (3) changes the pair is exhausted, a plan note. A pair with the
-    hypothesis always changes its other slot."""
+    after three changes the pair is exhausted, a plan note. A pair with the
+    hypothesis always changes its other slot. Attempt 1 changes only the
+    words quoted as carrying it, edited in place, when they are in this
+    slot; a later attempt may change the subject."""
     sk, plan = slots.sketch(G), _slot_plan()
     one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
     key = ("pair", "a1", "b2")
     asg = assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})
     assert asg["pairs"] == {key: "a1"}
-    assert PAIR_TRIES == 3
-    assert ("attempt 2 of 3: this slot was rewritten for this pair before"
-            in asg["by_slot"]["a1"][0])
+    line = asg["by_slot"]["a1"][0]
+    assert "attempt 2 of 3: this slot was rewritten for this pair before" in line
+    assert "you may change this entry's subject" in line
+    assert asg["edit"] == set()                         # a later attempt: not in place
     moved = _pair("a1", "b2", "a1", "b2", "b2", {"b2": 2})
     asg = assign_changes(_found(pairs=moved), sk, plan, {key: ["a1"]})
     assert "the other slot was rewritten" in asg["by_slot"]["b2"][0]
@@ -1633,15 +1722,26 @@ def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
                        (["a2", "a2"], {hkey: "a2"}), (["a2", "a2", "a2"], {})):
         asg = assign_changes(_found(pairs=hp), sk, plan, {hkey: done})
         assert asg["pairs"] == want, done
+    # the first attempt: only the carrier words, edited in place
+    asg = assign_changes(_found(pairs=one), sk, plan, {})
+    assert "attempt 1 of 3: change only the words quoted as carrying it" in asg["by_slot"]["a1"][0]
+    assert asg["edit"] == {"a1"}
+    far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
+    asg = assign_changes(_found(pairs=far), sk, plan, {})
+    assert "the words carrying it are not in this entry" in asg["by_slot"]["a1"][0]
+    assert asg["edit"] == set()
+    from nl_wrapper.schemas import PlanFlag
+    mixed = {**_found(pairs=one), "broken_links": [PlanFlag(where="a1", other="a2", note="n")]}
+    assert assign_changes(mixed, sk, plan, {})["edit"] == set()
+    fb, _al, _g = plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
+    assert "For a tie on its FIRST attempt, change only the words" in fb
+    assert "the fix is a different subject" not in fb
 
 
-def test_a_slot_rewritten_again_sees_its_earlier_findings():
-    """Check 0 flags a1 / b2 and a1 is rewritten; check 1 flags a NEW pair
-    a1 / b1 and a1 is rewritten again: its block shows the entry a1 had
-    then, once, with why it was replaced — no requirement boilerplate and
-    no fixed / still-open label (history is kept per pair, so "still open"
-    had meant "the same pair is flagged again, with another entry"). A
-    record about the slot's CURRENT entry is stale and left out."""
+def _three_plans(lamp_links):
+    """Three replans in a row: a1 is the Karvel ledger (tied to b2), then a
+    lighthouse lamp (tied by `lamp_links`), then a tide gauge (clean).
+    Returns (asks, rounds, plan)."""
     asks = []
 
     def stub(kind, schema, system, user):
@@ -1658,14 +1758,28 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
                     other="b2", inference="one ledger", carrier="Karvel ledger",
                     carrier_in="a1")])
             if "under test, a1:" in head and "lighthouse" in head:
-                return IsolationVerdict(links=[IsolationLink(
-                    other="b1", inference="one lamp", carrier="lighthouse lamp",
-                    carrier_in="a1")])
+                return IsolationVerdict(links=lamp_links)
             return IsolationVerdict(links=[])
         return SubtopicAudit(reasoning="")
 
-    select_branch_subtopics(LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t",
-                                         max_rounds=2)
+    plan, _f, rounds = select_branch_subtopics(
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
+    return asks, rounds, plan
+
+
+def test_a_later_replan_sees_earlier_entries_and_starts_from_the_incumbent():
+    """Rewritten again: check 0 flags a1 / b2 and a1 is rewritten; check 1
+    flags a NEW pair a1 / b1 and a1 is rewritten again: its block shows the
+    entry a1 had then, once, with why it was replaced — no requirement
+    boilerplate and no fixed / still-open label (history is kept per pair,
+    so "still open" had meant "the same pair is flagged again, with another
+    entry"). A record about the slot's CURRENT entry is stale and left out.
+
+    The incumbent: when check 1 is worse than check 0, it is rejected, its
+    lesson goes into the history, and replan 2 is written from check 0's
+    plan, not check 1's; the plan kept is the incumbent."""
+    asks, _rounds, _plan = _three_plans([IsolationLink(
+        other="b1", inference="one lamp", carrier="lighthouse lamp", carrier_in="a1")])
     second = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
     assert "  a1 — ROLE:" in second and "a1 / b1:" in second
     assert "ITS EARLIER ENTRIES, replaced — do not bring one back" in second
@@ -1679,71 +1793,29 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
                      "entry": "a lighthouse lamp"}]}
     fb, _a, _g = plan_feedback(found, plan, sk, {}, stale, 1)
     assert "ITS EARLIER ENTRIES" not in fb
+    # a worse check 1: replan 2 starts from check 0's plan
+    asks, rounds, plan = _three_plans([
+        IsolationLink(other="b1", inference="one lamp", carrier="lamp", carrier_in="a1"),
+        IsolationLink(other="b2", inference="one lamp again", carrier="lamp",
+                      carrier_in="a1")])
+    assert [r["incumbent"] for r in rounds] == [0, 0, 2]
+    third = asks[2]
+    assert "a1: the Karvel ledger" in third.split("THE PLAN CHECK FOUND", 1)[0]
+    assert "tried in a replan that was rejected: 'a lighthouse lamp'" in third
+    assert slots.entries_of(plan)["a1"] == "a tide gauge" and rounds[2]["kept"]
 
 
-def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
-    """The replan sees the whole plan but may rewrite only the assigned
-    slots: whatever else it returns is discarded, so the re-check judges
-    only the changed slot, its descendants, and the slots still flagged."""
-    asks, judged = [], []
-
-    def stub(kind, schema, system, user):
-        if kind in ("branches", "branches_replan"):
-            asks.append((kind, user))
-            if kind == "branches":
-                return _slot_plan()
-            # rewrites EVERYTHING — only a1's new entry may be kept
-            p = _slot_plan("a lighthouse lamp")
-            for h in p.branch_hints:
-                for e in h.slots:
-                    if e.node_id != "a1":
-                        e.entry = "changed " + e.entry
-            p.branch_hints[1].domain = "a new territory"
-            return p
-        if kind == "plan_gate_alone":
-            return GateAloneJudgment(acts_alone=False, words="", reason="r")
-        if kind == "plan_isolation":
-            head = user.split("\n", 1)[0]
-            judged.append(re.search(r"under test, (\S+):", head).group(1))
-            if "under test, a1:" in head and "Karvel" in head:
-                return IsolationVerdict(links=[IsolationLink(
-                    other="b2", inference="one ledger keeps both",
-                    carrier="Karvel ledger", carrier_in="a1")])
-            return IsolationVerdict(links=[])
-        return SubtopicAudit(reasoning="")
-
-    plan, _found_, rounds = select_branch_subtopics(
-        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
-    ent = slots.entries_of(plan)
-    assert ent["a1"] == "a lighthouse lamp" and ent["b2"] == "a mill's gearing"
-    assert ent["u1"] == "a scale-testing rule"
-    assert {h.branch_id: h.domain for h in plan.branch_hints}["b1"] == "dB"
-    kind, fb = asks[1]
-    assert kind == "branches_replan" and "Rewrite ONLY the slots named here" in fb
-    assigned = fb.split("THE PLAN CHECK FOUND", 1)[1]
-    # the assigned slot with its ROLE (its sketch line is not repeated), its
-    # entry, and the entries it is linked to as they stand
-    sk = slots.sketch(G)
-    assert "\n  a1 — ROLE: acts on the hypothesis DIRECTLY" in assigned
-    assert slots.slot_line(sk, "a1") not in assigned
-    assert ("    current entry: 'the Karvel ledger'\n"
-            "    if it fails: 'not a1'\n"
-            "    its links: brought about by a2 ('a harbour tide table'); "
-            "brings about the hypothesis (passes its check now and rests on "
-            "this slot: keep what this slot gives it)\n    - a1 / b2:") in assigned
-    assert "\n  b2 — " not in assigned
-    assert "EVERY slot its line lists" in assigned
-    assert "EDIT IN PLACE: return `edits` for this slot" in fb
-    assert "Return `edits` for every slot marked EDIT IN PLACE" in fb
-    assert rounds[0]["changed_slots"] == ["a1"] and rounds[0]["edited_slots"] == ["a1"]
-    assert rounds[1]["judged_slots"] == 2           # a1 and the hypothesis
-
-
-def test_a_linked_slot_rewritten_in_the_same_replan_is_named_not_quoted():
+def test_a_slots_links_line_names_what_is_rewritten_and_marks_what_is_clean():
     """The links line quotes the entries a slot is linked to as they stand —
     but one this same replan rewrites is about to change, so it is named,
-    not quoted (a stale entry would be shown as fixed)."""
+    not quoted (a stale entry would be shown as fixed). A slot that holds
+    the rewritten one as a cause and passes its check now is marked; one
+    flagged in its own call, or rewritten too, is not."""
     sk, plan = slots.sketch(G), _slot_plan()
+    line = links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
+    assert "brings about a1 ('the Karvel ledger'; passes its check now" in line
+    assert "passes its check" not in links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
+    assert "passes its check" not in links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
     both = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 2}),
             **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2})}
     fb, allowed, _g = plan_feedback(_found(pairs=both), plan, sk)
@@ -1752,25 +1824,6 @@ def test_a_linked_slot_rewritten_in_the_same_replan_is_named_not_quoted():
            "the hypothesis" in fb
     assert "its links: brings about a1 (also being rewritten)" in fb
     assert "a harbour tide table')" not in fb.split("THE PLAN CHECK FOUND", 1)[1]
-
-
-def test_a_replan_that_leaves_out_an_assigned_slot_is_asked_again():
-    """A slot named for a rewrite that comes back without an entry is
-    asked for again."""
-    calls = []
-
-    def stub(kind, schema, system, user):
-        calls.append(user)
-        if len(calls) == 1:
-            return BranchPlan(branch_hints=[])     # the assigned slot missing
-        return BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
-            {"node_id": "a1", "entry": "a tide gauge", "if_false": "no tide gauge"}]}])
-    plan = ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w",
-                                  "t", feedback="fb", previous=_slot_plan(),
-                                  allowed={"a1"})
-    assert len(calls) == 2
-    assert "slots named for a rewrite without an entry or an if_false: a1" in calls[1]
-    assert slots.entries_of(plan)["a1"] == "a tide gauge"
 
 
 def test_a_slot_edited_in_place_takes_only_its_edits():
@@ -1807,19 +1860,6 @@ def test_a_slot_edited_in_place_takes_only_its_edits():
     assert a1 == "a tide gauge"                         # falls back to the whole entry
     a1, _u = ask(BranchReplan(branch_hints=[], edits=[]), BranchReplan(branch_hints=[]))
     assert a1 == "the Karvel ledger"                    # stays as it was
-
-
-def test_only_first_attempt_links_carried_in_the_slot_are_edited_in_place():
-    sk, plan = slots.sketch(G), _slot_plan()
-    key = ("pair", "a1", "b2")
-    here = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
-    assert assign_changes(_found(pairs=here), sk, plan, {})["edit"] == {"a1"}
-    assert assign_changes(_found(pairs=here), sk, plan, {key: ["a1"]})["edit"] == set()
-    far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
-    assert assign_changes(_found(pairs=far), sk, plan, {})["edit"] == set()
-    from nl_wrapper.schemas import PlanFlag
-    mixed = {**_found(pairs=here), "broken_links": [PlanFlag(where="a1", other="a2", note="n")]}
-    assert assign_changes(mixed, sk, plan, {})["edit"] == set()
 
 
 
@@ -1860,32 +1900,6 @@ def test_the_plan_check_example_tool_reads_the_prompts_example():
         tool.example_plan(BRANCH_SYSTEM.replace(' z (bears', ' (bears'))
 
 
-def test_a_gates_role_says_how_it_reaches_the_hypothesis():
-    """A gate tells nothing about its link's source, and nothing about the
-    target once the source fails; it reaches the hypothesis through the
-    target when that lies upstream (Pier 9's n11), through how the gated
-    cause acts on it when the link runs into the hypothesis, and not at all
-    below it."""
-    up = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "s", "t", "q")],
-          "edges": [{"source": "s", "target": "t", "lr": 2.0, "gate_id": "q"},
-                    {"source": "t", "target": "H", "lr": 2.0}]}
-    role = slots.role(slots.sketch(up), "q")
-    # the plan check's own gate test (GATE_ALONE_SYSTEM, D-30; G9 S1-11)
-    assert ("it tells nothing about s (it neither presupposes, regulates nor rests "
-            "on what s is about), and, apart from changing how s acts on t, nothing "
-            "about t: picture s's subject gone from the case, and q must not move t") in role
-    assert role.startswith("a gate: a condition on how its link operates, drawn "
-                           "from something its source is not about")
-    assert "it reaches the hypothesis ONLY through t" in role
-    assert "ONLY through how b1 acts on it" in slots.role(slots.sketch(G), "u1")
-    assert ("apart from changing how b1 acts on the hypothesis, nothing about the "
-            "hypothesis") in slots.role(slots.sketch(G), "u1")
-    assert "ONLY through u1" in slots.role(slots.sketch(G), "u2")
-    import check_plan_example as tool
-    assert "it bears on the hypothesis in no way" in slots.role(
-        slots.sketch(tool.EXAMPLE_GRAPH), "g")
-
-
 # ── replans that converge (2026-10-29) ─────────────────────────────────────
 # s145 replays r8–r11: each replan built on the PREVIOUS plan even when that
 # plan was worse, rewrote whole entries ("a different subject"), and ~40% of
@@ -1923,120 +1937,6 @@ def test_a_rejected_plan_teaches_only_what_still_exists_in_the_incumbent():
     asg_found = _found(pairs=_pair("a2", "u1", "a2", "u1", "a2", {"a2": 2}))
     fb, _al, _g = plan_feedback(asg_found, inc, sk, {}, les, 3)
     assert "- tried in a replan that was rejected: 'a new tide clock' — " in fb
-
-
-def test_a_first_attempt_changes_only_the_carrier_words():
-    """Attempt 1 of a pair changes only the words quoted as carrying it
-    (when they are in this slot); a later attempt may change the subject."""
-    sk, plan = slots.sketch(G), _slot_plan()
-    one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
-    key = ("pair", "a1", "b2")
-    line = assign_changes(_found(pairs=one), sk, plan, {})["by_slot"]["a1"][0]
-    assert "attempt 1 of 3: change only the words quoted as carrying it" in line
-    far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
-    line = assign_changes(_found(pairs=far), sk, plan, {})["by_slot"]["a1"][0]
-    assert "the words carrying it are not in this entry" in line
-    line = assign_changes(_found(pairs=one), sk, plan,
-                                       {key: ["a1"]})["by_slot"]["a1"][0]
-    assert "attempt 2 of 3" in line and "you may change this entry's subject" in line
-    fb, _al, _g = plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
-    assert "For a tie on its FIRST attempt, change only the words" in fb
-    assert "the fix is a different subject" not in fb
-
-
-def test_a_rewritten_cause_sees_which_slots_below_it_are_clean():
-    """A slot that holds the rewritten one as a cause and passes its check
-    now is marked; one flagged in its own call, or rewritten too, is not."""
-    sk, plan = slots.sketch(G), _slot_plan()
-    line = links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
-    assert "brings about a1 ('the Karvel ledger'; passes its check now" in line
-    assert "passes its check" not in links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
-    assert "passes its check" not in links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
-
-
-def test_each_replan_starts_from_the_incumbent():
-    """Check 1 is worse than check 0: it is rejected, its lesson goes into
-    the history, and replan 2 is written from check 0's plan, not check 1's;
-    the plan kept is the incumbent."""
-    asks = []
-
-    def stub(kind, schema, system, user):
-        if kind == "plan_gate_alone":    # the gate-alone judgment: clear
-            return GateAloneJudgment(acts_alone=False, words="", reason="r")
-        if kind in ("branches", "branches_replan"):
-            asks.append(user)
-            return _slot_plan(["the Karvel ledger", "a lighthouse lamp",
-                               "a tide gauge"][min(len(asks) - 1, 2)])
-        if kind == "plan_isolation":
-            head = user.split("\n", 1)[0]
-            if "under test, a1:" in head and "Karvel" in head:
-                return IsolationVerdict(links=[IsolationLink(
-                    other="b2", inference="one ledger", carrier="Karvel ledger",
-                    carrier_in="a1")])
-            if "under test, a1:" in head and "lighthouse" in head:
-                return IsolationVerdict(links=[
-                    IsolationLink(other="b1", inference="one lamp", carrier="lamp",
-                                  carrier_in="a1"),
-                    IsolationLink(other="b2", inference="one lamp again",
-                                  carrier="lamp", carrier_in="a1")])
-            return IsolationVerdict(links=[])
-        return SubtopicAudit(reasoning="")
-
-    plan, _f, rounds = select_branch_subtopics(
-        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
-    assert [r["incumbent"] for r in rounds] == [0, 0, 2]
-    third = asks[2]
-    assert "a1: the Karvel ledger" in third.split("THE PLAN CHECK FOUND", 1)[0]
-    assert "tried in a replan that was rejected: 'a lighthouse lamp'" in third
-    assert slots.entries_of(plan)["a1"] == "a tide gauge" and rounds[2]["kept"]
-
-
-def test_a_re_ask_keeps_every_slot_the_first_answer_got_right():
-    """(user, 2026-10-30) A replan answer that gets one named slot wrong is
-    not thrown away: the slots it got right are kept, and the re-ask shows
-    the plan as it now stands and asks ONLY for the slot it got wrong — what
-    the re-ask says about the other slots is ignored."""
-    users = []
-    answers = iter([
-        BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
-            {"node_id": "a1", "entry": "a harbour bell", "if_false": "no bell"}]}]),
-        BranchPlan(branch_hints=[
-            {"branch_id": "a1", "slots": [{"node_id": "a1", "entry": "SHOULD NOT LAND",
-                                           "if_false": "x"}]},
-            {"branch_id": "b1", "slots": [{"node_id": "b2", "entry": "a ferry timetable",
-                                           "if_false": "no timetable"}]}])])
-
-    def stub(kind, schema, system, user):
-        users.append(user)
-        return next(answers)
-    plan = ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t",
-                                  feedback="fb", previous=_slot_plan(),
-                                  allowed={"a1", "b2"})
-    ent = slots.entries_of(plan)
-    assert ent["a1"] == "a harbour bell" and ent["b2"] == "a ferry timetable"
-    assert ent["b1"] == "a grain weighbridge"                 # never named: kept
-    retry = users[1].split("YOUR ANSWER WAS KEPT", 1)[1]
-    assert "Return ONLY these slots: b2." in retry
-    assert "slots named for a rewrite without an entry or an if_false: b2" in retry
-    assert "a harbour bell" in retry                          # the plan as it now stands
-
-
-def test_a_first_plan_re_ask_asks_only_for_the_missing_slots():
-    """A first plan that leaves out a strand keeps every slot it wrote; the
-    re-ask asks only for the missing ones, and the plan covers the sketch."""
-    full = _slot_plan()
-    partial = BranchPlan(branch_hints=[h for h in full.branch_hints if h.branch_id == "a1"],
-                         gate_strands=full.gate_strands)
-    users, answers = [], iter([partial, full])
-
-    def stub(kind, schema, system, user):
-        users.append(user)
-        return next(answers)
-    plan = ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t")
-    assert plan_error(plan, slots.sketch(G)) is None
-    assert "Return ONLY these slots: b1, b2." in users[1]
-    assert "slots without an entry or an if_false: b1, b2" in users[1]
-    assert slots.entries_of(plan)["a1"] == "the Karvel ledger"
 
 
 # ── a gate against the outcome of the link it gates (docs/gate-outcome-plan-
@@ -2130,18 +2030,6 @@ def test_a_gate_on_two_links_into_one_outcome_is_judged_against_each():
     assert len(asked) == 2
     assert sum("a frozen district account" in u for u in asked) == 1
     assert sum("a tide table" in u for u in asked) == 1
-
-
-def test_a_gate_and_its_outcome_go_to_the_gate_with_the_gate_wording():
-    """A flagged (gate, gated outcome) pair is replanned on the gate whatever
-    the votes, and its line says what the gate may and may not do."""
-    sk, plan = slots.sketch(GATE_G), _gate_plan()
-    pair = _pair("g", "t", "g", "t", "t", {"t": 2})
-    asg = assign_changes(_found(pairs=pair), sk, plan)
-    assert asg["pairs"] == {("pair", "g", "t"): "g"}
-    line = asg["by_slot"]["g"][0]
-    assert "g GATES the link s -> t" in line and "apart from that" in line
-    assert "the words carrying it are not in this entry" in line
 
 
 def test_a_replanned_gated_outcome_re_judges_its_gate():

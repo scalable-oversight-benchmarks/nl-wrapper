@@ -166,6 +166,19 @@ def test_one_issue_per_defect_across_the_pipeline_and_the_review(decorated):
     assert m["details"][0] == {"label": "Automated check",
                                "text": "The link account reads as powerful."}
     assert out[1]["status"] == "known" and "review" not in out[1]
+    # Port Eldin, 2026-11-05: n10->n9 came out as two issues, the check's
+    # missing mechanism and the round's "underdescribed". On the same link
+    # they are one defect; on a claim alone, or another link, they stay apart.
+
+    def issue(kind, *items):
+        return {"kind": kind, "items": [
+            {"type": "link" if "->" in i else "claim", "id": i} for i in items]}
+    mech = issue("missing_mechanism", "n10->n9", "n10", "n9")
+    assert review_issues.same_defect(mech, issue("underdescribed", "n10->n9", "n10", "n9"))
+    assert review_issues.same_defect(issue("underdescribed", "n10->n9"), mech)
+    assert not review_issues.same_defect(mech, issue("underdescribed", "n9"))  # a claim gap
+    assert not review_issues.same_defect(mech, issue("underdescribed", "n0->n3", "n0", "n3"))
+    assert not review_issues.same_defect(mech, issue("link_strength", "n10->n9", "n10", "n9"))
 
 
 def test_changes_list_what_the_review_renumbered_and_rewrote():
@@ -226,21 +239,6 @@ def test_the_reviewed_file_and_graph(decorated):
     assert g["metadata"]["review"] == {"changes": {"texts_rewritten": {"links": [f"{B}->{H}"]}}}
     assert not any("review_edited" in (v.get("metadata") or {}) for v in g["variables"])
     assert review_issues.final_files(reviewed, {}) == {}
-
-
-def test_a_missing_mechanism_and_an_underdescribed_link_are_one_defect():
-    """Port Eldin, 2026-11-05: n10->n9 came out as two issues, the check's
-    missing mechanism and the round's "underdescribed". On the same link
-    they are one defect; on a claim alone, or another link, they stay apart."""
-    def issue(kind, *items):
-        return {"kind": kind, "items": [
-            {"type": "link" if "->" in i else "claim", "id": i} for i in items]}
-    mech = issue("missing_mechanism", "n10->n9", "n10", "n9")
-    assert review_issues.same_defect(mech, issue("underdescribed", "n10->n9", "n10", "n9"))
-    assert review_issues.same_defect(issue("underdescribed", "n10->n9"), mech)
-    assert not review_issues.same_defect(mech, issue("underdescribed", "n9"))  # a claim gap
-    assert not review_issues.same_defect(mech, issue("underdescribed", "n0->n3", "n0", "n3"))
-    assert not review_issues.same_defect(mech, issue("link_strength", "n10->n9", "n10", "n9"))
 
 
 def test_the_reviews_stance_rules_on_stage_twos_flags():

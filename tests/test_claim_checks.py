@@ -17,7 +17,7 @@ from _support import FakeView, needs_pf
 from nl_wrapper import annotate, pf_core, pipeline, qc, reasons, stage2
 from nl_wrapper import calibration as C
 from nl_wrapper import edit_plan as EP
-from nl_wrapper.checkpoint import checkpoint_extras, write_checkpoint
+from nl_wrapper.checkpoint import checkpoint_extras
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
@@ -108,8 +108,9 @@ FLAG12 = (False, ["node-1", "node-2"])
 PASS = (True, [])
 
 
+# the co-parent gate's own rules on top of `qc.majority` (its vote counting
+# is tested above)
 COPARENT_VOTES = {
-    "pass": ([PASS], 1, None, None, None),
     "flag-confirm": ([FLAG12] * 2, 2, "confirmed", ["node-1", "node-2"],
                      {"dependent": 2, "independent": 0}),
     # one flipped vote must not trigger a repair: a split, a third decides
@@ -168,7 +169,7 @@ G_CONJ = {"nodes": [], "edges": [
                        "leak": 0.0, "rule": None}]}
 
 
-def test_coparent_sets_exemptions():
+def test_coparent_exemptions_conjunction_members_and_licensed_pairs():
     # conjunction members: full sets t [z, x, y], hypothesis [a, b]; x/y are
     # NoisyAnd antecedents of one rule -> exempt, so t drops below two
     # ordinary channels and leaves the gate entirely
@@ -189,9 +190,7 @@ def test_coparent_sets_exemptions():
     assert qc.multi_parent_targets(g) == {"t": ["a", "b"]}
     assert qc.coparent_sets(g) == {}
     assert "hypothesis" in qc.coparent_sets(G_GEO)
-
-
-def test_vote_naming_only_licensed_pair_counts_independent():
+    # a vote naming only a licensed pair counts as independent
     ex = {frozenset(("node-1", "node-2"))}
     c, calls = _judge([FLAG12] * 2)
     f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
@@ -205,10 +204,7 @@ def test_vote_naming_only_licensed_pair_counts_independent():
     c, _ = _judge([(False, ["node-1", "node-3"])] * 2)
     f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
     assert f is not None and sorted(f["offending"]) == ["node-1", "node-3"]
-
-
-def test_run_coparent_gate_exemptions():
-    # exempt targets are skipped
+    # the runner: exempt targets are skipped
     gl = {n: f"claim {n} holds" for n in ("t", "z", "x", "y", "hypothesis", "a", "b")}
     c, _ = _judge([PASS] * 10)
     assert qc.run_coparent_check(c, G_CONJ, gl, workers=2) == (["hypothesis"], [])
@@ -252,7 +248,7 @@ TOPIC = Topic(hypothesis="rc", world="w", tone="t",
                                   "note": "planner suspected overlap"}])
 
 
-def test_cluster_pairs_enumeration():
+def test_cluster_pairs_carry_their_hint_to_a_screen_that_keeps_valid_pairs():
     pairs = strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
     keys = {tuple(p["key"]) for p in pairs}
     # branch x branch, gate_node x other branch, AND gate_node x its host branch (the
@@ -276,8 +272,7 @@ def test_cluster_pairs_enumeration():
     assert hinted["meet"] == GL["hypothesis"]
     assert set(hinted["a"]) == {"a1", "a2"} and set(hinted["b"]) == {"b1", "b2"}
 
-
-def test_screen_filters_invalid_ids():
+    # the screen: only pairs of known ids, one per side, with a carrier
     def stub(kind, schema, system, user):
         assert kind == "qc_cluster"
         # the hint reaches the prompt, labelled as a hint (J-05, P24)
@@ -301,8 +296,7 @@ CLUSTER_CONFIRMATIONS = {
     # the screen's flag is judgment 1; one agreeing confirmation settles it
     "confirmed": (True, CouplingVerdict(coupled=True, shift="clear", carrier="one ledger",
                                         note="ledger vouches twice"), 1, "confirmed"),
-    # two confirmations naming no coupling: unconfirmed -> advisory
-    "uncoupled": (True, CouplingVerdict(coupled=False), 2, "advisory"),
+    # (two confirmations naming no coupling leave it advisory: `qc.majority`)
     # a coupled vote that cannot name a carrier counts as uncoupled
     "no-carrier": (True, CouplingVerdict(coupled=True, carrier="  "), 2, "advisory"),
     # a coupling a reader would only slightly feel is no coupling
@@ -490,13 +484,12 @@ def _judge_gf(script):
 GATE_FAMILY_VOTES = {
     "confirmed": ([(False, ["b1", "u1"])] * 2, "confirmed", 2),
     "split-advisory": ([(False, ["b1", "u1"]), (True, []), (True, [])], "advisory", 3),
-    "independent": ([(True, [])], None, 1),
     # a dependent vote naming fewer than two listed ids is a misapplication
     "misapplied": ([(False, ["u1"])], None, 1),
 }
 
 
-def test_gate_family_check_settles_every_vote_script():
+def test_gate_family_check_settles_every_vote_script_and_runs_every_family():
     def check(script, outcome, n_calls):
         c, calls = _judge_gf(script)
         f = qc.check_gate_family(
@@ -514,9 +507,7 @@ def test_gate_family_check_settles_every_vote_script():
             assert f["advisory"] is True
     bad = _failing_rows(GATE_FAMILY_VOTES, check)
     assert not bad, bad
-
-
-def test_run_gate_family_gate_keys_and_only():
+    # the runner: one key per gated edge; `only` restricts it
     c, _calls = _judge_gf([(True, [])] * 9)
     ks, fails = qc.run_gate_family_check(c, G_gf, BASE, workers=2)
     assert ks == [("b1", "hypothesis")] and fails == []
@@ -638,7 +629,7 @@ ENTAILED_HALVES = {
 }
 
 
-def test_every_entailed_half_follows_the_answers_and_the_link():
+def test_a_near_entailment_is_confirmed_on_its_half_and_rewrites_the_narrated_claim():
     wrong = {}
     for rid, (edge, answers, halves) in ENTAILED_HALVES.items():
         v = RestatementVerdict(restatement=False, combination_a=answers[0],
@@ -647,9 +638,7 @@ def test_every_entailed_half_follows_the_answers_and_the_link():
         if got != halves:
             wrong[rid] = (got, halves)
     assert not wrong, wrong
-
-
-def test_entailment_needs_confirmation_on_the_same_half():
+    # confirmation needs the same half
     f = qc.check_restatement(_exceptions(("far-fetched", "ordinary"),
                                          ("impossible", "ordinary")), EDGE, "x", "y")
     assert f["kind"] == "entailed" and f["confirmed"]
@@ -663,6 +652,13 @@ def test_entailment_needs_confirmation_on_the_same_half():
                                          ("ordinary", "impossible"),
                                          ("impossible", "ordinary")), EDGE, "x", "y")
     assert f["kind"] == "entailed" and f["confirmed"]
+    # the route rewrites the narrated claim (the outcome), keeping its facts
+    f = {"kind": "entailed", "source": "n0", "target": "n15", "note": "n",
+         "halves": [{"half": "true", "combination": "X holds, and Y does not."}]}
+    ((key, kind, line),) = route_restatement(_D, f)
+    assert key == ("prop", "n15") and kind == "entailed:n0"
+    assert "the cause holds and the outcome still fails" in line
+    assert "Keep your claim's facts" in line
 
 
 class _D:
@@ -708,15 +704,6 @@ def test_a_repair_is_anchored_to_the_claims_planned_material():
     assert "outturn book" not in whole + passage
     assert stage2.Decoration.repair_anchor(d, "n9", "whole") == ""
     assert stage2.Decoration.repair_anchor(d, "n4", "remove") == ""
-
-
-def test_entailment_rewrites_the_narrated_claim_keeping_its_facts():
-    f = {"kind": "entailed", "source": "n0", "target": "n15", "note": "n",
-         "halves": [{"half": "true", "combination": "X holds, and Y does not."}]}
-    ((key, kind, line),) = route_restatement(_D, f)
-    assert key == ("prop", "n15") and kind == "entailed:n0"
-    assert "the cause holds and the outcome still fails" in line
-    assert "Keep your claim's facts" in line
 
 
 GRAPH_lc = {"nodes": [{"id": "a"}, {"id": "b"}, {"id": "c"}],
@@ -901,9 +888,10 @@ def test_check_definition_majority_and_filtering():
     assert _check(([], [blank])) == []
 
 
-def test_designed_overlap_is_named_to_the_judge():
+def test_a_designed_overlap_is_named_to_the_judge_and_kept_by_the_repair():
     """Two parts that stem from one upstream claim may share it: the judge
-    is told so, and flags only a carrier beyond it."""
+    is told so, and flags only a carrier beyond it; an overlap beyond it
+    rewrites the later part, keeping the designed share."""
     graph = {"nodes": [{"id": i} for i in ("u", "b", "c", "w")],
              "edges": [{"source": "u", "target": "b"}, {"source": "u", "target": "c"}],
              "conjunctions": [{"target": "w", "sources": ["b", "c"], "operator": "and"}]}
@@ -917,6 +905,12 @@ def test_designed_overlap_is_named_to_the_judge():
     # parts with no shared ancestor get no allowance
     bare = {**graph, "edges": []}
     assert qc.part_geometry(bare, ["b", "c"]) == ({}, [])
+    f = {"kind": "part_overlap", "whole": "w", "operator": "and",
+         "overlaps": [{"parts": ["b", "c"], "carrier": "one shortfall", "note": "n",
+                       "shared_upstream": ["u"]}]}
+    ((key, kind, line),) = route_definition(_D_def, f)
+    assert key == ("prop", "c") and kind == "overlap:b"
+    assert "change only that shared thing" in line and "through u is by design" in line
 
 
 class _D_def:
@@ -930,15 +924,6 @@ class _D_def:
     @staticmethod
     def terr(nid):
         return ""
-
-
-def test_overlap_rewrites_the_later_part_keeping_the_designed_share():
-    f = {"kind": "part_overlap", "whole": "w", "operator": "and",
-         "overlaps": [{"parts": ["b", "c"], "carrier": "one shortfall", "note": "n",
-                       "shared_upstream": ["u"]}]}
-    ((key, kind, line),) = route_definition(_D_def, f)
-    assert key == ("prop", "c") and kind == "overlap:b"
-    assert "change only that shared thing" in line and "through u is by design" in line
 
 
 def test_identity_wording_is_screened():
@@ -1063,16 +1048,17 @@ class _D_rm:
         return ""
 
 
-def test_cluster_kinds_name_the_partner():
+def test_the_repair_memory_reverts_a_trade_and_feeds_every_finding_to_one_repair():
+    """A cluster finding names its partner in its kind. Round 1: n4 (v1)
+    coupled with n5, repaired to v2. Round 2: v2 coupled with n2 — a trade;
+    the phase's memory reverts to v1 and the repair is asked to avoid both.
+    Two findings on one item in one round — two checks, or one check on two
+    partners — both reach the repair, as plain lines (no revert happened,
+    so no "reverted" header). Pair kinds are one family: a new partner is
+    no trade, and only live partners are fed back."""
     f = {"nodes": ["n5", "n4"], "strands": ["n1", "g"], "note": "x", "carrier": "c"}
     (key, kind, _), = stage2.route_cluster(_D_rm, f)
     assert key == ("prop", "n4") and kind == "cluster:n5"
-
-
-def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
-    """Round 1: n4 (v1) coupled with n5, repaired to v2. Round 2: v2 coupled
-    with n2 — a trade; the phase's memory reverts to v1 and the repair is
-    asked to avoid both."""
     r = stage2.Ratchet()
     r.begin_round({("prop", "n4")})
     assert r.observe(("prop", "n4"), "cluster:n5", "- n5 line", "v1") is False
@@ -1085,13 +1071,8 @@ def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
     # leaves the ledger
     assert r.observe(("prop", "n4"), "cluster:n5", "- n5 again", "v2") is False
     r.begin_round(set())
-    assert r._items == {}
-
-
-def test_every_check_that_flags_an_item_feeds_its_one_repair():
-    """Two findings on one item in one round — two checks, or one check on
-    two partners — both reach the repair, as plain lines (no revert
-    happened, so no "reverted" header)."""
+    assert r.dump() == []
+    # every check that flags an item feeds its one repair
     r = stage2.Ratchet()
     key = ("prop", "n4")
     r.begin_round({key})
@@ -1100,6 +1081,23 @@ def test_every_check_that_flags_an_item_feeds_its_one_repair():
     assert r.observe(key, "cluster:n2", "- coupled with n2", "v1") is False
     fb = r.feedback(key)
     assert fb == ["- restates n5", "- restates n6", "- coupled with n2"]
+    # pair kinds: one family, live partners only
+    r = stage2.Ratchet()
+    key = ("prop", "n12")
+    r.begin_round({key})
+    r.observe(key, "pair:n8", "- n8 line", "v1")
+    r.begin_round({key})
+    # a new partner after a rewrite is no trade, whichever check raised it
+    assert r.observe(key, "pair:n9", "- n9 line", "v2") is False
+    assert r.observe(key, "isolation:n7", "- n7 line", "v2") is False
+    assert r.feedback(key) == ["- n9 line", "- n7 line"]
+    # a deferred finding's line is held back
+    r2 = stage2.Ratchet()
+    r2.begin_round({key})
+    r2.observe(key, "pair:n9", "- n9 line", "v1")
+    r2.observe(key, "restatement:n3", "- n3 line", "v1")
+    assert r2.feedback(key, exclude={"restatement:n3"}) == ["- n9 line"]
+    assert r2.kinds(key) == ["pair:n9", "restatement:n3"]
 
 
 
@@ -1114,11 +1112,23 @@ def test_cause_order_strength_is_the_documents_band():
     assert band == {"n9": 0, "n1": 3, "n12": 2}
 
 
-def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
+def test_a_definition_misfit_rewrites_the_whole_first_and_its_parts_fit_the_new_wording():
     """s145, four runs: rewriting only the part written last never moved a
     whole written as a comparison split across its parts. A not-necessary
     or not-settled misfit now rewrites the whole (with the option-B
-    instruction) as well as the part; the hypothesis is never rewritten."""
+    instruction) as well as the part; the hypothesis is never rewritten.
+
+    s145 opus-29-oct (both topics): a part repaired in the same group as
+    its whole was told the whole's JUDGED wording — gone by the time the part
+    was written — and rewrote itself against it, off its planned material.
+    Its line now points at the whole's new wording and keeps the part as it
+    is when it fits; the whole's line names the parts' planned material. A
+    part whose whole is not rewritten keeps the quoting line (that whole's
+    text is current). On the effect side the call order writes a
+    definition's parts before its whole; a repair puts the whole first.
+
+    Every misfit kind is told by its meaning, never as the raw kind
+    (cleanup E6)."""
 
     from nl_wrapper.stage2 import route_misfit
     d = FakeView(claims={"w": "c1", "a": "c1", "b": "c1"},
@@ -1144,17 +1154,7 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     d.hyp_id = "w"
     assert all(item != ("prop", "w") for item, _k, _l in route_misfit(d, f))
 
-
-def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
-    """s145 opus-29-oct (both topics): a part repaired in the same group as
-    its whole was told the whole's JUDGED wording — gone by the time the part
-    was written — and rewrote itself against it, off its planned material.
-    Its line now points at the whole's new wording and keeps the part as it
-    is when it fits; the whole's line names the parts' planned material. A
-    part whose whole is not rewritten keeps the quoting line (that whole's
-    text is current)."""
-
-    from nl_wrapper.stage2 import route_misfit
+    # a part rewritten with its whole fits the new wording
     d = FakeView(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "OLD WHOLE", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
@@ -1199,13 +1199,19 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     d.hyp_id = "w"
     lines = {(item, kind): ln for item, kind, ln in route_misfit(d, f)}
     assert "OLD WHOLE" in lines[(("prop", "b"), "definition:*:not_settled")]
-
-
-def test_a_whole_is_repaired_before_its_parts():
-    """On the effect side the call order writes a definition's parts before
-    its whole; a repair puts the whole first, so a part rewritten with it
-    sees its new wording. Unflagged nodes are not repaired."""
-    from nl_wrapper import annotate
+    # every kind the definition check emits is told by its meaning
+    d.hyp_id = "h"
+    meaning = {"not_necessary": "could be true without it",
+               "not_sufficient": "on its own guarantee the whole",
+               "contradicts": "cannot both be true", "not_settled": "still open"}
+    told = [ln for op, kinds in (("and", ("not_necessary", "contradicts", "not_settled")),
+                                 ("or", ("not_sufficient",)))
+            for _i, _k, ln in route_misfit(d, {"whole": "w", "operator": op, "misfits": [
+                {"part": "*" if k == "not_settled" else "a", "kind": k, "note": "x"}
+                for k in kinds]})]
+    assert not [ln for ln in told if re.search(r"\bnot_\w+|\bcontradicts\b", ln)], told
+    assert all(any(m in ln for ln in told) for m in meaning.values()), told
+    # the whole is repaired before its parts; unflagged nodes are not repaired
     graph = {"nodes": [{"id": n} for n in ("h", "w", "a", "b", "z")],
              "edges": [{"source": "h", "target": "a"}, {"source": "h", "target": "b"},
                        {"source": "a", "target": "w"}, {"source": "b", "target": "w"}],
@@ -1286,9 +1292,12 @@ def test_isolation_context_is_exact_under_pf():
         return out
 
     n = 0
-    for a in ("H", "A1", "B", "C2", "E2", "G1", "K"):
+    # every target of six claims; the hypothesis (six parents held, its gate
+    # and definition among them: 2^7 settings a target) on two targets only
+    for a, upto in (("A1", None), ("B", None), ("C2", None), ("E2", None),
+                    ("G1", None), ("K", None), ("H", 2)):
         held, _below, targets = ctx[a]
-        got = gaps(a, held, targets)
+        got = gaps(a, held, targets[:upto])
         assert got and max(got) < 1e-9, a
         n += len(got)
     assert n > 500
@@ -1320,7 +1329,7 @@ def _iso_link(other, carrier="worth several wages", where="a"):
                          carrier=carrier, carrier_in=where)
 
 
-def test_check_isolation_confirmed_advisory_and_invalid_links():
+def test_check_isolation_confirmed_advisory_invalid_links_and_vote_counts():
     held, unknown, targets = qc.isolation_contexts(G_iso)["a"]
     # an `other` outside the targets (b is downstream of a) and a link with
     # no carrier never count
@@ -1354,6 +1363,36 @@ def test_check_isolation_confirmed_advisory_and_invalid_links():
     # a claim with no parents gets no "held" line
     held, unknown, targets = qc.isolation_contexts(G_iso)["g"]
     assert "Held" not in qc.isolation_user("g", GL_iso["g"], held, unknown, targets)
+    # each link counts where each judgment put the carrier
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    answers = iter(["a", "c"])                    # 1st: in a; 2nd: in c
+
+    class _C:
+        def structured(self, kind, schema, system, user):
+            return IsolationVerdict(links=[IsolationLink(
+                other="c", inference="i", carrier="w", carrier_in=next(answers))])
+
+    out = qc.check_isolation(_C(), "a", {"a": "A w", "c": "C w"}, [], [], ["c"],
+                             system="s")
+    assert out[0]["links"][0]["votes"] == {"a": 1, "c": 1}
+    # `excludes` (cannot both hold) stands on a link when most judgments
+    # taken say so — one judgment's word is not enough, as for the link itself
+    gl = {"a": "The mill stood idle the whole week.", "b": "The mill ground flour that week.",
+          "H": "h"}
+    # each judgment: None raises no link, else the link with its `excludes`
+    for answers, want in (([True, True], True),          # 2 of 2
+                          ([True, False], False),        # 1 of 2: the link stands, not this
+                          ([True, None, True], True)):   # a split link: 2 of 3
+        it = iter(answers)
+
+        def stub(kind, schema, system, user):
+            ex = next(it)
+            return IsolationVerdict(links=[] if ex is None else [IsolationLink(
+                other="b", inference="one rules out the other", carrier="stood idle",
+                carrier_in="a", excludes=ex)])
+        out = qc.check_isolation(LLMClient(mock=stub), "a", gl, [], [], ["b"],
+                                 system="s", hyp_id="H")
+        assert out and out[0]["links"][0]["excludes"] is want, (answers, out)
 
 
 def test_run_isolation_gate_covers_every_claim_with_targets():
@@ -1363,9 +1402,6 @@ def test_run_isolation_gate_covers_every_claim_with_targets():
     assert fails == [] and len(calls) == len(keys)
     keys, _f = qc.run_isolation_check(c, G_iso, GL_iso, 2, only={"a"})
     assert keys == ["a"]
-    row = next(g for g in stage2.CHECK_ROWS if g.name == "isolation")
-    assert row.report_key == "isolation_gate"
-    assert "isolation_gate" in stage2.QC_CHECKS
 
 
 def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
@@ -1458,37 +1494,97 @@ def _planner(blast=None, depth=None):
                           lambda k: depth.get(k[1], 0))
 
 
-def test_edit_plan_fixes_a_pair_judged_from_both_sides_once():
-    """n13's call put the carrier in n18, n18's call in n13: one finding,
-    a split — the claim fewer verdicts read (n18) changes, n13 does not."""
-    side_a = EP.Fix("pair:n13|n18", [_opt("n18"), _opt("n13")],
-                    frozenset({_P("n13"), _P("n18"), _P("n0")}),
-                    {frozenset({_P("n18")}): 1})
-    side_b = EP.Fix("pair:n13|n18", [_opt("n13"), _opt("n18")],
-                    frozenset({_P("n13"), _P("n18"), _P("n15")}),
-                    {frozenset({_P("n13")}): 2})
-    plan = _planner(blast={"n13": 9, "n18": 3}).plan([side_a, side_b])
-    assert plan.accepted == {"pair:n13|n18": frozenset({_P("n18")})}
-    assert [k for k, _kind, _l in plan.items] == [_P("n18")]
+def _n4_and_n3():
+    """Pier 9 round 1: n4 is rewritten (restatement); n3's isolation
+    finding was judged with n4 held."""
+    n4 = EP.Fix("restatement:n4", [_opt("n4", "not_produced:n0")],
+                frozenset({_P("n0"), _P("n4")}))
+    n3 = EP.Fix("pair:n0|n3", [_opt("n3")],
+                frozenset({_P("n3"), _P("n0"), _P("n1"), _P("n4")}))
+    return n4, n3
 
 
-def test_edit_plan_follows_a_unanimous_carrier():
-    """Every judgment put the carrier in n12: only n12 may change, however
-    cheap n9 is."""
-    fx = EP.Fix("pair:n12|n9", [_opt("n9"), _opt("n12")],
-                frozenset({_P("n9"), _P("n12")}), {frozenset({_P("n12")}): 3})
-    plan = _planner(blast={"n12": 9, "n9": 0}).plan([fx])
-    assert plan.accepted["pair:n12|n9"] == frozenset({_P("n12")})
+# each row: (fixes, planner's blast and depth, eligible claims, what the plan
+# must show: "accepted" exactly, "accepted_has" for some findings, "items",
+# "accepted_values", "deferred", "ineligible")
+EDIT_PLANS = {
+    # n13's call put the carrier in n18, n18's call in n13: one finding, a
+    # split — the claim fewer verdicts read (n18) changes, n13 does not
+    "pair-judged-from-both-sides": (
+        [EP.Fix("pair:n13|n18", [_opt("n18"), _opt("n13")],
+                frozenset({_P("n13"), _P("n18"), _P("n0")}), {frozenset({_P("n18")}): 1}),
+         EP.Fix("pair:n13|n18", [_opt("n13"), _opt("n18")],
+                frozenset({_P("n13"), _P("n18"), _P("n15")}), {frozenset({_P("n13")}): 2})],
+        {"blast": {"n13": 9, "n18": 3}}, None,
+        {"accepted": {"pair:n13|n18": frozenset({_P("n18")})}, "items": [_P("n18")]}),
+    # every judgment put the carrier in n12: only n12 may change, however
+    # cheap n9 is
+    "unanimous-carrier": (
+        [EP.Fix("pair:n12|n9", [_opt("n9"), _opt("n12")],
+                frozenset({_P("n9"), _P("n12")}), {frozenset({_P("n12")}): 3})],
+        {"blast": {"n12": 9, "n9": 0}}, None,
+        {"accepted_has": {"pair:n12|n9": frozenset({_P("n12")})}}),
+    # a claim two findings could each be fixed in takes both
+    "fewest-changed-claims": (
+        [EP.Fix("pair:a|b", [_opt("a", "pair:b"), _opt("b", "pair:a")],
+                frozenset({_P("a"), _P("b")})),
+         EP.Fix("pair:b|c", [_opt("c", "pair:b"), _opt("b", "pair:c")],
+                frozenset({_P("b"), _P("c")}))],
+        {}, None, {"accepted_values": {frozenset({_P("b")})}}),
+    # the preferred claim is held by an accepted fix: the other claim of the
+    # pair is changed instead of waiting
+    "alternative-before-deferring": (
+        [EP.Fix("restatement:p", [_opt("p", "restatement:q")], frozenset({_P("p"), _P("q")})),
+         EP.Fix("pair:a|q", [_opt("q"), _opt("a")], frozenset({_P("a"), _P("q")}))],
+        {"depth": {"p": 0, "q": 1, "a": 2}}, None,
+        {"accepted_has": {"pair:a|q": frozenset({_P("a")})}, "deferred": []}),
+    # only claims the round's findings blame are eligible: an alternative on
+    # a clean claim is dropped ...
+    "clean-alternative-dropped": (
+        [EP.Fix("pair:a|b", [_opt("clean"), _opt("a")], frozenset({_P("a")}))],
+        {}, {_P("a"), _P("b")}, {"accepted_has": {"pair:a|b": frozenset({_P("a")})}}),
+    # ... and a finding left with none is reported, never repaired elsewhere
+    "nothing-eligible": (
+        [EP.Fix("x", [_opt("clean")], frozenset())], {}, {_P("a")},
+        {"items": [], "ineligible": ["x"]}),
+}
 
 
-def test_edit_plan_covers_with_the_fewest_changed_claims():
-    """A claim two findings could each be fixed in takes both."""
-    f1 = EP.Fix("pair:a|b", [_opt("a", "pair:b"), _opt("b", "pair:a")],
-                frozenset({_P("a"), _P("b")}))
-    f2 = EP.Fix("pair:b|c", [_opt("c", "pair:b"), _opt("b", "pair:c")],
-                frozenset({_P("b"), _P("c")}))
-    plan = _planner().plan([f1, f2])
-    assert set(plan.accepted.values()) == {frozenset({_P("b")})}
+def test_edit_plan_fixes_each_finding_in_one_blamed_place():
+    """Pier 9 (opus-27-oct): each finding is fixed in ONE place, and only
+    claims a finding blames are changed."""
+    def check(fixes, planner, eligible, want):
+        kw = {} if eligible is None else {"eligible": eligible}
+        plan = _planner(**planner).plan(fixes, **kw)
+        got = {"accepted": plan.accepted,
+               "accepted_has": {fid: plan.accepted.get(fid) for fid in
+                                want.get("accepted_has", ())},
+               "accepted_values": set(plan.accepted.values()),
+               "items": [k for k, _kind, _l in plan.items],
+               "deferred": plan.deferred, "ineligible": plan.ineligible}
+        assert {k: got[k] for k in want} == want
+    bad = _failing_rows(EDIT_PLANS, check)
+    assert not bad, bad
+
+
+def test_edit_plan_defers_a_finding_whose_held_text_changes_then_lets_it_go_first():
+    """Pier 9 round 1: n4 is rewritten (restatement), so n3's isolation
+    finding — judged with n4 held — waits a round; a deferral costs no
+    attempt. n4 is flagged every round: without aging n3's finding would
+    wait forever. Deferred once, it goes first, and n4 waits instead."""
+    n4, n3 = _n4_and_n3()
+    pl = _planner(depth={"n4": 1, "n3": 4})
+    plan = pl.plan([n4, n3])
+    assert list(plan.accepted) == ["restatement:n4"]
+    assert plan.deferred == ["pair:n0|n3"]
+    pl.record(plan)
+    assert pl.attempts["pair:n0|n3"] == 0
+    assert pl.unattempted([n3]) == {"pair:n0|n3"}
+    pl = _planner(depth={"n4": 1, "n3": 4})
+    assert pl.plan([n4, n3]).deferred == ["pair:n0|n3"]
+    plan = pl.plan([n4, n3])
+    assert list(plan.accepted) == ["pair:n0|n3"]
+    assert plan.deferred == ["restatement:n4"]
 
 
 def test_edit_plan_merges_one_pair_across_checks_into_one_line():
@@ -1507,74 +1603,16 @@ def test_edit_plan_merges_one_pair_across_checks_into_one_line():
                     "coupled through 'one archive').")
 
 
-def test_edit_plan_never_changes_a_text_another_finding_holds():
-    """Pier 9 round 1: n4 is rewritten (restatement), so n3's isolation
-    finding — judged with n4 held — waits a round; a deferral costs no
-    attempt."""
-    n4 = EP.Fix("restatement:n4", [_opt("n4", "not_produced:n0")],
-                frozenset({_P("n0"), _P("n4")}))
-    n3 = EP.Fix("pair:n0|n3", [_opt("n3")],
-                frozenset({_P("n3"), _P("n0"), _P("n1"), _P("n4")}))
-    pl = _planner(depth={"n4": 1, "n3": 4})
-    plan = pl.plan([n4, n3])
-    assert list(plan.accepted) == ["restatement:n4"]
-    assert plan.deferred == ["pair:n0|n3"]
-    pl.record(plan)
-    assert pl.attempts["pair:n0|n3"] == 0
-    assert pl.unattempted([n3]) == {"pair:n0|n3"}
-
-
-def test_edit_plan_lets_a_deferred_finding_go_first_next_round():
-    """n4 is flagged every round: without aging n3's finding would wait
-    forever. Deferred once, it goes first, and n4 waits instead."""
-    n4 = EP.Fix("restatement:n4", [_opt("n4", "not_produced:n0")],
-                frozenset({_P("n0"), _P("n4")}))
-    n3 = EP.Fix("pair:n0|n3", [_opt("n3")],
-                frozenset({_P("n3"), _P("n0"), _P("n1"), _P("n4")}))
-    pl = _planner(depth={"n4": 1, "n3": 4})
-    assert pl.plan([n4, n3]).deferred == ["pair:n0|n3"]
-    plan = pl.plan([n4, n3])
-    assert list(plan.accepted) == ["pair:n0|n3"]
-    assert plan.deferred == ["restatement:n4"]
-
-
-def test_edit_plan_takes_an_alternative_before_deferring():
-    """The preferred claim is held by an accepted fix: the other claim of
-    the pair is changed instead of waiting."""
-    up = EP.Fix("restatement:p", [_opt("p", "restatement:q")],
-                frozenset({_P("p"), _P("q")}))
-    pair = EP.Fix("pair:a|q", [_opt("q"), _opt("a")],
-                  frozenset({_P("a"), _P("q")}))
-    plan = _planner(depth={"p": 0, "q": 1, "a": 2}).plan([up, pair])
-    assert plan.accepted["pair:a|q"] == frozenset({_P("a")})
-    assert not plan.deferred
-
-
-def test_edit_plan_never_changes_a_claim_no_finding_blames():
-    """Only claims the round's findings blame are eligible: an alternative
-    on a clean claim is dropped, and a finding left with none is reported,
-    never repaired elsewhere."""
-    fx = EP.Fix("pair:a|b", [_opt("clean"), _opt("a")], frozenset({_P("a")}))
-    plan = _planner().plan([fx], eligible={_P("a"), _P("b")})
-    assert plan.accepted["pair:a|b"] == frozenset({_P("a")})
-    only_clean = EP.Fix("x", [_opt("clean")], frozenset())
-    plan = _planner().plan([only_clean], eligible={_P("a")})
-    assert not plan.items and plan.ineligible == ["x"]
-
-
-def test_implicated_claims_leave_out_what_a_judgment_held():
-
+def test_an_isolation_finding_blames_its_pairs_never_a_held_claim():
+    """The claims a finding implicates leave out what its judgment held.
+    One fix per linked pair, keyed by the pair; alternatives carrier
+    first, never a held claim or the hypothesis; one pair kind."""
     from nl_wrapper.stage2 import implicated
     d = FakeView(glossary={n: n for n in ("a", "b", "c", "w", "p", "q")},
-                        parts_of={"w": ("p", "q")})
+                 parts_of={"w": ("p", "q")})
     assert implicated(d, {"node": "a", "held": ["b"],
                           "links": [{"other": "c"}]}) == {"a", "c"}
     assert implicated(d, {"whole": "w", "misfits": []}) == {"w", "p", "q"}
-
-
-def test_fixes_from_an_isolation_finding():
-    """One fix per linked pair, keyed by the pair; alternatives carrier
-    first, never a held claim or the hypothesis; one pair kind."""
 
     from nl_wrapper.stage2.fixes import fixes_isolation
     d = FakeView(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
@@ -1595,40 +1633,6 @@ def test_fixes_from_an_isolation_finding():
     assert ac.context == frozenset({_P("a"), _P("b"), _P("c")})
     assert [EP.targets(o) for o in fx["pair:H|a"].options] == [
         frozenset({_P("a")})]
-
-
-def test_isolation_verdict_counts_where_each_judgment_put_the_carrier():
-    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
-    answers = iter([("a", "c"), ("c", "c")])     # 1st: in a; 2nd: in c
-
-    class _C:
-        def structured(self, kind, schema, system, user):
-            where, _ = next(answers)
-            return IsolationVerdict(links=[IsolationLink(
-                other="c", inference="i", carrier="w", carrier_in=where)])
-
-    out = qc.check_isolation(_C(), "a", {"a": "A w", "c": "C w"}, [], [], ["c"],
-                             system="s")
-    assert out[0]["links"][0]["votes"] == {"a": 1, "c": 1}
-
-
-def test_ratchet_pairs_are_one_family_and_feed_back_only_live_partners():
-    r = stage2.Ratchet()
-    key = ("prop", "n12")
-    r.begin_round({key})
-    r.observe(key, "pair:n8", "- n8 line", "v1")
-    r.begin_round({key})
-    # a new partner after a rewrite is no trade, whichever check raised it
-    assert r.observe(key, "pair:n9", "- n9 line", "v2") is False
-    assert r.observe(key, "isolation:n7", "- n7 line", "v2") is False
-    assert r.feedback(key) == ["- n9 line", "- n7 line"]
-    # a deferred finding's line is held back
-    r2 = stage2.Ratchet()
-    r2.begin_round({key})
-    r2.observe(key, "pair:n9", "- n9 line", "v1")
-    r2.observe(key, "restatement:n3", "- n3 line", "v1")
-    assert r2.feedback(key, exclude={"restatement:n3"}) == ["- n9 line"]
-    assert r2.kinds(key) == ["pair:n9", "restatement:n3"]
 
 
 PASSAGE_EDITS = {
@@ -1662,13 +1666,19 @@ def _example_graph():
 
 
 def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_extra_round(
-        monkeypatch):
+        monkeypatch, tmp_path):
     """node-10's isolation finding is fixed in round 1; node-9's — judged
     with node-10 held — waits. At the claim cap (1 round) it is still
     flagged and never attempted, so the phase grants ONE extra round for
     it. Each passage edit sees only its own claim's lines, and no claim a
     finding does not blame changes. (The claim-level isolation gate is
-    measure-only by default; here it drives repairs.)"""
+    measure-only by default; here it drives repairs.)
+
+    The checkpoint keeps the fingerprints each check signed off, so a
+    resume does not re-judge what was judged, and the planner's
+    `passage_tried` (the findings whose claims already had a passage edit),
+    so a resumed phase escalates as the uninterrupted one would (cleanup
+    E6)."""
     monkeypatch.setattr(stage2.table, "MEASURE_ONLY_CHECKS", set())
     graph = _example_graph()
     base = oracle_mock(graph)
@@ -1689,8 +1699,10 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
             edits[nid] = user.split("A quality check flagged words in it:", 1)[1]
         return base(kind=kind, schema=schema, system=system, user=user)
 
+    ck_path = tmp_path / "ck.json"
     res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 1, 1),
-                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC,
+                       checkpoint_path=str(ck_path))
     ph = res["qc"]["claims"]
     r1 = ph["rounds"][0]["plan"]
     assert r1["targets"] == ["prop:node-10"] and r1["passage"] == ["node-10"]
@@ -1711,6 +1723,12 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     for nid, text in res["glossary"].items():
         if nid not in ("node-10", "node-9", "hypothesis"):
             assert text == f"claim {nid} holds", (nid, text)
+    # the checkpoint round-trips the judgments and the planner's passage edits
+    extras = checkpoint_extras(json.loads(ck_path.read_text()))
+    planner = extras["phase_rounds"]["claims"]["planner"]
+    assert planner["passage_tried"] == ["pair:node-10|node-13", "pair:node-1|node-9"]
+    signed, _ = extras["judged"]["isolation"]["node-9"]
+    assert ("node-9", res["glossary"]["node-9"]) in signed
 
 
 def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypatch):
@@ -1798,28 +1816,6 @@ def test_claim_level_isolation_is_measured_never_repaired():
     assert calls["iso"] == len(qc.isolation_contexts(graph)) + 1
 
 
-def test_judgments_survive_a_checkpoint():
-    """The fingerprints each check signed off are checkpointed, so a resume
-    does not re-judge what was judged. An older checkpoint's
-    `iso_partners` (never read; removed 2026-11-06) is ignored."""
-    import json
-
-    from nl_wrapper.schemas import Topic
-    topic = Topic(hypothesis="h", world="w", tone="t", branch_hints=[])
-    import tempfile
-    from pathlib import Path
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "ck.json"
-        write_checkpoint(path, "claims:1", topic, False, {}, {}, {},
-                                   extras={"iso_partners": {"n15": ["n13"]},
-                                           "judged": {"isolation": {"n15": ("A", ())}}})
-        ck = json.loads(path.read_text())
-    assert "iso_partners" not in ck
-    extras = checkpoint_extras(dict(ck, iso_partners={"n15": ["n13"]}))
-    assert "iso_partners" not in extras
-    assert extras["judged"]["isolation"]["n15"] == ("A", ())
-
-
 def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     """Measure-only and advisory-only gates (isolation, gate alone,
     cause order) are judged once per phase, on the final claims, however
@@ -1827,17 +1823,14 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     isolation calls re-judging claims whose verdicts were then replaced."""
     from collections import Counter
 
-    from nl_wrapper import pipeline, stage2
-    from nl_wrapper.client import LLMClient
+    from nl_wrapper.client import call_context
     from nl_wrapper.schemas import RestatementVerdict
-    assert all(stage2.end_of_phase(n) for n in ("isolation", "gate_alone", "cause_order"))
-    assert not stage2.end_of_phase("cluster")
     graph = _example_graph()
     base = oracle_mock(graph)
     seen, held, flags = Counter(), {}, []
 
     def stub(kind, schema, system, user):
-        seen[(kind, held["client"]._context)] += 1
+        seen[(kind, call_context())] += 1
         # one item's first restatement judgment and its confirmation flag: a
         # confirmed finding, so the claim phase repairs and judges again.
         # Keyed on that item's prompt: the judges run concurrently, and two
@@ -1848,12 +1841,12 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
             flags.append(1)
             return RestatementVerdict(restatement=True, note="reworded")
         return base(kind=kind, schema=schema, system=system, user=user)
-    held["client"] = LLMClient(mock=stub)
-    res = pipeline.run(held["client"], graph, qc_rounds=(1, 1, 1), log=lambda *a, **k: None,
-                       seed_topic=MOCK_TOPIC)
+    res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(1, 1, 1),
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     contexts = {c for (_k, c) in seen if c.startswith("claims:")}
     assert "claims:2" in contexts, contexts                # repaired, judged again
-    for kind in ("qc_isolation",):
+    assert {c for (k, c) in seen if k == "qc_restatement"} >= {"claims:1", "claims:2"}
+    for kind in ("qc_isolation", "qc_gate_alone", "qc_cause_order"):
         where = {c for (k, c) in seen if k == kind}
         assert where == {"claims:end"}, (kind, where)
     end = res["qc"]["claims"]["rounds"][-1]["end_of_phase"]
@@ -1875,7 +1868,6 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     from nl_wrapper.client import LLMClient
     graph = _example_graph()
     calls, picked = [], {}
-    real = qc_checks.run_isolation_check
 
     def fake(client, g, gl, workers, only=None, prime=True, contexts=None, hints=None):
         keys = [a for a, (_h, _u, t) in contexts.items()
@@ -1906,31 +1898,6 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     exc, = [x for x in stage2.measure_only(iso, f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
-    assert real is not fake
-
-
-def test_cannot_both_hold_needs_most_of_the_judgments():
-    """`excludes` stands on a link when most judgments taken say so — one
-    judgment's word is not enough, as for the link itself."""
-    from nl_wrapper import qc as qc_checks
-    from nl_wrapper.client import LLMClient
-    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
-    gl = {"a": "The mill stood idle the whole week.", "b": "The mill ground flour that week.",
-          "H": "h"}
-    # each judgment: None raises no link, else the link with its `excludes`
-    for answers, want in (([True, True], True),          # 2 of 2
-                          ([True, False], False),        # 1 of 2: the link stands, not this
-                          ([True, None, True], True)):   # a split link: 2 of 3
-        it = iter(answers)
-
-        def stub(kind, schema, system, user):
-            ex = next(it)
-            return IsolationVerdict(links=[] if ex is None else [IsolationLink(
-                other="b", inference="one rules out the other", carrier="stood idle",
-                carrier_in="a", excludes=ex)])
-        out = qc_checks.check_isolation(LLMClient(mock=stub), "a", gl, [], [], ["b"],
-                                        system="s", hyp_id="H")
-        assert out and out[0]["links"][0]["excludes"] is want, (answers, out)
 
 
 def test_one_condition_along_a_chain_is_one_flag():
@@ -1990,31 +1957,6 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
     assert gi["status"] == "unresolved" and "never repairs" in gi["why_open"]  # no "known"
 
 
-def test_every_definition_misfit_kind_has_its_wording():
-    """The writer is told what a misfit means (`stage2.routes.MISFIT`), never
-    shown the raw kind: every kind the definition check emits, the
-    whole-level "not_settled" included (cleanup E6)."""
-    from nl_wrapper import stage2
-    assert {"not_necessary", "not_sufficient", "contradicts", "not_settled"} \
-        <= set(stage2.routes.MISFIT)
-
-
-def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():
-    """`passage_tried` (the findings whose claims already had a passage
-    edit) is saved with the phase, so a resumed phase escalates as the
-    uninterrupted one would (cleanup E6)."""
-    from types import SimpleNamespace
-
-    from nl_wrapper import edit_plan, stage2
-    planner = edit_plan.EditPlanner(lambda k: (0,), lambda k: 0)
-    planner.passage_tried.add("restatement_gate:n1->n2")
-    d = SimpleNamespace(phase_rounds={})
-    stage2.Decoration.keep_phase(d, "claims", 1, [], 3, None, planner,
-                                     stage2.Ratchet())
-    assert d.phase_rounds["claims"]["planner"]["passage_tried"] == \
-        ["restatement_gate:n1->n2"]
-
-
 # ── one tie-break order for stage 2 repairs (cleanup E11, ruling Q12) ──────
 class _Ties(stage2.phases.Phases):
     """Three claims bound to nothing: every pick is decided by the order."""
@@ -2025,7 +1967,8 @@ class _Ties(stage2.phases.Phases):
     _blast = {}
 
 
-def test_a_tie_rewrites_the_later_member_and_a_set_keeps_the_earliest():
+def test_the_blast_radius_then_the_claim_order_decide_which_member_is_rewritten():
+    # a tie rewrites the later member, and a set keeps the earliest
     d = _Ties()
     assert d.repair_pick(["a", "b"]) == "b"
     assert d.repair_pick(["c", "a", "b"]) == "c"
@@ -2033,9 +1976,7 @@ def test_a_tie_rewrites_the_later_member_and_a_set_keeps_the_earliest():
     assert d.repair_rest(["c", "a", "b"]) == ["c", "b"]
     # the hypothesis is never rewritten, and a set holding it keeps it
     assert d.repair_rest(["a", "H"]) == ["a"]
-
-
-def test_the_blast_radius_leads_the_order():
+    # the blast radius leads the order
     d = _Ties()
     d._blast = {"b": 2}
     assert d.repair_pick(["a", "b"]) == "a"
@@ -2053,9 +1994,7 @@ def test_run_jobs_guards_each_item_and_flattens_its_rows():
     assert keys == ["a", "b", "c", "d"]
     assert [r["node"] for r in rows] == ["b", "c1", "c2", "d"]
     assert rows[-1]["kind"] == "gate_error"
-
-
-def test_an_unconfirmed_flag_has_the_one_advisory_wording():
+    # an unconfirmed flag has the one advisory wording
     row = {"check": "x"}
     assert qc.finalize(row, True, "n") == {"check": "x", "confirmed": True, "note": "n"}
     assert qc.advisory(row, "n") == {"check": "x", "advisory": True,

@@ -36,7 +36,16 @@ def _band_finding(item, **f):
 
 
 # ── band and necessity words: every text family ────────────────────────────
-def test_band_words_route_each_text_family_to_its_own_rewrite():
+def test_band_words_route_each_text_family_of_the_run_to_its_own_rewrite():
+    """Each text family goes to its own rewrite, naming each clause once
+    with its band (G9 MSG-26); an item that is not this run's claim, or of
+    no known family, routes nothing."""
+    other = _view(claims={"t": "c1"})           # s and g are not claims of this run
+    assert route_band_words(other, _band_finding("relation", source="s", target="t")) == []
+    assert route_band_words(other, _band_finding("gate_text", gate="g", source="s",
+                                                 target="t")) == []
+    assert route_band_words(other, _band_finding("evidence", node="s")) == []
+    assert route_band_words(other, _band_finding("unknown_family")) == []
     d = _view()
     (rel,) = route_band_words(d, _band_finding("relation", source="s", target="t"))
     assert rel[0] == ("reason", ("s", "t")) and "MUST-READ" in rel[2]
@@ -54,15 +63,6 @@ def test_band_words_route_each_text_family_to_its_own_rewrite():
     assert bl[0] == ("blurb", "t") and "likelihood word" in bl[2]
 
 
-def test_band_words_route_nothing_for_an_item_that_is_not_the_runs():
-    d = _view(claims={"t": "c1"})               # s and g are not claims of this run
-    assert route_band_words(d, _band_finding("relation", source="s", target="t")) == []
-    assert route_band_words(d, _band_finding("gate_text", gate="g", source="s",
-                                             target="t")) == []
-    assert route_band_words(d, _band_finding("evidence", node="s")) == []
-    assert route_band_words(d, _band_finding("unknown_family")) == []
-
-
 def test_necessity_words_route_each_text_family():
     d = _view()
     f = {"check": "necessity_words", "note": "n",
@@ -78,37 +78,39 @@ def test_necessity_words_route_each_text_family():
 
 
 # ── claim routes ───────────────────────────────────────────────────────────
-def test_a_duplicate_claim_is_rewritten_naming_the_claim_it_repeats():
+def test_claim_routes_rewrite_the_claim_at_fault_naming_its_partner():
+    """A duplicate is rewritten naming the claim it repeats (never a claim
+    outside the run); a claim that builds in an inference states the fact
+    alone, quoting the phrase; shared wording rewrites the claim
+    `repair_pick` picks, quoting the other."""
     d = _view()
     (item,) = route_duplicate(d, {"node": "s", "same_as": "t"})
-    assert item[0] == ("prop", "s") and "the ferry ran late" in item[2]
-    assert route_duplicate(d, {"node": "H", "same_as": "t"}) == []
-
-
-def test_a_claim_that_builds_in_an_inference_states_the_fact_alone():
-    (item,) = route_claim_inference(_view(), {"node": "t", "phrase": "a sign of"})
+    assert item[0] == ("prop", "s") and "the ferry ran late" in item[2], "duplicate"
+    assert route_duplicate(d, {"node": "H", "same_as": "t"}) == [], "duplicate outside the run"
+    (item,) = route_claim_inference(d, {"node": "t", "phrase": "a sign of"})
     assert item[:2] == (("prop", "t"), "claim_inference") and "“a sign of”" in item[2]
-
-
-def test_shared_wording_rewrites_the_claim_repair_pick_picks():
     f = {"nodes": ["s", "t"], "kind": "shared_wording", "phrase": "the old weir"}
-    d = _view(conflict_hints={}, planned={})
-    (item,) = route_prop_variety(d, f)
-    assert item[0] == ("prop", "t")             # the fake's pick: the later id
-    assert "the weir stood open" in item[2]     # the other claim, quoted
+    (item,) = route_prop_variety(_view(conflict_hints={}, planned={}), f)
+    assert item[0] == ("prop", "t"), "shared wording"     # the fake's pick: the later id
+    assert "the weir stood open" in item[2]               # the other claim, quoted
 
 
 # ── fix builders ───────────────────────────────────────────────────────────
-def test_a_link_consistency_conflict_is_one_fix_with_two_alternatives():
-    d = _view(relations={("s", "t"): "acct s", ("g", "t"): "acct g"},
-              emap={("s", "t"): {"up": 3.0, "down": 0.5}, ("g", "t"): {"up": 1.5, "down": 0.8}},
-              narr={("s", "t"): "s", ("g", "t"): "g"})
+def test_a_link_consistency_conflict_is_one_fix_with_an_alternative_per_narrated_link():
+    """One fix, one alternative per account: one account is rewritten,
+    never both; a link with no narrating claim of the run offers none."""
+    emap = {("s", "t"): {"up": 3.0, "down": 0.5}, ("g", "t"): {"up": 1.5, "down": 0.8}}
     f = {"check": "link_consistency_gate", "target": "t",
          "conflicts": [{"pair": ["s", "g"], "fact": "the sluice's state", "note": "n"}]}
+    d = _view(relations={("s", "t"): "acct s", ("g", "t"): "acct g"}, emap=emap,
+              narr={("s", "t"): "s", ("g", "t"): "g"})
     (fx,) = fixes_of(d, "link_consistency", route_link_consistency, f)
     assert fx.fid == "link_consistency:t:g|s"
     assert {o[0][0] for o in fx.options} == {("reason", ("s", "t")), ("reason", ("g", "t"))}
     assert len(fx.options) == 2                 # one account rewritten, never both
+    d = _view(relations={("s", "t"): "acct s"}, narr={("s", "t"): "s"}, emap=emap)
+    (fx,) = fixes_of(d, "link_consistency", route_link_consistency, f)
+    assert [o[0][0] for o in fx.options] == [("reason", ("s", "t"))], "one narrated link"
 
 
 def test_a_definition_overlap_is_a_pair_fix_and_a_misfit_one_group_edit():
@@ -126,15 +128,6 @@ def test_a_definition_overlap_is_a_pair_fix_and_a_misfit_one_group_edit():
                                               "note": "n", "claim": "the gate was down"}]}
     fxs = fixes_of(d, "definition", route_definition, misfit)
     assert [fx.fid for fx in fxs] == ["definition:w"] and len(fxs[0].options) == 1
-
-
-def test_a_link_with_no_narrating_claim_of_the_run_offers_no_rewrite():
-    d = _view(relations={("s", "t"): "acct s"}, narr={("s", "t"): "s"},
-              emap={("s", "t"): {"up": 3.0, "down": 0.5}, ("g", "t"): {"up": 1.5, "down": 0.8}})
-    f = {"check": "link_consistency_gate", "target": "t",
-         "conflicts": [{"pair": ["s", "g"], "fact": "f", "note": "n"}]}
-    (fx,) = fixes_of(d, "link_consistency", route_link_consistency, f)
-    assert [o[0][0] for o in fx.options] == [("reason", ("s", "t"))]
 
 
 # ── G9 messages: what a repair line tells the writer ───────────────────────
@@ -231,10 +224,32 @@ def test_a_part_told_to_fit_a_whole_that_did_not_change_gets_the_plain_line():
               nrole=lambda p, t: (p, t, "the whole it is a part of"), after_whole={})
     items = route_definition(d, {"whole": "w", "operator": "and", "misfits": [
         {"part": "a", "kind": "not_necessary", "note": "n"}]})
+    whole = next(ln for k, _kind, ln in items if k == ("prop", "w"))
     part = next(ln for k, _kind, ln in items if k == ("prop", "a"))
     assert "NEW wording" in part
-    t = Texts()
-    t.after_whole, t.glossary_now = d.after_whole, lambda: {"w": "the deed was void"}
-    plain = t._after_whole_fallback(part, {"w": "the deed was void"})
-    assert "NEW wording" not in plain and "do not fit the definition" in plain
-    assert t._after_whole_fallback(part, {"w": "an older wording"}) == part
+
+    def repaired(flagged, rewrite):
+        """The feedback each claim's rewrite gets from `Texts.repair_claims`
+        when `rewrite` maps a claim to its new text (else it is kept)."""
+        seen, t = {}, Texts()
+        t.graph = {"nodes": [{"id": n} for n in ("H", "w", "a", "b")],
+                   "edges": [{"source": "w", "target": "H", "lr": 2.0}],
+                   "conjunctions": [{"target": "w", "sources": ["a", "b"],
+                                     "operator": "and"}]}
+        t.claim_order, t.hyp_id, t.relations = ["H", "w", "a", "b"], "H", {}
+        t.annotations = {"w": "the deed was void", "a": "A", "b": "B"}
+        t.after_whole = d.after_whole
+        t.glossary_now = lambda: dict(t.annotations)
+        t.try_ = lambda _desc, fn: fn()
+
+        def reannotate(nid, fb, *_a, **_k):
+            seen[nid] = fb
+            return rewrite.get(nid, t.annotations[nid])
+        t.reannotate = reannotate
+        t.repair_claims(flagged)
+        return seen
+
+    seen = repaired({"w": whole, "a": part}, {})          # the whole's rewrite failed
+    assert "NEW wording" not in seen["a"] and "do not fit the definition" in seen["a"]
+    seen = repaired({"w": whole, "a": part}, {"w": "the deed was annulled"})
+    assert seen["a"] == part                              # the whole did change

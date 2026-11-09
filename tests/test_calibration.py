@@ -28,12 +28,14 @@ def test_band_word_matching():
                                         ("as likely as not", 3)]
     assert C.band_words("Unlikelihood and slight-built men") == []
     assert C.band_words("Lifting the odds MODERATELY") == [("moderately", 2)]
-    for i, b in enumerate(C.FACTOR_BINS):
-        for v in b[3]:
-            assert C.RESERVED_FACTOR_WORDS[v] == i
-    assert C.RESERVED_FACTOR_WORDS["substantially"] == 3
-    assert C.RESERVED_FACTOR_WORDS["slightly"] == 0
-    assert C.RESERVED_CREDENCE_WORDS["probable"] == 4
+    # every band word is its own band's, and no other band's
+    wrong = [(v, i) for i, b in enumerate(C.FACTOR_BINS) for v in b[3]
+             if C.band_words(v) != [(v.lower(), i)]
+             or C.foreign_band_words(v, i) or not C.foreign_band_words(v, 0 if i else 1)]
+    assert not wrong, wrong
+    assert C.band_words("substantially") == [("substantially", 3)]
+    assert C.band_words("slightly") == [("slightly", 0)]
+    assert C.band_words("probable", "credence") == [("probable", 4)]
     moderate = C.factor_band(2.66)
     assert C.foreign_band_words("raising those odds substantially", moderate) == [
         "substantially"]
@@ -194,23 +196,23 @@ def _read():
     return {"nodes": nodes, "edges": edges}
 
 
-def test_sets_rank_by_separation_either_direction():
-    (rs,) = ranking.ranking_sets(_read())
+def test_the_ranking_sets_their_prompts_and_their_score():
+    """Sets rank a claim's links by separation in either direction (an
+    inhibiting link counts) and exist only with a scored pair; each mode
+    shows what it names and the votes rotate the order; the score counts
+    inversions on scored pairs only."""
+    r = _read()
+    (rs,) = ranking.ranking_sets(r)
     assert (rs["node"], rs["side"]) == ("t", "causes")
     assert [lk["other"] for lk in rs["links"]] == ["a", "b", "c"]   # inhibit b counts
     gaps = {(a, b): round(g, 2) for a, b, g in rs["pairs"]}
     assert gaps[("e1", "e3")] == pytest.approx(1.0, abs=0.02)
     assert gaps[("e2", "e3")] < ranking.MIN_GAP_BITS                 # reported, not scored
-    # no set without a scored pair
-    r = _read()
-    r["edges"]["e1"].update(up=1.45, down=0.70)
-    r["edges"]["e2"].update(up=0.69, down=1.45)
-    assert ranking.ranking_sets(r) == []
-
-
-def test_modes_show_what_they_name_and_votes_rotate():
-    r = _read()
-    (rs,) = ranking.ranking_sets(r)
+    flat = _read()                                  # no set without a scored pair
+    flat["edges"]["e1"].update(up=1.45, down=0.70)
+    flat["edges"]["e2"].update(up=0.69, down=1.45)
+    assert ranking.ranking_sets(flat) == []
+    # the modes
     firsts = {ranking.ranking_user(rs, r, "claims", vote=v)[1]["A"] for v in range(3)}
     assert firsts == {"e1", "e2", "e3"}
     claims, _ = ranking.ranking_user(rs, r, "claims")
@@ -219,11 +221,7 @@ def test_modes_show_what_they_name_and_votes_rotate():
     assert "Account on file" not in claims and "Should the cause hold" in text
     assert "Taking" in tmpl and "Should the cause hold" not in tmpl
     assert "possible causes" in claims
-
-
-def test_score_counts_inversions_on_scored_pairs_only():
-    r = _read()
-    (rs,) = ranking.ranking_sets(r)
+    # the score
     _, labels = ranking.ranking_user(rs, r, "claims")
     lab = {e: k for k, e in labels.items()}
     right = ranking.score(rs, [lab["e1"], lab["e2"], lab["e3"]], labels)

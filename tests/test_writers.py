@@ -17,7 +17,6 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp, Topic
 from nl_wrapper.stage1 import structure
-from nl_wrapper.stage1.prompts import BRANCH_SYSTEM
 from nl_wrapper.stage2 import Decoration
 
 
@@ -62,15 +61,23 @@ def _recording(kinds, prompts=None, systems=None):
     return stub
 
 
-def test_combined_seeds_all_edge_reasons():
+@pytest.fixture(scope="module")
+def oracle_run():
+    """One oracle run (no repairs) of the example graph, every call recorded:
+    (kinds, (kind, user) prompts, (kind, system) systems, the result)."""
+    kinds, prompts, systems = [], [], []
+    res = pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    return kinds, prompts, systems, res
+
+
+def test_combined_seeds_all_edge_reasons(oracle_run):
     """run() annotates every non-hypothesis node in exactly one
     `annotate_edges` call — the gate claim's included (stage 1 plans its
     strand, so no call names one) — writing its proposition and outgoing
     relations together; with the oracle (no repairs) NO separate
     edge-reason generation happens."""
-    kinds = []
-    res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
-                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    kinds, _, _, res = oracle_run
     assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
     assert "annotate" not in kinds and "plan" not in kinds
     assert kinds.count("edge_reasons") == 0
@@ -79,15 +86,17 @@ def test_combined_seeds_all_edge_reasons():
     assert len(gold_reasoned) == N_DEFEAS
 
 
-def test_prefix_is_stable_and_ledger_append_only():
-    """Cache shape: every call shares the byte-identical run-stable
-    prefix (strand boundaries included), each call's ledger extends the
-    previous call's, and the run-stable context (the ledger's rules, the
-    strand map, the world) rides in the cached system prompt, never in
-    the message."""
-    kinds, prompts, systems = [], [], []
-    pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
-                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+def test_annotation_calls_are_cache_shaped_and_top_down(oracle_run):
+    """The cache layout rule. Every call shares the byte-identical
+    run-stable prefix (strand boundaries included), each call's ledger
+    extends the previous call's, and the run-stable context (the ledger's
+    rules, the strand map, the world) rides in the cached system prompt,
+    never in the message.
+
+    Top-down order: on the cause side targets before sources; each call's
+    YOUR EDGES covers exactly the node's outgoing causal edges; the gate
+    node comes after the gated edge's source and sees its written link."""
+    _, prompts, systems, _ = oracle_run
     users = [u for k, u in prompts if k == "annotate_edges"
              and "PREVIOUS ATTEMPT" not in u]
     marker = "THE CASE SO FAR (in the order written):"
@@ -106,15 +115,7 @@ def test_prefix_is_stable_and_ledger_append_only():
                for s in sys_ann)
     assert not any("IMMUTABLE" in u or "STRAND MAP" in u or "World: " in u
                    for u in users)
-
-
-def test_topdown_order_and_edges_per_call():
-    """On the cause side targets before sources; each call's YOUR EDGES
-    covers exactly the node's outgoing causal edges; the gate node
-    comes after the gated edge's source and sees its written link."""
-    kinds, prompts = [], []
-    pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    # top-down order
     users = [u for k, u in prompts if k == "annotate_edges"]
     seq = [u.split("YOUR NODE — ", 1)[1].split(" ", 1)[0] for u in users]
     pos = {n: i for i, n in enumerate(seq)}
@@ -186,11 +187,9 @@ def test_repair_invalidates_seed_and_step3_regenerates():
     for nid in ("node-1", "node-2", "node-3", "node-4", "node-5"):
         assert res["glossary"][nid] == f"claim {nid} holds"
     # repair-time full visibility: the repair prompt carries the case
-    # ledger WITHOUT the node being rewritten...
-    assert "THE CASE SO FAR" in rep
-    assert '- node-2: "' not in rep          # being rewritten -> excluded
-    assert '- node-9: "claim node-9 holds"' in rep   # the other claims visible
-    assert '- node-1: "claim node-1 holds"' in rep   # as written
+    # ledger WITHOUT the node being rewritten (its layout:
+    # test_repair_prompt_layout)...
+    assert "THE CASE SO FAR" in rep and '- node-2: "' not in rep
     # ...and the edge-reason regeneration prompt carries it too
     regen = next(u for k, u in prompts if k == "edge_reasons")
     assert "THE CASE SO FAR" in regen and "Relation:" in regen
@@ -289,7 +288,7 @@ def test_repair_prompt_layout():
     assert system.startswith(annotate.combined_system_prompt())
 
 
-def test_repair_retries_with_the_error_quoted():
+def test_repair_retries_with_the_error_quoted_then_raises_after_its_budget():
     def check(first, kw, quoted):
         calls = []
         good = f"claim {NID} is attested by three separate registries kept in the town"
@@ -311,9 +310,7 @@ def test_repair_retries_with_the_error_quoted():
     ], check)
     assert not bad, bad
 
-
-def test_repair_raises_after_its_budget():
-    def check(case, message):
+    def check_raises(case, message):
         other = next(n for n in CASE if n not in (NID, HYP))
         calls = []
 
@@ -333,7 +330,7 @@ def test_repair_raises_after_its_budget():
         ("bare_id", ("bare_id", "EXACTLY this id")),
         # a verbatim copy of another claim's proposition
         ("duplicate", ("duplicate", "duplicates")),
-    ], check)
+    ], check_raises)
     assert not bad, bad
 
 
@@ -366,7 +363,7 @@ def _gold_relations(res):
             for e in res["gold"]["edges"]}
 
 
-def test_is_framed_relation():
+def test_only_a_framed_relation_is_read_or_enriched():
     assert reasons.is_framed_relation(FRAMED)
     assert reasons.split_factor_relation(FRAMED) is not None
     assert reasons.split_factor_relation(
@@ -377,6 +374,15 @@ def test_is_framed_relation():
     assert not reasons.is_framed_relation("Should the cause hold, it rises.")
     assert not reasons.is_framed_relation(
         "Should the cause hold, . Should it not, .")
+    # `describe.enrich` stores a framed relation and refuses any other
+    e = GRAPH["edges"][0]
+    key = (e["source"], e["target"])
+    gold = describe.enrich(GRAPH, relations={key: FRAMED})
+    edge = next(x for x in gold["edges"]
+                if (x["source"], x["target"]) == key)
+    assert edge["relation_reason"] == FRAMED
+    with pytest.raises(ValueError, match=f"{key[0]}->{key[1]}"):
+        describe.enrich(GRAPH, relations={key: OLD})
 
 
 def _poison_seed(monkeypatch, tmp_path):
@@ -441,95 +447,67 @@ def test_old_shape_relation_is_dropped_and_regenerated(tmp_path):
     assert not bad, bad
 
 
-def test_unframed_step3_relation_leaves_the_edge_unreasoned():
+def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch):
     """A regression that makes step 3 emit the retired shape (here: the
     generator itself is stubbed to) stores nothing: the edge is reported
     unreasoned, each text repair round retries it, and the gold edge carries no
-    relation_reason."""
-    def check(qc_rounds):
-        real = annotate.annotate_claims
-        dropped = []
+    relation_reason. (Two rounds: one retry per round is counted.)"""
+    real = annotate.annotate_claims
+    dropped = []
 
-        def seeding(*a, **k):                # leave one edge for step 3
-            ann, rs = real(*a, **k)
-            if rs and not dropped:
-                key = sorted(rs)[0]
-                dropped.append(key)
-                rs = {k2: v for k2, v in rs.items() if k2 != key}
-            return ann, rs
+    def seeding(*a, **k):                # leave one edge for step 3
+        ann, rs = real(*a, **k)
+        if rs and not dropped:
+            key = sorted(rs)[0]
+            dropped.append(key)
+            rs = {k2: v for k2, v in rs.items() if k2 != key}
+        return ann, rs
 
-        calls = []
+    calls = []
 
-        def old_generator(client, graph, nid, glossary, topic, *, only=None,
-                          **_kw):
-            calls.append(set(only or ()))
-            return {k: OLD for k in only or ()}
+    def old_generator(client, graph, nid, glossary, topic, *, only=None,
+                      **_kw):
+        calls.append(set(only or ()))
+        return {k: OLD for k in only or ()}
 
-        with pytest.MonkeyPatch.context() as monkeypatch:
-            monkeypatch.setattr(annotate, "annotate_claims", seeding)
-            monkeypatch.setattr(reasons, "claim_relations", old_generator)
-            res = pipeline.run(LLMClient(mock=oracle_mock(GRAPH)), GRAPH,
-                               qc_rounds=qc_rounds, log=lambda *a, **k: None,
-                               seed_topic=MOCK_TOPIC)
-        key = dropped[0]
-        assert calls and all(c == {key} for c in calls), calls
-        # the generation, then one retry per text repair round
-        assert len(calls) == qc_rounds + 1
-        assert res["qc"]["final"]["unreasoned_edges"] == [f"{key[0]}->{key[1]}"]
-        rel = _gold_relations(res)
-        assert rel[key] is None
-        assert all(reasons.is_framed_relation(r) for k, r in rel.items()
-                   if k != key)
-        errs = res["qc"]["generation_errors"]
-        assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds + 1
-
-    bad = _failures([(f"{n} round(s)", (n,)) for n in (1, 2)], check)
-    assert not bad, bad
+    qc_rounds = 2
+    monkeypatch.setattr(annotate, "annotate_claims", seeding)
+    monkeypatch.setattr(reasons, "claim_relations", old_generator)
+    res = pipeline.run(LLMClient(mock=oracle_mock(GRAPH)), GRAPH,
+                       qc_rounds=qc_rounds, log=lambda *a, **k: None,
+                       seed_topic=MOCK_TOPIC)
+    key = dropped[0]
+    assert calls and all(c == {key} for c in calls), calls
+    # the generation, then one retry per text repair round
+    assert len(calls) == qc_rounds + 1
+    assert res["qc"]["final"]["unreasoned_edges"] == [f"{key[0]}->{key[1]}"]
+    rel = _gold_relations(res)
+    assert rel[key] is None
+    assert all(reasons.is_framed_relation(r) for k, r in rel.items()
+               if k != key)
+    errs = res["qc"]["generation_errors"]
+    assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds + 1
 
 
-def test_store_sites_never_keep_an_unframed_relation(monkeypatch):
-    """`regen_texts` (the one regeneration path): an unframed rewrite is a
-    failed generation — the edge's previous text goes too, so the edge is
-    unreasoned. `restore_text` (a revert) never stores an unframed baseline."""
+def test_store_sites_never_keep_an_unframed_or_arguing_relation(monkeypatch):
+    """Every site that stores a relation (only `decorate()` builds a real
+    `Decoration`, so the sites run on a stand-in for the run's state):
+    - `write_relations` screens every new relation before it is stored: a
+      text that argues from the cause ("means that") is rewritten once with
+      the phrase quoted; clean texts are kept from the first call;
+    - `regen_texts` (the one regeneration path): an unframed rewrite is a
+      failed generation — the edge's previous text goes too, so the edge is
+      unreasoned;
+    - `restore_text` (a revert) never stores an unframed baseline."""
     key, other = ("a", "b"), ("c", "d")
-    d = SimpleNamespace(relations={key: FRAMED, other: FRAMED}, gen_errors=[],
-                        lines=[], graph={}, glossary={},
-                        topic=None, client=None, emap={}, narr={}, claims={},
+    d = SimpleNamespace(relations={key: FRAMED, other: FRAMED}, gen_errors=[], lines=[],
+                        graph={}, glossary={}, topic=None, client=None,
+                        emap={key: {}, other: {}}, narr={key: "a", other: "c"},
+                        claims={"a", "b", "c", "d"}, must_read=lambda e: "",
                         case_block=lambda **_k: "", REGEN_LABELS=Decoration.REGEN_LABELS)
-    d.framed = lambda r, desc: Decoration.framed(d, r, desc)
-    d.write_relations = lambda *a, **k: Decoration.write_relations(d, *a, **k)
-    d.try_ = lambda desc, fn, default=None: Decoration.try_(d, desc, fn, default)
-    d.store_regen = lambda *a: Decoration.store_regen(d, *a)
-    monkeypatch.setattr(reasons, "claim_relations",
-                        lambda *a, only=None, **k: {key: OLD})
-    Decoration.regen_texts(d, {"reason": {"a": []}}, {"reason": {"a": {key}}}, parallel=False)
-    assert key not in d.relations and d.relations[other] == FRAMED
-    assert d.gen_errors and "a->b" in d.gen_errors[0]["error"]
-    # a revert
-    d = SimpleNamespace(relations={key: FRAMED}, gen_errors=[], lines=[])
-    d.framed = lambda r, desc: Decoration.framed(d, r, desc)
-    Decoration.restore_text(d, ("reason", key), OLD)
-    assert key not in d.relations and d.gen_errors
-    Decoration.restore_text(d, ("reason", key), FRAMED)
-    assert d.relations[key] == FRAMED
-
-
-def test_enrich_refuses_an_unframed_relation():
-    e = GRAPH["edges"][0]
-    key = (e["source"], e["target"])
-    gold = describe.enrich(GRAPH, relations={key: FRAMED})
-    edge = next(x for x in gold["edges"]
-                if (x["source"], x["target"]) == key)
-    assert edge["relation_reason"] == FRAMED
-    with pytest.raises(ValueError, match=f"{key[0]}->{key[1]}"):
-        describe.enrich(GRAPH, relations={key: OLD})
-
-
-def test_inference_language_is_rewritten_before_storage(monkeypatch):
-    """`write_relations` screens every new relation before it is stored: a
-    text that argues from the cause ("means that") is rewritten once with
-    the phrase quoted; clean texts are kept from the first call."""
-    key, other = ("a", "b"), ("c", "d")
+    for name in ("framed", "write_relations", "try_", "store_regen"):
+        setattr(d, name, getattr(Decoration, name).__get__(d))
+    # the inference-language screen before storage
     arguing = reasons.assemble_factor_relation(
         "the booking means that the line is opened", "it stays shut")
     calls = []
@@ -542,17 +520,25 @@ def test_inference_language_is_rewritten_before_storage(monkeypatch):
         return {key: FRAMED}
 
     monkeypatch.setattr(reasons, "claim_relations", writer)
-    d = SimpleNamespace(graph={}, glossary={}, topic=None, client=None,
-                        lines=[], emap={key: {}, other: {}},
-                        narr={key: "a", other: "c"}, claims={"a", "b", "c", "d"},
-                        must_read=lambda e: "", case_block=lambda **_k: "")
-    got = Decoration.write_relations(d, "a", {key, other}, feedback="fix x")
+    got = d.write_relations("a", {key, other}, feedback="fix x")
     assert got == {key: FRAMED, other: FRAMED}
     assert calls[1][0] == {key}                     # only the arguing edge
     assert "“means that”" in calls[1][1] and calls[1][1].startswith("fix x")
     # the retry is shown the text it fixes (P15)
     assert calls[1][2] == {key: arguing}
     assert any("rewritten before storage" in ln for ln in d.lines)
+    # an unframed regeneration
+    monkeypatch.setattr(reasons, "claim_relations",
+                        lambda *a, only=None, **k: {key: OLD})
+    Decoration.regen_texts(d, {"reason": {"a": []}}, {"reason": {"a": {key}}}, parallel=False)
+    assert key not in d.relations and d.relations[other] == FRAMED
+    assert d.gen_errors and "a->b" in d.gen_errors[0]["error"]
+    # a revert
+    d.relations, d.gen_errors = {key: FRAMED}, []
+    Decoration.restore_text(d, ("reason", key), OLD)
+    assert key not in d.relations and d.gen_errors
+    Decoration.restore_text(d, ("reason", key), FRAMED)
+    assert d.relations[key] == FRAMED
 
 
 # ── from test_edge_template.py ─────────────────────────────────────────────────────
@@ -591,48 +577,12 @@ def test_every_template_quotes_its_target_once():
             ("removed_gate", None)]
     bad = _failures([(f"{fam}/{case}", (fam, case)) for fam, case in rows], check)
     assert not bad, bad
-
-
-def test_factor_template_exact_wording():
-    _, w_up = C.factor_to_phrase(3.0)
-    _, w_down = C.factor_to_phrase(0.5)
-    assert D.factor_template(3.0, 0.5, S, T) == (
-        f"Taking {S}: should it turn out true, the odds of {T} would rise by a "
-        f"{w_up} factor; should it turn out false, they would fall by a "
-        f"{w_down} factor.")
+    # the one wording the goldens hold no instance of: an unchanged "if true"
+    # half with a moving "if false" half
     _, w = C.factor_to_phrase(0.4)
     assert D.factor_template(1.0, 0.4, S, T) == (
         f"Taking {S}: should it turn out true, the odds of {T} would be "
         f"unchanged; should it turn out false, they would fall by a {w} factor.")
-    assert D.factor_template(2.5, 1.0, S, T).endswith(
-        "; should it turn out false, they would be unchanged.")
-    assert D.factor_template(1, 1, S, T) == (
-        f"Whether or not {S} holds, the odds of {T} would be unchanged.")
-
-
-def test_every_writer_keeps_one_world_and_one_era():
-    """User, 2026-10-21 (s145 opus-20-oct review: sonar and remote vehicles
-    in a world of steam tramps): the planner, the claim writer and every
-    text writer stay in the case's world, its main topic and one period."""
-    from nl_wrapper import annotate, reasons
-    assert "ONE WORLD, ONE ERA" in annotate.combined_system_prompt()
-    for name in ("EDGE_FACTORS_SYSTEM", "CREDENCE_SYSTEM", "EVIDENCE_SYSTEM",
-                 "GATE_SYSTEM"):
-        assert "ONE WORLD, ONE ERA" in getattr(reasons, name), name
-    assert "ONE WORLD, ONE ERA" in reasons.constituent_system("and")
-
-
-def test_planner_and_claim_writer_leave_classes_open():
-    """User, 2026-11-05 (gen-437 s1score: plan entries "a qualification held
-    by only two men" and "under one of three heads only", copied into the
-    claims, each coupled two claims the graph keeps apart): neither the
-    planner nor the claim writer closes a class of the world, and an OR
-    whole's closed set is drawn no wider than its parts."""
-    from nl_wrapper import annotate
-    for text in (BRANCH_SYSTEM, annotate.combined_system_prompt()):
-        flat = " ".join(text.split())
-        assert "NO CLOSING WORDS" in flat
-        assert "drawn no wider than" in flat
 
 
 def test_the_text_writers_layout_and_inputs():

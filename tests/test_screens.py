@@ -278,17 +278,7 @@ BLURB_VARIETY_HITS = {
 }
 
 
-def test_every_blurb_variety_collision_gets_its_level():
-    def check(cores, graph, kind, level, phrase):
-        out = [f for f in qc.blurb_variety(_filled(cores), graph) if f["kind"] == kind]
-        assert [f["level"] for f in out] == [level], out
-        if phrase:
-            assert out[0]["nodes"] == ["node-1", "node-2"] and out[0]["phrase"] == phrase
-    bad = _failing_rows(BLURB_VARIETY_HITS, check)
-    assert not bad, bad
-
-
-PROP = "the northern dam failed during the spring flood season entirely"
+PROP ="the northern dam failed during the spring flood season entirely"
 
 
 BLURB_VARIETY_MISSES = {
@@ -309,16 +299,24 @@ BLURB_VARIETY_MISSES = {
 }
 
 
-def test_no_blurb_variety_finding_on_distinct_sources():
+def test_blurb_variety_flags_shared_sources_and_wording_and_spares_the_rest():
+    """A named source reused anywhere fails; shared wording warns, or fails
+    between co-parents; the rung's register, the frame, distinct sources
+    and the mock blurbs pass. The case's own subject (the star the
+    hypothesis names) appears in every entry about it; it is furniture, not
+    a source vouching twice — exempt via `exempt_texts`, the same rule
+    prop_variety applies."""
+    def check(cores, graph, kind, level, phrase):
+        out = [f for f in qc.blurb_variety(_filled(cores), graph) if f["kind"] == kind]
+        assert [f["level"] for f in out] == [level], out
+        if phrase:
+            assert out[0]["nodes"] == ["node-1", "node-2"] and out[0]["phrase"] == phrase
+    bad = _failing_rows(BLURB_VARIETY_HITS, check)
+    assert not bad, bad
     tripped = {rid: out for rid, pr in BLURB_VARIETY_MISSES.items()
                if (out := qc.blurb_variety(pr)) != []}
     assert not tripped, tripped
-
-
-def test_frame_is_stripped_and_topic_furniture_is_not_a_named_source():
-    """The case's own subject (the star the hypothesis names) appears in
-    every entry about it; it is furniture, not a source vouching twice —
-    exempt via `exempt_texts`, the same rule prop_variety applies."""
+    # the frame is stripped; topic furniture is not a named source
     assert qc.blurb_core(reasons.fill_blurb("a market rumor attests this", PROP)) == \
         "a market rumor attests this."
     pr = {"a": "“claim a”: The Dunmore catalogue's parallax for KIC-9 places it nearby.",
@@ -459,7 +457,10 @@ LEAK_WORDS = ("also", "another", "the other", "other", "remaining", "both",
               "alongside", "rest")
 
 
-def test_every_constituent_leak_screen_case_flags_exactly_its_phrases():
+S, T = D.quote("The signed waiver is on file"), D.quote("The claim is settled")
+
+
+def test_the_leak_screen_flags_exactly_its_phrases_and_every_template_passes_it():
     # each case: exactly one finding on (p, w) naming the expected phrases,
     # or none when the expected set is empty
     wrong = {}
@@ -470,11 +471,7 @@ def test_every_constituent_leak_screen_case_flags_exactly_its_phrases():
             wrong[i] = (text, got, want)
     assert not wrong, wrong
 
-
-S, T = D.quote("The signed waiver is on file"), D.quote("The claim is settled")
-
-
-def test_every_constituent_template_is_leak_free_and_exact():
+    # every AND / OR template: leak-free, numberless, the whole once, exact
     def check(op, leak):
         text = D.constituent_template(op, S, T, leak)
         bare = text.replace(S, "").replace(T, "")
@@ -497,7 +494,7 @@ class _Topic:
     world, tone = "a river town", "neutral"
 
 
-def test_constituent_generation_is_one_call_per_whole():
+def test_part_texts_are_written_one_call_per_whole_and_judged_in_one_call():
     graph = {"conjunctions": [
         {"target": "w1", "sources": ["a", "b"], "operator": "and"},
         {"target": "w2", "sources": ["b", "c"], "operator": "or"}]}
@@ -522,12 +519,10 @@ def test_constituent_generation_is_one_call_per_whole():
     assert 'rule "and"' in calls[0][1] and "part c" not in calls[0][1]
     assert 'rule "or"' in calls[1][1] and "part a" not in calls[1][1]
     assert "ATOMIC" in calls[0][0]
-
-
-def test_judged_check_names_parts_in_one_call():
+    # the judged check reads every part in one call (and a confirmation)
     seen = []
 
-    def stub(kind, schema, system, user):
+    def judge(kind, schema, system, user):
         seen.append(user)
         return ConstituentLeakVerdict(leaks=[
             ConstituentLeak(part="b", words="the levee", note="names part c"),
@@ -535,7 +530,7 @@ def test_judged_check_names_parts_in_one_call():
 
     parts = [("b", "The waiver is signed", "The claim needs the waiver."),
              ("c", "The levee holds", "The claim needs the levee.")]
-    (f,) = qc.check_constituents(LLMClient(mock=stub), "w", "The claim", parts)
+    (f,) = qc.check_constituents(LLMClient(mock=judge), "w", "The claim", parts)
     assert len(seen) == 2 and seen[0] == seen[1]   # the flag, then its confirmation
     assert f["confirmed"]
     assert "The claim needs the waiver." in seen[0]
@@ -723,7 +718,7 @@ def test_writer_rules():
         assert system.count("PLAIN LANGUAGE") == 1
     c = reasons.CREDENCE_SYSTEM
     assert "NEVER CONDITION ON ANOTHER EVENT" in c and "NEVER ECHO ANOTHER CLAIM" in c
-    assert "at most 30 words" in c                  # G9 P27: stated and enforced
+    # (its "at most 30 words", G9 P27: tests/test_prompt_contracts.py)
     assert "VARY THE SHAPE" in reasons.combined_edge_block()
     for op in ("and", "or"):
         assert "8-30 words" in reasons.constituent_system(op)
@@ -756,7 +751,16 @@ def _words(n):
     return " ".join(["word"] * n)
 
 
-def test_every_limit_is_enforced_at_4_40():
+EFFECT_CLAUSES = [
+    ("powerfully raises the claim's odds, ordinary neighbourliness aside", "no subject"),
+    ("raises the claim's odds", "no subject"),
+    ("given that shop takes in all such work, the claim's odds fall", None),  # repaired
+    ("the record raises the claim's odds", None),
+    ("such a gathering weakly raises the odds", None),
+]
+
+
+def test_every_limit_is_enforced_at_4_40_and_an_effect_clause_needs_a_subject():
     assert reasons.clause_errors(("a", "b"), [("if_true", _words(35))]) == []
     (err,) = reasons.clause_errors(("a", "b"), [("if_true", _words(41))])
     assert "want 8-30" in err
@@ -774,18 +778,6 @@ def test_every_limit_is_enforced_at_4_40():
     errs = reasons.evidence.evidence_ok("A clerk logged the cargo at the quay", "raises the odds",
                                 "x", source="a clerk")
     assert any(e.startswith("effect has no subject") for e in errs)
-
-
-EFFECT_CLAUSES = [
-    ("powerfully raises the claim's odds, ordinary neighbourliness aside", "no subject"),
-    ("raises the claim's odds", "no subject"),
-    ("given that shop takes in all such work, the claim's odds fall", None),  # repaired
-    ("the record raises the claim's odds", None),
-    ("such a gathering weakly raises the odds", None),
-]
-
-
-def test_every_effect_clause_gets_its_problem_or_none():
     wrong = {}
     for clause, problem in EFFECT_CLAUSES:
         p = reasons.effect_clause_problem(clause)
@@ -794,7 +786,9 @@ def test_every_effect_clause_gets_its_problem_or_none():
     assert not wrong, wrong
 
 
-def test_model_vocabulary_and_repeated_endings_and_closings():
+def test_model_vocabulary_and_repeated_endings_and_closings_are_warned():
+    """s145 opus-20-oct review: "shelf edge" is geography, not the model's
+    vocabulary."""
     v = qc.model_vocabulary({"n19/evidence": "a prior gathering", "n1": "a plain fact"})
     assert [(w["item"], w["words"]) for w in v] == [("n19/evidence", ["prior"])]
     clauses = {f"e{i}": f"clause {i} mildly raising those odds" for i in range(5)}
@@ -807,13 +801,7 @@ def test_model_vocabulary_and_repeated_endings_and_closings():
     (c,) = qc.repeated_closings(blurbs, "blurbs")
     assert c["opening"] == "this" and len(c["items"]) == 5
     assert qc.repeated_closings({"a": "x; this", "b": "y; this"}, "blurbs") == []   # too few
-
-
-
-def test_model_vocabulary_spares_edge_in_its_ordinary_senses():
-    """s145 opus-20-oct review: "shelf edge" is geography, not the model's
-    vocabulary."""
-    from nl_wrapper import qc
+    # "edge" in its ordinary senses is spared
     texts = {"a": "Flares were seen seaward of the shelf edge.",
              "b": "She lay at the edge of the reef, by the water's edge.",
              "c": "The edge from the slump to the asking price is strong.",
@@ -821,18 +809,3 @@ def test_model_vocabulary_spares_edge_in_its_ordinary_senses():
     got = {f["item"]: f["words"] for f in qc.model_vocabulary(texts)}
     assert got == {"c": ["edge"], "d": ["prior"]}
 
-
-def test_shipped_warnings_survive_the_slim_pass1():
-    """pass-1 holds counts by default (2026-11-02), so a zero-call check's
-    warnings on the SHIPPED text live in `final["warnings"]` — the s437
-    review read them there; the first reading's are counted only."""
-    from nl_wrapper.stage2 import structure_qc_report
-    flat = {"blurb_variety": {"checked": 3, "failures": [{"kind": "named_source"}],
-                              "remaining": [], "warnings": [{"kind": "shared_phrase"}],
-                              "warnings_pass1": [{"kind": "shared_phrase"}, {"kind": "x"}]}}
-    q = structure_qc_report(flat)
-    assert q["final"]["warnings"] == {"blurb_variety": [{"kind": "shared_phrase"}]}
-    assert q["pass-1"]["blurb_variety"] == {"checked": 3, "failed_first": 1,
-                                            "left_at_end": 0, "warnings_first": 2}
-    assert structure_qc_report(flat, pass1_records=True)["pass-1"]["blurb_variety"] == \
-        flat["blurb_variety"]

@@ -7,6 +7,7 @@ import math
 import random
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from _support import needs_pf
@@ -24,7 +25,7 @@ SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.ca
 
 # ── numbers ─────────────────────────────────────────────────────────────────
 
-def test_band_factor_stays_in_band_and_near_the_median():
+def test_band_factor_stays_in_band_near_the_median_and_is_seeded_per_item():
     for i, (lo, hi, _n, _w, rep) in enumerate(C.FACTOR_BINS):
         for s in range(300):
             f = R.band_factor(i, random.Random(s))
@@ -32,6 +33,11 @@ def test_band_factor_stays_in_band_and_near_the_median():
             if not math.isinf(hi):
                 dist = min(math.log(rep / lo), math.log(hi / rep))
                 assert abs(math.log(f / rep)) <= dist / 2 + 1e-12
+    # the noise is reproducible and item-specific
+    a = R.band_factor(2, R.item_rng(7, "w:A->B"))
+    assert a == R.band_factor(2, R.item_rng(7, "w:A->B"))
+    assert a != R.band_factor(2, R.item_rng(8, "w:A->B"))
+
 
 def _patch(monkeypatch, name, value):
     """Patch review's `name` wherever the package holds it: a function moved
@@ -47,13 +53,6 @@ def _patch(monkeypatch, name, value):
         monkeypatch.setattr(R, name, value)
 
 
-
-def test_item_noise_is_reproducible_and_item_specific():
-    a = R.band_factor(2, R.item_rng(7, "w:A->B"))
-    assert a == R.band_factor(2, R.item_rng(7, "w:A->B"))
-    assert a != R.band_factor(2, R.item_rng(8, "w:A->B"))
-
-
 def test_weight_for_factor_lands_the_stronger_half_at_every_credence():
     def check(q):
         w = R.weight_for_factor(4.0, q, -1)
@@ -65,26 +64,37 @@ def test_weight_for_factor_lands_the_stronger_half_at_every_credence():
 
 
 @needs_pf
-def test_weight_edits_keep_the_starting_credence_and_scale_the_gate():
+def test_the_graph_edits_the_review_makes_keep_every_starting_credence():
+    """What the review asks of causal_graph: a weight edit keeps the
+    starting credence and flips a gate with its link; a link added or a claim
+    removed moves no starting credence (R2, asserted in the adapters); a
+    report's rows round-trip."""
     from nl_wrapper import causal_graph as cg
-    g = cg.graph_from_document(SHOWCASE.read_text())
+
+    def fresh():
+        return cg.graph_from_document(SHOWCASE.read_text())
+    g = fresh()
+    c0 = cg.edits.credences(g)
     before = cg.starting_credence(g, g["H"])
     w = cg.edge_weight(g, "C2", "H")
-    wg = next(gt.weight_when_gated for gt in g._cpd(g["H"]).gates if gt.modulates.id == "C2")
     rec = cg.set_edge_weights(g, "H", {"C2": -w})          # a flip: the gate flips too
     assert cg.starting_credence(g, g["H"]) == pytest.approx(before, abs=1e-9)
-    assert rec["gates"]["G2"] == pytest.approx((wg, -wg))
+    wg_before, wg_after = rec["gates"]["G2"]
+    assert wg_before and wg_after == pytest.approx(-wg_before)
     cg.check_document(g)
     with pytest.raises(ValueError):
         cg.set_edge_weights(g, "H", {"G1": 1.0})            # a gate source's own link
     with pytest.raises(ValueError):
         cg.set_edge_weights(g, "H", {"A2": 0.0})            # only a deletion zeroes a weight
-
-
-@needs_pf
-def test_report_rows_round_trip():
-    from nl_wrapper import causal_graph as cg
-    g = cg.graph_from_document(SHOWCASE.read_text())
+    g = fresh()
+    cg.add_link(g, "A0", "A2", 1.5)
+    cg.check_document(g)
+    assert cg.edge_weight(g, "A0", "A2") == pytest.approx(1.5)
+    assert cg.edits.credences(g) == pytest.approx(c0)
+    g = fresh()
+    cg.remove_claim(g, "K")
+    cg.check_document(g)
+    assert cg.edits.credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
     p1, p0 = cg.report_rows(g, "A0")
     cg.set_report_rows(g, "A0", p0, p1)
     assert cg.report_rows(g, "A0") == pytest.approx((p0, p1))
@@ -183,6 +193,18 @@ def test_prescreen_refuses_illegal_and_contradictory_edits(plain_run, tmp_path):
     assert f7[0].status == "proposal" and f7[0].reason == "legal proposal"
     assert f7[1].action.type == "regen_gate_text"       # always tried first
     assert [[p.finding.id for p in u] for u in units] == [["F7"]]
+    # user, 2026-10-26: whatever the reviewer's fallback, a delete_gate
+    # proposal comes with an executed rewrite of that gate's text
+    g, _s, t = next(iter(st.d.gate_keys))
+    _units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="delete_gate", items=[g])),     # no fallback
+        _finding(2, "major", ReviewAction(type="delete_gate", items=[g]),
+                 ReviewAction(type="record")),                                 # record fallback
+    ]))
+    for fid in ("F1", "F2"):
+        mine = [p for p in planned if p.finding.id == fid]
+        assert [p.status for p in mine] == ["proposal", "pending"], fid
+        assert mine[1].action.type == "regen_gate_text" and mine[1].action.items == [g, t]
 
 
 @needs_pf
@@ -207,23 +229,11 @@ def test_prescreen_admits_by_severity_then_size_within_the_limit(plain_run, tmp_
     assert len(dropped) == len(links) - 1 - 10
 
 
-@needs_pf
-def test_merged_edits_on_one_link_form_one_unit(plain_run, tmp_path):
-    st = _state(plain_run, tmp_path)
-    cur = R.link_band(st.d.emap[("A1", "A2")])
-    res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "major", ReviewAction(type="shift_weight", items=["A1", "A2"],
-                                          to_band=R.BAND_NAMES[cur + 1])),
-        _finding(2, "major", ReviewAction(type="regen_relation", items=["A1", "A2"])),
-    ])
-    units, _planned = R.prescreen(st, res)
-    assert len(units) == 1 and {p.finding.id for p in units[0]} == {"F1", "F2"}
-
-
 # ── stage-then-commit ──────────────────────────────────────────────────────
 
 @needs_pf
-def test_a_failed_unit_commits_nothing(plain_run, tmp_path, monkeypatch):
+def test_edits_on_one_link_form_one_unit_and_a_failed_unit_commits_nothing(
+        plain_run, tmp_path, monkeypatch):
     st = _state(plain_run, tmp_path)
     d = st.d
     doc0, rel0 = st.doc, dict(d.relations)
@@ -235,6 +245,7 @@ def test_a_failed_unit_commits_nothing(plain_run, tmp_path, monkeypatch):
         _finding(2, "major", ReviewAction(type="regen_relation", items=["A1", "A2"])),
     ])
     units, _ = R.prescreen(st, res)
+    assert len(units) == 1 and {p.finding.id for p in units[0]} == {"F1", "F2"}
 
     def boom(*_a, **_k):
         raise RuntimeError("writer down")
@@ -253,14 +264,46 @@ def credences(doc):
     return {n: round(i.starting_credence, 9) for n, i in cg.load(doc).nodes.items()}
 
 
-@needs_pf
-def test_review_folder_end_to_end(plain_run, tmp_path):
-    ck = plain_run / "decoration_checkpoint.json"
+def _recording_client(doc):
+    """The oracle mock, recording the kind of every call."""
+    from nl_wrapper.client import LLMClient
+    base, calls = oracle_mock(json.loads(doc)), []
+
+    def counting(kind, **kw):
+        calls.append(kind)
+        return base(kind, **kw)
+    return LLMClient(mock=counting), calls
+
+
+def _review_once(folder, tmp_path_factory, **kw):
+    ck = folder / "decoration_checkpoint.json"
     ck_hash = hashlib.sha256(ck.read_bytes()).hexdigest()
-    doc = (plain_run / DOCUMENT_FILE).read_text()
-    out = tmp_path / "review"
-    res = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
-    assert hashlib.sha256(ck.read_bytes()).hexdigest() == ck_hash   # the run's own checkpoint
+    doc = (folder / DOCUMENT_FILE).read_text()
+    client, calls = _recording_client(doc)
+    out = tmp_path_factory.mktemp("review") / "review"
+    res = R.review_folder(folder, client, out=out, log=lambda *_: None, **kw)
+    return SimpleNamespace(res=res, out=out, calls=calls, doc=doc, ck_hash=ck_hash)
+
+
+@pytest.fixture(scope="module")
+def full_review(plain_run, tmp_path_factory):
+    """One default review of the plain run (ROUNDS rounds), with the kind of
+    every call it made. Tests read it and never write into its folder."""
+    return _review_once(plain_run, tmp_path_factory)
+
+
+@pytest.fixture(scope="module")
+def report_only_review(plain_run, tmp_path_factory):
+    """One report-only review of the plain run, read-only like `full_review`."""
+    return _review_once(plain_run, tmp_path_factory, report_only=True)
+
+
+@needs_pf
+def test_review_folder_end_to_end(plain_run, full_review):
+    from nl_wrapper import client as Cl
+    ck = plain_run / "decoration_checkpoint.json"
+    res, out = full_review.res, full_review.out
+    assert hashlib.sha256(ck.read_bytes()).hexdigest() == full_review.ck_hash   # the run's own
     for f in ("reviewed-graph.json", "review-summary.json", "review-summary.md",
               "review.json", "review.md", "qc_report.json",
               "final-graph.json", "final-issues.json", "final-issues.md",
@@ -297,21 +340,20 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
     assert rep["regressions"] == {} and rep["spill_over"] == {}
     # the final review read the case cold
     assert "review" not in json.loads(R.strip_for_cold(res["document"])).get("metadata", {})
+    # the cold read runs at medium (review_cold) except the last round's cold
+    # review after the edits (review_cold_last), which the outsider issues
+    # file is built from (user, 2026-11-05); step 1's own cold read in round
+    # 1, and every earlier round's after-edits read
+    assert Cl.effort_for(R.COLD_KIND) == "medium" and Cl.effort_for(R.COLD_KIND_LAST) == "high"
+    calls, ran = full_review.calls, len(res["review"]["rounds"])
+    assert calls.count(R.COLD_KIND_LAST) == (1 if ran == R.ROUNDS else 0)
+    assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < R.ROUNDS else 0)
 
 
 @needs_pf
-def test_report_only_changes_nothing(plain_run, tmp_path):
-    doc = (plain_run / DOCUMENT_FILE).read_text()
-    from nl_wrapper.client import LLMClient
-    calls, base = [], oracle_mock(json.loads(doc))
-
-    def counting(kind, **kw):
-        calls.append(kind)
-        return base(kind, **kw)
-    client = LLMClient(mock=counting)
-    res = R.review_folder(plain_run, client, out=tmp_path / "ro",
-                          report_only=True, log=lambda *_: None)
-    assert res["document"] == doc                      # untouched
+def test_report_only_changes_nothing_and_writes_no_reviewed_graph(report_only_review):
+    res, calls = report_only_review.res, report_only_review.calls
+    assert res["document"] == report_only_review.doc                      # untouched
     assert res["review"]["report_only"] and res["review"]["step1"]["plan"]
     # step 1 alone, hybrid: the editing review and the independent read, and
     # one confirmation per critical or major finding that proposes an edit
@@ -324,30 +366,13 @@ def test_report_only_changes_nothing(plain_run, tmp_path):
     conf = res["review"]["step1"]["hybrid"]["confirmation"]
     assert calls.count("review_confirm") == 2 * len(conf) and all(
         c["real"] for c in conf.values())
-
-
-def test_rubric_parts():
+    for review in ({"report_only": True}, {"skipped": "60 claims > 50"}):
+        files = R.output_files("{}", review, {}, "# md")
+        assert set(files) == {"review.json", "review.md"}
+    # a report-only review reads Part A of the rubric; editing adds Part B
     a, ab = R.rubric("A"), R.rubric("AB")
     assert "# Part A" in a and "# Part B" not in a and "regen_relation" not in a
     assert "# Part B" in ab and ab.startswith(a[:200])
-
-
-@needs_pf
-def test_a_gate_deletion_is_always_preceded_by_a_gate_text_rewrite(plain_run, tmp_path):
-    """User, 2026-10-26: whatever the reviewer's fallback, a delete_gate
-    proposal comes with an executed rewrite of that gate's text."""
-    st = _state(plain_run, tmp_path)
-    g, _s, t = next(iter(st.d.gate_keys))
-    res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "major", ReviewAction(type="delete_gate", items=[g])),     # no fallback
-        _finding(2, "major", ReviewAction(type="delete_gate", items=[g]),
-                 ReviewAction(type="record")),                                 # record fallback
-    ])
-    _units, planned = R.prescreen(st, res)
-    for fid in ("F1", "F2"):
-        mine = [p for p in planned if p.finding.id == fid]
-        assert [p.status for p in mine] == ["proposal", "pending"], fid
-        assert mine[1].action.type == "regen_gate_text" and mine[1].action.items == [g, t]
 
 
 # ── the 2026-10-26 review's bugs ────────────────────────────────────────────
@@ -357,7 +382,8 @@ def _cur(st, s_, t):
 
 
 @needs_pf
-def test_an_errored_permission_check_refuses_the_edit(plain_run, tmp_path, monkeypatch):
+def test_the_permission_check_fails_closed_and_reads_what_each_edit_rewrites(
+        plain_run, tmp_path, monkeypatch):
     st = _state(plain_run, tmp_path)
     res = ReviewResult(verdict="not_ready", findings=[
         _finding(1, "critical", ReviewAction(type="flip_sign", items=["A0", "A1"]))])
@@ -372,14 +398,17 @@ def test_an_errored_permission_check_refuses_the_edit(plain_run, tmp_path, monke
     left = R.permission(st, "sys", units)
     assert left == [[]] and units[0][0].status == "refused"
     assert "no verdict" in units[0][0].reason
-
-
-def test_a_permission_verdict_has_no_permissive_defaults():
+    # a verdict has no permissive defaults
     from pydantic import ValidationError
 
     from nl_wrapper.schemas import PermissionVerdict
     with pytest.raises(ValidationError):
         PermissionVerdict(reason="silent")
+    # the judge reads that a report shift and a swap rewrite their texts
+    d = R.describe_action(ReviewAction(type="shift_report", items=["n14"], to_band="substantial"))
+    assert "rewritten for the new number" in d and "text stays" not in d
+    d = R.describe_action(ReviewAction(type="swap_weights", items=["y", "a", "b"]))
+    assert "strength words are then rewritten" in d
 
 
 def test_a_refused_edit_leads_with_its_grounds_and_keeps_the_judges_last_words():
@@ -427,71 +456,48 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
     assert by["F4"].status == "pending" and R.subtract_only(by["F4"])
     assert by["F5"].status == "pending" and by["F5"].action.type == "rewrite_definition"
     assert R.subtract_only(by["F5"])
-    era = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[ReviewFinding(
-        id="E1", severity="major", category="era", items=[leaf],
-        action=ReviewAction(type="rewrite_claim", items=[leaf]))]))[1][0]
-    assert era.status == "record" and "era" in era.reason
+    # insinuation and era findings are advisory: recorded only
+    findings = [ReviewFinding(id=f"E{i}", severity="major", category=cat, items=[leaf],
+                              action=ReviewAction(type="rewrite_claim", items=[leaf]))
+                for i, cat in enumerate(("insinuation", "era"))]
+    _units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=findings))
+    assert [p.status for p in planned] == ["record", "record"]
+    assert all("advisory" in p.reason for p in planned)
+    assert "era" in planned[1].reason
 
 
 @needs_pf
-def test_a_flip_and_a_rewrite_on_one_link_rewrite_it_once(plain_run, tmp_path, monkeypatch):
-    st = _state(plain_run, tmp_path)
-    res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "critical", ReviewAction(type="flip_sign", items=["A0", "A1"])),
-        _finding(2, "major", ReviewAction(type="regen_relation", items=["A0", "A1"],
-                                          rationale="name the mill")),
-    ])
-    units, _ = R.prescreen(st, res)
-    assert len(units) == 1
-    calls = []
-    real = st.d.write_relations
-
-    def spy(cid, keys, feedback=None, **kw):
-        calls.append((set(keys), feedback))
-        return real(cid, keys, feedback=feedback, **kw)
-    monkeypatch.setattr(st.d, "write_relations", spy)
-    _patch(monkeypatch, "fix_relation_direction",
-                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("no fix")))
-    assert R.execute_unit(st, units[0])
-    assert calls and calls[0][0] == {("A0", "A1")} and "name the mill" in calls[0][1]
-
-
-@needs_pf
-def test_an_errored_definition_check_fails_the_unit(plain_run, tmp_path, monkeypatch):
+def test_an_errored_or_failing_recheck_fails_a_claim_unit(plain_run, tmp_path):
+    """A definition check with no verdict fails its unit, and so does a claim
+    rewrite that turns a link around; nothing is kept either way."""
     st = _state(plain_run, tmp_path)
     whole = next(iter(st.d.parts_of))
-    res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "critical", ReviewAction(type="rewrite_definition", items=[whole]))])
-    units, _ = R.prescreen(st, res)
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "critical", ReviewAction(type="rewrite_definition", items=[whole]))]))
     real = R.recheck_item
     st.recheck = (lambda st_, g, k: ([], [], True) if g == "definition"
-                        else real(st_, g, k))
+                  else real(st_, g, k))
     doc0 = st.doc
     assert R.execute_unit(st, units[0]) is False
     assert "no verdict" in units[0][0].reason and st.doc == doc0
 
-
-@needs_pf
-def test_a_rewrite_that_turns_a_link_around_fails_the_unit(plain_run, tmp_path, monkeypatch):
-    st = _state(plain_run, tmp_path)
-    leaf = "K"                                   # a plain claim of the showcase
-    res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "major", ReviewAction(type="rewrite_claim", items=[leaf]))])
-    units, _ = R.prescreen(st, res)
+    st = _row_state(plain_run, tmp_path, "turned")
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="rewrite_claim", items=["K"]))]))
     gl0 = dict(st.d.glossary)
-    real = R.recheck_item
 
-    def fake(st_, g, k):
+    def turned(st_, g, k):
         if g == "edge":
             return (["-"], [{"kind": "direction", "note": "reads the other way"}], False)
         return real(st_, g, k)
-    st.recheck = fake
+    st.recheck = turned
     assert R.execute_unit(st, units[0]) is False
     assert "other way" in units[0][0].reason and st.d.glossary == gl0
 
 
 @needs_pf
-def test_a_claim_rewrite_is_a_passage_edit_first(plain_run, tmp_path, monkeypatch):
+def test_a_claim_or_definition_rewrite_is_a_passage_edit_first(plain_run, tmp_path,
+                                                               monkeypatch):
     """2026-10-27: a claim rewrite reaches every claim it is held against
     for isolation, so only the words the finding names change; a passage
     edit that fails both tries falls back to a whole rewrite."""
@@ -513,10 +519,24 @@ def test_a_claim_rewrite_is_a_passage_edit_first(plain_run, tmp_path, monkeypatc
     assert st.d.glossary["K"].startswith(before.rsplit(" ", 1)[0])
     st, _ = run(edit_fails=True)
     assert st.edits[-1]["claim_edits"] == {"K": "whole"}
+    # Junction 9 (2026-11-02): n1 was rewritten whole and folded its parts'
+    # content into it; a definition rewrite is a passage edit, held to the
+    # new-words check like a claim's
+    monkeypatch.undo()
+    st = _row_state(plain_run, tmp_path, "definition")
+    whole = next(iter(st.d.parts_of))
+    st.recheck = lambda st_, g, k: ([], [], False)
+    units, _ = _run(st, _finding(1, "critical", ReviewAction(type="rewrite_claim",
+                                                             items=[whole])))
+    assert units[0][0].action.type == "rewrite_definition"
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert st.edits[-1]["claim_edits"] == {whole: "passage"}
+    assert set(st.edits[-1]["claim_checks"]) == {whole}
 
 
 @needs_pf
-def test_a_gate_follows_a_shifted_link(plain_run, tmp_path):
+def test_a_gate_follows_a_shifted_link_and_trades_its_clauses_on_a_flip(plain_run,
+                                                                        tmp_path):
     st = _state(plain_run, tmp_path)
     g, s_, t = next(k for k in st.d.gate_keys if R.link_band(st.d.emap[(k[1], k[2])]) < 6)
     res = ReviewResult(verdict="not_ready", findings=[_finding(
@@ -525,9 +545,21 @@ def test_a_gate_follows_a_shifted_link(plain_run, tmp_path):
     units, _ = R.prescreen(st, res)
     assert R.execute_unit(st, units[0])
     assert ("edge", (g, t)) in st.fitted and ("edge", (s_, t)) in st.fitted
+    # `fix_gate_direction`: the link a gate controls was reversed, so the
+    # gate's text keeps its account and swaps which way the odds move
+    st = _row_state(plain_run, tmp_path, "flipped")
+    key = next(k for k in sorted(st.d.gate_texts) if k in st.d.gate_keys)
+    old = dict(st.d.gate_texts[key])
+    new = R.fix_gate_direction(st, key, note="keep the sluice")
+    assert new is st.d.gate_texts[key]
+    # the oracle's edit: the clauses trade places (`mock.mock_review_edit`)
+    assert new["if_true"] == old["if_false"].replace("absent", "holding")
+    assert new["if_false"] == old["if_true"].replace("holding", "absent")
+    assert ("edge", (key[0], key[2])) in st.edited
+    assert R.fix_gate_direction(st, ("no", "such", "gate")) is None
 
 
-def test_the_ledger_drops_scale_only_warnings_and_folds_the_rest():
+def test_the_ledger_drops_what_is_not_a_defect_and_folds_the_rest():
     def w(check, note, items):
         return {"ref": "?", "check": check, "status": "warning", "items": items,
                 "note": note, "record_only": False}
@@ -542,10 +574,46 @@ def test_the_ledger_drops_scale_only_warnings_and_folds_the_rest():
     assert [p["ref"] for p in out] == ["P1", "P2"]
     bv = next(p for p in out if p["check"] == "blurb_variety")
     assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
+    # a claim against its own report is the register's to drop (22a034f):
+    # whatever reaches the ledger as a name conflict stays
+    own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
+    assert not R.ledger.not_a_defect("entity_names", own)
+    assert R.ledger.not_a_defect("observation_overlap",
+                                 {"level": "warning", "own_instrument": "house"})
+    assert not R.ledger.not_a_defect("observation_overlap",
+                                     {"level": "failure", "own_instrument": None})
+    # a fold with no items says none
+    folded = R.ledger.tidy_ledger([
+        {"ref": "P1", "check": "prose_warnings", "status": "warning", "items": [],
+         "note": "a", "record_only": False},
+        {"ref": "P2", "check": "prose_warnings", "status": "warning", "items": [],
+         "note": "b", "record_only": False}])
+    assert "(items:" not in folded[0]["note"]
+
+
+def test_the_ledger_reads_in_the_rubrics_words():
+    """G9 REV-15: the reviewer names steps, never numbers; the stage-2
+    checks' notes reach it with no multiplier, "gold", "bands" or
+    "blurbs", and screen hits are tagged as such."""
+    plist = [{"ref": "P1", "check": "evidence_gate", "status": "residual",
+              "items": ["report of n8"], "record_only": False,
+              "note": "evidence text graded at 5x (2 of 3 judgments off) — judge landed 2 "
+                      "bands from gold (substantial vs dramatic)"},
+             {"ref": "P2", "check": "cause_order_gate", "status": "advisory",
+              "items": ["n6->n0"], "record_only": False,
+              "note": "NOT confirmed — advisory only: 8 of 20 blurbs end 'going in'"},
+             {"ref": "P3", "check": "verdict", "status": "residual", "items": ["n2"],
+              "record_only": False, "note": "a verdict"}]
+    text = R.ledger.findings_list_text(plist)
+    for word in ("5x", "gold", "bands", "blurbs", "NOT confirmed —"):
+        assert word not in text, word
+    assert "read 2 steps from its number" in text and "starting-credence texts" in text
+    assert "P3 [n2] a verdict (found by a word screen, left unfixed)" in text
 
 
 @needs_pf
-def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
+def test_the_ledger_skips_plan_fidelity_and_missing_stances_get_one_follow_up(
+        plain_run, tmp_path):
     from nl_wrapper.schemas import FindingStance
     st = _state(plain_run, tmp_path)
     plist = [{"ref": "P1", "check": "x", "status": "residual", "items": [], "note": "n",
@@ -556,35 +624,48 @@ def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
                        findings_list=[FindingStance(ref="P1", stance="dismiss")])
     left = R.rounds.complete_stances(st, res, st.doc, plist, R.legality(st.d))
     assert left == [] and {s.ref for s in res.findings_list} == {"P1", "P2"}
+    # an older run's report still carries the retired plan-fidelity check
+    # (tools/plan_fidelity.py since 2026-11-05): it never reaches the ledger
+    final = {"plan_fidelity_gate": {"advisory": [{"node": "K", "note": "drifted"}]},
+             "edge_gate": {"remaining": [{"source": "A0", "target": "A1", "note": "x"}]}}
+    checks = {p["check"] for p in R.findings_list(st.d, final)}
+    assert "plan_fidelity_gate" not in checks and "edge_gate" in checks
 
 
 # ── one rewrite per element per round, informed by every finding ────────────
 
 @needs_pf
-def test_a_minor_recorded_finding_reaches_the_rewrite_of_its_element(plain_run, tmp_path,
-                                                                     monkeypatch):
+def test_a_flip_a_rewrite_and_a_minor_note_on_one_link_rewrite_it_once(plain_run, tmp_path,
+                                                                       monkeypatch):
+    """One rewrite per element per round, informed by every finding: the
+    flip's, the rewrite's reason, and a minor recorded finding's."""
     st = _state(plain_run, tmp_path)
     res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "major", ReviewAction(type="regen_relation", items=["A0", "A1"],
+        _finding(1, "critical", ReviewAction(type="flip_sign", items=["A0", "A1"])),
+        _finding(2, "major", ReviewAction(type="regen_relation", items=["A0", "A1"],
                                           rationale="name the mill")),
-        ReviewFinding(id="F2", severity="minor", category="prose", items=["A0->A1"],
+        ReviewFinding(id="F3", severity="minor", category="prose", items=["A0->A1"],
                       why_it_misleads="'since' where 'though' is meant",
                       action=ReviewAction(type="record")),
     ])
     units, planned = R.prescreen(st, res)
+    assert len(units) == 1
     R.build_notes(st, planned)
-    seen = []
+    calls = []
     real = st.d.write_relations
 
     def spy(cid, keys, feedback=None, **kw):
-        seen.append(feedback)
+        calls.append((set(keys), feedback))
         return real(cid, keys, feedback=feedback, **kw)
     monkeypatch.setattr(st.d, "write_relations", spy)
+    _patch(monkeypatch, "fix_relation_direction",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("no fix")))
     assert R.execute_unit(st, units[0])
-    fb = seen[0]
+    assert len(calls) == 1 and calls[0][0] == {("A0", "A1")}
+    fb = calls[0][1]
     # the reviewer's reason and what to change, never the severity (P14)
     assert "name the mill" in fb and "though" in fb
-    assert "[MAJOR]" not in fb and "[MINOR]" not in fb
+    assert not any(tag in fb for tag in ("[CRITICAL]", "[MAJOR]", "[MINOR]"))
 
 
 @needs_pf
@@ -610,38 +691,7 @@ def test_a_flip_and_its_gate_rewrite_share_one_unit_and_one_write(plain_run, tmp
     assert "[CRITICAL]" not in gate_writes[0]
 
 
-@needs_pf
-def test_a_second_rewrite_of_one_element_in_a_round_fails(plain_run, tmp_path):
-    st = _state(plain_run, tmp_path)
-    st.written.add(("link", "A0", "A1"))          # rewritten by an earlier unit
-    res = ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "major", ReviewAction(type="regen_relation", items=["A0", "A1"]))])
-    units, _ = R.prescreen(st, res)
-    assert R.execute_unit(st, units[0]) is False
-    assert "already rewritten this round" in units[0][0].reason
-
-
 # ── structure edits, carried out (2026-10-27) ───────────────────────────────
-
-@needs_pf
-def test_structure_adapters_keep_every_starting_credence():
-    """Adding a link or removing a claim moves no starting credence (R2,
-    asserted in the adapters)."""
-    from nl_wrapper import causal_graph as cg
-
-    def fresh():
-        return cg.graph_from_document(SHOWCASE.read_text())
-    g = fresh()
-    c0 = cg.edits.credences(g)
-    cg.add_link(g, "A0", "A2", 1.5)
-    cg.check_document(g)
-    assert cg.edge_weight(g, "A0", "A2") == pytest.approx(1.5)
-    assert cg.edits.credences(g) == pytest.approx(c0)
-    g = fresh()
-    cg.remove_claim(g, "K")
-    cg.check_document(g)
-    assert cg.edits.credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
-
 
 def _legal(st, t, cands):
     for items in cands:
@@ -679,32 +729,81 @@ def _run(st, finding):
 
 
 @needs_pf
-def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
+def test_a_legal_add_edge_is_carried_out_and_rewrites_a_co_cause_leaning_on_it(
+        plain_run, tmp_path, monkeypatch):
+    """The link is added with no starting credence moved; a co-cause account
+    that leans on the new cause is rewritten, the others are left alone."""
     from nl_wrapper import causal_graph as cg
     st = _state(plain_run, tmp_path)
     nodes = [n["id"] for n in st.d.graph["nodes"]]
-    a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes if x != y])
+    has_cause = {t for _s, t in st.d.relations}
+    a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes
+                                if x != y and y in has_cause])
+    x, y = a.items
+    zs = sorted(z for z, t in st.d.relations if t == y)
     c0 = cg.edits.credences(cg.graph_from_document(st.doc))
     _mock_new_links(st)
+
+    def fake(st_, g, k):
+        if g == "edge" and k == (zs[0], y):
+            return (["-"], [{"kind": "relies_on", "relies_on": [x]}], False)
+        return ([], [], False)
+    st.recheck = fake
+    written = []
+    real = R.regen_relations
+
+    def spy(st_, keys, note):
+        written.append((list(keys), note))
+        return real(st_, keys, note)
+    _patch(monkeypatch, "regen_relations", spy)
     units, planned = _run(st, _finding(1, "major", a))
     assert planned[0].status == "pending" and len(units) == 1
-    assert R.execute_unit(st, units[0]), planned[0].reason
-    k = tuple(a.items)
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    k = (x, y)
     assert k in st.d.emap and st.d.relations.get(k)
-    doc = R.document_text(st)
-    g = cg.graph_from_document(doc)
+    g = cg.graph_from_document(R.document_text(st))
     assert cg.edits.credences(g) == pytest.approx(c0)
-    assert k[0] in {p.id for p in g[k[1]].parents}
+    assert x in {p.id for p in g[y].parents}
     rec = st.edits[-1]
     assert rec["structure"][0]["action"] == "add_edge"
     assert rec["impact"]["shift_bits"] <= R.MODEL_MAX_TOTAL_BITS
+    keys = [kk for ks, _n in written for kk in ks]
+    assert (x, y) in keys and (zs[0], y) in keys
+    assert any(f"{x} is now a cause of {y}" in n for _ks, n in written)
+    # a co-cause account that does not lean on the new cause is left alone
+    st = _row_state(plain_run, tmp_path, "not-leaning")
+    _mock_new_links(st)
+    st.recheck = lambda st_, g, k: ([], [], False)
+    written.clear()
+    units, _ = _run(st, _finding(1, "major", a))
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    keys = [kk for ks, _n in written for kk in ks]
+    assert (x, y) in keys and all((z, y) not in keys for z in zs)
+    # 2026-10-27 pier9 replay: the review wrote "promoting"
+    for w, want in (("promotes", "promotes"), ("promoting", "promotes"),
+                    ("Inhibiting", "inhibits"), ("lowers", "inhibits"), ("sideways", "")):
+        assert R.action_direction(ReviewAction(type="add_edge", direction=w)) == want, w
 
 
 @needs_pf
-def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tmp_path,
-                                                                   monkeypatch):
-    """A legal link wins over a claim rewrite; over the impact limit its
-    unit fails, nothing is kept, and the rewrite runs as the alternative."""
+def test_a_legal_structure_edit_wins_over_a_claim_rewrite_which_stays_the_alternative(
+        plain_run, tmp_path, monkeypatch):
+    """Ruling Q37 (cleanup E20): an executed structure edit is tried before a
+    claim rewrite, which stays the runtime alternative. A legal link wins
+    over a claim rewrite; over the impact limit its unit fails, nothing is
+    kept, and the rewrite runs as the alternative. A `delete_node` fallback
+    wins over a rewrite_claim or a replace_fact likewise."""
+    def check(rewrite):
+        st = _row_state(plain_run, tmp_path, rewrite)
+        nodes = [n["id"] for n in st.d.graph["nodes"]]
+        b = _legal(st, "delete_node", [(x,) for x in nodes])
+        other = next(n for n in nodes if n not in (b.items[0], st.d.hyp_id))
+        f = _finding(1, "major", ReviewAction(type=rewrite, items=[other]), fallback=b)
+        _units, planned = _run(st, f)
+        assert planned[0].action.type == "delete_node" and planned[0].fallback_used
+        assert [a.type for a, _fb in planned[0].alts] == [rewrite]
+    failed = _failing_rows([(r, r) for r in ("rewrite_claim", "replace_fact")], check)
+    assert not failed, failed
     st = _state(plain_run, tmp_path)
     nodes = [n["id"] for n in st.d.graph["nodes"]]
     a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes if x != y])
@@ -722,24 +821,6 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
     alts = R.alternative_units(st, planned)
     assert [u[0].action.type for u in alts] == ["rewrite_claim"]
     assert R.execute_unit(st, alts[0])
-
-
-@needs_pf
-def test_a_legal_structure_edit_wins_over_every_claim_rewrite(plain_run, tmp_path):
-    """Ruling Q37 (cleanup E20): an executed structure edit (here a
-    `delete_node` fallback) is tried before a claim rewrite, which stays the
-    runtime alternative."""
-    def check(rewrite):
-        st = _row_state(plain_run, tmp_path, rewrite)
-        nodes = [n["id"] for n in st.d.graph["nodes"]]
-        b = _legal(st, "delete_node", [(x,) for x in nodes])
-        other = next(n for n in nodes if n not in (b.items[0], st.d.hyp_id))
-        f = _finding(1, "major", ReviewAction(type=rewrite, items=[other]), fallback=b)
-        _units, planned = _run(st, f)
-        assert planned[0].action.type == "delete_node" and planned[0].fallback_used
-        assert [a.type for a, _fb in planned[0].alts] == [rewrite]
-    failed = _failing_rows([(r, r) for r in ("rewrite_claim", "replace_fact")], check)
-    assert not failed, failed
 
 
 @needs_pf
@@ -762,13 +843,6 @@ def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp
     assert c1 == pytest.approx({n: c for n, c in c0.items() if n != x})
 
 
-def test_an_added_links_direction_reads_its_word_forms():
-    """2026-10-27 pier9 replay: the review wrote "promoting"."""
-    for w, want in (("promotes", "promotes"), ("promoting", "promotes"),
-                    ("Inhibiting", "inhibits"), ("lowers", "inhibits"), ("sideways", "")):
-        assert R.action_direction(ReviewAction(type="add_edge", direction=w)) == want
-
-
 # ── the review's 2026-10-28 rulings ─────────────────────────────────────────
 
 @needs_pf
@@ -789,40 +863,6 @@ def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tm
     assert [u[0].action.type for u in alts] == ["regen_relation"]
     assert "KEEP the number" in alts[0][0].action.rationale
     assert R.execute_unit(st, alts[0]) and st.d.emap[k] == w0
-
-
-@needs_pf
-def test_the_total_limit_counts_the_edits_already_committed(plain_run, tmp_path):
-    st = _state(plain_run, tmp_path)
-    (s1, t1), (s2, t2) = [k for k in st.d.emap if R.link_band(st.d.emap[k]) is not None][:2]
-
-    def shift(i, s, t):
-        cur = R.link_band(st.d.emap[(s, t)])
-        return _run(st, _finding(i, "major", ReviewAction(
-            type="shift_weight", items=[s, t],
-            to_band=R.BAND_NAMES[cur + 1 if cur < 6 else cur - 1])))[0][0]
-    assert R.execute_unit(st, shift(1, s1, t1))
-    assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_TOTAL_BITS
-    st.h_start = 0.001                   # as if earlier edits had moved it far
-    u = shift(2, s2, t2)
-    assert R.execute_unit(st, u) is False and "the review so far" in u[0].reason
-
-
-@needs_pf
-def test_insinuation_and_era_findings_are_recorded_only(plain_run, tmp_path):
-    st = _state(plain_run, tmp_path)
-    findings = [ReviewFinding(id=f"F{i}", severity="major", category=cat, items=["K"],
-                              action=ReviewAction(type="rewrite_claim", items=["K"]))
-                for i, cat in enumerate(("insinuation", "era"))]
-    _units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=findings))
-    assert [p.status for p in planned] == ["record", "record"]
-    assert all("advisory" in p.reason for p in planned)
-
-
-def test_a_claim_rewrites_new_words():
-    assert R.new_words("The ferry crossed at dawn", "The ferry crossed") == []
-    assert R.new_words("the boat left the mill", "the boats left the granary") == ["granary"]
-    assert R.new_words("Ada signed it", "Ada had signed it") == []
 
 
 def _claim_edit_verdict(st, verdict):
@@ -849,8 +889,14 @@ CLAIM_EDIT_VERDICTS = [
 
 
 @needs_pf
-def test_a_claim_rewrites_new_words_are_checked_under_every_verdict(plain_run, tmp_path):
+def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_words(
+        plain_run, tmp_path):
+    """A major finding's claim rewrite may add words, held to the claim-edit
+    check under every verdict; a minor finding's only removes words."""
     from nl_wrapper.schemas import ClaimEditCheck
+    assert R.new_words("The ferry crossed at dawn", "The ferry crossed") == []
+    assert R.new_words("the boat left the mill", "the boats left the granary") == ["granary"]
+    assert R.new_words("Ada signed it", "Ada had signed it") == []
 
     def check(case):
         i, (verdict, fails) = case
@@ -879,6 +925,31 @@ def test_a_claim_rewrites_new_words_are_checked_under_every_verdict(plain_run, t
             assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
     failed = _failing_rows([(f"{i}-{v}", (i, (v, f)))
                             for i, (v, f) in enumerate(CLAIM_EDIT_VERDICTS)], check)
+
+    def check_minor(new_words):
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            st = _row_state(plain_run, tmp_path, f"minor-new_words-{new_words}")
+            x = "K"
+            words = st.d.glossary[x].rstrip(".").split()
+            after = " ".join(words[:-1] + (["obsidian"] if new_words else [])) + "."
+            seen = []
+
+            def edit(nid, feedback, *a, **kw):
+                seen.append(feedback)
+                return after if nid == x else st.d.annotations[nid]
+            monkeypatch.setattr(st.d, "reannotate", edit)
+            st.recheck = lambda st_, g, k: ([], [], False)
+            units, _ = _run(st, _finding(1, "minor",
+                                         ReviewAction(type="rewrite_claim", items=[x])))
+            ok = R.execute_unit(st, units[0])
+            assert "replace nothing and add nothing" in seen[0]
+            if new_words:
+                assert not ok and "only removes words" in units[0][0].reason
+            else:
+                assert ok and st.d.glossary[x] == after
+                assert st.edits[-1]["claim_checks"][x]["kind"] == "subtractive"
+    failed |= _failing_rows([(f"minor, new_words={n}", n) for n in (False, True)],
+                            check_minor)
     assert not failed, failed
 
 
@@ -928,8 +999,11 @@ def _two_causes(st):
 
 
 @needs_pf
-def test_align_links_is_legal_only_on_two_written_causes_with_a_fact(plain_run, tmp_path):
-    st = _state(plain_run, tmp_path)
+def test_align_links_is_legal_on_two_written_causes_and_rewrites_both_on_one_fact(
+        plain_run, tmp_path):
+    """Legal only on two written causes of one outcome with a shared fact;
+    both accounts are rewritten on the fact, and undone if they still clash."""
+    st = _row_state(plain_run, tmp_path, "legal")
     y, a, b = _two_causes(st)
     fact = "the district had no money for new sets that year"
     ok = ReviewAction(type="align_links", items=[y, a, b], shared_fact=fact)
@@ -944,11 +1018,6 @@ def test_align_links_is_legal_only_on_two_written_causes_with_a_fact(plain_run, 
     # the rewrite cap covers both accounts before any call (cleanup E3)
     st.history.rewrites[("link", b, y)] = R.REWRITE_CAP
     assert f"link text of {b}/{y} was already rewritten" in R.check_action(st, ok)
-
-
-@needs_pf
-def test_align_links_rewrites_both_accounts_on_one_fact_whether_or_not_they_still_clash(
-        plain_run, tmp_path):
     def check(still_clashing):
         with pytest.MonkeyPatch.context() as monkeypatch:
             st = _row_state(plain_run, tmp_path, f"clash-{still_clashing}")
@@ -982,38 +1051,6 @@ def test_align_links_rewrites_both_accounts_on_one_fact_whether_or_not_they_stil
                 assert ok, units[0][0].reason
     failed = _failing_rows([(f"still_clashing={c}", c) for c in (False, True)], check)
     assert not failed, failed
-
-
-@needs_pf
-def test_add_edge_rewrites_a_co_cause_account_that_leans_on_the_new_cause(
-        plain_run, tmp_path, monkeypatch):
-    st = _state(plain_run, tmp_path)
-    nodes = [n["id"] for n in st.d.graph["nodes"]]
-    has_cause = {t for _s, t in st.d.relations}
-    a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes
-                                if x != y and y in has_cause])
-    x, y = a.items
-    zs = sorted(z for z, t in st.d.relations if t == y)
-    _mock_new_links(st)
-
-    def fake(st_, g, k):
-        if g == "edge" and k == (zs[0], y):
-            return (["-"], [{"kind": "relies_on", "relies_on": [x]}], False)
-        return ([], [], False)
-    st.recheck = fake
-    written = []
-    real = R.regen_relations
-
-    def spy(st_, keys, note):
-        written.append((list(keys), note))
-        return real(st_, keys, note)
-    _patch(monkeypatch, "regen_relations", spy)
-    units, _ = _run(st, _finding(1, "major", a))
-    assert R.execute_unit(st, units[0]), units[0][0].reason
-    keys = [k for ks, _n in written for k in ks]
-    assert (x, y) in keys and (zs[0], y) in keys
-    assert all((z, y) not in keys for z in zs[1:])          # not leaning: left alone
-    assert any(f"{x} is now a cause of {y}" in n for _ks, n in written)
 
 
 @needs_pf
@@ -1056,7 +1093,13 @@ def test_a_written_link_account_is_held_to_the_mechanism_check(plain_run, tmp_pa
 
 
 @needs_pf
-def test_a_claim_rewrite_carries_the_reviews_plan_anchor(plain_run, tmp_path, monkeypatch):
+def test_a_review_claim_edit_has_one_anchor_by_its_mode(plain_run, tmp_path, monkeypatch):
+    """G9 P16 / CL-05 / CL-24: a review claim edit carries ONE planned-material
+    anchor, by its mode — the review's (D-64) for a passage edit, none for a
+    removal (nothing replaces the words), and for a `replace_fact` neither
+    anchor nor material (the fact at fault came from the plan); each rule
+    ends with a full stop, and the pipeline's KEEP is not added."""
+    from nl_wrapper import stage2
     st = _state(plain_run, tmp_path)
     x = "K"
     st.d.planned = {**(st.d.planned or {}), x: "the material planned for K"}
@@ -1074,17 +1117,7 @@ def test_a_claim_rewrite_carries_the_reviews_plan_anchor(plain_run, tmp_path, mo
     assert "the material planned for K" not in seen[0]
     assert "leave the rest of your claim as written" in seen[0]
     assert "go back to it" not in seen[0]
-
-
-def test_a_review_claim_edit_has_one_anchor_by_its_mode():
-    """G9 P16 / CL-05 / CL-24: a review claim edit carries ONE planned-material
-    anchor, by its mode — the review's (D-64) for a passage edit, none for a
-    removal (nothing replaces the words), and for a `replace_fact` neither
-    anchor nor material (the fact at fault came from the plan); each rule
-    ends with a full stop, and the pipeline's KEEP is not added."""
-    from types import SimpleNamespace
-
-    from nl_wrapper import stage2
+    # each mode's anchor, on a stand-in decoration
     calls = []
 
     def reannotate(x, fb, gl, rel, mode=None, fallbacks=None, material=True):
@@ -1107,9 +1140,13 @@ def test_a_review_claim_edit_has_one_anchor_by_its_mode():
 
 
 @needs_pf
-def test_a_shifted_reports_strength_sentence_is_rewritten(plain_run, tmp_path, monkeypatch):
+def test_a_shifted_or_flipped_reports_sentence_is_rewritten_bare(plain_run, tmp_path,
+                                                                 monkeypatch):
     """Junction 9 F6 (2026-10-30): the clause carries strength only; kept,
-    it read the old step with an invented fact talking it down."""
+    it read the old step with an invented fact talking it down. G9 REV-02
+    (D-63): the kept reasons of a flipped report were written for the other
+    way, so its sentence is rewritten bare and the report is judged again,
+    as a shifted one is."""
     st = _state(plain_run, tmp_path)
     x = next(n for n in st.d.evidence_texts
              if R.report_band(causal_graph_lr(st, n))[1] < 6)
@@ -1126,21 +1163,48 @@ def test_a_shifted_reports_strength_sentence_is_rewritten(plain_run, tmp_path, m
     assert R.execute_unit(st, units[0]), units[0][0].reason
     assert seen and seen[0][0] == x and "STRENGTH changed" in seen[0][1]
     assert seen[0][2] == {"bare": True}
+    # a flipped report
+    monkeypatch.undo()
+    st = _row_state(plain_run, tmp_path, "flipped")
+    seen, checked = [], []
+    real = R.rewrite_effect
+
+    def spy(st_, n, instruction, **kw):
+        seen.append((instruction, kw))
+        return real(st_, n, instruction, **kw)
+    _patch(monkeypatch, "rewrite_effect", spy)
+    _patch(monkeypatch, "report_reads_at_its_number", lambda st_, n: checked.append(n))
+    for x in st.d.evidence_texts:        # a report whose flip the impact limit allows
+        units, _planned = _run(st, _finding(1, "critical", ReviewAction(type="flip_report",
+                                                                        items=[x])))
+        if R.execute_unit(st, units[0]):
+            break
+    else:
+        pytest.skip("no report of this graph may flip within the impact limit")
+    instruction, kw = seen[0]
+    assert kw == {"bare": True} and "OTHER WAY" in instruction
+    assert R.BARE_CURRENT in instruction and checked == [x]
 
 
-def test_a_minimal_edit_in_another_bands_words_is_asked_again():
+@needs_pf
+def test_a_reports_strength_sentence_reads_in_its_band_and_gives_no_reason(plain_run, tmp_path):
     """G2 run (2026-11-06): a report shifted to a dramatic number was
-    committed saying its odds "fall slightly"."""
+    committed saying its odds "fall slightly": a minimal edit in another
+    band's words is asked again, and a rewrite in the wrong band is retried.
+    The band-word test: told only "strength, no facts", the writer added
+    reasons ("since … would almost certainly have left such marks") and
+    both reports read a step strong."""
     weak, dramatic = C.FACTOR_BINS[1][4], 1 / C.FACTOR_BINS[5][4]
     again = R.off_band_words([("effect", "the claim's odds fall slightly", dramatic)])
     assert again and "'slightly'" in again and '"dramatic"' in again
     assert R.off_band_words([("effect", "the claim's odds rise slightly", weak)])
     assert R.off_band_words([("if_true", "the odds rise mildly", weak),
                              ("if_false", "they fall", 1 / weak)]) is None
-
-
-@needs_pf
-def test_a_shifted_reports_rewrite_in_the_wrong_band_is_retried(plain_run, tmp_path):
+    for clause, bad in (("the claim's odds rise substantially", False),
+                        ("the claim's odds drop sharply, since such marks survive", True),
+                        ("the odds fall a good deal, as the marks would show", True),
+                        ("the claim's odds rise substantially for twelve-hour shifts", True)):
+        assert bool(R.writers.REASONING_RE.search(clause)) is bad, clause
     st = _state(plain_run, tmp_path)
     x = next(iter(st.d.evidence_texts))
     fac = causal_graph_lr(st, x)
@@ -1165,23 +1229,6 @@ def causal_graph_lr(st, x):
     return p1 / p0
 
 
-@needs_pf
-def test_plan_fidelity_stays_out_of_the_reviewers_ledger(plain_run, tmp_path):
-    """An older run's report still carries the retired plan-fidelity check
-    (tools/plan_fidelity.py since 2026-11-05): it never reaches the ledger."""
-    st = _state(plain_run, tmp_path)
-    final = {"plan_fidelity_gate": {"advisory": [{"node": "K", "note": "drifted"}]},
-             "edge_gate": {"remaining": [{"source": "A0", "target": "A1", "note": "x"}]}}
-    checks = {p["check"] for p in R.findings_list(st.d, final)}
-    assert "plan_fidelity_gate" not in checks and "edge_gate" in checks
-
-
-def test_report_only_runs_write_no_reviewed_graph():
-    for review in ({"report_only": True}, {"skipped": "60 claims > 50"}):
-        files = R.output_files("{}", review, {}, "# md")
-        assert set(files) == {"review.json", "review.md"}
-
-
 def _counting(client):
     kinds = []
     real = client._mock
@@ -1194,9 +1241,15 @@ def _counting(client):
 
 
 @needs_pf
-def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypatch):
+def test_a_review_resumes_from_its_saved_progress_and_ends_where_an_uninterrupted_one_does(
+        plain_run, tmp_path, monkeypatch, full_review):
     """2026-10-30: a crash in the sweep costs neither the review call, the
-    permission checks nor the edits."""
+    permission checks nor the edits. The saved state
+    (`round-k/review_state.pkl`, `review_progress.json`) round-trips: a
+    review that crashes in its sweep and resumes writes the same reviewed
+    graph, edits and outsider issues as one that never stopped (cleanup A5:
+    it guards moving the review's classes, and any change of the saved
+    format)."""
     doc = (plain_run / DOCUMENT_FILE).read_text()
     out = tmp_path / "review"
     real_sweep = R.sweep
@@ -1217,7 +1270,12 @@ def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypat
     assert "review" not in kinds and "review_permission" not in kinds
     assert "review_edit" not in kinds and any(k.startswith("qc_") for k in kinds)
     assert res["review"]["edits"] and res["review"]["step1"]["findings"]
-    assert (out / "reviewed-graph.json").exists()
+    whole = full_review.res
+    assert res["document"] == whole["document"]
+    assert res["review"]["edits"] == whole["review"]["edits"]
+    assert res["review"]["final_issues"] == whole["review"]["final_issues"]
+    for f in ("reviewed-graph.json", "final-issues.json", "final-graph.json"):
+        assert (out / f).read_text() == (full_review.out / f).read_text(), f
     # every stage saved: a second resume makes no call at all
     client = _client(doc)
     kinds = _counting(client)
@@ -1226,57 +1284,27 @@ def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypat
 
 
 @needs_pf
-def test_a_resumed_review_ends_where_an_uninterrupted_one_does(plain_run, tmp_path,
-                                                              monkeypatch):
-    """The saved state (`round-k/review_state.pkl`, `review_progress.json`)
-    round-trips: a review that crashes in its sweep and resumes writes the
-    same reviewed graph, edits and outsider issues as one that never
-    stopped (cleanup A5: it guards moving the review's classes, and any
-    change of the saved format)."""
+def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path, full_review,
+                                                           report_only_review):
+    import shutil
     doc = (plain_run / DOCUMENT_FILE).read_text()
-    whole = R.review_folder(plain_run, _client(doc), out=tmp_path / "whole",
-                            log=lambda *_: None)
-    out = tmp_path / "resumed"
-    real_sweep = R.sweep
-
-    def crash(st):
-        raise RuntimeError("the sweep crashed")
-    _patch(monkeypatch, "sweep", crash)
-    with pytest.raises(RuntimeError):
-        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
-    _patch(monkeypatch, "sweep", real_sweep)
-    resumed = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None,
-                              resume=True)
-    assert resumed["document"] == whole["document"]
-    assert resumed["review"]["edits"] == whole["review"]["edits"]
-    assert resumed["review"]["final_issues"] == whole["review"]["final_issues"]
-    for f in ("reviewed-graph.json", "final-issues.json", "final-graph.json"):
-        assert (out / f).read_text() == (tmp_path / "whole" / f).read_text(), f
+    for name, done, kw in (("step 1", report_only_review, {"report_only": True}),
+                           ("a round", full_review, {})):
+        out = tmp_path / name
+        shutil.copytree(done.out, out)
+        with pytest.raises(InputError, match="saved for a different input"):
+            R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None,
+                            resume=True, seed=7, **kw)
 
 
 @needs_pf
-def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
+def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path, report_only_review):
     doc = (plain_run / DOCUMENT_FILE).read_text()
-    out = tmp_path / "review"
-    R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, report_only=True)
-    with pytest.raises(InputError):
-        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
-                        report_only=True, seed=7)
-    R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
-    with pytest.raises(InputError):                 # a round's progress, likewise
-        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
-                        seed=7)
-
-
-@needs_pf
-def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path):
-    doc = (plain_run / DOCUMENT_FILE).read_text()
-    first = R.review_folder(plain_run, _client(doc), out=tmp_path / "ro", report_only=True,
-                            log=lambda *_: None)
+    first = report_only_review.res
     client = _client(doc)
     kinds = _counting(client)
     res = R.review_folder(plain_run, client, out=tmp_path / "ed", log=lambda *_: None,
-                          plan_from=tmp_path / "ro" / "review.json")
+                          plan_from=report_only_review.out / "review.json")
     # no step-1 read; each round's cold review after its edits only
     assert kinds.count("review") == 0
     assert (kinds.count(R.COLD_KIND) + kinds.count(R.COLD_KIND_LAST)
@@ -1287,10 +1315,16 @@ def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path):
 
 
 @needs_pf
-def test_the_sweep_rejudges_only_what_changed_and_isolation_everywhere(plain_run, tmp_path,
-                                                                       monkeypatch):
+def test_the_sweep_rejudges_only_what_changed_and_lists_its_judge_failures(plain_run,
+                                                                           tmp_path):
     """2026-10-30: an item the pipeline signed off keeps its verdict unless
-    its inputs changed; isolation re-judges every claim."""
+    its inputs changed; isolation re-judges every claim. Ruling H7: the
+    sweep re-judges what changed since each item's LAST judgment, passed or
+    failed, as the final judgment does; a flag the pipeline left on an
+    unchanged link is carried over, not judged again. A judge call the
+    sweep could not complete is listed in stage 2's shape
+    (`judge_failures`) for the review's report, log and the runner's
+    summary; it is never an issue (user, 2026-11-05: no "unchecked")."""
     st = _state(plain_run, tmp_path)
     assert any(st.d.judged.values())             # the pipeline's sign-offs are loaded
     n_claims = len(st.d.iso_ctx)
@@ -1309,14 +1343,8 @@ def test_the_sweep_rejudges_only_what_changed_and_isolation_everywhere(plain_run
     carried = [f for f in out["final"]["edge_gate"]["advisory"] if f.get("carried_over")]
     assert [(f["source"], f["target"]) for f in carried] == [other]
     assert counts["credence_gate"]["rejudged"] == 0      # no claim or starting text changed
-
-
-@needs_pf
-def test_the_sweep_does_not_rejudge_an_unchanged_flagged_item(plain_run, tmp_path):
-    """Ruling H7: the sweep re-judges what changed since each item's LAST
-    judgment, passed or failed, as the final judgment does. A flag the
-    pipeline left on an unchanged link is carried over, not judged again."""
-    st = _state(plain_run, tmp_path)
+    # a flagged, unchanged link: carried over
+    st = _row_state(plain_run, tmp_path, "flagged")
     from nl_wrapper.stage2 import CHECK_BY_KEY
     g = CHECK_BY_KEY["edge_gate"]
     k = next(kk for kk in sorted(st.d.relations) if kk in st.d.seen[g.name])
@@ -1332,36 +1360,21 @@ def test_the_sweep_does_not_rejudge_an_unchanged_flagged_item(plain_run, tmp_pat
     assert f["carried_over"] and f["note"] == "old flag"
     assert out["final"]["issues"] == issues0 + 1    # a carried finding counts
     assert st.d.judged == judged0                   # the sign-offs are put back
+    # judge failures
+    final = {"edge_gate": {"remaining": [], "gate_errors": [
+                 {"check": "edge_gate", "source": "a", "target": "b",
+                  "note": "judge call failed"}]},
+             "credence_gate": {"remaining": [], "gate_errors": []}}
+    assert R.sweep_judge_failures(final) == {
+        "edge_gate": [{"item": "a->b", "error": "judge call failed"}]}
+    assert R.sweep_judge_failures({}) == {}
 
 
 # ── the Junction 9 editing test's fixes (2026-11-02) ────────────────────────
 
 @needs_pf
-def test_a_definition_rewrite_is_a_passage_edit_with_the_new_words_check(plain_run, tmp_path,
-                                                                         monkeypatch):
-    """n1 was rewritten whole and folded its parts' content into it."""
-    st = _state(plain_run, tmp_path)
-    whole = next(iter(st.d.parts_of))
-    modes, checked = [], []
-    real = st.d.reannotate
-
-    def spy(nid, feedback, *a, **kw):
-        modes.append(kw.get("mode") if nid == whole else None)
-        return real(nid, feedback, *a, **kw)
-    monkeypatch.setattr(st.d, "reannotate", spy)
-    _patch(monkeypatch, "check_claim_edit",
-                        lambda st_, x, before: checked.append(x) or {"kind": "subtractive"})
-    st.recheck = lambda st_, g, k: ([], [], False)
-    units, _ = _run(st, _finding(1, "critical", ReviewAction(type="rewrite_claim",
-                                                             items=[whole])))
-    assert units[0][0].action.type == "rewrite_definition"
-    assert R.execute_unit(st, units[0]), units[0][0].reason
-    assert modes and modes[0] == "passage" and checked == [whole]
-    assert st.edits[-1]["claim_checks"] == {whole: {"kind": "subtractive"}}
-
-
-@needs_pf
-def test_a_reworded_claims_report_is_fitted_not_replaced(plain_run, tmp_path, monkeypatch):
+def test_a_reworded_claims_report_is_fitted_to_the_words_it_lost_not_replaced(
+        plain_run, tmp_path, monkeypatch):
     """The cascade keeps the report's source: a minimal edit, never the
     report writer (n1's census became an unrelated coaling return)."""
     st = _state(plain_run, tmp_path)
@@ -1384,6 +1397,26 @@ def test_a_reworded_claims_report_is_fitted_not_replaced(plain_run, tmp_path, mo
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
     assert R.execute_unit(st, units[0]), units[0][0].reason
     assert fitted == [x] and st.d.evidence_texts[x]["observation"] == obs0   # the mock keeps it
+    # Junction 9 n7 (2026-11-02): the claim lost its buffers; its report kept
+    # "refitted under the later fittings programme"
+    st = _row_state(plain_run, tmp_path, "lost")
+    x = next(n for n in st.d.evidence_texts if n in st.d.claims and n != st.d.hyp_id)
+    st.recheck = lambda st_, g, k: ([], [], False)
+    seen = []
+
+    def spy_words(st_, x_, instruction):
+        seen.append(instruction)
+        return real(st_, x_, instruction)
+    _patch(monkeypatch, "fit_report_to_claim", spy_words)
+    before = st.d.glossary[x] + " fitted with long-travel buffers"
+    st.d.evidence_texts[x] = dict(st.d.evidence_texts[x])
+    R.claim_cascade(st, x, {}, before=before)
+    # the words as written, never stripped of their "s" (G9 MSG-36)
+    assert seen and "no longer says: buffers, fitted, long-travel" in seen[0]
+    seen.clear()
+    st.written.clear()
+    R.claim_cascade(st, x, {}, before=st.d.glossary[x])    # nothing lost: effect only
+    assert not seen
 
 
 @needs_pf
@@ -1417,28 +1450,15 @@ def test_a_swap_and_a_shift_rewrite_their_links_strength_words(plain_run, tmp_pa
     assert fixed == [(x1, y)]          # a shift's band words follow too (2026-11-02)
 
 
-def test_the_permission_check_reads_what_a_report_shift_and_a_swap_rewrite():
-    d = R.describe_action(ReviewAction(type="shift_report", items=["n14"], to_band="substantial"))
-    assert "rewritten for the new number" in d and "text stays" not in d
-    d = R.describe_action(ReviewAction(type="swap_weights", items=["y", "a", "b"]))
-    assert "strength words are then rewritten" in d
-
-
-def test_a_shifted_reports_strength_sentence_gives_no_reason():
-    """The band-word test: told only "strength, no facts", the writer
-    added reasons ("since … would almost certainly have left such marks")
-    and both reports read a step strong."""
-    for clause, bad in (("the claim's odds rise substantially", False),
-                        ("the claim's odds drop sharply, since such marks survive", True),
-                        ("the odds fall a good deal, as the marks would show", True),
-                        ("the claim's odds rise substantially for twelve-hour shifts", True)):
-        assert bool(R.writers.REASONING_RE.search(clause)) is bad, clause
-
-
 @needs_pf
-def test_a_report_may_shift_four_steps_and_a_link_two(plain_run, tmp_path):
-    """2026-11-02: a report's reading follows its observation, not its
-    scale word (Junction 9 n14 read dramatic on a weak number)."""
+def test_a_report_shifts_four_steps_a_link_two_and_each_four_over_every_round(plain_run,
+                                                                             tmp_path):
+    """2026-11-02: a report's reading follows its observation, not its scale
+    word (Junction 9 n14 read dramatic on a weak number), so a report may
+    shift 4 steps and a link 2. Ruling Q17 (cleanup E18): the link at most 4
+    steps from its band before the review, every round together; reports
+    had no total over the rounds (4 steps per edit, so 8 over two rounds),
+    now the same 4-step total as links."""
     st = _state(plain_run, tmp_path)
     top = len(R.BAND_NAMES) - 1
     x, cur = next((n, b) for n in st.d.evidence_texts
@@ -1455,14 +1475,51 @@ def test_a_report_may_shift_four_steps_and_a_link_two(plain_run, tmp_path):
                                           to_band=R.BAND_NAMES[lb + 3]))
     assert why and "more than 2 steps" in why
     assert "shift_report at most 4 steps" in R.legality_text(R.legality(st.d))
+    # a link: at most 4 steps over every round
+    st = _row_state(plain_run, tmp_path, "link")
+    k = next(k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None
+             and 1 <= R.link_band(st.d.emap[k]) <= len(R.BAND_NAMES) - 2)
+    b = R.link_band(st.d.emap[k])
+    up = len(R.BAND_NAMES) - 1 - b >= b          # the side with room
+    step = 1 if up else -1
+    a = ReviewAction(type="shift_weight", items=list(k), to_band=R.BAND_NAMES[b + step])
+    assert R.check_action(st, a) is None
+    assert st.history.bands0[("w", *k)] == b
+    # as if earlier rounds had moved it 4 steps already: one more is refused
+    st.history.bands0[("w", *k)] = b - 4 * step
+    reason = R.check_action(st, a)
+    assert reason and "at most 4 over every round" in reason
+    # 3 steps already: one more is legal
+    st.history.bands0[("w", *k)] = b - 3 * step
+    assert R.check_action(st, a) is None
+    # back toward where it started stays legal (the undo rule is separate)
+    st.history.bands0[("w", *k)] = b + 2 * step
+    assert R.check_action(st, a) is None
+    # a report: the same total
+    st = _row_state(plain_run, tmp_path, "report")
+    top = len(R.BAND_NAMES) - 1
+    x, b = next((n, R.report_band(causal_graph_lr(st, n))[1])
+                for n in sorted(st.d.evidence_texts)
+                if 1 <= R.report_band(causal_graph_lr(st, n))[1] <= top - 1)
+    step = 1 if top - b >= b else -1
+    a = ReviewAction(type="shift_report", items=[x], to_band=R.BAND_NAMES[b + step])
+    assert R.check_action(st, a) is None
+    assert st.history.bands0[("r", x)] == b
+    st.history.bands0[("r", x)] = b - 4 * step
+    reason = R.check_action(st, a)
+    assert reason and f"the report of {x} would end 5 steps" in reason
 
 
 @needs_pf
-def test_a_bare_strength_sentence_that_reads_off_its_number_hands_off_to_a_shift(
+def test_a_report_that_reads_off_its_number_hands_off_to_a_shift_to_the_step_it_reads(
         plain_run, tmp_path, monkeypatch):
     """The fresh Junction 9 review: n14's discount dropped, the writer wrote
     "rise strongly" on a weak number. The sentence is now bare at the
-    current step; a report that then reads elsewhere needs its number moved."""
+    current step; a report that then reads elsewhere needs its number moved.
+    The hybrid Junction 9 test: n14 shifted weak -> substantial read
+    dramatic (10x) once its sentence was bare. The shift is held to the
+    report check; a miss hands the finding to a shift to the step read,
+    within four steps of the old number."""
     st = _state(plain_run, tmp_path)
     x = next(n for n in st.d.evidence_texts
              if R.report_band(causal_graph_lr(st, n))[1] <= len(R.BAND_NAMES) - 3)
@@ -1494,42 +1551,40 @@ def test_a_bare_strength_sentence_that_reads_off_its_number_hands_off_to_a_shift
     st.recheck = lambda st_, g, k: ([], [], False)
     assert R.execute_unit(st, alts[0]), alts[0][0].reason
     # a minor finding never gets a number edit this way
-    st2 = _state(plain_run, tmp_path)
+    st2 = _row_state(plain_run, tmp_path, "minor")
     st2.report_readings[x] = read
     p = R.Planned(finding=_finding(2, "minor", ReviewAction(type="regen_report_effect",
                                                             items=[x])),
                   index=0, action=ReviewAction(type="regen_report_effect", items=[x]),
                   status="carry_over")
     assert R.alternative_units(st2, [p]) == []
+    # a shift that reads past its new step goes to the step it reads
+    st = _row_state(plain_run, tmp_path, "past")
+    top = len(R.BAND_NAMES) - 1
+    x, cur = next((n, b) for n in st.d.evidence_texts
+                  for b in [R.report_band(causal_graph_lr(st, n))[1]] if b <= top - 4)
+    lr = causal_graph_lr(st, x)
+    up = lr >= 1
+    target = R.BAND_NAMES[cur + 1]
+    read = R.band_factor(cur + 4, R.item_rng(0, "t"))
+    read = read if up else 1 / read
 
-
-
-
-@needs_pf
-def test_a_flipped_report_gets_a_bare_sentence_held_to_the_report_check(
-        plain_run, tmp_path, monkeypatch):
-    """G9 REV-02 (D-63): the kept reasons of a flipped report were written
-    for the other way, so its sentence is rewritten bare and the report is
-    judged again, as a shifted one is."""
-    st = _state(plain_run, tmp_path)
-    seen, checked = [], []
-    real = R.rewrite_effect
-
-    def spy(st_, n, instruction, **kw):
-        seen.append((instruction, kw))
-        return real(st_, n, instruction, **kw)
-    _patch(monkeypatch, "rewrite_effect", spy)
-    _patch(monkeypatch, "report_reads_at_its_number", lambda st_, n: checked.append(n))
-    for x in st.d.evidence_texts:        # a report whose flip the impact limit allows
-        units, _planned = _run(st, _finding(1, "critical", ReviewAction(type="flip_report",
-                                                                        items=[x])))
-        if R.execute_unit(st, units[0]):
-            break
-    else:
-        pytest.skip("no report of this graph may flip within the impact limit")
-    instruction, kw = seen[0]
-    assert kw == {"bare": True} and "OTHER WAY" in instruction
-    assert R.BARE_CURRENT in instruction and checked == [x]
+    def fake(st_, g, k):
+        if g == "evidence" and k == x:
+            return (["-"], [{"kind": "magnitude", "graded_factor": read, "gold_factor": lr}],
+                    False)
+        return ([], [], False)
+    st.recheck = fake
+    units, planned = _run(st, _finding(1, "major", ReviewAction(type="shift_report",
+                                                                items=[x], to_band=target)))
+    assert R.execute_unit(st, units[0]) is False and "must move" in planned[0].reason
+    assert R.report_band(causal_graph_lr(st, x))[1] == cur          # rolled back
+    alts = R.alternative_units(st, planned)
+    a = alts[0][0].action
+    assert a.type == "shift_report" and a.to_band == R.BAND_NAMES[cur + 4]
+    st.recheck = lambda st_, g, k: ([], [], False)
+    assert R.execute_unit(st, alts[0]), alts[0][0].reason
+    assert R.report_band(causal_graph_lr(st, x))[1] == cur + 4
 
 
 @needs_pf
@@ -1586,41 +1641,11 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
     assert f1["action"]["type"] == "record" and "not confirmed" in f1["action"]["rationale"]
     x1 = next(f for f in r1["findings"] if f["id"] == "X1")
     assert x1["severity"] == "minor" and conf["X1"]["severity_before"] == "major"
-
-
-@needs_pf
-def test_a_shifted_report_that_reads_past_its_new_step_goes_to_the_step_it_reads(
-        plain_run, tmp_path, monkeypatch):
-    """The hybrid Junction 9 test: n14 shifted weak -> substantial read
-    dramatic (10x) once its sentence was bare. The shift is held to the
-    report check; a miss hands the finding to a shift to the step read,
-    within four steps of the old number."""
-    st = _state(plain_run, tmp_path)
-    top = len(R.BAND_NAMES) - 1
-    x, cur = next((n, b) for n in st.d.evidence_texts
-                  for b in [R.report_band(causal_graph_lr(st, n))[1]] if b <= top - 4)
-    lr = causal_graph_lr(st, x)
-    up = lr >= 1
-    target = R.BAND_NAMES[cur + 1]
-    read = R.band_factor(cur + 4, R.item_rng(0, "t"))
-    read = read if up else 1 / read
-
-    def fake(st_, g, k):
-        if g == "evidence" and k == x:
-            return (["-"], [{"kind": "magnitude", "graded_factor": read, "gold_factor": lr}],
-                    False)
-        return ([], [], False)
-    st.recheck = fake
-    units, planned = _run(st, _finding(1, "major", ReviewAction(type="shift_report",
-                                                                items=[x], to_band=target)))
-    assert R.execute_unit(st, units[0]) is False and "must move" in planned[0].reason
-    assert R.report_band(causal_graph_lr(st, x))[1] == cur          # rolled back
-    alts = R.alternative_units(st, planned)
-    a = alts[0][0].action
-    assert a.type == "shift_report" and a.to_band == R.BAND_NAMES[cur + 4]
-    st.recheck = lambda st_, g, k: ([], [], False)
-    assert R.execute_unit(st, alts[0]), alts[0][0].reason
-    assert R.report_band(causal_graph_lr(st, x))[1] == cur + 4
+    # cleanup E26: a colliding id took X{n} without checking that X{n} was
+    # free; it takes the next free one
+    from nl_wrapper.review.hybrid import free_id
+    assert free_id({"F1"}) == "X1"
+    assert free_id({"F1", "X1", "X2"}) == "X3"
 
 
 # ── rounds (user, 2026-11-02) ───────────────────────────────────────────────
@@ -1633,7 +1658,8 @@ def _shift(st, i, k, up=True):
 
 
 @needs_pf
-def test_a_later_round_never_undoes_an_earlier_rounds_number_edit(plain_run, tmp_path):
+def test_a_later_round_never_undoes_an_earlier_edit_nor_retries_a_dead_end(plain_run,
+                                                                          tmp_path):
     st = _state(plain_run, tmp_path)
     k = next(k for k in st.d.emap if R.link_band(st.d.emap[k]) not in (None, 0, 6))
     b0 = R.link_band(st.d.emap[k])
@@ -1651,10 +1677,18 @@ def test_a_later_round_never_undoes_an_earlier_rounds_number_edit(plain_run, tmp
     flip = ReviewAction(type="flip_sign", items=list(k))
     st.history.moves[("w", *k)].append((1, "flip_sign", 0, ()))
     assert "second flip" in R.check_action(st, flip)
+    # an edit refused or failed in two earlier rounds is recorded
+    k = next(iter(st.d.relations))
+    a = ReviewAction(type="regen_relation", items=list(k))
+    st.history.dead_ends[R.edit_sig(a)] = [(1, "permission refused: x")]
+    assert R.check_action(st, a) is None
+    st.history.dead_ends[R.edit_sig(a)].append((2, "unit failed: y"))
+    assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
 
 
 @needs_pf
-def test_a_text_is_rewritten_at_most_three_times_across_rounds(plain_run, tmp_path):
+def test_a_text_is_rewritten_once_a_round_and_three_times_across_rounds(plain_run,
+                                                                       tmp_path):
     st = _state(plain_run, tmp_path)
     k = next(iter(st.d.relations))
     st.history.rewrites[("link", *k)] = R.REWRITE_CAP
@@ -1663,17 +1697,14 @@ def test_a_text_is_rewritten_at_most_three_times_across_rounds(plain_run, tmp_pa
     assert not units and "already rewritten 3 times" in planned[0].reason
     with pytest.raises(R.UnitFailed, match="earlier rounds"):
         R.write_once(st, ("link", *k))           # a cascade reaching it fails its unit
-
-
-@needs_pf
-def test_an_edit_refused_in_two_rounds_is_recorded(plain_run, tmp_path):
-    st = _state(plain_run, tmp_path)
-    k = next(iter(st.d.relations))
-    a = ReviewAction(type="regen_relation", items=list(k))
-    st.history.dead_ends[R.edit_sig(a)] = [(1, "permission refused: x")]
-    assert R.check_action(st, a) is None
-    st.history.dead_ends[R.edit_sig(a)].append((2, "unit failed: y"))
-    assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
+    # and once per round
+    st = _row_state(plain_run, tmp_path, "round")
+    st.written.add(("link", "A0", "A1"))          # rewritten by an earlier unit
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_relation", items=["A0", "A1"]))])
+    units, _ = R.prescreen(st, res)
+    assert R.execute_unit(st, units[0]) is False
+    assert "already rewritten this round" in units[0][0].reason
 
 
 @needs_pf
@@ -1715,7 +1746,8 @@ def _rounds_client(doc, final_finding=True):
 
 
 @needs_pf
-def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
+def test_rounds_run_on_their_own_output_until_the_cap_and_resume_finished(plain_run,
+                                                                         tmp_path):
     doc = (plain_run / DOCUMENT_FILE).read_text()
     client, calls = _rounds_client(doc)
     out = tmp_path / "rv"
@@ -1761,35 +1793,45 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
     assert "The reviewer proposes" not in confirms[-1][2]
     total = rv["rounds"][-1]["total_shift_bits"]
     assert total <= R.MODEL_MAX_TOTAL_BITS + 1e-9
+    # a finished round is reused on resume: no call at all
+    client, calls = _rounds_client(doc)
+    again = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=3,
+                            resume=True)
+    assert calls == [] and again["document"] == res["document"]
+    assert again["review"]["rounds"] == rv["rounds"]
 
 
 @needs_pf
-def test_rounds_stop_when_the_final_review_is_clean(plain_run, tmp_path):
+def test_rounds_stop_when_no_confirmed_cold_finding_is_left(plain_run, tmp_path):
     doc = (plain_run / DOCUMENT_FILE).read_text()
-    client, _calls = _rounds_client(doc, final_finding=False)
+    client, calls = _rounds_client(doc, final_finding=False)
     res = R.review_folder(plain_run, client, out=tmp_path / "rv", log=lambda *_: None)
     assert len(res["review"]["rounds"]) == 1
     assert "no critical or major" in res["review"]["stopped"]
-
-
-@needs_pf
-def test_a_finished_round_is_reused_on_resume(plain_run, tmp_path):
-    doc = (plain_run / DOCUMENT_FILE).read_text()
-    out = tmp_path / "rv"
-    client, _ = _rounds_client(doc)
-    first = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=2)
-    client, calls = _rounds_client(doc)
-    again = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=2,
-                            resume=True)
-    assert calls == [] and again["document"] == first["document"]
-    assert again["review"]["rounds"] == first["review"]["rounds"]
+    # stopped early, the last cold review read at medium (user, 2026-11-05)
+    kinds = [c[0] for c in calls]
+    assert R.COLD_KIND_LAST not in kinds and kinds.count(R.COLD_KIND) == 2
+    # only confirmed cold findings keep the rounds going
+    from nl_wrapper.review.state import History
+    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
+    cold = ColdReviewResult(verdict="not_ready", findings=[
+        ColdReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
+                          why_it_misleads="w"),
+        ColdReviewFinding(id="F2", severity="critical", category="prose", items=["B"],
+                          why_it_misleads="w")])
+    res = {"review": {"cold_review": cold.model_dump(), "edits": [{"x": 1}]}}
+    h = History(of=2)
+    unconfirmed = {"F1": {"real": False}, "F2": {"real": True, "severity": "minor"}}
+    assert "confirmation found real" in R.stop_reason(h, res, 1, 2, unconfirmed)
+    assert R.stop_reason(h, res, 1, 2, {"F1": {"real": True, "severity": "major"}}) is None
 
 
 @needs_pf
 def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_run, tmp_path):
     """Junction 9 n7 (2026-11-02): major in every cold review, minor in
     every editing review, so never edited. The cold severity and the
-    merge's edit go to the confirmation, which decides."""
+    merge's edit go to the confirmation, which decides; a dispute it does
+    not confirm gives the editing review its edit back."""
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import (
         ColdReviewFinding,
@@ -1832,10 +1874,7 @@ def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_ru
     f = next(x for x in r1["findings"] if x["id"] == fid)
     assert f["severity"] == "major" and f["action"]["type"] == "regen_credence"
     assert r1["hybrid"]["confirmation"][fid]["real"]
-
-
-def test_a_dispute_not_confirmed_gives_the_editing_review_its_edit_back():
-    from nl_wrapper.schemas import ReviewFinding
+    # a dispute not confirmed gives the editing review its edit back
     f = ReviewFinding(id="F1", severity="minor", action=ReviewAction(type="record"))
     result = ReviewResult(verdict="not_ready", findings=[f])
     rec = {"severity_disputes": {"F1": {"cold": "major", "editing": "minor",
@@ -1850,61 +1889,6 @@ def test_a_dispute_not_confirmed_gives_the_editing_review_its_edit_back():
     rec["confirmation"] = {"F1": {"real": False, "severity": None}}
     R.hybrid.settle_disputes(result, rec)
     assert f.action.type == "record" and f.severity == "minor"
-
-
-@needs_pf
-def test_a_claim_rewrite_fits_the_reports_observation_to_the_words_it_lost(
-        plain_run, tmp_path, monkeypatch):
-    """Junction 9 n7 (2026-11-02): the claim lost its buffers; its report
-    kept "refitted under the later fittings programme"."""
-    st = _state(plain_run, tmp_path)
-    x = next(n for n in st.d.evidence_texts if n in st.d.claims and n != st.d.hyp_id)
-    st.recheck = lambda st_, g, k: ([], [], False)
-    seen = []
-    real = R.fit_report_to_claim
-
-    def spy(st_, x_, instruction):
-        seen.append(instruction)
-        return real(st_, x_, instruction)
-    _patch(monkeypatch, "fit_report_to_claim", spy)
-    before = st.d.glossary[x] + " fitted with long-travel buffers"
-    st.d.evidence_texts[x] = dict(st.d.evidence_texts[x])
-    R.claim_cascade(st, x, {}, before=before)
-    # the words as written, never stripped of their "s" (G9 MSG-36)
-    assert seen and "no longer says: buffers, fitted, long-travel" in seen[0]
-    seen.clear()
-    st.written.clear()
-    R.claim_cascade(st, x, {}, before=st.d.glossary[x])    # nothing lost: effect only
-    assert not seen
-
-
-
-@needs_pf
-def test_a_minor_findings_claim_edit_only_removes_words(plain_run, tmp_path):
-    def check(new_words):
-        with pytest.MonkeyPatch.context() as monkeypatch:
-            st = _row_state(plain_run, tmp_path, f"new_words-{new_words}")
-            x = "K"
-            words = st.d.glossary[x].rstrip(".").split()
-            after = " ".join(words[:-1] + (["obsidian"] if new_words else [])) + "."
-            seen = []
-
-            def edit(nid, feedback, *a, **kw):
-                seen.append(feedback)
-                return after if nid == x else st.d.annotations[nid]
-            monkeypatch.setattr(st.d, "reannotate", edit)
-            st.recheck = lambda st_, g, k: ([], [], False)
-            units, _ = _run(st, _finding(1, "minor",
-                                         ReviewAction(type="rewrite_claim", items=[x])))
-            ok = R.execute_unit(st, units[0])
-            assert "replace nothing and add nothing" in seen[0]
-            if new_words:
-                assert not ok and "only removes words" in units[0][0].reason
-            else:
-                assert ok and st.d.glossary[x] == after
-                assert st.edits[-1]["claim_checks"][x]["kind"] == "subtractive"
-    failed = _failing_rows([(f"new_words={n}", n) for n in (False, True)], check)
-    assert not failed, failed
 
 
 def _lone_gate(st):
@@ -1949,7 +1933,12 @@ def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
 
 
 @needs_pf
-def test_replace_fact_is_for_a_gate_alone_in_its_cluster_only(plain_run, tmp_path):
+def test_replace_fact_is_for_a_lone_gate_and_is_judged_again_inside_the_edit(plain_run,
+                                                                            tmp_path,
+                                                                            monkeypatch):
+    """Legal only on a gate claim alone in its cluster; the replaced gate is
+    held to the gate checks and stage 1's gate-alone judge, with no plan
+    anchor."""
     st = _state(plain_run, tmp_path)
     leaf = next(n for n in st.d.glossary if n != st.d.hyp_id
                 and not any(k[0] == n for k in st.d.gate_keys))
@@ -1962,12 +1951,8 @@ def test_replace_fact_is_for_a_gate_alone_in_its_cluster_only(plain_run, tmp_pat
             st, ReviewAction(type="replace_fact", items=[crowded]))
     g = _lone_gate(st)
     assert R.check_action(st, ReviewAction(type="replace_fact", items=[g])) is None
-
-
-@needs_pf
-def test_replace_fact_on_a_gate_is_judged_again_inside_the_edit(plain_run, tmp_path,
-                                                                monkeypatch):
-    st = _state(plain_run, tmp_path)
+    # carried out
+    st = _row_state(plain_run, tmp_path, "judged")
     g = _lone_gate(st)
     st.d.planned = {**(st.d.planned or {}), g: "the material planned for the gate"}
     seen, asked, rechecked = _replacing(st, monkeypatch)
@@ -1983,7 +1968,11 @@ def test_replace_fact_on_a_gate_is_judged_again_inside_the_edit(plain_run, tmp_p
 
 
 @needs_pf
-def test_a_replaced_gate_that_fails_any_check_is_undone(plain_run, tmp_path):
+def test_a_replaced_or_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path):
+    """A replaced gate that fails any check is undone. A rewrite_claim on a
+    gate claim (the rubric's fix for a gate tied to its outcome) gets the
+    gate checks replace_fact gets: gate family, gate text, the gate-alone
+    judge (2026-11-05)."""
     def check(case):
         how, why = case
         with pytest.MonkeyPatch.context() as monkeypatch:
@@ -1999,6 +1988,42 @@ def test_a_replaced_gate_that_fails_any_check_is_undone(plain_run, tmp_path):
              ({"flagged": "gate_family"}, "gate_family check"),
              ({"ties": ["H"]}, "ties it to H")]
     failed = _failing_rows([(str(how), (how, why)) for how, why in cases], check)
+    from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
+
+    def check_rewrite(flagged):
+        st = _row_state(plain_run, tmp_path, f"flagged-{flagged}")
+        g = next(iter(sorted(st.d.gate_keys)))[0]
+        gl0 = dict(st.d.glossary)
+        real = st.d.client._mock
+        asked = []
+
+        def mock(kind, schema, system, user):
+            if kind == "review_claim_edit":
+                return ClaimEditCheck(kind="substitutive")
+            if kind == "review_gate_alone":
+                asked.append(user)
+                return GateAloneJudgment(acts_alone=False, words="", reason="gates only")
+            return real(kind=kind, schema=schema, system=system, user=user)
+        st.d.client._mock = mock
+        rechecked = []
+
+        def recheck(st_, name, key):
+            rechecked.append(name)
+            if name == flagged:
+                return [f"- {name}: flagged"], [{"note": f"{name} flagged"}], False
+            return [], [], False
+        st.recheck = recheck
+        units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[g])))
+        ok = R.execute_unit(st, units[0])
+        assert {"gate_family", "gate_text"} <= set(rechecked)
+        if flagged:
+            assert not ok and "fails the gate_text check" in units[0][0].reason
+            assert st.d.glossary == gl0
+        else:
+            assert ok, units[0][0].reason
+            assert asked                                              # the gate-alone judge ran
+    failed |= _failing_rows([(f"flagged={f}", f) for f in (None, "gate_text")],
+                            check_rewrite)
     assert not failed, failed
 
 
@@ -2020,17 +2045,6 @@ def test_a_cross_branch_finding_is_edited_only_by_a_quoted_claim_edit(plain_run,
     assert by["F1"].status == "pending"
     assert by["F2"].status == "record" and "quoted words" in by["F2"].reason
     assert by["F3"].status == "record" and "compares whole branches" in by["F3"].reason
-
-
-def test_the_ledger_drops_what_is_not_a_defect():
-    # a claim against its own report is the register's to drop (22a034f):
-    # whatever reaches the ledger as a name conflict stays
-    own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
-    assert not R.ledger.not_a_defect("entity_names", own)
-    assert R.ledger.not_a_defect("observation_overlap",
-                           {"level": "warning", "own_instrument": "house"})
-    assert not R.ledger.not_a_defect("observation_overlap",
-                               {"level": "failure", "own_instrument": None})
 
 
 def test_minor_findings_are_counted_apart():
@@ -2056,32 +2070,6 @@ def test_minor_findings_are_counted_apart():
     head, _, line = R.rounds_table_md([row])
     assert "| minor findings |" in head and "| minor left |" in head
     assert line.startswith("| 1 | 2 | 1 | 2 | 1 | repairable | 1 | 3 | 4 |")
-
-
-@needs_pf
-def test_only_the_last_rounds_cold_review_reads_at_high_effort(plain_run, tmp_path):
-    """The cold read runs at medium (kind review_cold) except the last
-    round's cold review after the edits (review_cold_last), which the
-    outsider issues file is built from (user, 2026-11-05)."""
-    from nl_wrapper import client as C
-    from nl_wrapper.client import LLMClient
-    assert C.effort_for(R.COLD_KIND) == "medium" and C.effort_for(R.COLD_KIND_LAST) == "high"
-    doc = (plain_run / DOCUMENT_FILE).read_text()
-
-    def check(rounds):
-        base, calls = oracle_mock(json.loads(doc)), []
-
-        def counting(kind, **kw):
-            calls.append(kind)
-            return base(kind, **kw)
-        res = R.review_folder(plain_run, LLMClient(mock=counting), out=tmp_path / f"r{rounds}",
-                              rounds=rounds, log=lambda *_: None)
-        ran = len(res["review"]["rounds"])
-        assert calls.count(R.COLD_KIND_LAST) == (1 if ran == rounds else 0)
-        # step 1's own cold read in round 1, and every earlier round's after-edits read
-        assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < rounds else 0)
-    failed = _failing_rows([(f"rounds={n}", n) for n in (1, 2)], check)
-    assert not failed, failed
 
 
 # ── gates with sub-graphs of their own, and nested gates ────────────────────
@@ -2127,109 +2115,21 @@ def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
     assert res["review"].get("final_issues") is not None
 
 
-@needs_pf
-def test_a_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path):
-    """A rewrite_claim on a gate claim (the rubric's fix for a gate tied to
-    its outcome) gets the gate checks replace_fact gets: gate family, gate
-    text, the gate-alone judge (2026-11-05)."""
-    from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
-
-    def check(flagged):
-        st = _row_state(plain_run, tmp_path, f"flagged-{flagged}")
-        g = next(iter(sorted(st.d.gate_keys)))[0]
-        gl0 = dict(st.d.glossary)
-        real = st.d.client._mock
-        asked = []
-
-        def mock(kind, schema, system, user):
-            if kind == "review_claim_edit":
-                return ClaimEditCheck(kind="substitutive")
-            if kind == "review_gate_alone":
-                asked.append(user)
-                return GateAloneJudgment(acts_alone=False, words="", reason="gates only")
-            return real(kind=kind, schema=schema, system=system, user=user)
-        st.d.client._mock = mock
-        rechecked = []
-
-        def recheck(st_, name, key):
-            rechecked.append(name)
-            if name == flagged:
-                return [f"- {name}: flagged"], [{"note": f"{name} flagged"}], False
-            return [], [], False
-        st.recheck = recheck
-        units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[g])))
-        ok = R.execute_unit(st, units[0])
-        assert {"gate_family", "gate_text"} <= set(rechecked)
-        if flagged:
-            assert not ok and "fails the gate_text check" in units[0][0].reason
-            assert st.d.glossary == gl0
-        else:
-            assert ok, units[0][0].reason
-            assert asked                                              # the gate-alone judge ran
-    failed = _failing_rows([(f"flagged={f}", f) for f in (None, "gate_text")], check)
-    assert not failed, failed
-
-
-@needs_pf
-def test_a_link_moves_at_most_four_steps_over_every_round(plain_run, tmp_path):
-    """A shift is at most 2 steps, and the link at most 4 steps from its band
-    before the review, every round together (ruling Q17, cleanup E18)."""
-    st = _state(plain_run, tmp_path)
-    k = next(k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None
-             and 1 <= R.link_band(st.d.emap[k]) <= len(R.BAND_NAMES) - 2)
-    b = R.link_band(st.d.emap[k])
-    up = len(R.BAND_NAMES) - 1 - b >= b          # the side with room
-    step = 1 if up else -1
-    a = ReviewAction(type="shift_weight", items=list(k), to_band=R.BAND_NAMES[b + step])
-    assert R.check_action(st, a) is None
-    assert st.history.bands0[("w", *k)] == b
-    # as if earlier rounds had moved it 4 steps already: one more is refused
-    st.history.bands0[("w", *k)] = b - 4 * step
-    reason = R.check_action(st, a)
-    assert reason and "at most 4 over every round" in reason
-    # 3 steps already: one more is legal
-    st.history.bands0[("w", *k)] = b - 3 * step
-    assert R.check_action(st, a) is None
-    # back toward where it started stays legal (the undo rule is separate)
-    st.history.bands0[("w", *k)] = b + 2 * step
-    assert R.check_action(st, a) is None
-
-
-@needs_pf
-def test_a_report_moves_at_most_four_steps_over_every_round(plain_run, tmp_path):
-    """Reports had no total over the rounds (4 steps per edit, so 8 over two
-    rounds); now the same 4-step total as links (ruling Q17)."""
-    st = _state(plain_run, tmp_path)
-    top = len(R.BAND_NAMES) - 1
-    x, b = next((n, R.report_band(causal_graph_lr(st, n))[1])
-                for n in sorted(st.d.evidence_texts)
-                if 1 <= R.report_band(causal_graph_lr(st, n))[1] <= top - 1)
-    step = 1 if top - b >= b else -1
-    a = ReviewAction(type="shift_report", items=[x], to_band=R.BAND_NAMES[b + step])
-    assert R.check_action(st, a) is None
-    assert st.history.bands0[("r", x)] == b
-    st.history.bands0[("r", x)] = b - 4 * step
-    reason = R.check_action(st, a)
-    assert reason and f"the report of {x} would end 5 steps" in reason
-
-
-def test_sweep_judge_failures_go_in_the_report_not_the_issues():
-    """A judge call the closing sweep could not complete is listed in stage
-    2's shape (`judge_failures`) for the review's report, log and the
-    runner's summary; it is never an issue (user, 2026-11-05: no
-    "unchecked")."""
-    final = {"edge_gate": {"remaining": [], "gate_errors": [
-                 {"check": "edge_gate", "source": "a", "target": "b",
-                  "note": "judge call failed"}]},
-             "credence_gate": {"remaining": [], "gate_errors": []}}
-    assert R.sweep_judge_failures(final) == {
-        "edge_gate": [{"item": "a->b", "error": "judge call failed"}]}
-    assert R.sweep_judge_failures({}) == {}
-
-
 # ── the vote rules (cleanup E15-E17: rulings Q14a, Q14b, Q34) ──────────────
-def test_the_balanced_vote_takes_two_judgments_and_a_third_on_a_split():
+def _vote_state(answers):
+    """A review state whose client answers each judgment in turn."""
+    from _support import scripted_client
+    d = SimpleNamespace(try_=lambda label, fn, failed=None: fn(), workers=1)
+    return SimpleNamespace(client=scripted_client(*answers), d=d, hybrid=None)
+
+
+def test_the_votes_take_two_judgments_a_third_on_a_split_and_the_harsher_severity():
+    """Permission was `qc.majority` (one clean judgment passed, one refusal
+    needed two more); now two judgments always, a third on a split. A
+    severity tie goes to the harsher reading."""
     from nl_wrapper import qc
+    from nl_wrapper.review.state import Planned
+    from nl_wrapper.schemas import ConfirmVerdict, PermissionVerdict
 
     def votes(*answers):
         return lambda i: answers[i]
@@ -2238,34 +2138,7 @@ def test_the_balanced_vote_takes_two_judgments_and_a_third_on_a_split():
     assert qc.balanced(votes(True, False, False), bool) == (False, [True, False, False])
     assert qc.balanced(votes(False, True, True), bool) == (True, [False, True, True])
 
-
-def _vote_state(answers):
-    """A review state whose client answers each judgment in turn."""
-    from types import SimpleNamespace
-
-    from _support import scripted_client
-    d = SimpleNamespace(try_=lambda label, fn, failed=None: fn(), workers=1)
-    return SimpleNamespace(client=scripted_client(*answers), d=d, hybrid=None)
-
-
-def test_a_severity_tie_goes_to_the_harsher_reading():
-    from nl_wrapper.schemas import ConfirmVerdict
-    f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
-                      why_it_misleads="w",
-                      action=ReviewAction(type="regen_relation", items=["A", "B"]))
-    st = _vote_state([ConfirmVerdict(real=True, severity="major"),
-                      ConfirmVerdict(real=True, severity="critical")])
-    out = R.confirm_findings(st, "{}", [f], workers=1)
-    assert out["F1"]["real"] and out["F1"]["severity"] == "critical"
-    assert f.severity == "critical"
-
-
-def test_one_refusing_judgment_no_longer_refuses_an_edit_alone():
-    """Permission was `qc.majority` (one clean judgment passed, one refusal
-    needed two more); now two judgments always, a third on a split."""
-    from nl_wrapper.review.state import Planned
-    from nl_wrapper.schemas import PermissionVerdict
-
+    # permission: one refusing judgment no longer refuses an edit alone
     def verdict(ok):
         return PermissionVerdict(defect_real=True, edit_fixes_it=ok, creates_problem=False,
                                  sign_mismatch_clear=True, reason="" if ok else "no")
@@ -2283,21 +2156,15 @@ def test_one_refusing_judgment_no_longer_refuses_an_edit_alone():
     assert p.status == "refused" and len(p.permission) == 3
     p = ask([verdict(True), verdict(True)])
     assert p.status == "pending" and len(p.permission) == 2
-
-
-def test_the_stop_rule_counts_only_confirmed_cold_findings():
-    from nl_wrapper.review.state import History
-    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
-    cold = ColdReviewResult(verdict="not_ready", findings=[
-        ColdReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
-                          why_it_misleads="w"),
-        ColdReviewFinding(id="F2", severity="critical", category="prose", items=["B"],
-                          why_it_misleads="w")])
-    res = {"review": {"cold_review": cold.model_dump(), "edits": [{"x": 1}]}}
-    h = History(of=2)
-    unconfirmed = {"F1": {"real": False}, "F2": {"real": True, "severity": "minor"}}
-    assert "confirmation found real" in R.stop_reason(h, res, 1, 2, unconfirmed)
-    assert R.stop_reason(h, res, 1, 2, {"F1": {"real": True, "severity": "major"}}) is None
+    # confirmation: a severity tie goes to the harsher reading
+    f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
+                      why_it_misleads="w",
+                      action=ReviewAction(type="regen_relation", items=["A", "B"]))
+    st = _vote_state([ConfirmVerdict(real=True, severity="major"),
+                      ConfirmVerdict(real=True, severity="critical")])
+    out = R.confirm_findings(st, "{}", [f], workers=1)
+    assert out["F1"]["real"] and out["F1"]["severity"] == "critical"
+    assert f.severity == "critical"
 
 
 @needs_pf
@@ -2336,15 +2203,7 @@ def test_every_action_has_one_record_in_the_registry():
     assert "takes 2 item(s)" in R.check_action(None, ReviewAction(type="flip_sign", items=["a"]))
 
 
-# ── the small items (cleanup E26) ──────────────────────────────────────────
-def test_a_colliding_merge_id_takes_the_next_free_one():
-    """hybrid_step1 renamed a colliding id to X{n} without checking that X{n}
-    was free; it takes the next free one."""
-    from nl_wrapper.review.hybrid import free_id
-    assert free_id({"F1"}) == "X1"
-    assert free_id({"F1", "X1", "X2"}) == "X3"
-
-
+# ── settings overrides (covered by no other test file) ─────────────────────
 def test_overrides_built_in_code_survive_quotes_and_backslashes(tmp_path):
     from nl_wrapper import settings as S
     weird = 'a "quoted" \\ path'
@@ -2354,25 +2213,10 @@ def test_overrides_built_in_code_survive_quotes_and_backslashes(tmp_path):
     assert S.override("run.graph", weird) == f"run.graph={S.toml_value(weird)}"
 
 
-# ── B9's kept functions and the movement budget (cleanup F4) ───────────────
+# ── the movement budget (cleanup F4) ───────────────────────────────────────
 @needs_pf
-def test_a_flipped_links_gate_text_trades_its_clauses(plain_run, tmp_path):
-    """`fix_gate_direction`: the link a gate controls was reversed, so the
-    gate's text keeps its account and swaps which way the odds move."""
-    st = _state(plain_run, tmp_path)
-    key = next(k for k in sorted(st.d.gate_texts) if k in st.d.gate_keys)
-    old = dict(st.d.gate_texts[key])
-    new = R.fix_gate_direction(st, key, note="keep the sluice")
-    assert new is st.d.gate_texts[key]
-    # the oracle's edit: the clauses trade places (`mock.mock_review_edit`)
-    assert new["if_true"] == old["if_false"].replace("absent", "holding")
-    assert new["if_false"] == old["if_true"].replace("holding", "absent")
-    assert ("edge", (key[0], key[2])) in st.edited
-    assert R.fix_gate_direction(st, ("no", "such", "gate")) is None
-
-
-@needs_pf
-def test_no_sequence_of_model_edits_spends_more_than_the_budget(plain_run, tmp_path):
+def test_no_sequence_of_model_edits_spends_more_than_the_budget_in_total(plain_run,
+                                                                         tmp_path):
     """A property of the 1.5-bit budget (D-54): whatever model edits a round
     makes, in whatever order, no committed one leaves the hypothesis's
     full-reveal credence further than MODEL_MAX_TOTAL_BITS from where the
@@ -2406,30 +2250,17 @@ def test_no_sequence_of_model_edits_spends_more_than_the_budget(plain_run, tmp_p
         assert committed                     # the property was put to the test
     failed = _failing_rows([(f"seed={s}", s) for s in range(4)], check)
     assert not failed, failed
+    # the total counts the edits already committed
+    st = _row_state(plain_run, tmp_path, "total")
+    (s1, t1), (s2, t2) = [k for k in st.d.emap if R.link_band(st.d.emap[k]) is not None][:2]
 
-
-def test_the_ledger_reads_in_the_rubrics_words():
-    """G9 REV-15: the reviewer names steps, never numbers; the stage-2
-    checks' notes reach it with no multiplier, "gold", "bands" or
-    "blurbs", screen hits are tagged as such, and a fold with no items says
-    none."""
-    plist = [{"ref": "P1", "check": "evidence_gate", "status": "residual",
-              "items": ["report of n8"], "record_only": False,
-              "note": "evidence text graded at 5x (2 of 3 judgments off) — judge landed 2 "
-                      "bands from gold (substantial vs dramatic)"},
-             {"ref": "P2", "check": "cause_order_gate", "status": "advisory",
-              "items": ["n6->n0"], "record_only": False,
-              "note": "NOT confirmed — advisory only: 8 of 20 blurbs end 'going in'"},
-             {"ref": "P3", "check": "verdict", "status": "residual", "items": ["n2"],
-              "record_only": False, "note": "a verdict"}]
-    text = R.ledger.findings_list_text(plist)
-    for word in ("5x", "gold", "bands", "blurbs", "NOT confirmed —"):
-        assert word not in text, word
-    assert "read 2 steps from its number" in text and "starting-credence texts" in text
-    assert "P3 [n2] a verdict (found by a word screen, left unfixed)" in text
-    folded = R.ledger.tidy_ledger([
-        {"ref": "P1", "check": "prose_warnings", "status": "warning", "items": [],
-         "note": "a", "record_only": False},
-        {"ref": "P2", "check": "prose_warnings", "status": "warning", "items": [],
-         "note": "b", "record_only": False}])
-    assert "(items:" not in folded[0]["note"]
+    def shift(i, s, t):
+        cur = R.link_band(st.d.emap[(s, t)])
+        return _run(st, _finding(i, "major", ReviewAction(
+            type="shift_weight", items=[s, t],
+            to_band=R.BAND_NAMES[cur + 1 if cur < 6 else cur - 1])))[0][0]
+    assert R.execute_unit(st, shift(1, s1, t1))
+    assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_TOTAL_BITS
+    st.h_start = 0.001                   # as if earlier edits had moved it far
+    u = shift(2, s2, t2)
+    assert R.execute_unit(st, u) is False and "the review so far" in u[0].reason

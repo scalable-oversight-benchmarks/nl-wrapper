@@ -140,8 +140,7 @@ def test_the_outsider_files(decorated, tmp_path):
         assert "Issues: 4 unresolved" in page
 
 
-@needs_pf
-def test_the_review_merges_under_one_identity(decorated):
+def test_the_review_merges_under_one_identity():
     """One defect, one issue: the identity is the kind and the items it
     involves, whatever order they come in."""
     a = {"kind": "link_strength", "items": [{"id": "x"}, {"id": "y"}]}
@@ -159,12 +158,12 @@ def test_the_review_merges_under_one_identity(decorated):
     assert viewer.issues_from_file(f, {"edges": {}})["counts"]["unresolved"] == 2
 
 
-def test_the_catalogue_names_every_check_stage2_runs():
+def test_the_catalogue_names_every_check_stage2_runs_and_each_places_its_findings():
     """nl_wrapper.catalogue holds what each check is; stage 2's rows say
     which checks run. They must agree: every screen and judged check has a
     catalogue row, in the pipeline's order, and every public kind a row
-    names is defined."""
-    from nl_wrapper import catalogue, stage2
+    names is defined. Every check places a plain finding on an item."""
+    from nl_wrapper import stage2
     assert catalogue.ORDER == [*stage2.QC_DET, "unreasoned_edges", *stage2.QC_CHECKS]
     assert {d.name for d in stage2.DETS} <= set(catalogue.CHECKS)
     assert {g.report_key for g in stage2.CHECK_ROWS} == {
@@ -174,6 +173,15 @@ def test_the_catalogue_names_every_check_stage2_runs():
     assert all(x.kind in catalogue.KINDS for x in catalogue.CHECKS.values() if x.kind)
     assert {issues.kind_of("observation_gate", {"kind": k}) for k in ("bears_beyond", "restates")} \
         <= set(catalogue.KINDS)
+    # whatever the check, a finding on a claim (or a link) is placed on it:
+    # no check's findings vanish from the document's notes
+    for check in catalogue.ORDER:
+        got = issue_targets(check, {"node": "a", "source": "a", "target": "b", "gate": "a",
+                                    "whole": "b", "item": "relation",
+                                    "parts": [{"part": "a"}], "misfits": [{"part": "a"}],
+                                    "links": [], "conflicts": [{"pair": ["a"]}],
+                                    "nodes": ["a"], "part": "a"})
+        assert got, check
 
 
 # ── the items each check's finding concerns (cleanup F4) ───────────────────
@@ -211,15 +219,3 @@ def test_every_checks_finding_names_its_items():
              for i, (c, finding, want) in enumerate(TARGET_CASES)
              if (got := issue_targets(c, finding)) != want}
     assert not wrong, wrong
-
-
-def test_every_check_of_the_catalogue_names_an_item_for_a_plain_finding():
-    """Whatever the check, a finding on a claim (or a link) is placed on it:
-    no check's findings vanish from the document's notes."""
-    for check in catalogue.ORDER:
-        got = issue_targets(check, {"node": "a", "source": "a", "target": "b", "gate": "a",
-                                    "whole": "b", "item": "relation",
-                                    "parts": [{"part": "a"}], "misfits": [{"part": "a"}],
-                                    "links": [], "conflicts": [{"pair": ["a"]}],
-                                    "nodes": ["a"], "part": "a"})
-        assert got, check

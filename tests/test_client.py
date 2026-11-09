@@ -45,8 +45,11 @@ def _mock(kind, schema, system, user):
     return "pong"
 
 
-def test_mock_no_key(monkeypatch):
-    """Mock path: no provider key needed; structured calls and usage work."""
+def test_the_mock_needs_no_key_and_a_real_client_names_it(monkeypatch):
+    """Mock path: no provider key needed; structured calls and usage work.
+    Anthropic is the only provider: its default model, an explicit model
+    wins, any other provider raises (groq was retired on 2026-11-05), and a
+    real client names the missing key."""
     for spec in PROVIDERS.values():
         monkeypatch.delenv(spec["env_key"], raising=False)
     c = LLMClient(mock=_mock)
@@ -55,12 +58,7 @@ def test_mock_no_key(monkeypatch):
     u = c.usage_total()
     assert u["calls"] == 1
     assert u["in"] == 0 and u["out"] == 0 and u["cost"] == 0.0
-
-
-def test_provider_selection_and_missing_key(monkeypatch):
-    """Anthropic is the only provider: its default model, an explicit model
-    wins, any other provider raises (groq was retired on 2026-11-05), and a
-    real client names the missing key."""
+    assert "cache_write" in u and "cache_read" in u
     assert set(PROVIDERS) == {"anthropic"}
     assert LLMClient(mock=_mock).model == PROVIDERS["anthropic"]["default_model"]
     assert LLMClient(mock=_mock).provider == DEFAULT_PROVIDER == "anthropic"
@@ -69,9 +67,42 @@ def test_provider_selection_and_missing_key(monkeypatch):
         with pytest.raises(ValueError):
             LLMClient(provider=bogus, mock=_mock)
     for prov, spec in PROVIDERS.items():
-        monkeypatch.delenv(spec["env_key"], raising=False)
         with pytest.raises(RuntimeError, match=spec["env_key"]):
             LLMClient(provider=prov)
+
+
+class _FakeLLM:
+    """Stands in for orchestral.llm.Claude: holds the model it was built for."""
+
+    def __init__(self, model):
+        self.model = model
+
+
+def _api_path(monkeypatch, make_agent):
+    """Point a real (non-mock) client at fakes of orchestral's public
+    `llm.Claude` and `Agent`: `make_agent(model, system)` answers each call.
+    The key is a placeholder; nothing is sent."""
+    import orchestral
+    import orchestral.llm
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "offline-test-placeholder")
+    monkeypatch.setattr(orchestral.llm, "Claude", _FakeLLM, raising=False)
+    monkeypatch.setattr(orchestral, "Agent",
+                        lambda llm, system_prompt: make_agent(llm.model, system_prompt))
+
+
+class _Recorder:
+    """An orchestral Agent that records (model, the provider kwargs) of each
+    call into `sent` and answers a FactorEstimate."""
+
+    def __init__(self, model, sent):
+        self.model, self.sent = model, sent
+
+    def structured(self, user, schema, **kw):
+        self.sent.append((self.model, kw))
+        return FactorEstimate(up=1.5, down=0.7)
+
+    def get_total_cost(self):
+        return 0.0
 
 
 # ── from test_schema_retry.py ──────────────────────────────────────────────────────
@@ -110,14 +141,10 @@ class _FakeAgent:
         return 0.01
 
 
-def _client(script, tmp_path=None):
-    c = LLMClient(mock=lambda **k: None)     # offline construction
-    c._mock = None                           # force the API path
-    c._agent = lambda system: _FakeAgent(script)
-    c.max_retries = 0                        # no transport backoff in tests
-    if tmp_path is not None:
-        c.log_path = str(tmp_path / "log.csv")
-    return c
+def _client(monkeypatch, script, tmp_path):
+    _api_path(monkeypatch, lambda model, system: _FakeAgent(script))
+    # max_retries=0: no transport backoff in tests
+    return LLMClient(max_retries=0, log_path=str(tmp_path / "log.csv"))
 
 
 RETRY_SCRIPTS = [
@@ -128,11 +155,11 @@ RETRY_SCRIPTS = [
 ]
 
 
-def _schema_retry_problems(tmp_path, script, modes):
+def _schema_retry_problems(monkeypatch, tmp_path, script, modes):
     """What went wrong running one planned `script` (empty: nothing)."""
     from orchestral.llm.base.structured import StructuredOutputError
     recovers = script[-1] != "fail"
-    c = _client(list(script), tmp_path)
+    c = _client(monkeypatch, list(script), tmp_path)
     problems = []
     try:
         out = c.structured(kind="qc_factors", schema=FactorEstimate, system="S", user="U")
@@ -159,12 +186,12 @@ def _schema_retry_problems(tmp_path, script, modes):
     return problems
 
 
-def test_every_schema_retry_script_logs_and_accrues_each_attempt(tmp_path):
+def test_every_schema_retry_script_logs_and_accrues_each_attempt(tmp_path, monkeypatch):
     wrong = {}
     for i, (script, modes) in enumerate(RETRY_SCRIPTS):
         d = tmp_path / str(i)
         d.mkdir()
-        if problems := _schema_retry_problems(d, script, modes):
+        if problems := _schema_retry_problems(monkeypatch, d, script, modes):
             wrong["+".join(script)] = problems
     assert not wrong, wrong
 
@@ -216,16 +243,6 @@ GRAPH = json.loads((Path(__file__).resolve().parent.parent /
 # ── from test_caching.py ───────────────────────────────────────────────────────────
 # Prompt-cache opt-in, the prime-then-fan-out pattern, and cache-friendly
 # prompt shapes (run-stable context in the system prompt). Offline.
-
-def test_prompt_cache_kwargs_and_usage_fields():
-    """The prompt cache is requested by default, can be switched off, and
-    the usage total reports cache writes and reads."""
-    assert LLMClient(mock=lambda **k: "x")._reasoning_kwargs()["use_prompt_cache"] is True
-    assert LLMClient(mock=lambda **k: "x", prompt_cache=False
-                     )._reasoning_kwargs()["use_prompt_cache"] is False
-    u = LLMClient(mock=lambda **k: "x").usage_total()
-    assert "cache_write" in u and "cache_read" in u
-
 
 def test_pmap_prime_runs_first_thunk_alone():
     """With prime=True the first thunk completes before any other starts —
@@ -289,13 +306,6 @@ def test_prior_blurb_stable_context_lives_in_system():
 # API-error safeguards: retry/backoff, the global and per-provider
 # concurrency caps, and decoration checkpoint/resume. Offline.
 
-#: every generation call kind (stage 1, annotation, reasons, blurbs and
-#: reports) — a resume from a complete checkpoint makes none of them
-GENERATION_KINDS = frozenset(
-    k for task in ("topic", "annotate", "reasons", "blurbs")
-    for k in TASK_KINDS[task] if k != "annotate_repair")
-
-
 class _Flaky(Exception):
     def __init__(self, msg="", status_code=None):
         super().__init__(msg)
@@ -339,98 +349,44 @@ def test_concurrency_caps_count_actual_api_calls(monkeypatch):
     """The cap lives at the CLIENT per API call (a pmap thunk can make
     several calls — votes, confirms, retries — so gating thunks
     undercounted): a global cap of 1 never lets two provider calls overlap."""
-    active, peak, lock = {}, {}, threading.Lock()
+    state, lock = {"active": 0, "peak": 0}, threading.Lock()
 
-    def make_agent(tag):
-        class _A:
-            def structured(self, user, schema, **kw):
-                with lock:
-                    active[tag] = active.get(tag, 0) + 1
-                    peak[tag] = max(peak.get(tag, 0), active[tag])
-                time.sleep(0.02)
-                with lock:
-                    active[tag] -= 1
-                return FactorEstimate(up=1.5, down=0.7)
+    class _A:
+        def structured(self, user, schema, **kw):
+            with lock:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+            time.sleep(0.02)
+            with lock:
+                state["active"] -= 1
+            return FactorEstimate(up=1.5, down=0.7)
 
-            def get_total_cost(self):
-                return 0.0
-        return _A()
+        def get_total_cost(self):
+            return 0.0
 
-    def client(tag):
-        c = LLMClient(mock=lambda **k: None)
-        c._mock = None
-        c._agent = lambda system: make_agent(tag)
-        return c
+    _api_path(monkeypatch, lambda model, system: _A())
+    one = LLMClient()
 
-    def call(c):
-        return c.structured(kind="qc_factors", schema=FactorEstimate,
-                            system="S", user="U")
+    def call():
+        return one.structured(kind="qc_factors", schema=FactorEstimate, system="S", user="U")
 
-    # the global cap
-    one = client("global")
-    monkeypatch.setattr(util, "_budget", threading.BoundedSemaphore(1))
-    out = util.pmap({i: (lambda: call(one)) for i in range(6)}, workers=6)
-    assert len(out) == 6 and peak["global"] == 1
-
-
-def test_checkpoint_resume_skips_generation(tmp_path):
-    """Run once (checkpoint written at every stage), then resume with a
-    client that FORBIDS every generation call: the plan, annotation, reasons,
-    blurbs and reports all come from the checkpoint; only judging re-runs.
-    The resumed output is identical. A checkpoint from a different
-    graph/chunking never resumes: everything regenerates."""
-    ckpt = str(tmp_path / "decoration_checkpoint.json")
-    base = oracle_mock(GRAPH)
-    made = []
-
-    def recording(kind, schema, system, user):
-        made.append(kind)
-        return base(kind=kind, schema=schema, system=system, user=user)
-
-    res1 = pipeline.run(LLMClient(mock=recording), GRAPH,
-                        checkpoint_path=ckpt, log=lambda *a, **k: None,
-                        seed_topic=MOCK_TOPIC)
-    data = json.loads(Path(ckpt).read_text())
-    assert data["stage"] == "stage2.end" and data["relations"]
-    assert {"branches", "annotate_edges", "prior_blurbs"} <= set(made)
-
-    def poisoned(kind, schema, system, user):
-        assert kind not in GENERATION_KINDS, f"resume regenerated {kind}"
-        return base(kind=kind, schema=schema, system=system, user=user)
-
-    res2 = pipeline.run(LLMClient(mock=poisoned), GRAPH,
-                        checkpoint_path=ckpt, resume=True,
-                        log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
-    assert res2["glossary"] == res1["glossary"]
-    assert res2["hypothesis_negated"] == res1["hypothesis_negated"]
-    r1 = {(e["source"], e["target"]): e.get("relation_reason")
-          for e in res1["gold"]["edges"]}
-    r2 = {(e["source"], e["target"]): e.get("relation_reason")
-          for e in res2["gold"]["edges"]}
-    assert r1 == r2
-
-    # a stale checkpoint (another graph's claims) is ignored
-    stale = tmp_path / "stale_checkpoint.json"
-    stale.write_text(json.dumps({"version": CHECKPOINT_VERSION,
-                                 "stage": "stage2.end",
-                                 "topic": {}, "negate_hypothesis": False,
-                                 "claims": {"cX": "a claim of another graph"},
-                                 "relations": {}, "blurbs": {}}))
-    made.clear()
-    res = pipeline.run(LLMClient(mock=recording), GRAPH,
-                       checkpoint_path=str(stale), resume=True,
-                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
-    assert "annotate_edges" in made                        # regenerated
-    assert res["glossary"]
+    util.set_call_budget(1)                       # the global cap
+    try:
+        out = util.pmap({i: call for i in range(6)}, workers=6)
+    finally:
+        util.set_call_budget(None)
+    assert len(out) == 6 and state["peak"] == 1
 
 
 STAGE1_KINDS = frozenset(TASK_KINDS["topic"])
 
 
-def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
+def test_a_resume_starts_from_what_its_checkpoint_holds(tmp_path):
     """Stage 1's topic reaches the checkpoint (stage `stage1.end`) before any
     claim is written: a run that dies in annotation resumes with that topic
-    and makes no stage-1 call — it annotates everything afresh."""
+    and makes no stage-1 call — it annotates everything afresh. A checkpoint
+    from another graph never resumes: everything regenerates. (A resume
+    after a complete run regenerates nothing: test_pipeline.py.)"""
     ckpt = str(tmp_path / "decoration_checkpoint.json")
     base = oracle_mock(GRAPH)
 
@@ -455,6 +411,24 @@ def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
     assert res["hypothesis_negated"] == data["negate_hypothesis"]
     assert json.loads(Path(ckpt).read_text())["topic"] == planned
     assert len(res["glossary"]) == len(GRAPH["nodes"])
+
+    # a stale checkpoint (another graph's claims) is ignored
+    stale = tmp_path / "stale_checkpoint.json"
+    stale.write_text(json.dumps({"version": CHECKPOINT_VERSION,
+                                 "stage": "stage2.end",
+                                 "topic": {}, "negate_hypothesis": False,
+                                 "claims": {"cX": "a claim of another graph"},
+                                 "relations": {}, "blurbs": {}}))
+    made = []
+
+    def recording(kind, schema, system, user):
+        made.append(kind)
+        return base(kind=kind, schema=schema, system=system, user=user)
+    res = pipeline.run(LLMClient(mock=recording), GRAPH,
+                       checkpoint_path=str(stale), resume=True,
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
+    assert "annotate_edges" in made                        # regenerated
+    assert res["glossary"]
 
 
 def test_a_given_topic_skips_stage_1(tmp_path):
@@ -520,61 +494,65 @@ def _tracking(base, seen):
     return stub
 
 
-def test_default_distribution_and_kind_effort(monkeypatch):
+def test_each_call_carries_its_kinds_effort_and_the_prompt_cache(monkeypatch):
     """The production default (ruling 2026-10-16): Opus 5 for every call
-    (no separate restatement judge), stage-1 kinds at high effort,
-    everything else at the client default (medium); the CLI defaults
-    follow DEFAULT_MODELS["default"]; a kind's effort reaches the API
-    kwargs."""
+    (no separate restatement judge), and the CLI defaults follow
+    DEFAULT_MODELS["default"]. A call kind's effort (the stage-1 audit and
+    the review at high, everything else at the client default, medium)
+    and the prompt-cache opt-in reach the provider call; a client can
+    switch the cache off. The effort table itself is pinned by the golden
+    catalogue/calls.json."""
+    from nl_wrapper.client import effort_for
     assert DEFAULT_MODELS == {"default": "anthropic/claude-opus-5-5"}
-    from nl_wrapper.client import KIND_EFFORT, PROVIDERS, effort_for
     assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5-5"
     assert (pipeline.DEFAULT_PROVIDER, pipeline.DEF_MODEL) == \
         ("anthropic", "claude-opus-5-5")
-    # the first plan runs at the default since the 2026-11-04 experiment
-    # the topic call went with invented topics (2026-11-05)
-    assert KIND_EFFORT == {"subtopic_audit": "high",
-                           "review": "high",          # the big review call (2026-10-26)
-                           "review_merge": "high",    # the hybrid review's merge (2026-11-02)
-                           # the cold read: medium, the last round's high (2026-11-05)
-                           "review_cold": "medium", "review_cold_last": "high"}
     assert effort_for("review_confirm") == "medium"
     assert effort_for("review_permission") == effort_for("review_edit") == "medium"
     assert effort_for("annotate_edges") == "medium"     # gate claims too
     assert effort_for("qc_coparents", "low") == "low"
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    c = LLMClient(mock=lambda **k: "x", provider="anthropic",
-                  model="claude-opus-5-5")
-    assert c._reasoning_kwargs("branches")["output_config"] == \
-        {"effort": "medium"}
-    assert c._reasoning_kwargs("subtopic_audit")["output_config"] == {"effort": "high"}
-    assert c._reasoning_kwargs("qc_factors")["output_config"] == \
-        {"effort": "medium"}
-    assert c._reasoning_kwargs()["output_config"] == {"effort": "medium"}
+    sent = []
+    _api_path(monkeypatch, lambda model, system: _Recorder(model, sent))
+    c = LLMClient()
+    want = {"branches": "medium", "subtopic_audit": "high", "qc_factors": "medium",
+            "review": "high", "review_cold": "medium", "review_cold_last": "high"}
+    for kind in want:
+        c.structured(kind=kind, schema=FactorEstimate, system="S", user="U")
+    assert [kw["output_config"] for _m, kw in sent] == [{"effort": e} for e in want.values()]
+    assert {m for m, _kw in sent} == {"claude-opus-5-5"}
+    assert all(kw["use_prompt_cache"] is True for _m, kw in sent)
+    LLMClient(prompt_cache=False).structured(kind="qc_factors", schema=FactorEstimate,
+                                             system="S", user="U")
+    assert sent[-1][1]["use_prompt_cache"] is False
 
 
 def test_router_builds_clients_from_specs(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    """Each task's calls reach the model its spec names, unrouted kinds
+    (unknown ones included) the default; spec-built clients inherit the
+    base client's effort and cache setting."""
+    sent = []
+    _api_path(monkeypatch, lambda model, system: _Recorder(model, sent))
     base = LLMClient(mock=lambda **k: "x")
-    specs = {"default": "anthropic/claude-opus-5-5",
-             "restatement_gate": "anthropic/claude-sonnet-5"}
-    r = ModelRouter(base, specs)
-    c = r._client("qc_restatement")
-    assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
-    d = r._client("qc_factors")
-    assert (d.provider, d.model) == ("anthropic", "claude-opus-5-5")
-    # unrouted kinds (unknown ones included) go to the default client
-    assert r._client("no_such_kind") is d and r._client("annotate") is d
-    # identical specs share ONE client instance
+
+    def models(router, *kinds):
+        sent.clear()
+        for k in kinds:
+            router.structured(kind=k, schema=FactorEstimate, system="S", user="U")
+        return [m for m, _kw in sent]
+    r = ModelRouter(base, {"default": "anthropic/claude-opus-5-5",
+                           "restatement_gate": "anthropic/claude-sonnet-5"})
+    assert models(r, "qc_restatement", "qc_factors", "no_such_kind", "annotate") == [
+        "claude-sonnet-5", "claude-opus-5-5", "claude-opus-5-5", "claude-opus-5-5"]
+    assert {k: u["calls"] for k, u in r.usage_by_model().items()} == {
+        "anthropic/claude-opus-5-5": 3, "anthropic/claude-sonnet-5": 1}
     r2 = ModelRouter(base, {"default": "anthropic/claude-sonnet-5",
                             "edge_gate": "anthropic/claude-sonnet-5"})
-    assert r2._client("qc_factors") is r2._client("annotate")
-    # spec-built clients inherit the base client's settings
-    base2 = LLMClient(mock=lambda **k: "x", effort="high",
-                      prompt_cache=False)
-    r3 = ModelRouter(base2, {"edge_gate": "anthropic/claude-sonnet-5"})
-    c3 = r3._client("qc_factors")
-    assert c3.effort == "high" and c3.prompt_cache is False
+    assert models(r2, "qc_factors", "annotate") == ["claude-sonnet-5"] * 2
+    r3 = ModelRouter(LLMClient(mock=lambda **k: "x", effort="high", prompt_cache=False),
+                     {"edge_gate": "anthropic/claude-sonnet-5"})
+    models(r3, "qc_factors")
+    (_m, kw), = sent
+    assert kw["output_config"] == {"effort": "high"} and kw["use_prompt_cache"] is False
     with pytest.raises(ValueError, match="unknown task"):
         ModelRouter(base, {"restatement": "anthropic/x"})
 
@@ -600,55 +578,12 @@ def test_run_routes_gates_to_override_clients():
         == total
 
 
-def test_cache_warmup_holds_a_prompt_until_its_first_call_finishes():
-    """The first call for a (model, system) pair runs alone; same-pair calls
-    wait for it, other prompts never do, and a failed first call releases
-    the waiters all the same."""
-    import threading
-    import time
-
-    from nl_wrapper.client import cache_warmup
-    order, release = [], threading.Event()
-
-    def first():
-        with cache_warmup("m", "warmup-test-A"):
-            order.append("first")
-            release.wait(5)
-            order.append("first done")
-
-    def same():
-        with cache_warmup("m", "warmup-test-A"):
-            order.append("same")
-
-    def other():
-        with cache_warmup("m", "warmup-test-B"):
-            order.append("other")
-
-    t1 = threading.Thread(target=first)
-    t1.start()
-    while not order:
-        time.sleep(0.01)
-    t2, t3 = threading.Thread(target=same), threading.Thread(target=other)
-    t2.start()
-    t3.start()
-    t3.join(5)
-    assert "other" in order and "same" not in order
-    release.set()
-    t1.join(5)
-    t2.join(5)
-    assert order.index("same") > order.index("first done")
-
-    with pytest.raises(RuntimeError):
-        with cache_warmup("m", "warmup-test-C"):
-            raise RuntimeError("first call failed")
-    with cache_warmup("m", "warmup-test-C"):          # released, no wait
-        pass
-
-
 def test_a_call_held_for_the_cache_waits_without_a_slot():
-    """`SharedSlots`: with two slots, a call waiting for its prompt's first call
-    does not take the second slot — a call on another prompt runs while
-    the first is still in flight."""
+    """`cache_warmup`: the first call for a (model, system) pair runs alone;
+    same-pair calls wait for it, other prompts never do, and a failed first
+    call releases the waiters all the same. `SharedSlots`: with two slots, a
+    call waiting for its prompt's first call does not take the second slot —
+    a call on another prompt runs while the first is still in flight."""
     import threading
     import time
 
@@ -683,6 +618,12 @@ def test_a_call_held_for_the_cache_waits_without_a_slot():
     for th in (t1, t2):
         th.join(5)
     assert order.index("same") > order.index("first done")
+
+    with pytest.raises(RuntimeError):
+        with cache_warmup("m", "warmup-test-C"):
+            raise RuntimeError("first call failed")
+    with cache_warmup("m", "warmup-test-C"):          # released, no wait
+        pass
 
 
 def test_every_call_kind_is_registered():
