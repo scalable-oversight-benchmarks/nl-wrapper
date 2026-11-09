@@ -1,9 +1,9 @@
 {
  "KIND_EFFORT": {
-  "review": "high",
+  "review": "medium",
   "review_cold": "medium",
-  "review_cold_last": "high",
-  "review_merge": "high",
+  "review_cold_last": "medium",
+  "review_merge": "medium",
   "subtopic_audit": "high"
  },
  "TASK_KINDS": {

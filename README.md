@@ -436,10 +436,10 @@ usage and cost, and the CSV log. `run(..., models={...})` or `advanced.models`
 routes any task (`client.TASK_KINDS`) to another model; per-model spend
 appears in the QC report. Stage 1's audits think at high effort;
 everything else, the planner's first plan and replans included, at the
-run's effort, except the whole-graph review's main call
-(`review`) and its merge (`review_merge`), which also think at high
-effort, as does the last round's cold review (`review_cold_last`); the
-other cold reads (`review_cold`) run at medium.
+run's effort. The whole-graph review's calls run at medium: its main call
+(`review`), its merge (`review_merge`), and every cold read (`review_cold`,
+and the last round's `review_cold_last`). `advanced.effort_by_kind` raises
+any of them for a run.
 
 Any object with the same `structured()` surface can stand in
 for the client, so other backends plug in without changing the pipeline.

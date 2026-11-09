@@ -74,10 +74,11 @@ OUTCOME_WORDS = {"fixed": "edited", "persisting": "edited, but the problem persi
                  "pending": "not carried out"}
 
 
-#: the cold read's call kinds, each with its own effort (`client.KIND_EFFORT`):
-#: every cold read runs at medium except the LAST round's cold review after
-#: the edits, which the outsider issues file is built from: high. A review
-#: that stops early (`stop_reason`) keeps its medium one as the last # D-51
+#: the cold read's call kinds, each with its own effort (`client.KIND_EFFORT`;
+#: both medium since D-123): the LAST round's cold review after the edits,
+#: which the outsider issues file is built from, keeps its own kind so a run
+#: can raise it alone (`advanced.effort_by_kind`). A review that stops early
+#: (`stop_reason`) keeps its last `review_cold` read # D-51, D-123
 COLD_KIND, COLD_KIND_LAST = "review_cold", "review_cold_last"
 
 

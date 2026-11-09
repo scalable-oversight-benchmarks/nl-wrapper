@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Default (minor): the review's editing read (`review`), its merge
+  (`review_merge`) and the last round's cold review (`review_cold_last`)
+  run at medium effort instead of high (D-123). On the 2026-11-09 3-round
+  comparison, medium was not measurably worse and spent about 5 min less
+  on these calls. `advanced.effort_by_kind` restores high for a run, e.g.
+  `{review = "high", review_merge = "high", review_cold_last = "high"}`.
+
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with
   today's few over-limit units frozen at their size).

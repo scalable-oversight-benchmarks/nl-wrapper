@@ -549,11 +549,12 @@ CALL_KINDS = {
     "qc_gate_effect": ("gate_effect_gate", None),
     "qc_gate_alone": ("gate_alone_gate", None),
     # stage 3: the review calls, the permission check per edit, and the
-    # minimal text edits
-    "review": ("review", "high"), "review_cold": ("review", "medium"),
-    "review_cold_last": ("review", "high"), "review_permission": ("review", None),
+    # minimal text edits; the editing read, the merge and every cold read at
+    # medium (D-123)
+    "review": ("review", "medium"), "review_cold": ("review", "medium"),
+    "review_cold_last": ("review", "medium"), "review_permission": ("review", None),
     "review_edit": ("review", None), "review_stances": ("review", None),
-    "review_merge": ("review", "high"), "review_confirm": ("review", None),
+    "review_merge": ("review", "medium"), "review_confirm": ("review", None),
     "review_claim_edit": ("review", None), "review_gate_alone": ("review", None),
 }
 

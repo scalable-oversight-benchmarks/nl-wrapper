@@ -340,11 +340,11 @@ def test_review_folder_end_to_end(plain_run, full_review):
     assert rep["regressions"] == {} and rep["spill_over"] == {}
     # the final review read the case cold
     assert "review" not in json.loads(R.strip_for_cold(res["document"])).get("metadata", {})
-    # the cold read runs at medium (review_cold) except the last round's cold
-    # review after the edits (review_cold_last), which the outsider issues
-    # file is built from (user, 2026-11-05); step 1's own cold read in round
-    # 1, and every earlier round's after-edits read
-    assert Cl.effort_for(R.COLD_KIND) == "medium" and Cl.effort_for(R.COLD_KIND_LAST) == "high"
+    # every cold read runs at medium (D-123); the last round's cold review
+    # after the edits (review_cold_last), which the outsider issues file is
+    # built from, keeps its own kind so a run can raise it alone; step 1's
+    # own cold read in round 1, and every earlier round's after-edits read
+    assert Cl.effort_for(R.COLD_KIND) == Cl.effort_for(R.COLD_KIND_LAST) == "medium"
     calls, ran = full_review.calls, len(res["review"]["rounds"])
     assert calls.count(R.COLD_KIND_LAST) == (1 if ran == R.ROUNDS else 0)
     assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < R.ROUNDS else 0)

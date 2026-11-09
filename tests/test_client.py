@@ -515,7 +515,8 @@ def test_each_call_carries_its_kinds_effort_and_the_prompt_cache(monkeypatch):
     _api_path(monkeypatch, lambda model, system: _Recorder(model, sent))
     c = LLMClient()
     want = {"branches": "medium", "subtopic_audit": "high", "qc_factors": "medium",
-            "review": "high", "review_cold": "medium", "review_cold_last": "high"}
+            "review": "medium", "review_cold": "medium", "review_cold_last": "medium",
+            "review_merge": "medium"}
     for kind in want:
         c.structured(kind=kind, schema=FactorEstimate, system="S", user="U")
     assert [kw["output_config"] for _m, kw in sent] == [{"effort": e} for e in want.values()]
