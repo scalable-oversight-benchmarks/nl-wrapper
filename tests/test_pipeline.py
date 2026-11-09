@@ -1270,20 +1270,14 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
     assert not res["qc"]["final"]["issues"]            # a count: 0
 
 
-def test_one_judgment_map_and_an_older_checkpoints_two():
+def test_one_judgment_map_and_an_older_checkpoints_rows_are_judged_again():
     """D-166: each item's last judgment, its texts' fingerprint and whether
-    it passed, in one map. A checkpoint written before kept two maps (the
-    last passed fingerprint, and the last judged one): an item's last
-    judgment is the second, passed when the two agree."""
+    it passed, in one map. A checkpoint row written before ([key,
+    fingerprint]) is not read: the item resumes unjudged."""
     def t(*x):                                  # a tuple, tagged as checkpoints write it
         return {"__t__": list(x)}
     new = {"edge": [[t("a", "b"), t("fp1"), True], [t("a", "c"), t("fp2"), False]]}
     assert judged_load(new) == {"edge": {("a", "b"): (("fp1",), True),
                                          ("a", "c"): (("fp2",), False)}}
-    old_judged = {"edge": [[t("a", "b"), t("fp1")], [t("a", "c"), t("old")]]}
-    old_seen = {"edge": [[t("a", "b"), t("fp1")], [t("a", "c"), t("fp2")],
-                         [t("a", "d"), t("fp3")]]}
-    assert judged_load(old_judged, old_seen) == {"edge": {
-        ("a", "b"): (("fp1",), True),        # passed on the texts it was last judged on
-        ("a", "c"): (("fp2",), False),       # last judged on other texts than it passed on
-        ("a", "d"): (("fp3",), False)}}      # judged, never passed
+    old = {"edge": [[t("a", "b"), t("fp1")], [t("a", "c"), t("old")]]}
+    assert judged_load(old) == {"edge": {}}

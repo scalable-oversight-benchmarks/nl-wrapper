@@ -81,24 +81,14 @@ def _judged_dump(judged):
             for check, items in (judged or {}).items()}
 
 
-def judged_load(data, seen=None):
-    """{check: {key: (fingerprint, passed)}} from a checkpoint's `judged`.
-    A checkpoint written before D-166 kept two maps, the last passed
-    fingerprint (`judged`) and the last judged one (`seen`): an item's last
-    judgment is its `seen` entry, passed when the two agree. (Drop the old
-    reading once no pre-D-166 run is resumed: task list §9.)"""
-    out = {}
-    for check, items in (data or {}).items():
-        rows = {_lists_to_tuples(r[0]): r[1:] for r in items}
-        if all(len(v) == 2 for v in rows.values()):
-            out[check] = {k: (_lists_to_tuples(fp), bool(ok)) for k, (fp, ok) in rows.items()}
-            continue
-        signed = {k: _lists_to_tuples(v[0]) for k, v in rows.items()}
-        last = {_lists_to_tuples(r[0]): _lists_to_tuples(r[1])
-                for r in (seen or {}).get(check) or []}
-        out[check] = {k: (fp, signed.get(k) == fp) for k, fp in last.items()}
-        out[check].update({k: (fp, True) for k, fp in signed.items() if k not in last})
-    return out
+def judged_load(data):
+    """{check: {key: (fingerprint, passed)}} from a checkpoint's `judged`
+    rows [key, fingerprint, passed]. A row of a checkpoint written before
+    D-166 ([key, fingerprint]: the last passed fingerprint alone) is not
+    read: that item resumes unjudged and is judged again."""
+    return {check: {_lists_to_tuples(r[0]): (_lists_to_tuples(r[1]), bool(r[2]))
+                    for r in items if len(r) == 3}
+            for check, items in (data or {}).items()}
 
 
 #: the checkpoint format; a checkpoint of another version never resumes # D-02
@@ -159,7 +149,7 @@ def checkpoint_extras(ck):
             "gate_texts": gt,
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
                                   (ck.get("constituent_texts") or {}).items()},
-            "judged": judged_load(ck.get("judged"), ck.get("seen")),
+            "judged": judged_load(ck.get("judged")),
             "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),
             "stage": ck.get("stage")}

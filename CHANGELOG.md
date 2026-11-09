@@ -56,6 +56,14 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
+## Unreleased
+
+- Checkpoints (patch): a checkpoint written before D-166 (1.0.0's two
+  judgment maps) no longer has its judgments read. It still resumes, and
+  every item it judged is judged again. `checkpoint.judged_load` takes no
+  `seen` argument. Patch: a fresh run, or a resume of a 1.1.0
+  checkpoint, is unchanged.
+
 ## 1.1.0 (2026-11-10)
 
 The work after the cleanup: new checks and repairs in stages 1 and 2, the
