@@ -8,7 +8,7 @@ mock answers every call.
 
 The rule binds the fingerprint the final judgment holds an item to
 (`Check.final_fp`). In the repair rounds one check is narrower by decision
-(D-NEXT-2, user 2026-11-09): the observation check's `fp` holds only the
+(D-132, user 2026-11-09): the observation check's `fp` holds only the
 report, its claim and the claims linked to it, so another report's rewrite
 re-judges that report alone; the final judgment still judges every report
 against the whole case."""
@@ -162,7 +162,7 @@ def test_every_fingerprint_holds_every_text_its_judge_reads(tagged):
 @needs_pf
 def test_only_the_observation_check_is_narrower_in_the_rounds(tagged):
     """The rounds' fingerprint (`fp`) is the final one for every check but
-    the observation check (D-NEXT-2)."""
+    the observation check (D-132)."""
     d, gl = tagged[0], tagged[1]
     wrong = {}
     for g in D.CHECK_ROWS:
@@ -178,7 +178,7 @@ def test_only_the_observation_check_is_narrower_in_the_rounds(tagged):
 def test_the_observation_check_reads_its_own_report_and_claims_in_the_rounds(tagged):
     """In the rounds, a report's fingerprint changes with its own source and
     observation, its claim and each claim linked to it — and with no other
-    report (D-NEXT-2)."""
+    report (D-132)."""
     d, gl, src = tagged[0], tagged[1], tagged[2]
     g = D.CHECK_BY_KEY["observation_gate"]
     linked = qc.linked_claims(d.graph)
