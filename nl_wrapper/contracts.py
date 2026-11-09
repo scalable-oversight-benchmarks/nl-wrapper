@@ -123,6 +123,7 @@ class Summary(TypedDict, total=False):
     issues: int               # stage 2's qc_report.final.issues
     unwritten: Dict[str, list]
     judge_failures: Dict[str, list]
+    generation_errors: List[dict]   # stage 2's failed writes and repairs ({"stage", "error"})
     review: dict              # stage 3: folder, issues, judge_failures, rounds, verdict
     calls: int
     cost_usd: float

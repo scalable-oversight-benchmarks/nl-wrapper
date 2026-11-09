@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Run files (minor, contract): `summary.json` lists stage 2's failed
+  writes and repairs (`generation_errors`: each `{"stage", "error"}`).
+  The run log gets one warning line with their count by stage. Before,
+  they reached only qc_report.json (§9). Internal errors stay in
+  `internal_errors`.
+
 - Delete (patch): two pieces of old-run compatibility (§9).
   - A decoration checkpoint without `seen` (written before 4abf5a3) no
     longer has its sign-offs stand in. Its items are judged again on

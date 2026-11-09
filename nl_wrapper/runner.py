@@ -247,6 +247,39 @@ def apply_advanced(cfg, shared_budget=False):
     replan.HUB_PAIRS = cfg.advanced.hub_pairs
 
 
+def _stage2_summary(res, log):
+    """summary.json's stage-2 fields: the issue count, the unwritten texts,
+    the final judgment's failed judge calls and the failed writes and
+    repairs (`_generation_errors`), with a warning line for each that is
+    not empty."""
+    q = (res.get("qc") or {}).get("final") or {}
+    out = {"issues": q.get("issues"), "unwritten": q.get("unwritten"),
+           "judge_failures": q.get("judge_failures") or {},
+           "generation_errors": _generation_errors(res, log)}
+    if out["judge_failures"]:
+        log("WARNING: judge call(s) failed in stage 2's final judgment: "
+            + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
+                        for k, v in out["judge_failures"].items()))
+    return out
+
+
+def _generation_errors(res, log):
+    """Stage 2's writes and repairs that failed and fell back (`Decoration.
+    try_`: the text kept its old wording, or stayed unwritten), as
+    summary.json lists them, with one warning line. Internal errors are
+    `internal_errors`' (§9: these used to reach only qc_report.json)."""
+    errs = [e for e in (res.get("qc") or {}).get("generation_errors") or []
+            if not e.get("internal")]
+    if errs:
+        by = {}
+        for e in errs:
+            k = str(e.get("stage") or "").split(":")[0].split(" ")[0] or "?"
+            by[k] = by.get(k, 0) + 1
+        log(f"WARNING: {len(errs)} write(s) or repair(s) failed and fell back, by stage: "
+            f"{by} (summary.json generation_errors)")
+    return errs
+
+
 def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     """Run `cfg` (validated) to its end point. Returns the summary dict
     (also written to <out>/summary.json). `shared_budget`: a set's driver
@@ -313,14 +346,8 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
                 resume=resume, log=log,
                 qc_pass1_records=cfg.advanced.pass1_records, on_point=on_point)
             written = write_run_files(out, res, log)
-            q = (res.get("qc") or {}).get("final") or {}
-            summary.update(issues=q.get("issues"), unwritten=q.get("unwritten"),
-                           judge_failures=q.get("judge_failures") or {})
+            summary.update(_stage2_summary(res, log))
             summary["checks"] = end_checks(out, res, log)
-            if summary["judge_failures"]:
-                log("WARNING: judge call(s) failed in stage 2's final judgment: "
-                    + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
-                                for k, v in summary["judge_failures"].items()))
         if end_rank > S.RANK_STAGE2_END:
             summary["review"] = run_review(cfg, client, out, log)
         summary["status"] = "ok"

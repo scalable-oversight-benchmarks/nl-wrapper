@@ -110,6 +110,9 @@ def test_a_run_writes_its_files_and_stage3_runs_alone_on_it(tmp_path):
     s = _run(_config(tmp_path))
     out = tmp_path / "out"
     assert s["status"] == "ok" and s["end"] == "stage2.end" and s["calls"] > 0
+    # stage 2's failed writes and repairs are listed, not only in
+    # qc_report.json (§9): the mock run has none
+    assert s["generation_errors"] == []
     for f in ("decorated-causal-graph.json", "qc_report.json", "run-config.json",
               "summary.json", "llm_log.csv", "final-issues.json"):
         assert (out / f).exists(), f
