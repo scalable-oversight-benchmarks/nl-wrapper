@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nl-wrapper"
-version = "1.0.0"
+version = "1.1.0"
 description = "Decorate a probability-flow 1.x causal graph with natural-language text for the reveal game: claims, reports, link and gate explanations, and starting-credence texts, QC-gated"
 readme = "README.md"
 requires-python = ">=3.11"

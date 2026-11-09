@@ -56,7 +56,15 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
-## Unreleased
+## 1.1.0 (2026-11-10)
+
+The work after the cleanup: new checks and repairs in stages 1 and 2, the
+review's edits, and the issues files (the entries below). MINOR: the
+same settings and graph give a different run (prompts, checks, repairs
+and the review's rules changed), but every saved file, setting,
+command and API of 1.0.0 still works. Older checkpoints, topic files and
+saved review rounds load; no file's format stamp changed. Before the
+release the live example check ran (165 pairs, 1 register fix).
 
 - Tests (patch): the example register gives judges-15 (the whole-crop
   requisition, restatement's worked example 10) its dramatic band. The
