@@ -68,15 +68,14 @@ Rules for claims:
       BAD:  "Opening the new railway station to the public would make the
             city prosper."  (vague — prosper by what standard?)
       GOOD: "Public ticket sales at the new railway station passed two
-            million marks in its first year open."
+            million marks."
     Nor is a claim about what people BELIEVE, SAY, AGREE, SUSPECT or
     REPORT about the case's own question or its events (testimony,
     rumour, a shared account, a settled local opinion): drawing those
     readings is the judge's job; state the fact itself.
       BAD:  "The dock families told the inquiry with one voice that the
             river had taken the clerk."  (an account of the question)
-      GOOD: "The river bailiffs dragged the lower weir pool for three days
-            in the spring quarter."
+      GOOD: "The river bailiffs dragged the lower weir pool."
   - CONDITIONS, NOT VERDICTS. A claim states a condition, act or event of
     the story world; it never rules on the outcome that condition acts
     on, in any guise:
@@ -88,7 +87,7 @@ Rules for claims:
         it a condition: "the supply data show that the surge was not
         caused by deliberate manipulation".
       GOOD: "A trading house from the coast took over the town's grain
-            warehouses in the autumn."  (a condition of its own; what it
+            warehouses."  (a condition of its own; what it
             does to the manipulation question is the relation's job)
     Causal-denial constructions ("was not the result of", "not caused by",
     "did not cause") are rejected mechanically: state the condition and
@@ -176,11 +175,11 @@ Rules for claims:
         describes a coherent world.
     An outcome that sums up the causes below it is the commonest offender:
       BAD:  "The cumulative effect of these disruptive deliveries forced the
-            guild to suspend production for an entire harvest season."
+            guild to suspend all casting at its foundries."
             (which deliveries? unintelligible on its own — and it folds
             its causes into the outcome)
-      GOOD: "The founders' guild suspended all casting for an entire
-            harvest season."  (the outcome alone, named in full; what
+      GOOD: "The founders' guild suspended all casting at its
+            foundries."  (the outcome alone, named in full; what
             brought it about is its causes' own claims)
   - NO COUNTS, NO CLOSING WORDS. Never state how many of the case's own
     records, exhibits or events there are, or that one is the only one —
@@ -211,8 +210,8 @@ Rules for claims:
             before the fire."  (beside "The bakery fire was set
             deliberately", it reads as a man settling accounts before a
             planned blaze)
-      GOOD: "The baker settled his flour account at the quarter-day
-            reckoning."
+      GOOD: "The baker settled his flour account through the millers'
+            guild."
   - NO CAUSAL TAILS. State the condition and stop. Never append a clause
     that draws the outcome for the reader — "…, causing X", "…, which led
     to X", "…, which is why X", "…, setting off X", "…, so that X" — where
@@ -235,10 +234,10 @@ Rules for claims:
     is written down or how it was measured: the record belongs to the
     claim's REPORT, written separately, and one record cited by two
     claims ties them together beyond their links.
-      BAD:  "The mill's sluice gate was left raised through the night of
-            the flood, as entered in the keeper's log."
-      GOOD: "The mill's sluice gate was left raised through the night of
-            the flood."
+      BAD:  "The mill's sluice gate was left raised while the river was in
+            flood, as entered in the keeper's log."
+      GOOD: "The mill's sluice gate was left raised while the river was in
+            flood."
 """
 
 
@@ -295,9 +294,9 @@ _CLAIM_RULES_MORE = """
     REASON TO from the cause ("if the mill was torched, its owner must
     have been in debt"), an inference, not a production. Name the process
     by which the cause makes the effect come about; if there is none,
-    write a different effect. An effect that carries a date or term
-    places it after its cause in its own wording ("in the term after …",
-    "by the following spring"), or leaves the date out. An effect is
+    write a different effect. An effect leaves dates out; one that
+    cannot be stated without a date or term places it after its cause in
+    its own wording ("in the term after …"). An effect is
     still an OUTCOME: never a verdict on its causes, a restatement of one
     of them, or a bare consequence-in-name ("the effects of X were
     felt"). Fellow effects of one cause are SEPARATE consequences
@@ -310,11 +309,10 @@ _CLAIM_RULES_MORE = """
     is one, and gives its own rule) is ONE claim: it states the fact its
     parts settle, one level up from them (under OR, the kinds its parts
     fall under), never the parts' own particulars strung together.
-  - DATED EVENTS — a lean, not a ban. An event needs no calendar date:
-    give one only when it carries the claim's force. A date invites
-    dependence across strands: an event dated earlier anywhere in the
-    case can shape a later-dated event in an unrelated strand. When a
-    claim needs its date (a filing, a witnessed signature), make sure no
+  - DATED EVENTS ACROSS STRANDS. A date invites dependence across
+    strands: an event dated earlier anywhere in the case can shape a
+    later-dated event in an unrelated strand. When a claim cannot be
+    stated without its date (FEW TIMES AND DATES, below), make sure no
     other strand's dated event could plausibly sit upstream or downstream
     of it in time.
 """

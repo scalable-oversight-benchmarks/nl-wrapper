@@ -48,6 +48,19 @@ ONE_WORLD_RULE = """\
     world of sail), and nothing from a different kind of case."""
 
 
+#: times and dates, for every text writer and the planner (user,
+#: 2026-11-09) # D-142
+FEW_DATES = ("FEW TIMES AND DATES. Stay away from times and dates as much as "
+             "you can: no year, date, season, month, day, hour or length of "
+             "time (\"that spring\", \"a month before\", \"for seven years\") "
+             "unless the fact cannot be stated without one. Prefer a standing "
+             "arrangement, a condition or a mechanism to a dated event. A time "
+             "the case already sets (the night of the fire) may be named again "
+             "where the text needs it; never bring in a new one.")
+FEW_DATES_RULE = textwrap.fill(FEW_DATES, 74, initial_indent="  - ",
+                               subsequent_indent="    ")
+
+
 #: the near-certainty words, as the writers are told them: the words the
 #: necessity screen fails under a faint, weak or moderate band
 #: (qc.text_screens._NECESSITY_RE; a bare "only" passes it)
@@ -159,7 +172,8 @@ _ONE_CASE = """\
 _NEAR_CERTAINTY = NECESSITY_RULE
 
 #: the writer rules every text writer shares, after its own rules # D-80
-_SHARED_TAIL = PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE
+_SHARED_TAIL = (PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + FEW_DATES_RULE + "\n"
+                + RESERVED_FACTOR_RULE)
 
 
 COMBINED_FACTOR_BLOCK = """
@@ -181,7 +195,7 @@ Rules for relations:
     link's direction and strength.
   - WORKED SPLIT. FIXED outcome Y: "The fire that destroyed the cooperage
     was started deliberately." Cause X: "The cooperage's owner renewed its
-    fire policy at a fresh valuation that spring." (if true: multiplies
+    fire policy at a fresh valuation." (if true: multiplies
     the odds by a dramatic factor; if false: divides them by a moderate
     factor). X is strength-neutral: a renewal says nothing by itself about
     a fire; only the clauses say what it does in this world.
@@ -199,7 +213,7 @@ Rules for relations:
     they cohere.
 
 Rules for every text you write, claims and relations alike:
-""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + FEW_DATES_RULE
 
 
 def combined_edge_block():

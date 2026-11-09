@@ -378,8 +378,9 @@ tolerable, two or more is a finding (A6.7):
 
     Category `claim_meaning`.
 20. **Reports.**
-    - Name what was observed and by what, with every institution or time
-      reference introduced ("that week" — which week?).
+    - Name what was observed and by what, with every institution
+      introduced, and no time the case never set ("that week" — which
+      week?): the fix drops it or ties it to a time the case sets.
     - Say something relevant to their claim's content.
 
     Category `underdescribed`.
@@ -391,6 +392,9 @@ tolerable, two or more is a finding (A6.7):
       is wrong).
     - No digits, numeric odds ("three to one"), percentages or multipliers
       in written texts.
+    - Few times and dates: a year, date, season, month, day, hour or
+      length of time a text could do without, or one the case never set,
+      is a minor prose finding.
     - No modelling vocabulary (node, edge, factor, prior, weight, bits).
     - No boilerplate repeated across items; written texts should not read
       like templates.
@@ -582,7 +586,8 @@ qualifier, an insinuating detail), replaces them (another name, plain
 words for a term of art, a different detail of the same kind where the
 fault is the detail itself — a place or office another branch also uses
 moves to one of this branch's own), or adds the few words the finding asks
-for (the time or place an underdescribed claim lacks). It brings in
+for (the place or arrangement an underdescribed claim lacks; never a time
+or date the case does not already set). It brings in
 nothing that names or bears on another claim. The same holds for a
 definition member. Say in your rationale what the new words will be: a
 rewrite whose new words tie the claim to another beyond the case's links

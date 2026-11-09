@@ -68,7 +68,7 @@ _PHRASING_TAIL = (
     "relation text (in the case above) describes or through a route of its "
     "own by which the cause acts on the outcome, and it may speak of either "
     "end's people, instruments or procedures (\"the lock keeper's water gauge "
-    "had not been set against the sill for two seasons\", gating "
+    "had never been set against the sill\", gating "
     "\"the lock keeper let the barge through on the gauge's reading of a "
     "full lock\" -> \"the barge grounded on the lock sill\": it bears on how "
     "far the reading could be trusted). What it must never do is act ON ITS "

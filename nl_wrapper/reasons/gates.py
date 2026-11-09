@@ -5,6 +5,7 @@ from .. import calibration as C
 from .. import describe, gating
 from .assembly import clause_pair_line, revision_lines, unframed
 from .relations import (
+    FEW_DATES_RULE,
     ONE_WORLD_RULE,
     PLAIN_LANGUAGE_RULE,
     RESERVED_FACTOR_RULE,
@@ -56,7 +57,7 @@ Rules:
     condition that only stops the cause mattering is a switch-off, never a
     reversal; a delay is a weakening, never a near-cancellation.
 """ + necessity_rule("gated link") + """
-""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
+""" + "\n".join([PLAIN_LANGUAGE_RULE, ONE_WORLD_RULE, FEW_DATES_RULE, RESERVED_FACTOR_RULE]) + """
     A switched-off link has no band: its clauses use none of these words.
 Return an entry for every listed gate, keyed by the gate, source and
 target ids exactly as given."""

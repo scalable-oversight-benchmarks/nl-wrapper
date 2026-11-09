@@ -91,6 +91,8 @@ from .parts import (  # noqa: F401  (the package's API)
 from .relations import (  # noqa: F401  (the package's API)
     COMBINED_FACTOR_BLOCK,
     EDGE_FACTORS_SYSTEM,
+    FEW_DATES,
+    FEW_DATES_RULE,
     LIKELIHOOD_WORDS,
     NECESSITY_RULE,
     NECESSITY_WORDS,

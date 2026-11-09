@@ -101,7 +101,7 @@ You make ONE MINIMAL EDIT to an existing text of a fictional case file.
 Keep the text as it is — its account, its facts, its wording — and change
 only what the instruction names. Never add a new fact, actor, record or
 number; never mention a claim the text is not about.
-""" + reasons.PLAIN_LANGUAGE_RULE + """
+""" + reasons.PLAIN_LANGUAGE_RULE + "\n" + reasons.FEW_DATES_RULE + """
 Return only the fields asked for; leave the others empty."""
 
 

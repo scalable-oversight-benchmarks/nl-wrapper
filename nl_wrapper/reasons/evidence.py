@@ -5,7 +5,13 @@ from .. import calibration as C
 from .. import describe
 from ..qc.geometry import claim_marks, linked_claims
 from .assembly import normalize_clause, restates_its_claim, revision_lines, unframed
-from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_FACTOR_RULE, necessity_rule
+from .relations import (
+    FEW_DATES_RULE,
+    ONE_WORLD_RULE,
+    PLAIN_LANGUAGE_RULE,
+    RESERVED_FACTOR_RULE,
+    necessity_rule,
+)
 
 EVIDENCE_FRAME_EFFECT = "Given this, "            # the report on file is TRUE
 
@@ -76,9 +82,9 @@ of the case, which the judge will be shown. Write:
     examination, event or condition that no claim or report on file
     states (a later discovery the case does not contain).
       Claim: "The vestry door was forced open on the night of the chapel
-      theft." Fact on file: a smith's bill from a month before charges
+      theft." Fact on file: a smith's earlier bill charges
       for straightening the vestry door's bent bolt.
-        GOOD: "a bolt already bent and mended a month before could give way
+        GOOD: "a bolt already bent and mended before the theft could give way
             without any forcing, so the claim's odds fall weakly"
         BAD:  "the bent bolt is as readily put down to the earlier damage"
             (presumes the bolt was examined after the theft and found bent
@@ -92,11 +98,11 @@ Rules:
     never re-asserts the claim's content (its condition, its quantity, its
     conclusion), however reworded; when the claim itself says what a
     record shows, read a different source, never that record again.
-    Claim: "The tithe barn's grain spoiled in the damp over the winter."
+    Claim: "The tithe barn's grain spoiled in the damp."
       GOOD: "Miller Ysolde Brack's intake ledger turns away eleven sacks
-          from the tithe barn as musty at the March grinding"
+          from the tithe barn as musty"
       BAD:  "The reeve's barn book records the tithe grain spoiling in the
-          damp all winter" (the claim again behind "records")
+          damp" (the claim again behind "records")
   - THIS CLAIM ONLY. The report never cites, presupposes or leans on any
     other claim of the case, above all those listed against it (its
     causes and effects, the parts or whole of a definition it belongs to,
@@ -123,7 +129,7 @@ Rules:
     the claim itself has observing: a claim about what a party found is
     never confirmed by a member of that party.
 """ + necessity_rule("report", "the claim") + """
-""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
+""" + "\n".join([PLAIN_LANGUAGE_RULE, ONE_WORLD_RULE, FEW_DATES_RULE, RESERVED_FACTOR_RULE]) + """
 Return the entry keyed to the listed claim id."""
 
 

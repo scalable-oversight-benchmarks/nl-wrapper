@@ -12,7 +12,13 @@ from .assembly import (
     revision_lines,
     strip_blurb_frame,
 )
-from .relations import LIKELIHOOD_WORDS, ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE, RESERVED_CREDENCE_RULE
+from .relations import (
+    FEW_DATES_RULE,
+    LIKELIHOOD_WORDS,
+    ONE_WORLD_RULE,
+    PLAIN_LANGUAGE_RULE,
+    RESERVED_CREDENCE_RULE,
+)
 
 CREDENCE_SYSTEM = """\
 You are writing the starting-credence text (the `blurb` field) for one
@@ -65,7 +71,7 @@ Rules:
     case's setting, as the World line below states it, is fair ground.
   - GIVE A REASON. A text that only states its band ("very unlikely,
     starting out") is rejected: say why the claim starts where it does.
-""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_CREDENCE_RULE + """
+""" + "\n".join([PLAIN_LANGUAGE_RULE, ONE_WORLD_RULE, FEW_DATES_RULE, RESERVED_CREDENCE_RULE]) + """
 Return the text keyed to the listed claim id."""
 
 

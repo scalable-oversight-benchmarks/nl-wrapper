@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Prompts (minor, contract): every prompt that writes text stays away from
+  times and dates (D-142). One rule, FEW TIMES AND DATES, goes to the
+  planner, the claim and link writer, the link, gate, report,
+  starting-credence and part writers, and the review's minimal-edit
+  writer: no year, date, season, month, day, hour or length of time unless
+  the fact needs one, and never a new one. It replaces the claim writer's
+  "DATED EVENTS — a lean, not a ban" and the planner's "LEAN AWAY FROM
+  TEMPORAL STRUCTURE". The cross-strand clause stays in both.
+  - The judges were aligned with it. The review's claim rewrites no longer
+    add a time. The rubric's report rule drops a time the case never set.
+    The Prose rule counts a needless time as a minor finding.
+  - The GOOD examples lost their incidental times; the register was
+    updated and claims-43 dropped.
+
 - Fix (patch, issues file): a finding that a round fixed and the last cold
   review raised again says so ("Fixed in round k, but the last cold review,
   after the last round's edits, finds it again.") instead of the bare

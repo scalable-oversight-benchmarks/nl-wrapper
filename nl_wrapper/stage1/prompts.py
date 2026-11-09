@@ -2,6 +2,14 @@
 sent with the run-stable sketch after it (`plan.planner_system`,
 `check.audit_system`, D-76's layout): the user message carries only the
 per-call parts."""
+import textwrap
+
+from ..reasons.relations import FEW_DATES
+
+#: the writers' FEW TIMES AND DATES rule, as a paragraph, with the planner's
+#: own cross-strand clause # D-142
+_FEW_DATES = textwrap.fill(FEW_DATES + " A dated event in one strand must not plausibly "
+                           "sit up- or downstream of another strand's.", 74)
 
 
 BRANCH_SYSTEM = """\
@@ -179,10 +187,7 @@ one that fits it and keep every strand's objects, techniques, institutions
 and practices inside it. Never mix eras (no sonar or remote vehicles in a
 world of sail and steam) and never reach into a different kind of case.
 
-LEAN AWAY FROM TEMPORAL STRUCTURE (a preference, not a ban): prefer
-standing arrangements, stable conditions and mechanisms over chronologies
-of dated events. A dated event in one strand must not plausibly sit up- or
-downstream of another strand's.
+""" + _FEW_DATES + """
 
 A WORKED EXAMPLE — a different case, written to pass THE TEST at every
 slot. Learn its shape, not its subject.
@@ -190,7 +195,7 @@ slot. Learn its shape, not its subject.
   the spring regatta."
   [m] CAUSE strand
     m (acts on the hypothesis DIRECTLY): "The rival Westmere club's coach
-      had been dismissed by the Corran club the season before." If it
+      had been dismissed by the Corran club." If it
       fails: "The Westmere coach had never been dismissed by Corran." The
       motive sits here, in a direct cause — a grudge, which says nothing
       about how the regatta would go.

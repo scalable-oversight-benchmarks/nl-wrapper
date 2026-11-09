@@ -341,11 +341,13 @@ _REPLACE_RULE = ("- the fault is the fact this GATE claim asserts: replace ONLY 
 
 #: a claim edit may bring in what its fault needs (a detail shared with
 #: another branch is moved by naming a different one, an underdescribed claim
-#: gains its time or place); the new words are then checked for ties and for
+#: gains its place, never a new time or date); the new words are then checked
+#: for ties and for
 #: what they do to the claim's links # D-65
 _PASSAGE_RULE = ("- change only the words at fault: remove them, replace them with a "
-                 "different detail of the same kind (another place, person, record, time "
-                 "or condition), or add the few words the finding asks for. Bring in "
+                 "different detail of the same kind (another place, person, record or "
+                 "condition), or add the few words the finding asks for, never a time "
+                 "or date the case does not already set. Bring in "
                  "nothing that names or bears on another claim of the case; keep every "
                  "other word.")
 

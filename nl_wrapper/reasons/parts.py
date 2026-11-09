@@ -4,7 +4,7 @@ import textwrap
 
 from .. import describe
 from .assembly import normalize_clause, revision_lines
-from .relations import ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE
+from .relations import FEW_DATES_RULE, ONE_WORLD_RULE, PLAIN_LANGUAGE_RULE
 
 _CONSTITUENT_ROLE = {
     "and": ("Its RULE is AND: the whole cannot be true unless EVERY part is "
@@ -13,7 +13,7 @@ _CONSTITUENT_ROLE = {
             "ONE sentence (8-30 words) saying, in the world's own terms, why "
             "the whole cannot have happened unless this part holds — e.g. "
             "\"The apprentice could not have been made a journeyman unless "
-            "he had served out his full seven years.\" Say exactly what the whole "
+            "he had served out his full apprenticeship.\" Say exactly what the whole "
             "needs from this part, in its claim's own terms — the same bound "
             "or condition the claim states, never a narrower one — so the "
             "sentence is true as written; strung together with AND, the "
@@ -24,7 +24,7 @@ _CONSTITUENT_ROLE = {
            "ONE sentence (8-30 words) saying, in the world's own terms, why "
            "this part on its own guarantees the whole — e.g. \"A guild "
            "fine for short measure on its own guarantees that the baker's "
-           "stall was struck off the market roll that year.\" Say exactly "
+           "stall was struck off the market roll.\" Say exactly "
            "what this part guarantees, in its "
            "claim's own terms — the same bound or condition the claim "
            "states, never a broader one — so the sentence is true as "
@@ -78,6 +78,7 @@ Rules:
   - Refer to the whole and the part as stated; no digits.
 {PLAIN_LANGUAGE_RULE}
 {ONE_WORLD_RULE}
+{FEW_DATES_RULE}
 Return an entry for every listed part, keyed by the source and target ids
 exactly as given."""
 
