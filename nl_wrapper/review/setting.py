@@ -43,7 +43,7 @@ def check_setting(st, before, workers=8):
     for g in _judged_rows(d):
         for k, fp0 in before.get(g.name, {}).items():
             if g.fp(d, k, gl) != fp0:
-                todo.append((g, k, d.judged.get(g.name, {}).get(k) == fp0))
+                todo.append((g, k, d.judged.get(g.name, {}).get(k) == (fp0, True)))
     if not todo:
         return 0
     with ThreadPool(max_workers=max(1, min(8, workers))) as ex:

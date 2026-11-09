@@ -127,12 +127,12 @@ class Phases:
 
     # ── judgment bookkeeping ────────────────────────────────────────────
     def uncovered(self, gate, gl, universe=None):
-        """The items of `gate` whose CURRENT text carries no successful
-        judgment."""
+        """The items of `gate` whose last judgment did not pass on their
+        CURRENT texts (a failure on unchanged texts is judged again)."""
         if universe is None:
             universe = gate.universe(self, gl)
-        return {k for k in universe
-                if self.judged[gate.name].get(k) != gate.fp(self, k, gl)}
+        mine = self.judged.get(gate.name) or {}
+        return {k for k in universe if mine.get(k) != (gate.fp(self, k, gl), True)}
 
     def mark_judged(self, gate, keys, fails, gl, passed_only=False):
         """Record the text each judged item was judged against. A gate
@@ -151,10 +151,8 @@ class Phases:
         for k in keys:
             if k in errored:
                 continue
-            # judged, pass or fail: the texts this verdict is on
-            self.seen.setdefault(gate.name, {})[k] = gate.fp(self, k, gl)
-            if k not in skip:
-                self.judged[gate.name][k] = gate.fp(self, k, gl)
+            # the texts this verdict is on, and whether it passed (D-166)
+            self.judged.setdefault(gate.name, {})[k] = (gate.fp(self, k, gl), k not in skip)
 
     def stale(self, gate, gl, universe=None):
         """The items of `gate` whose LAST judgment, passed or failed, was not
@@ -162,8 +160,8 @@ class Phases:
         changed since, it was never judged, or its judge call failed."""
         if universe is None:
             universe = gate.universe(self, gl)
-        seen = self.seen.get(gate.name) or {}
-        return {k for k in universe if seen.get(k) != gate.fp(self, k, gl)}
+        mine = self.judged.get(gate.name) or {}
+        return {k for k in universe if (mine.get(k) or (None,))[0] != gate.fp(self, k, gl)}
 
     def _run_check(self, g, slots, gl, only, final=False):
         """Check `g`'s judgment of the items `only` (None: its whole
@@ -209,17 +207,17 @@ class Phases:
         repairs, on a fresh report (the run's own is put back after). A
         check re-judges its `stale` items, as the final judgment does
         (ruling H7): those whose LAST judgment, passed or failed, was not on
-        their current texts. The checks in `full` re-judge every item. The
-        sign-offs (`judged`) are put back after; `seen` keeps the sweep's
-        judgments. Returns (the QC report of this judgment, its unwritten
+        their current texts. The checks in `full` re-judge every item. An
+        item the sweep judged keeps its verdict (D-166). Returns (the QC
+        report of this judgment, its unwritten
         texts, the enabled checks, {report key: every item}, {report key:
         the items judged})."""
         saved, signed, gl = copy.deepcopy(self.report), self.judged, self.glossary
-        # the phase engine judges what `judged` does not sign off: here,
-        # every item but the stale ones
-        self.judged = {g.name: {} if g.name in full or not g.enabled(self) else {
-            k: g.fp(self, k, gl) for k in g.universe(self, gl) - self.stale(g, gl)}
+        # the phase engine judges what is not covered: all but the stale
+        held = {g.name: {} if g.name in full or not g.enabled(self) else {
+            k: (g.fp(self, k, gl), True) for k in g.universe(self, gl) - self.stale(g, gl)}
             for g in CHECK_ROWS}
+        self.judged = copy.deepcopy(held)
         self.report = {"semantics": saved.get("semantics")}
         self._rejudged = {}
         try:
@@ -236,6 +234,9 @@ class Phases:
             unwritten, rejudged = self.report["unwritten"], self._rejudged
         finally:
             self._rejudged = None
+            for name, items in self.judged.items():       # the sweep's verdicts
+                signed.setdefault(name, {}).update(
+                    {k: v for k, v in items.items() if held.get(name, {}).get(k) != v})
             self.report, self.judged = saved, signed
         return out, unwritten, live, universe, rejudged
 

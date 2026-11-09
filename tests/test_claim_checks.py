@@ -1762,8 +1762,8 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     extras = checkpoint_extras(json.loads(ck_path.read_text()))
     planner = extras["phase_rounds"]["claims"]["planner"]
     assert planner["passage_tried"] == ["pair:node-10|node-13", "pair:node-1|node-9"]
-    signed, _ = extras["judged"]["isolation"]["node-9"]
-    assert ("node-9", res["glossary"]["node-9"]) in signed
+    (signed, _), passed = extras["judged"]["isolation"]["node-9"]
+    assert ("node-9", res["glossary"]["node-9"]) in signed and passed
 
 
 def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypatch):

@@ -10,7 +10,6 @@
   "phase_rounds": {},
   "relations": {},
   "report": {},
-  "seen": {},
   "semantics": "str",
   "stage": "str",
   "topic": {
@@ -501,60 +500,6 @@
     "warnings": "list",
     "warnings_pass1": "list"
    }
-  },
-  "seen": {
-   "cause_order": [
-    "list"
-   ],
-   "cluster": [
-    "list"
-   ],
-   "constituent": [
-    "list"
-   ],
-   "coparent": [
-    "list"
-   ],
-   "credence": [
-    "list"
-   ],
-   "definition": [
-    "list"
-   ],
-   "edge": [
-    "list"
-   ],
-   "evidence": [
-    "list"
-   ],
-   "gate_alone": [
-    "list"
-   ],
-   "gate_family": [
-    "list"
-   ],
-   "gate_strand": [],
-   "gate_text": [
-    "list"
-   ],
-   "isolation": [
-    "list"
-   ],
-   "link_consistency": [
-    "list"
-   ],
-   "mechanism": [
-    "list"
-   ],
-   "observation": [
-    "list"
-   ],
-   "premise": [
-    "list"
-   ],
-   "restatement": [
-    "list"
-   ]
   },
   "semantics": "str",
   "stage": "str",
@@ -1047,60 +992,6 @@
     "warnings_pass1": "list"
    }
   },
-  "seen": {
-   "cause_order": [
-    "list"
-   ],
-   "cluster": [
-    "list"
-   ],
-   "constituent": [
-    "list"
-   ],
-   "coparent": [
-    "list"
-   ],
-   "credence": [
-    "list"
-   ],
-   "definition": [
-    "list"
-   ],
-   "edge": [
-    "list"
-   ],
-   "evidence": [
-    "list"
-   ],
-   "gate_alone": [
-    "list"
-   ],
-   "gate_family": [
-    "list"
-   ],
-   "gate_strand": [],
-   "gate_text": [
-    "list"
-   ],
-   "isolation": [
-    "list"
-   ],
-   "link_consistency": [
-    "list"
-   ],
-   "mechanism": [
-    "list"
-   ],
-   "observation": [
-    "list"
-   ],
-   "premise": [
-    "list"
-   ],
-   "restatement": [
-    "list"
-   ]
-  },
   "semantics": "str",
   "stage": "str",
   "topic": {
@@ -1140,7 +1031,6 @@
   "phase_rounds": {},
   "relations": {},
   "report": {},
-  "seen": {},
   "semantics": "str",
   "stage": "str",
   "topic": {

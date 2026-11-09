@@ -1388,10 +1388,11 @@ def test_the_sweep_rejudges_only_what_changed_and_lists_its_judge_failures(plain
     st = _row_state(plain_run, tmp_path, "flagged")
     from nl_wrapper.stage2 import CHECK_BY_KEY
     g = CHECK_BY_KEY["edge_gate"]
-    k = next(kk for kk in sorted(st.d.relations) if kk in st.d.seen[g.name])
+    k = next(kk for kk in sorted(st.d.relations) if kk in st.d.judged[g.name])
     st.pre_final = {}
     issues0 = R.sweep(st)["final"]["issues"]
-    st.d.judged[g.name].pop(k, None)                # flagged: not signed off
+    fp, _ok = st.d.judged[g.name][k]
+    st.d.judged[g.name][k] = (fp, False)            # flagged on these texts (D-166)
     judged0 = {n: dict(v) for n, v in st.d.judged.items()}
     st.pre_final = {"edge_gate": {"advisory": [], "remaining": [
         {"source": k[0], "target": k[1], "kind": "magnitude", "note": "old flag"}]}}
@@ -1400,7 +1401,7 @@ def test_the_sweep_rejudges_only_what_changed_and_lists_its_judge_failures(plain
     (f,) = out["final"]["edge_gate"]["remaining"]
     assert f["carried_over"] and f["note"] == "old flag"
     assert out["final"]["issues"] == issues0 + 1    # a carried finding counts
-    assert st.d.judged == judged0                   # the sign-offs are put back
+    assert st.d.judged == judged0                   # nothing re-judged: kept as it was
     # judge failures
     final = {"edge_gate": {"remaining": [], "gate_errors": [
                  {"check": "edge_gate", "source": "a", "target": "b",

@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Stage 2 (minor, run files): one judgment map (D-166). `Decoration.judged`
+  holds each item's last judgment as (fingerprint, passed); `seen` is
+  gone. A checkpoint's `judged` rows become [key, fingerprint, passed],
+  and its `seen` goes. Older checkpoints and saved review rounds still
+  load. A text that passed and then failed on the same inputs is now
+  judged again, where before it stayed covered.
+
 - Stage 1 (minor, contract): the planner gets ONE ASSUMPTION PER OUTCOME,
   and the entry audit a fourth question, OPPOSED ASSUMPTIONS (D-165). A
   confirmed flag goes to the replanner against the cause that must

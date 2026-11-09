@@ -47,20 +47,16 @@ class Decoration(Phases, Texts):
         # generated text families (filled in step 3)
         self.relations, self.blurbs = {}, {}
         self.evidence_texts, self.gate_texts, self.constituent_texts = {}, {}, {}
-        # per-item judgment bookkeeping: gate -> {item: fingerprint of the
-        # text as LAST SUCCESSFULLY judged} (a gate error marks nothing);
-        # a resume restores what every gate already signed off on
+        # per-item judgment bookkeeping: gate -> {item: (fingerprint of
+        # the texts its LAST judgment read, whether it passed)} (a gate
+        # error marks nothing; D-166). An item is covered when its last
+        # judgment passed on its current texts (`uncovered`), stale when
+        # its last judgment was on other texts (`stale`). A resume restores
+        # every gate's last judgments
         self.judged = {g.name: {} for g in CHECK_ROWS}
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
-        # ... and as LAST judged, passed or failed (`seen`): the final
-        # judgment re-judges exactly what differs from it (`stale`). A
-        # checkpoint without one (written before 4abf5a3) is judged again
-        self.seen = {g.name: {} for g in CHECK_ROWS}
-        for check, items in (self.preload.get("seen") or {}).items():
-            if check in self.seen:
-                self.seen[check].update(items)
         # each check phase's progress — the rounds done, their records, its
         # cap and whether the extra round was used — so a run resumed from a
         # round's checkpoint counts on from there (`run_phase`)
@@ -90,7 +86,7 @@ class Decoration(Phases, Texts):
                       "q-corrected odds factors (up / down), node numbers are "
                       "starting credences; evidence, gate and constituent "
                       "text generated (probability-flow 1.x)"]
-        resumed = sum(len(v) for v in self.judged.values())
+        resumed = sum(ok for v in self.judged.values() for _fp, ok in v.values())
         if resumed:
             # the report the run had reached; a resume of a resumed run
             # lists the earlier resumes flat (`earlier`), not nested inside
@@ -228,7 +224,7 @@ class Decoration(Phases, Texts):
         return {"evidence_texts": self.evidence_texts,
                 "gate_texts": self.gate_texts,
                 "constituent_texts": self.constituent_texts,
-                "judged": self.judged, "seen": self.seen, "report": self.report,
+                "judged": self.judged, "report": self.report,
                 "phase_rounds": self.phase_rounds}
 
     def keep_phase(self, phase, k, rounds, cap, extra, planner, ratchet):
@@ -314,10 +310,10 @@ class Decoration(Phases, Texts):
         self.stage1 = stage1
         self.planned = stage1.entries
 
-    def restore_judgments(self, judged, seen):
-        """Each check's sign-offs and last judgments as a saved state holds
-        them (a resumed review round)."""
-        self.judged, self.seen = judged, seen
+    def restore_judgments(self, judged):
+        """Each check's last judgments as a saved state holds them (a
+        resumed review round)."""
+        self.judged = judged
 
     def detach_checkpoint(self):
         """Never write the run's checkpoint again (stage 3 edits a copy)."""

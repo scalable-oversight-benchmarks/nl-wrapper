@@ -33,12 +33,12 @@ class PhaseRounds(TypedDict, total=False):
 
 class CheckpointData(TypedDict):
     """`decoration_checkpoint.json` (version 2), as `write_checkpoint`
-    writes it. Tuples inside `judged`, `seen` and `report` are tagged
+    writes it. Tuples inside `judged` and `report` are tagged
     `{"__t__": [...]}` so they round-trip."""
     version: int              # CHECKPOINT_VERSION
     stage: str                # the stage point it was written at
-    judged: dict              # {check: [[item key, fingerprint]]}: last passed
-    seen: dict                # the same, whatever the verdict
+    judged: dict              # {check: [[item key, fingerprint, passed]]}: each
+                              # item's last judgment (D-166)
     phase_rounds: dict        # {phase: PhaseRounds}
     report: dict              # the QC report so far
     topic: dict               # `schemas.Topic`, dumped
@@ -73,17 +73,32 @@ def _lists_to_tuples(x):
 
 
 def _judged_dump(judged):
-    """The per-check judged-text fingerprints as JSON: {check: [[key, fp]]}
+    """Each check's last judgments as JSON: {check: [[key, fp, passed]]}
     with tuples tagged so they round-trip (keys and fingerprints are
     tuples of text)."""
-    return {check: [[_tuples_to_lists(k), _tuples_to_lists(v)]
-                    for k, v in items.items()]
+    return {check: [[_tuples_to_lists(k), _tuples_to_lists(fp), bool(ok)]
+                    for k, (fp, ok) in items.items()]
             for check, items in (judged or {}).items()}
 
 
-def judged_load(data):
-    return {check: {_lists_to_tuples(k): _lists_to_tuples(v) for k, v in items}
-            for check, items in (data or {}).items()}
+def judged_load(data, seen=None):
+    """{check: {key: (fingerprint, passed)}} from a checkpoint's `judged`.
+    A checkpoint written before D-166 kept two maps, the last passed
+    fingerprint (`judged`) and the last judged one (`seen`): an item's last
+    judgment is its `seen` entry, passed when the two agree. (Drop the old
+    reading once no pre-D-166 run is resumed: task list §9.)"""
+    out = {}
+    for check, items in (data or {}).items():
+        rows = {_lists_to_tuples(r[0]): r[1:] for r in items}
+        if all(len(v) == 2 for v in rows.values()):
+            out[check] = {k: (_lists_to_tuples(fp), bool(ok)) for k, (fp, ok) in rows.items()}
+            continue
+        signed = {k: _lists_to_tuples(v[0]) for k, v in rows.items()}
+        last = {_lists_to_tuples(r[0]): _lists_to_tuples(r[1])
+                for r in (seen or {}).get(check) or []}
+        out[check] = {k: (fp, signed.get(k) == fp) for k, fp in last.items()}
+        out[check].update({k: (fp, True) for k, fp in signed.items() if k not in last})
+    return out
 
 
 #: the checkpoint format; a checkpoint of another version never resumes # D-02
@@ -106,15 +121,13 @@ def write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
     "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
     {(source, target): text}} — persisted so a resume regenerates only
     what is missing, like reasons and blurbs; plus `judged` (per check, the
-    fingerprint of the text each item was LAST judged against; `seen`, the
-    same whatever the verdict) and the
+    fingerprint each item was LAST judged on and whether it passed) and the
     QC `report` so far, persisted after every check so a resume re-judges
     only what is not yet signed off against its current text — a crash
     mid-stage-2 never costs the checks that already ran."""
     extras = extras or {}
     data = {"version": CHECKPOINT_VERSION, "stage": stage,
             "judged": _judged_dump(extras.get("judged")),
-            "seen": _judged_dump(extras.get("seen")),
             "phase_rounds": extras.get("phase_rounds") or {},
             "report": _tuples_to_lists(extras.get("report") or {}),
             "topic": topic.model_dump(),
@@ -146,8 +159,7 @@ def checkpoint_extras(ck):
             "gate_texts": gt,
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
                                   (ck.get("constituent_texts") or {}).items()},
-            "judged": judged_load(ck.get("judged")),
-            "seen": judged_load(ck.get("seen")) if ck.get("seen") else None,
+            "judged": judged_load(ck.get("judged"), ck.get("seen")),
             "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),
             "stage": ck.get("stage")}
