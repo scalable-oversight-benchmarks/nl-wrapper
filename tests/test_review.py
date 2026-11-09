@@ -2390,3 +2390,16 @@ def test_a_refusal_with_an_amendment_asks_the_amended_edit_once_more(plain_run, 
             (left == [[]] and p.status == "refused")
     failed = _failing_rows([(f"grant_second={g}", g) for g in (True, False)], check)
     assert not failed, failed
+
+
+def test_a_claim_edits_description_names_every_text_it_rewrites():
+    """G4 5.5 R2 F3: both permission judges refused a definition rewrite
+    because its other texts would stay stale, though the review rewrites
+    them; the description they read now says so (D-128)."""
+    for t in ("rewrite_claim", "replace_fact", "rewrite_definition"):
+        said = R.describe_action(ReviewAction(type=t, items=["n16"]))
+        for text in ("accounts of its links", "part texts", "starting-credence text",
+                     "its report"):
+            assert text in said, (t, text)
+    assert "written anew for the new fact" in R.describe_action(
+        ReviewAction(type="replace_fact", items=["n4"]))

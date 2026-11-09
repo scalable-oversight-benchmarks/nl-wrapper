@@ -115,6 +115,11 @@ turns that heading into its version.
   `review.json`'s saved verdicts gain the optional `amendment` field; the
   format stamp is unchanged, since the contract does not pin verdict
   entries.
+- Review (minor; the permission check's input): a claim edit's
+  description (`rewrite_claim`, `replace_fact`, `rewrite_definition`) names
+  every text written again with it: link accounts, gate texts, part texts,
+  starting-credence text, report (D-128). On G4 5.5, both judges refused a
+  definition rewrite for texts they thought would stay stale.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

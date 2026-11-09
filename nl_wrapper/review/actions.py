@@ -382,6 +382,13 @@ def _edge_text(_st, _a):
     return W_EDGE
 
 
+#: what a claim edit's description says it rewrites with the claim: the
+#: permission check judges the whole edit, and on G4 5.5 refused a
+#: definition rewrite for texts it thought would stay stale # D-128
+AROUND_IT = ("every text around it is then written again for its new wording: the "
+             "accounts of its links, the gate texts on them, its part texts, its "
+             "starting-credence text and its report")
+
 _REGISTRY = (
     Action("shift_weight", 2, legal=_link_legal, touches=_link_touches,
            size=lambda _st, _a: W_NUMBER + W_EDGE,            # + its strength words
@@ -440,19 +447,20 @@ _REGISTRY = (
                                "'Given this, …' sentence)")),
     Action("rewrite_claim", 1, legal=_claim_legal, touches=_claim_touches,
            size=lambda st, a: _cascade(st, a.items[0]), primary="claim",
-           describe=lambda a: (f"rewrite claim {a.items[0]} (smallest change), then every "
-                               "text around it")),
+           describe=lambda a: (f"rewrite claim {a.items[0]} (smallest change); "
+                               + AROUND_IT)),
     Action("replace_fact", 1, legal=_claim_legal, touches=_claim_touches,
            size=lambda st, a: _cascade(st, a.items[0]), primary="claim",
            describe=lambda a: (f"replace the fact at fault in claim {a.items[0]} (only the "
                                "words the finding names) with a different fact that carries "
-                               "no tie to the other claims, then every text around it")),
+                               "no tie to the other claims; " + AROUND_IT
+                               + " (its report written anew for the new fact)")),
     Action("rewrite_definition", 1, legal=_definition_legal, touches=_claim_touches,
            # + a possible second fix
            size=lambda st, a: _cascade(st, a.items[0], all_parts=True) + W_CLAIM_SIDE,
            primary="claim",
-           describe=lambda a: (f"rewrite definition member {a.items[0]}, then check the whole "
-                               "structure")),
+           describe=lambda a: (f"rewrite definition member {a.items[0]}; " + AROUND_IT
+                               + ", and the whole definition is checked again")),
     # structure: legality is `legality.check_proposal` (G1–G5)
     Action("add_edge", None, touches=_add_edge_touches, size=_structure_size,
            stage=_stage_add_edge,
