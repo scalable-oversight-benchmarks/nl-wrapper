@@ -119,10 +119,7 @@ def check(client, node_id, entry, claim, if_false=""):
 
 def load_topic(ck):
     from nl_wrapper.schemas import Topic
-    t = dict(ck["topic"])
-    if "root_claim" in t:
-        t["hypothesis"] = t.pop("root_claim")
-    return Topic(**t)
+    return Topic(**dict(ck["topic"]))
 
 
 def claims_of_graph(path):

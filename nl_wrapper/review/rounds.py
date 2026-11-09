@@ -344,7 +344,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             res, history = done["res"], done["history"]
             history.of = rounds              # a resume may give a different cap
             restore_decoration(d, done["snap"], history)
-            d.restore_judgments(done["judged"], done.get("seen"))
+            d.restore_judgments(done["judged"], done.get("seen") or {})
             log(f"review round {k}: reused from saved progress")
         else:
             res = review_decoration(d, doc, qc, log=log, progress=progress,

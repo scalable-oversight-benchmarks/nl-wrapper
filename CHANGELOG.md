@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Delete (patch): two pieces of old-run compatibility (§9).
+  - A decoration checkpoint without `seen` (written before 4abf5a3) no
+    longer has its sign-offs stand in. Its items are judged again on
+    resume. The same goes for a review round saved without `seen`.
+  - `tools/plan_fidelity.py` no longer reads the `root_claim` topic key
+    (before the August rename).
+
 - Move (patch): the edit plan's blast radius comes from each claim gate's
   `Check.reads` row in `stage2/table.py`, beside its fingerprint.
   `stage2.ITEM_CLAIMS` in `fixes.py`, a second list of the same read sets,

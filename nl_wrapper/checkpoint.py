@@ -147,7 +147,6 @@ def checkpoint_extras(ck):
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
                                   (ck.get("constituent_texts") or {}).items()},
             "judged": judged_load(ck.get("judged")),
-            # (older checkpoints have none: the decoration falls back on judged)
             "seen": judged_load(ck.get("seen")) if ck.get("seen") else None,
             "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),

@@ -55,12 +55,10 @@ class Decoration(Phases, Texts):
             if check in self.judged:
                 self.judged[check].update(items)
         # ... and as LAST judged, passed or failed (`seen`): the final
-        # judgment re-judges exactly what differs from it (`stale`). An
-        # older checkpoint has none: its passed items stand, its failed
-        # items are judged again
+        # judgment re-judges exactly what differs from it (`stale`). A
+        # checkpoint without one (written before 4abf5a3) is judged again
         self.seen = {g.name: {} for g in CHECK_ROWS}
-        for check, items in (self.preload.get("seen")
-                             or self.preload.get("judged") or {}).items():
+        for check, items in (self.preload.get("seen") or {}).items():
             if check in self.seen:
                 self.seen[check].update(items)
         # each check phase's progress — the rounds done, their records, its
@@ -313,12 +311,10 @@ class Decoration(Phases, Texts):
         self.stage1 = stage1
         self.planned = stage1.entries
 
-    def restore_judgments(self, judged, seen=None):
+    def restore_judgments(self, judged, seen):
         """Each check's sign-offs and last judgments as a saved state holds
-        them (a resumed review round; a state saved before ruling H7 has no
-        `seen`, and its sign-offs stand in)."""
-        self.judged = judged
-        self.seen = seen if seen is not None else copy.deepcopy(judged)
+        them (a resumed review round)."""
+        self.judged, self.seen = judged, seen
 
     def detach_checkpoint(self):
         """Never write the run's checkpoint again (stage 3 edits a copy)."""
