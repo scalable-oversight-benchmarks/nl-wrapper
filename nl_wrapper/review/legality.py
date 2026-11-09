@@ -74,7 +74,8 @@ def legality(d):
 def legality_text(leg):
     out = ["CLAIMS (id: branch; role; parents → children):"]
     for nid, c in leg["claims"].items():
-        extra = "" if c["restricted_ok"] else "; NO restricted edits (the hypothesis)"
+        extra = ("" if c["restricted_ok"]
+                 else "; NO restricted edits and no regen_credence (the hypothesis)")
         out.append(f"  {nid}: branch {c['branch'] or '-'}; {c['role']}; "
                    f"{', '.join(c['parents']) or '-'} → {', '.join(c['children']) or '-'}{extra}")
     out.append(f"CAUSAL LINKS (number edits allowed on every one, the hypothesis's included; "

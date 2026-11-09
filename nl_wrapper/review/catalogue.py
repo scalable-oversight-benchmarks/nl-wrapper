@@ -15,11 +15,13 @@ NUMBER_ACTIONS = ("shift_weight", "swap_weights", "shift_report",
 #: `align_links`: two link accounts of one outcome that assume opposite
 #: things about one unstated fact, rewritten together on the one fact the
 #: reviewer names (`shared_fact`) # D-52
+#: a starting-credence text is a short text of its own, like a report's
+#: effect sentence: rewritten without a restricted slot (D-154)
 EDGE_TEXT_ACTIONS = ("regen_relation", "regen_gate_text", "regen_part_text",
-                     "regen_report_effect", "align_links")
+                     "regen_report_effect", "align_links", "regen_credence")
 
 
-RESTRICTED_ACTIONS = ("regen_credence", "regen_observation", "rewrite_claim", "replace_fact",
+RESTRICTED_ACTIONS = ("regen_observation", "rewrite_claim", "replace_fact",
                       "rewrite_definition")
 
 

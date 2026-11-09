@@ -549,7 +549,9 @@ The three link edits (`shift_weight`, `swap_weights`, `flip_sign`) work on
 links touching the hypothesis too; the hypothesis has no report. Outcomes
 of one cause read out of order are fixed with `shift_weight`.
 
-**Link-text rewrites** (when no number change resolves it):
+**Text rewrites** (links, gates, parts, report sentences and
+starting-credence texts; when no number change resolves it; never the
+hypothesis's starting-credence text):
 
 | Action | Rewrites |
 |---|---|
@@ -557,17 +559,16 @@ of one cause read out of order are fixed with `shift_weight`.
 | `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together, when they assume opposite things about one fact the case never states ("the parish's fixed grant leaves nothing for new bells" against "the bells are recast as each one cracks"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. `regen_relation` on one of the two leaves the other's assumption standing |
 | `regen_gate_text(g→y)` | the gate's text about the link it controls, whenever that text is at fault: it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). For a gate claim at fault, see the restricted edits below |
 | `regen_part_text(p→w)` | a definition part's text |
+| `regen_credence(x)` | x's starting-credence text |
 | `regen_report_effect(x)` | the report's effect sentence ("Given this, …"), rewritten to carry its scale word only, when it adds a fact the observation does not state (A6.12); when the observation alone supports a different step, `shift_report` comes first (the sentence then follows the new number) |
 
 **Restricted edits** (critical or major findings only — except a claim or
-definition-member edit that only removes words, and `regen_credence` for
-a minor `credence_text` finding — when no number, link-text or structure
-edit resolves them; at most 7 a round; never the hypothesis's own wording
-or starting-credence text):
+definition-member edit that only removes words — when no number, text or
+structure edit resolves them; at most 7 a round; never the hypothesis's
+own wording):
 
 | Action | Changes |
 |---|---|
-| `regen_credence(x)` | x's starting-credence text |
 | `regen_observation(x)` | x's report: its observation and effect sentence. Also the way to separate two reports that observe the same object. |
 | `rewrite_claim(x)` | x's wording, as the smallest change (below: remove, replace or add the words at fault); every link text around x is rewritten to fit. For a minor finding it may only remove words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
 | `replace_fact(g)` | ONLY a gate claim alone in its side branch, when the fault is the fact it asserts: the gate is on its outcome's own subject, so taking the words out leaves nothing (a gate claim "the toll bridge is kept by the county's road gang" against an outcome "the bridge's planking was relaid by the county road gang"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how its link's cause acts on the outcome and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and the kind of fact that replaces them |
@@ -584,7 +585,7 @@ the cellar dry" whatever the cause does). Rewrite the claim
 and name in your rationale the words that make the tie.
 
 A claim rewrite is the last resort among these, chosen only when no
-number, link-text, gate-text or report edit can carry the fix: every other
+number, text, gate-text or report edit can carry the fix: every other
 claim in the case is read against x's wording, so new words in x can tie
 it to claims it has no link to (A6.8, A6.14). Name in your rationale the
 exact words that must change: only those are replaced, and the rest of
@@ -622,7 +623,7 @@ when a single structural change would resolve several findings. A proposed
 carried out, to see whether the rewrite alone fixes the problem; say in
 your rationale what the rewrite must change.
 
-**`record`**: no change. Use it for minor findings that no link-text
+**`record`**: no change. Use it for minor findings that no text
 rewrite fixes, the categories recorded only (B1), and anything the actions
 cannot fix.
 

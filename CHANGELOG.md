@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, contract): `regen_credence` is a text edit, like a link
+  text or a report's effect sentence (D-154). It takes no restricted slot,
+  text edits have no per-round limit, and a finding of any severity may
+  use it. It still goes through the permission check, and the
+  hypothesis's own text stays off limits. Rubric: "Link-text rewrites"
+  becomes "Text rewrites".
+
 - QC (minor, contract): a new claims-phase check, gate strand (D-151).
   For each gated link whose gate has a strand of claims, it asks whether,
   with the gate known either way (holding or not), any strand claim still bears on the

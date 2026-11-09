@@ -288,7 +288,7 @@ def _claim_legal(st, a):
     if x not in {n["id"] for n in d.graph["nodes"]}:
         return f"no claim {x}"
     if x == hyp_of(d):
-        return "no restricted edit on the hypothesis"
+        return "no edit of the hypothesis's own claim or starting-credence text"
     if a.type == "replace_fact":
         # gate claims alone in their cluster only (D-70): a new fact on a
         # claim with causes and effects can break every link it sits in
