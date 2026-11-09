@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Stage 1 (minor, contract): the planner gets ONE ASSUMPTION PER OUTCOME,
+  and the entry audit a fourth question, OPPOSED ASSUMPTIONS (D-165). A
+  confirmed flag goes to the replanner against the cause that must
+  change. `EntryAudit.opposed` is a new required field. `audit_plan`
+  hands its parsing to two helpers and leaves the function ceiling list.
+
 - QC (minor): a confirmed claim-isolation link between a claim and the
   question in dispute is repaired in the claims phase's end-of-phase round
   (D-164), as two claims that cannot both hold already were. The claim is

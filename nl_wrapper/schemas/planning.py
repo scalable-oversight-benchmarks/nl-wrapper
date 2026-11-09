@@ -104,8 +104,9 @@ class PlanFlag(BaseModel):
     where: str
     other: str = ""
     note: str = ""
-    # a broken link's kind, set in code: "" (the entries do not carry it) or
-    # "borrowed" (an entry takes the linked slot's fact for granted)
+    # a broken link's kind, set in code: "" (the entries do not carry it),
+    # "borrowed" (an entry takes the linked slot's fact for granted) or
+    # "opposed" (two causes of one entry assume opposite things, D-165)
     kind: SkipJsonSchema[str] = ""
 
 
@@ -122,6 +123,7 @@ class SubtopicAudit(BaseModel):
     cross_refs: List[PlanFlag] = []
     broken_links: List[PlanFlag] = []
     borrowed: List[PlanFlag] = []
+    opposed: List[PlanFlag] = []
     reasoning: str = ""
 
 
@@ -136,6 +138,7 @@ class ShapeAudit(BaseModel):
     cross_refs: SkipJsonSchema[List[PlanFlag]] = []
     broken_links: SkipJsonSchema[List[PlanFlag]] = []
     borrowed: SkipJsonSchema[List[PlanFlag]] = []
+    opposed: SkipJsonSchema[List[PlanFlag]] = []
     reasoning: str = ""
 
 
@@ -149,6 +152,7 @@ class EntryAudit(BaseModel):
     cross_refs: List[PlanFlag]
     broken_links: List[PlanFlag]
     borrowed: List[PlanFlag]
+    opposed: List[PlanFlag]        # two causes of one entry, opposite assumptions (D-165)
     # never asked here (ShapeAudit's): present so both audits read alike
     one_object: SkipJsonSchema[List[PlanFlag]] = []
     reasoning: str = ""

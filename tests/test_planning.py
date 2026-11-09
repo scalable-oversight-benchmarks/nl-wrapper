@@ -1457,7 +1457,23 @@ def test_the_entry_audit_keeps_only_links_the_sketch_draws():
             PlanFlag(where="u1", other="b1", note="changes nothing")])
         assert [(x.where, x.other) for x in links] == [("u1", "hypothesis")]
 
+    def opposed():
+        # D-165: two causes of one entry assuming opposite things about an
+        # unstated fact; a pair with no outcome in common is dropped
+        kids = sk["children"]
+        a, b = next((a, b) for a in sorted(kids) for b in sorted(kids)
+                    if a < b and set(kids[a]) & set(kids[b]))
+        lone = next(x for x in sorted(kids) if not set(kids[x]) & set(kids[a]) and x != a)
+        links, _u = audit(sk, plan, opposed=[
+            PlanFlag(where=a, other=b, note="the stock sold or still shelved"),
+            PlanFlag(where=a, other=lone, note="no outcome in common")])
+        assert [(x.where, x.other, x.kind) for x in links] == [(a, b, "opposed")]
+        found = _found(broken_links=links)
+        line = assign_changes(found, sk, plan)["by_slot"][a][0]
+        assert "assume opposite things about something no entry states" in line
+
     assert not (bad := _failing({"broken link": broken, "borrowed fact": borrowed,
+                                 "opposed assumptions": opposed,
                                  "part and whole": definition, "gate": gate})), bad
 
 

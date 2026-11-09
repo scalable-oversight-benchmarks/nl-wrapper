@@ -92,6 +92,11 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
                 and (x.other in sk["parents"].get(x.where, ())
                      or x.other in sk["children"].get(x.where, ())))
 
+    def co_causes(x):             # two causes the sketch draws into one entry
+        return (not shape and x.where in ids and x.other in ids and x.other != x.where
+                and bool(set(sk["children"].get(x.where, ()))
+                         & set(sk["children"].get(x.other, ()))))
+
     def judged_link(x):           # a drawn link the entry audit judges
         return (drawn(x) and (x.where, x.other) not in part_of
                 and (x.other, x.where) not in part_of)
@@ -105,7 +110,9 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
                 | {("link", x.where, x.other)
                    for x in a.broken_links if judged_link(x)}
                 | {("borrow", x.where, x.other)
-                   for x in a.borrowed if drawn(x)})
+                   for x in a.borrowed if drawn(x)}
+                | {("opposed", x.where, x.other)
+                   for x in a.opposed if co_causes(x)})
 
     known = labels | ids | {sk["hyp"]}
     # a one-object strand needs two slots the sketch keeps apart: a strand
@@ -116,29 +123,40 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
     def judge(_i):
         a = client.structured(kind="subtopic_audit", schema=schema,
                               system=system, user=user)
-        # a judgment often names a strand the way the plan shows it,
-        # bracketed or with more words after it (`plain_label`) # D-08
-        for x in (a.one_object
-                  + a.cross_refs
-                  + a.broken_links
-                  + a.borrowed):
-            x.where, x.other = plain_label(x.where, known), plain_label(x.other, known)
-        for x in a.borrowed:
-            x.kind = "borrowed"
-        for x in a.broken_links:
-            # "its link" read as the source end: the gate's drawn link is
-            # into the outcome # G9 S1-26
-            t_ = gate_src.get(x.where, {}).get(x.other)
-            if t_ is not None and x.other not in sk["children"].get(x.where, ()):
-                x.other = t_
-        for x in (a.broken_links
-                  + a.borrowed):
-            if x.where == sk["hyp"]:      # the hypothesis is fixed: its end changes
-                x.where, x.other = x.other, x.where
-        return a
+        return _read_audit(a, sk, known, gate_src)
     confirmed, unconfirmed, audits = either_majority(judge, keys)
-    # each confirmed finding as the first judgment that raised it worded it
-    seen, arg, obj, xref, links = set(), [], [], [], []
+    obj, xref, links = _first_wording(audits, confirmed)
+    return [], obj, xref, len(unconfirmed), links
+
+
+def _read_audit(a, sk, known, gate_src):
+    """One audit judgment, its findings named as the sketch names them: a
+    judgment often names a strand the way the plan shows it, bracketed or
+    with more words after it (`plain_label`, D-08); each link finding's
+    kind set; a gate's broken link read against its link's outcome; and the
+    hypothesis, which is fixed, never the end that must change."""
+    for x in (a.one_object + a.cross_refs + a.broken_links + a.borrowed + a.opposed):
+        x.where, x.other = plain_label(x.where, known), plain_label(x.other, known)
+    for x in a.borrowed:
+        x.kind = "borrowed"
+    for x in a.opposed:
+        x.kind = "opposed"
+    for x in a.broken_links:
+        # "its link" read as the source end: the gate's drawn link is into
+        # the outcome # G9 S1-26
+        t_ = gate_src.get(x.where, {}).get(x.other)
+        if t_ is not None and x.other not in sk["children"].get(x.where, ()):
+            x.other = t_
+    for x in (a.broken_links + a.borrowed + a.opposed):
+        if x.where == sk["hyp"]:      # the hypothesis is fixed: its end changes
+            x.where, x.other = x.other, x.where
+    return a
+
+
+def _first_wording(audits, confirmed):
+    """(one-object strands, cross-references, link findings): each
+    confirmed finding as the first judgment that raised it worded it."""
+    seen, obj, xref, links = set(), [], [], []
     for a in audits:
         for x in a.one_object:
             k = ("obj", x.where)
@@ -150,13 +168,13 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
             if k in confirmed and k not in seen:
                 seen.add(k)
                 xref.append(x)
-        for x in (a.broken_links
-                  + a.borrowed):
-            k = ("borrow" if x.kind == "borrowed" else "link", x.where, x.other)
+        for x in (a.broken_links + a.borrowed + a.opposed):
+            k = ({"borrowed": "borrow", "opposed": "opposed"}.get(x.kind, "link"),
+                 x.where, x.other)
             if k in confirmed and k not in seen:
                 seen.add(k)
                 links.append(x)
-    return arg, obj, xref, len(unconfirmed), links
+    return obj, xref, links
 
 
 def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,

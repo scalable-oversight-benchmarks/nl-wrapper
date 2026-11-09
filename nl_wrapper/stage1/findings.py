@@ -86,6 +86,12 @@ def link_line(sk, x):
     def name(n):
         return "the hypothesis" if n == sk["hyp"] else n
     a, b = x.where, x.other
+    if x.kind == "opposed":
+        both = sorted(set(sk["children"].get(a, ())) & set(sk["children"].get(b, ())))
+        return (f"{name(a)}'s entry and {name(b)}'s, both causes of "
+                f"{', '.join(name(t) for t in both)}, assume opposite things about "
+                f"something no entry states: {x.note} — {name(a)}'s entry must "
+                f"bring its outcome about, or hold it off, without assuming it")
     if x.kind == "borrowed":
         return (f"{name(a)}'s entry takes for granted what {name(b)}'s asserts: "
                 f"{x.note} — {name(a)}'s entry must still read as possible were "

@@ -63,7 +63,7 @@ CONTRACTS = [
      lambda: [qc.ISOLATION_CHECK_SYSTEM], ["A request may end with a NOTE"], [],
      "G9 ruling P24 (R-B12)"),
     ("the entry audit's questions", lambda: [ENTRY_AUDIT_SYSTEM],
-     ["2. BROKEN LINKS", "3. BORROWED FACTS"], ["ARGUMENTATIVE"],
+     ["2. BROKEN LINKS", "3. BORROWED FACTS", "4. OPPOSED ASSUMPTIONS"], ["ARGUMENTATIVE"],
      "2026-10-28: argumentative entries are no longer audited"),
     ("the plan check's isolation", lambda: [qc.PLAN_ISOLATION_SYSTEM],
      ["merely ALIKE", "COMMON EFFECTS ARE NO TIE"], ["THE SAME KIND"],

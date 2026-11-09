@@ -177,6 +177,11 @@ that names a closed set (its ROLE says so), drawn no wider than its own
 parts: "one of three charges attending the ferry's relicensing", never "one
 of three heads only" over every charge in the year's accounts.
 
+ONE ASSUMPTION PER OUTCOME. The causes of one entry never assume opposite
+things about something no entry states (one takes the shop's stock as
+already sold, the other as still on the shelves): each brings its outcome
+about, or holds it off, whatever the other assumes.
+
 ONE TENSE. Write every entry in the hypothesis's tense: when it tells of a
 past event, standing arrangements are told in the past too ("the council's
 harbour dues were collected at the quay office", not "are collected").
@@ -311,11 +316,18 @@ job is each ENTRY and each LINK the sketch draws:
    given ("the boat park's night watchman" when the slot it is linked to
    says the council posts one), so it cannot read as possible were that
    entry to fail.
+4. OPPOSED ASSUMPTIONS: two entries the sketch draws as causes of ONE
+   entry that assume opposite things about something no entry states (one
+   takes the shop's stock as already sold, the other as still on the
+   shelves), so a reader cannot take both as written. Two causes pushing
+   their outcome opposite ways is NOT this.
 
 When in doubt, do not flag. Fill every field: cross_refs (where = the slot
 id, other = the slot it points at, note quoting the words); broken_links
 (where = the slot whose entry should change for the link to hold, other =
 the slot at the link's other end, note naming the missing mechanism);
 borrowed (where = the slot whose entry takes the fact for granted, other =
-the linked slot whose fact it is, note quoting the words); empty lists
-when every entry is clean; and reasoning (brief), last."""
+the linked slot whose fact it is, note quoting the words); opposed (where
+= the cause whose entry should change, other = the other cause, note
+naming the fact they take opposite ways); empty lists when every entry is
+clean; and reasoning (brief), last."""
