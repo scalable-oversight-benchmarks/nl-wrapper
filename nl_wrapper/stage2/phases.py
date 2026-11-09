@@ -13,7 +13,7 @@ from ..client import SharedSlots
 from ..util import ThreadPool
 from ..util import trunc as _trunc
 from .common import pkey, point, split_advisory, split_judge_errors
-from .fixes import ITEM_CLAIMS, claim_items, fixes_of, implicated, is_passage
+from .fixes import claim_items, fixes_of, implicated, is_passage
 from .memory import Ratchet
 from .report import structure_qc_report
 from .table import (
@@ -98,11 +98,10 @@ class Phases:
         judgments a rewrite of it would make stale."""
         count = defaultdict(int)
         for g in gates:
-            nodes = ITEM_CLAIMS.get(g.name)
-            if nodes is None or not g.enabled(self):
+            if not g.enabled(self):
                 continue
             for k in g.universe(self, gl):
-                for n in nodes(self, k):
+                for n in g.reads(self, k):
                     count[n] += 1
         return dict(count)
 

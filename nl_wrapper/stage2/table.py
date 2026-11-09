@@ -118,7 +118,8 @@ class Check:
     of every text the judgment of `key` depends on (an item is covered
     iff its CURRENT fingerprint carries a successful judgment — a phase's
     next pass re-judges exactly the uncovered items);
-    `route(d, f)` -> repair items. `enabled(d)` gates the family. Every
+    `route(d, f)` -> repair items. `reads(d, key)` -> the claims a claim
+    gate's judgment of `key` reads (`Phases.blast_radius`). `enabled(d)` gates the family. Every
     family splits unconfirmed flags out of its failures (advisory)."""
     name: str
     title: str
@@ -131,6 +132,10 @@ class Check:
     # a measure-only check: which links of a confirmed finding get the one
     # end-of-phase repair round (`measure_only`); none by default (Q30, D-38)
     end_repair: object = field(default=lambda link: False)
+    # the claims an item's judgment reads (a claim gate's): its blast
+    # radius in the edit plan's cost order, since a rewrite of any of them
+    # makes that verdict stale; none for a text gate
+    reads: object = field(default=lambda d, k: ())
 
     @property
     def report_key(self):
@@ -150,6 +155,7 @@ CLAIM_CHECKS = (
           fkey=lambda f: f.get("target"),
           fp=lambda d, k, gl: (gl.get(k), tuple(
               gl.get(s) for s in sorted(d.mpt.get(k, [])))),
+          reads=lambda d, k: {k, *d.mpt.get(k, ())},
           route=route_coparent),
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
@@ -166,6 +172,7 @@ CLAIM_CHECKS = (
           # entity-register hint (a new hint re-judges the pair)
           fp=lambda d, k, gl: (tuple((n, gl.get(n)) for n in d.cl_reads.get(k, ())),
                                d.entity_hints.get(frozenset(k))),
+          reads=lambda d, k: set(d.cl_reads.get(k, ())),
           route=route_cluster,
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only: restatement, causal direction, near-entailment
@@ -178,6 +185,7 @@ CLAIM_CHECKS = (
           | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
+          reads=lambda d, k: set(k),
           route=route_restatement),
     # the collider family the co-parent check cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
@@ -190,6 +198,7 @@ CLAIM_CHECKS = (
           fkey=lambda f: tuple(f.get("edge") or ("?", "?")),
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]), tuple(
               gl.get(u) for u in d.ufam.get(k, []))),
+          reads=lambda d, k: {*k, *d.ufam.get(k, ())},
           route=route_gate_family,
           enabled=lambda d: bool(d.ufam)),
     # a definition's CLAIMS: each part fits the whole's rule, and no two
@@ -203,6 +212,7 @@ CLAIM_CHECKS = (
           fkey=lambda f: f.get("whole"),
           # the whole, its parts and the claims upstream two parts share
           fp=lambda d, k, gl: tuple((n, gl.get(n)) for n in d.def_reads.get(k, ())),
+          reads=lambda d, k: set(d.def_reads.get(k, ())),
           route=route_definition,
           enabled=lambda d: bool(d.parts_of)),
     # the order of an outcome's causes, read from the claims, against the
@@ -220,6 +230,7 @@ CLAIM_CHECKS = (
           # shift_weight / swap_weights) changes the order it judges (D-141)
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (c, gl.get(c)) for c in d.cause_ids.get(k, ())), _cause_bands(d, k)),
+          reads=lambda d, k: {k, *d.cause_ids.get(k, ())},
           route=lambda d, f: [],
           enabled=lambda d: bool(d.cause_pairs)),
     # each outcome's causes, read from the claims: can each act on it in
@@ -236,6 +247,7 @@ CLAIM_CHECKS = (
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (c, gl.get(c), w) for c, w in qc_checks.premise_links(d.graph).get(k, ())),
               getattr(d.topic, "world", None)),
+          reads=lambda d, k: {k, *(c for c, _w in qc_checks.premise_links(d.graph).get(k, ()))},
           route=lambda d, f: []),
     # each claim against every claim that is neither its cause nor
     # downstream of it, its causes known either way: by the local Markov
@@ -247,6 +259,9 @@ CLAIM_CHECKS = (
                                   if a in gl and all(p in gl for p in held)},
           fkey=lambda f: f.get("node"),
           fp=iso_fp,
+          # its judge reads every claim, the same for every claim: its
+          # ancestors stand in (a constant adds nothing to the cost order)
+          reads=lambda d, k: {k, *d.iso_anc.get(k, ())},
           route=route_isolation,
           enabled=lambda d: bool(d.iso_ctx),
           # two claims that CANNOT BOTH HOLD (the judgments' majority)
@@ -264,6 +279,7 @@ CLAIM_CHECKS = (
           fkey=lambda f: tuple(f.get("key") or ()),
           fp=lambda d, k, gl: tuple(gl.get(n) for n in k),
           # repaired since 2026-11-10 (D-152): the gate claim is rewritten
+          reads=lambda d, k: set(k),
           route=route_gate_alone,
           enabled=lambda d: bool(d.gate_keys)),
     # with the gate holding, a claim of its strand must not bear on the
@@ -277,6 +293,7 @@ CLAIM_CHECKS = (
           fkey=lambda f: tuple(f.get("key") or ()),
           fp=lambda d, k, gl: (tuple(gl.get(n) for n in k), tuple(
               (m, gl.get(m)) for m in qc_checks.gate_strand_claims(d.graph, k[0]))),
+          reads=lambda d, k: {*k, *qc_checks.gate_strand_claims(d.graph, k[0])},
           route=route_gate_strand,
           enabled=lambda d: bool(d.gate_keys)),
 )

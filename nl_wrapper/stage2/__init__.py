@@ -44,7 +44,6 @@ from .decoration import (  # noqa: F401  (the package's API)
     decorate,
 )
 from .fixes import (  # noqa: F401  (the package's API)
-    ITEM_CLAIMS,
     PASSAGE_FAMILIES,
     claim_items,
     fixes_of,

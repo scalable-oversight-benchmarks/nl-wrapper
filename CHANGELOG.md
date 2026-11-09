@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Move (patch): the edit plan's blast radius comes from each claim gate's
+  `Check.reads` row in `stage2/table.py`, beside its fingerprint.
+  `stage2.ITEM_CLAIMS` in `fixes.py`, a second list of the same read sets,
+  is gone (§9).
+
 - Delete (patch): `Check.whole_fp` and `Check.final_fp` are gone. No check
   had a second fingerprint since D-139, so the final judgment and the
   rounds use `Check.fp`. The test that guarded the two staying equal goes

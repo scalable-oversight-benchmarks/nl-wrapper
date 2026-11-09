@@ -7,7 +7,6 @@ tests read; `edit_plan` chooses among a finding's alternatives here.
 """
 
 from .. import edit_plan
-from .. import qc as qc_checks
 from .common import pkey, q
 from .routes import (
     cluster_item,
@@ -197,21 +196,3 @@ def fixes_of(d: RepairView, name, route, f):
     return [edit_plan.Fix(_fid(name, items), [items],
                           claim_items(_failure_claims(d, f))
                           | frozenset(k for k, _kind, _l in items), source=name)]
-
-
-#: the claims each claim-gate item's judgment reads (its blast radius: a
-#: rewrite of any of them makes that verdict stale). Isolation's judge
-#: reads every claim, the same for every claim, so its ancestors stand in
-#: here: a constant adds nothing to the cost order
-ITEM_CLAIMS = {
-    "coparent": lambda d, k: {k, *d.mpt.get(k, ())},
-    "cluster": lambda d, k: set(d.cl_reads.get(k, ())),
-    "restatement": lambda d, k: set(k),
-    "gate_family": lambda d, k: {*k, *d.ufam.get(k, ())},
-    "definition": lambda d, k: set(d.def_reads.get(k, ())),
-    "cause_order": lambda d, k: {k, *d.cause_ids.get(k, ())},
-    "premise": lambda d, k: {k, *(c for c, _w in qc_checks.premise_links(d.graph).get(k, ()))},
-    "isolation": lambda d, k: {k, *d.iso_anc.get(k, ())},
-    "gate_alone": lambda d, k: set(k),
-    "gate_strand": lambda d, k: {*k, *qc_checks.gate_strand_claims(d.graph, k[0])},
-}
