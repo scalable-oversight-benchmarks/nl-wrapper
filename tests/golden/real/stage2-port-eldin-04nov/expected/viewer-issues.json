@@ -1,9 +1,8 @@
 {
  "counts": {
   "error": 0,
-  "measured": 7,
   "unconfirmed": 9,
-  "unresolved": 12
+  "unresolved": 19
  },
  "kinds": [
   {
@@ -708,9 +707,13 @@
       [
        "left unknown",
        "n0, n17, n18, n19, n3"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -729,9 +732,13 @@
       [
        "causes held known",
        "n13"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -1141,9 +1148,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1170,9 +1181,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1199,9 +1214,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1228,9 +1247,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1257,9 +1280,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     }
    ],
@@ -1273,19 +1300,15 @@
  "status": {
   "error": [
    "judge error",
-   "the judge call failed, so the item went unjudged"
-  ],
-  "measured": [
-   "measured",
-   "confirmed by a check that measures and never repairs: for the whole-case review"
+   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
   ],
   "unconfirmed": [
    "unconfirmed",
-   "flagged once but not confirmed by further judgments: advisory only"
+   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
   ],
   "unresolved": [
    "unresolved",
-   "confirmed, and the repairs ran out: the text shipped with it"
+   "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
   ]
  }
 }

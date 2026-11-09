@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Viewer (minor): the internal QC viewer uses the issues file's statuses
+  (§7). A confirmed flag of a check that never repairs, which it showed as
+  "measured", is "unresolved", with the issues file's "why open" row. Its
+  "unresolved" legend is the file's wording. "unconfirmed" and "judge
+  error" stay, worded as what the file leaves out. The outsider viewer's
+  "disputed" badge gets its own colour.
+
 - Review (minor): a link text an earlier round rewrote is not rewritten
   again for a problem the read after that edit still found (D-161). Its
   fallback, a claim edit, takes over. The round report's "persisting"

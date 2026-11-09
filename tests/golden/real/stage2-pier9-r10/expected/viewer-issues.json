@@ -1,9 +1,8 @@
 {
  "counts": {
   "error": 0,
-  "measured": 7,
   "unconfirmed": 4,
-  "unresolved": 4
+  "unresolved": 11
  },
  "kinds": [
   {
@@ -433,9 +432,13 @@
       [
        "inversions",
        "Weaker: n10\nStronger: n8\nWhy: A one-clerk-per-pier establishment with no relief post almost directly entails she tallied alone, whereas the society rule only bars non-enrolled companions and still permits a second enrolled clerk.\nWeaker band: faint\nStronger band: moderate"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -466,9 +469,13 @@
       [
        "inversions",
        "Weaker: n0\nStronger: n19\nWhy: Forged quantity manifests near-directly produce the bank's mistaken pledge, while a bonded-warehouse lodging term is one minor procedural condition.\nWeaker band: moderate\nStronger band: substantial"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -507,9 +514,13 @@
       [
        "inversions",
        "Weaker: n9\nStronger: n1\nWhy: n9 makes her the sole hand on the entries with no second clerk, nearly fixing authorship, whereas n1 only supplies motive.\nWeaker band: faint\nStronger band: substantial\n\nWeaker: n9\nStronger: n12\nWhy: Exclusive, unwitnessed authorship bears far more directly on who forged the entries than a maturing debt does.\nWeaker band: faint\nStronger band: moderate"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -540,9 +551,13 @@
       [
        "inversions",
        "Weaker: n13\nStronger: n15\nWhy: Pledged collateral on the same account nearly settles the renewal; elevated freight rates are a diffuse background condition.\nWeaker band: weak\nStronger band: moderate"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     }
    ],
@@ -574,9 +589,13 @@
       [
        "left unknown",
        "n14, n17, n18"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -595,9 +614,13 @@
       [
        "causes held known",
        "n4, n7"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -620,9 +643,13 @@
       [
        "left unknown",
        "n3, n6"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     }
    ],
@@ -768,19 +795,15 @@
  "status": {
   "error": [
    "judge error",
-   "the judge call failed, so the item went unjudged"
-  ],
-  "measured": [
-   "measured",
-   "confirmed by a check that measures and never repairs: for the whole-case review"
+   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
   ],
   "unconfirmed": [
    "unconfirmed",
-   "flagged once but not confirmed by further judgments: advisory only"
+   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
   ],
   "unresolved": [
    "unresolved",
-   "confirmed, and the repairs ran out: the text shipped with it"
+   "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
   ]
  }
 }

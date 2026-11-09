@@ -17,6 +17,7 @@ from nl_wrapper import calibration as C
 from nl_wrapper import causal_graph as cg
 from nl_wrapper import pipeline, viewer
 from nl_wrapper.client import LLMClient
+from nl_wrapper.issues import WHY_OPEN as R_WHY
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.preflight import preflight, preflight_files, preflight_report
 
@@ -918,7 +919,9 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
     data = viewer.prepare(text)
     iss = viewer.issues(_qc_report(i), data)
     kinds = {k["key"]: k for k in iss["kinds"]}
-    assert iss["counts"] == {"unresolved": 3, "measured": 1, "unconfirmed": 1, "error": 0}
+    # the issues file's own status: a confirmed flag of a check that never
+    # repairs is unresolved, saying why it is open (§7, 2026-11-10)
+    assert iss["counts"] == {"unresolved": 4, "unconfirmed": 1, "error": 0}
     A, B, C, H = i["A"], i["B"], i["C"], i["H"]
     un, adv = kinds["cluster_gate"]["items"]
     assert un["status"] == "unresolved" and [r[0] for r in un["refs"]] == [f"node:{A}", f"node:{C}"]
@@ -936,7 +939,9 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
     # the unchecked pair the failing card covers is dropped; the other stays
     assert [u["key"] for u in kinds["cluster_gate"]["unjudged"]] == [f"{B}->{H}"]
     iso, = kinds["isolation_gate"]["items"]
-    assert iso["status"] == "measured" and {r[0] for r in iso["refs"]} == {f"node:{B}", f"node:{C}"}
+    assert iso["status"] == "unresolved"
+    assert {r[0] for r in iso["refs"]} == {f"node:{B}", f"node:{C}"}
+    assert ["why open", R_WHY["measure_only"]] in iso["rows"]
     lc, = kinds["link_consistency_gate"]["items"]
     refs = [r[0] for r in lc["refs"]]
     assert all(f"edge:{e}" in refs for e, x in data["edges"].items()
@@ -964,12 +969,12 @@ def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path, capsys
     assert _data(page)["issues"] is None and 'id="issuesbtn"' not in page
     (folder / "qc_report.json").write_text(json.dumps(_qc_report(i)))
     page = viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
-    assert _data(page)["issues"]["counts"]["unresolved"] == 3
-    assert "QC issues: 3 unresolved · 2 notes" in page
+    assert _data(page)["issues"]["counts"]["unresolved"] == 4
+    assert "QC issues: 4 unresolved · 1 note" in page
     # an explicit report wins, as a dict or a path
     page = viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
                                   qc_report=folder / "qc_report.json").read_text()
-    assert _data(page)["issues"]["counts"]["measured"] == 1
+    assert _data(page)["issues"]["counts"]["unconfirmed"] == 1
     viewer.main([str(folder), "--layout", "layered", "--title", "t"])
     assert (folder / "viewer.html").exists()
     assert capsys.readouterr().out.strip() == str(folder / "viewer.html")

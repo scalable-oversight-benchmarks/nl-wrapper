@@ -64,7 +64,7 @@ header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
 #panel details.iss .irow b{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.05em;display:block}
 #panel .st{display:inline-block;font-size:10.5px;border-radius:9px;padding:0 7px;margin-right:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 #panel .st-unresolved{background:#fbe3da;color:#a03c1c} #panel details.iss.s-unresolved{border-left-color:#c0502a;background:#fdf6f3}
-#panel .st-measured{background:#e4eaf7;color:#35538f} #panel details.iss.s-measured{border-left-color:#4a6fb5}
+#panel .st-disputed{background:#e4eaf7;color:#35538f} #panel details.iss.s-disputed{border-left-color:#4a6fb5}
 #panel .st-unconfirmed{background:#eeeeea;color:#666} #panel details.iss.s-unconfirmed{border-left-color:#bbb}
 #panel .st-error{background:#f6ead0;color:#8a5a00} #panel details.iss.s-error{border-left-color:#c9a227}
 #panel .st-known{background:#e4eaf7;color:#35538f} #panel details.iss.s-known{border-left-color:#4a6fb5}

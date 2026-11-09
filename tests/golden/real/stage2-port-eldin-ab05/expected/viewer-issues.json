@@ -1,9 +1,8 @@
 {
  "counts": {
   "error": 0,
-  "measured": 9,
   "unconfirmed": 8,
-  "unresolved": 9
+  "unresolved": 18
  },
  "kinds": [
   {
@@ -313,9 +312,13 @@
       [
        "inversions",
        "Weaker: n6\nStronger: n14\nWhy: A paid tie to a towage firm only supplies motive and says nothing about the boxes, while a single agent for both candidates removes the adversarial check that normally prevents tampering.\nWeaker band: faint\nStronger band: weak"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -346,9 +349,13 @@
       [
        "inversions",
        "Weaker: n5\nStronger: n1\nWhy: n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition.\nWeaker band: moderate\nStronger band: substantial"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     }
    ],
@@ -380,9 +387,13 @@
       [
        "left unknown",
        "n17, n18, n19, n3"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -405,9 +416,13 @@
       [
        "left unknown",
        "n0, n17, n18, n19, n3"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -430,9 +445,13 @@
       [
        "left unknown",
        "n3"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -455,9 +474,13 @@
       [
        "left unknown",
        "n17"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -1022,9 +1045,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1051,9 +1078,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1080,9 +1111,13 @@
       [
        "tally",
        "2 of 2 judgments"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": "departed"
     },
     {
@@ -1125,19 +1160,15 @@
  "status": {
   "error": [
    "judge error",
-   "the judge call failed, so the item went unjudged"
-  ],
-  "measured": [
-   "measured",
-   "confirmed by a check that measures and never repairs: for the whole-case review"
+   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
   ],
   "unconfirmed": [
    "unconfirmed",
-   "flagged once but not confirmed by further judgments: advisory only"
+   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
   ],
   "unresolved": [
    "unresolved",
-   "confirmed, and the repairs ran out: the text shipped with it"
+   "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
   ]
  }
 }

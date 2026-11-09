@@ -1,9 +1,8 @@
 {
  "counts": {
   "error": 0,
-  "measured": 6,
   "unconfirmed": 5,
-  "unresolved": 6
+  "unresolved": 12
  },
  "kinds": [
   {
@@ -501,9 +500,13 @@
       [
        "inversions",
        "Weaker: n13\nStronger: n15\nWhy: Being landed ashore at a foreign port is the near-prerequisite that sets up consular relief lodging, while Lloyd's internal salary arrangement barely touches the vice-consular daily scale.\nWeaker band: weak\nStronger band: moderate"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -534,9 +537,13 @@
       [
        "inversions",
        "Weaker: n0\nStronger: n19\nWhy: Deliberate scuttling nearly forces abandonment and rescue, while a boat-scale shortfall is one minor contributing condition.\nWeaker band: moderate\nStronger band: substantial"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     }
    ],
@@ -572,9 +579,13 @@
       [
        "left unknown",
        "n13, n14, n17, n18, n3, n4, n6"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -593,9 +604,13 @@
       [
        "causes held known",
        "n4, n7"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -614,9 +629,13 @@
       [
        "left unknown",
        "n0, n1, n13, n14, n17, n18, n3, n4, n6"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -635,9 +654,13 @@
       [
        "left unknown",
        "n0, n1, n13, n14, n17, n18, n3, n4, n6"
+      ],
+      [
+       "why open",
+       "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -811,19 +834,15 @@
  "status": {
   "error": [
    "judge error",
-   "the judge call failed, so the item went unjudged"
-  ],
-  "measured": [
-   "measured",
-   "confirmed by a check that measures and never repairs: for the whole-case review"
+   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
   ],
   "unconfirmed": [
    "unconfirmed",
-   "flagged once but not confirmed by further judgments: advisory only"
+   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
   ],
   "unresolved": [
    "unresolved",
-   "confirmed, and the repairs ran out: the text shipped with it"
+   "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
   ]
  }
 }

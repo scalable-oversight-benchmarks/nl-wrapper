@@ -5,6 +5,7 @@ import json
 import re
 
 from .. import catalogue
+from .. import issues as issues_file
 
 #: every kind of issue the QC report's `final` section can list: (title, what
 #: the check asks) — nl_wrapper.catalogue. Kinds missing here (older
@@ -12,13 +13,26 @@ from .. import catalogue
 ISSUE_KINDS = catalogue.viewer_kinds()
 
 
-#: an issue's status: (label, meaning) — the order the panel lists them in
+#: an issue's status: (label, meaning) — the order the panel lists them in.
+#: "unresolved" is the issues file's own status, worded as it is there
+#: (`issues.STATUSES`); a confirmed flag of a check that never repairs is
+#: unresolved too, its card saying why it is open (`issues.WHY_OPEN`). The
+#: other two are this viewer's alone: the issues file lists neither.
 ISSUE_STATUS = {
-    "unresolved": ("unresolved", "confirmed, and the repairs ran out: the text shipped with it"),
-    "measured": ("measured", "confirmed by a check that measures and never repairs: for the whole-case review"),
-    "unconfirmed": ("unconfirmed", "flagged once but not confirmed by further judgments: advisory only"),
-    "error": ("judge error", "the judge call failed, so the item went unjudged"),
+    "unresolved": ("unresolved", issues_file.STATUSES["unresolved"]),
+    "unconfirmed": ("unconfirmed", "Flagged by one judgment and not confirmed by the next: "
+                                   "not an issue. The issues file only counts it."),
+    "error": ("judge error", "The judge call failed, so the item went unjudged: not an "
+                             "issue. The run's report lists it."),
 }
+
+
+def _why_never_repaired(key, f):
+    """Why a confirmed flag of a check that never repairs is open, in the
+    issues file's words."""
+    why = ("measure_only" if f.get("measure_only") else
+           "premise_only" if key == "premise_gate" else "advisory_only")
+    return issues_file.WHY_OPEN[why]
 
 
 #: how a judged check confirms a flag (qc.majority), for the legend
@@ -262,8 +276,12 @@ def _cards(key, v, never, refs, ids):
         return None
     cards = [_card(refs, ids, key, f, "unresolved") for f in v.get("remaining") or []]
     for f in v.get("advisory") or []:
-        sure = f.get("measure_only") or (key in never and f.get("confirmed"))
-        cards.append(_card(refs, ids, key, f, "measured" if sure else "unconfirmed"))
+        if f.get("measure_only") or (key in never and f.get("confirmed")):
+            card = _card(refs, ids, key, f, "unresolved")
+            card["rows"] = [*card["rows"], ["why open", _why_never_repaired(key, f)]]
+            cards.append(card)
+        else:
+            cards.append(_card(refs, ids, key, f, "unconfirmed"))
     return cards + [_card(refs, ids, key, f, "error") for f in v.get("gate_errors") or []]
 
 

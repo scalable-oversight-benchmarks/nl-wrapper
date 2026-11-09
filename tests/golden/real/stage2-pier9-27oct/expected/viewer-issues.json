@@ -1,9 +1,8 @@
 {
  "counts": {
   "error": 0,
-  "measured": 2,
   "unconfirmed": 5,
-  "unresolved": 15
+  "unresolved": 17
  },
  "kinds": [
   {
@@ -418,9 +417,13 @@
       [
        "inversions",
        "Weaker: n13\nStronger: n15\nWhy: Water ballast in the double bottom is a large weight placed at the lowest point, sharply raising GM and nearly guaranteeing the stiff, quick roll; shifting spare gear up is a smaller opposing weight shift.\nWeaker band: weak\nStronger band: moderate"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     },
     {
@@ -451,9 +454,13 @@
       [
        "inversions",
        "Weaker: n1\nStronger: n4\nWhy: Single-custody working removes the second hand entirely, all but guaranteeing no checking ticks; a fresh continuous rewrite only explains why earlier ticks are missing and still leaves later checking possible.\nWeaker band: weak\nStronger band: moderate"
+      ],
+      [
+       "why open",
+       "Stage 2 records cause order for the whole-graph review and never repairs it."
       ]
      ],
-     "status": "measured",
+     "status": "unresolved",
      "tag": null
     }
    ],
@@ -933,19 +940,15 @@
  "status": {
   "error": [
    "judge error",
-   "the judge call failed, so the item went unjudged"
-  ],
-  "measured": [
-   "measured",
-   "confirmed by a check that measures and never repairs: for the whole-case review"
+   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
   ],
   "unconfirmed": [
    "unconfirmed",
-   "flagged once but not confirmed by further judgments: advisory only"
+   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
   ],
   "unresolved": [
    "unresolved",
-   "confirmed, and the repairs ran out: the text shipped with it"
+   "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
   ]
  }
 }
