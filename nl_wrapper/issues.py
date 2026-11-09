@@ -311,6 +311,8 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
             x["why_open"] = WHY_OPEN[why]
         if isinstance(f, dict) and _judgments(f):
             x["judgments"] = _judgments(f)
+        if isinstance(f, dict) and f.get("carried_over"):
+            x["_carried_over"] = True     # stage 3's sweep kept an older verdict
         out.append(x)
 
     for check, v in final.items():
@@ -361,6 +363,8 @@ def file_dict(issues, *, document, produced_by, graph, hypothesis, checked=(),
     """An issues file around `issues` (ordered and numbered here): the kinds
     checked (every kind in `checked` listed, `found` 0 when clean), counts
     by status and severity, the definitions the file uses."""
+    for i in issues:
+        i.pop("_carried_over", None)      # a build-time marker, never in a file
     issues = order(issues)
     kinds = {}
     for k in sorted(set(checked) | {i["kind"] for i in issues}):

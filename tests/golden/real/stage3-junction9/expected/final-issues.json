@@ -11,9 +11,9 @@
  "counts": {
   "by_severity": {
    "major": 4,
-   "ungraded": 12
+   "ungraded": 11
   },
-  "disputed": 7,
+  "disputed": 6,
   "unresolved": 9
  },
  "document": "final-graph.json",
@@ -266,47 +266,6 @@
   {
    "details": [
     {
-     "label": "Words at fault",
-     "text": "\"took the district's relief signalmen onto his own temporary-box working turns\" in n15"
-    },
-    {
-     "label": "The review judged it no defect",
-     "text": "n16 states a rule about men already on scheme duty; it does not say whether the resident engineer took the district's relief men onto his turns, so it neither asserts nor evidences n15 by itself."
-    }
-   ],
-   "id": "I6",
-   "items": [
-    {
-     "id": "n16",
-     "text": "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition.",
-     "type": "claim"
-    },
-    {
-     "id": "n15",
-     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
-     "type": "claim"
-    }
-   ],
-   "judgments": "the review dismissed it",
-   "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "review": {
-    "history": "persisting",
-    "round": null,
-    "stance": "dismiss",
-    "stance_ref": "round 2 P16"
-   },
-   "severity": null,
-   "status": "disputed",
-   "summary": "n16 informs n15: The rule that scheme-duty signalmen are carried with no rostered box and are callable anywhere is the mechanism that makes the resident engineer's absorption of the district's relief men onto his temporary-box turns possible (and leaves them unattached), so each raises the likelihood of the other.",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
-  },
-  {
-   "details": [
-    {
      "label": "Automated check",
      "text": "n12 and n19 share an unstated fact: The single unstated physical condition of the Barrow Fell embankment formation at the Junction 9 approaches — its narrowness and exposure, which both dictates pole-mounted open wire (no room for a trackside cable route) and eliminates the cess standing room."
     },
@@ -327,7 +286,7 @@
      "text": "across the exposed Barrow Fell embankment"
     }
    ],
-   "id": "I7",
+   "id": "I6",
    "items": [
     {
      "id": "n12",
@@ -372,7 +331,7 @@
      "text": "As worded, n11 asserts that the chief signal engineer's headquarters establishment owns the district's staffing, and n15 turns on an engineer commandeering the district's relief men — the same 'department owns and moves the establishment' fact read twice across branches. The replace_fact in F1 takes out the headquarters-establishment wording that carries the tie."
     }
    ],
-   "id": "I8",
+   "id": "I7",
    "items": [
     {
      "id": "n15",
@@ -413,7 +372,7 @@
      "text": "recruited and posted to those beats by the chief signal engineer's headquarters establishment"
     }
    ],
-   "id": "I9",
+   "id": "I8",
    "items": [
     {
      "gate": "n11",
@@ -462,7 +421,7 @@
      "text": "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition"
     }
    ],
-   "id": "I10",
+   "id": "I9",
    "items": [
     {
      "gate": "n16",
@@ -511,7 +470,7 @@
      "text": "the long-travel buffers and tight screw couplings soak up the surge"
     }
    ],
-   "id": "I11",
+   "id": "I10",
    "items": [
     {
      "gate": "n7",
@@ -560,7 +519,7 @@
      "text": "n10→n9 says a pegged account leaves no money at all for replacement sets, while n8→n9's negative half has sets changed 'as each set comes due', which presumes sets could be bought. The two accounts of one outcome assume opposite things about an unstated fact; F6 rewrites n10→n9 to speak of a squeezed renewal programme instead of money absent altogether."
     }
    ],
-   "id": "I12",
+   "id": "I11",
    "items": [
     {
      "id": "n10->n9",
@@ -600,7 +559,7 @@
      "text": "n15 does contain 'for that quarter', a reference nothing in the claim or the setting fixes. It stays minor: a judge reads it as the quarter of the scheme's work and concludes nothing differently, so I record it (F8)."
     }
    ],
-   "id": "I13",
+   "id": "I12",
    "items": [
     {
      "id": "n15",
@@ -635,7 +594,7 @@
      "text": "n10 is the account for the two lines approaching Junction 9 while the link reasons from a district-wide budget for the district's own installation staff — a scope mismatch. Minor: a judge treats the lines' account as the district's signal money and reaches the same place. Recorded (F11)."
     }
    ],
-   "id": "I14",
+   "id": "I13",
    "items": [
     {
      "id": "n10->n8",
@@ -679,7 +638,7 @@
      "text": "The report of n15 names a source of its own (Kelbrook wages office pay sheets) and states a fact the claim does not — the relief men entered against established box vacancies at places away from Thrapton. That is a separate observation, not the claim behind a wrapper."
     }
    ],
-   "id": "I15",
+   "id": "I14",
    "items": [
     {
      "claim": "n15",
@@ -712,7 +671,7 @@
   },
   {
    "details": [],
-   "id": "I16",
+   "id": "I15",
    "items": [
     {
      "id": "n14",
@@ -753,7 +712,7 @@
   },
   "claims_inform_each_other": {
    "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
-   "found": 3,
+   "found": 2,
    "group": "independence",
    "repaired": false,
    "title": "Claims inform each other"

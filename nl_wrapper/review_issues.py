@@ -411,6 +411,28 @@ def merge(pipeline_list, review_list):
     return out
 
 
+def one_per_defect(pipeline_list):
+    """Stage 2's findings, one per defect: two findings of one check whose
+    items are the same or one's within the other's (the same claim pair
+    judged from each side; G4 5.5: n16/n19 under test each way) are one
+    issue. The one judged on the latest graph is kept: a fresh verdict over
+    one the sweep carried over from an earlier judgment, else the first."""
+    out = []
+    for x in pipeline_list:
+        ix = {i["id"] for i in x["items"]}
+        j = next((j for j, y in enumerate(out)
+                  if y["kind"] == x["kind"] and _origins(y) == _origins(x)
+                  and ({i["id"] for i in y["items"]} <= ix
+                       or ix <= {i["id"] for i in y["items"]})), None)
+        if j is None:
+            out.append(x)
+        elif out[j].get("_carried_over") and not x.get("_carried_over"):
+            out[j] = x
+    for x in out:
+        x.pop("_carried_over", None)
+    return out
+
+
 #: why a pipeline flag first raised by the review's closing re-check stays open
 SWEPT_AFTER = ("Flagged when stage 3 ran the checks again after the review's last edits: "
                "no round was left to edit it.")
@@ -605,6 +627,7 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
         if x["review"]["history"] != "persisting" and x["status"] == "unresolved":
             x["why_open"] = SWEPT_AFTER
         plist.append(x)
+    plist = one_per_defect(plist)
     rlist, n_minor, n_unconf = review_findings(
         reader, last_round=last_round, rnd=rnd, cold=cold,
         cold_confirmation=cold_confirmation, rounds=rounds)

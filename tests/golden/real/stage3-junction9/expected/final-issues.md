@@ -2,7 +2,7 @@
 
 Hypothesis: The Junction 9 collision was caused by a signal relay fault
 
-9 unresolved · 7 disputed — not shown: 7 unconfirmed flag(s); unconfirmed_review_findings: 1; minor_review_findings: 18; entity names; prose warnings
+9 unresolved · 6 disputed — not shown: 7 unconfirmed flag(s); unconfirmed_review_findings: 1; minor_review_findings: 18; entity names; prose warnings
 
 Changes: links renumbered 3, reports renumbered 2, texts rewritten 14. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
@@ -44,7 +44,7 @@ Checked, none found: Gate text, Link strength, Report strength, Starting credenc
 
 The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.
 
-### Claims inform each other — 3
+### Claims inform each other — 2
 
 Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.
 
@@ -61,18 +61,12 @@ Two claims the graph leaves unconnected must not inform each other once each one
   - Words at fault: "callable to any site at a district's requisition" in n16
   - The review judged it no defect: n16 states a rule about men already on scheme duty; it does not say whether the resident engineer took the district's relief men onto his turns, so it neither asserts nor evidences n15 by itself.
   - Why still open: Stage 2 measures this check and never repairs it; the whole-graph review decides on it.
-- **I6** · disputed · n16, n15 — n16 informs n15: The rule that scheme-duty signalmen are carried with no rostered box and are callable anywhere is the mechanism that makes the resident engineer's absorption of the district's relief men onto his temporary-box turns possible (and leaves them unattached), so each raises the likelihood of the other.
-  - n16: "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition."
-  - n15: "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter."
-  - Words at fault: "took the district's relief signalmen onto his own temporary-box working turns" in n15
-  - The review judged it no defect: n16 states a rule about men already on scheme duty; it does not say whether the resident engineer took the district's relief men onto his turns, so it neither asserts nor evidences n15 by itself.
-  - Why still open: Stage 2 measures this check and never repairs it; the whole-graph review decides on it.
 
 ### Cross-strand coupling — 2
 
 Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.
 
-- **I7** · major · unresolved · n12, n19 — n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails.
+- **I6** · major · unresolved · n12, n19 — n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails.
   - n12: "The signal circuits working the Junction 9 crossing ran as open wire on lineside poles across the exposed Barrow Fell embankment."
   - n19: "Both approaches to the Junction 9 crossing are carried on narrow formation whose cess gives a man no standing room clear of the running lines."
   - Automated check: n12 and n19 share an unstated fact: The single unstated physical condition of the Barrow Fell embankment formation at the Junction 9 approaches — its narrowness and exposure, which both dictates pole-mounted open wire (no room for a trackside cable route) and eliminates the cess standing room.
@@ -81,7 +75,7 @@ Two claims on different strands of the case must not share an unstated fact that
   - Why it misleads: n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails. A judge who learns from branch 2 that the ballast runs out to the fence with no cess will read a strung pole route beside those lines as a different proposition, and the reverse; the branches are supposed to meet only at the hypothesis.
   - Words at fault: across the exposed Barrow Fell embankment
   - Why still open: The edit was made, then undone: the rewrite of n12 adds content (That none of the circuits' length — not merely the stretch described — was carried in buried cable, i.e. an express denial of any buried-cable portion anywhere in the circuits, where the old claim on…): a claim rewrite only removes or replaces words
-- **I8** · disputed · n15, n11 — The screen's flag was (two further judgments named no carrier)
+- **I7** · disputed · n15, n11 — The screen's flag was (two further judgments named no carrier)
   - n15: "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter."
   - n11: "Signal linemen working the Barrow district's lineside beats are recruited and posted to those beats by the chief signal engineer's headquarters establishment."
   - The review agreed: As worded, n11 asserts that the chief signal engineer's headquarters establishment owns the district's staffing, and n15 turns on an engineer commandeering the district's relief men — the same 'department owns and moves the establishment' fact read twice across branches. The replace_fact in F1 takes out the headquarters-establishment wording that carries the tie.
@@ -91,21 +85,21 @@ Two claims on different strands of the case must not share an unstated fact that
 
 A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.
 
-- **I9** · major · unresolved · n11|n10->n8, n11, n8 — Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work.
+- **I8** · major · unresolved · n11|n10->n8, n11, n8 — Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work.
   - n11|n10->n8: "While the gate holds, should “The signal engineering account for the two lines approaching Junction 9 was set each year at the figure spent the year before, under a regional finance office instruction” hold, it lifts the odds of the headquarters rota booking only faintly, since staffing on those beats already sits with headquarters rather than the frozen district account. Should it not, it lowers those odds only slightly, because headquarters posting of the lineside men keeps the booking arrangement largely clear of the district account."
   - n11: "Signal linemen working the Barrow district's lineside beats are recruited and posted to those beats by the chief signal engineer's headquarters establishment."
   - n8: "Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota."
   - Why it misleads: Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work. A judge who learns the gate would raise the odds of the headquarters booking on that account alone, a push the model does not have (the gate carries no weight of its own; it only weakens n10's link). No gate text can remove the tie, because the tie is in the claim's own words.
   - Words at fault: recruited and posted to those beats by the chief signal engineer's headquarters establishment
   - Why still open: The edit was made, then undone: the replaced gate n11 fails the gate-text check: - gate n11 on n10 -> n8: the gate's condition does not produce a link weakened — Direction is preserved both ways with only "very slight"/"faint" force, so it's a weakening — but the stated reason inverts the gate: if linemen's wages sit …
-- **I10** · major · unresolved · n16|n15->n14, n16, n14 — As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition.
+- **I9** · major · unresolved · n16|n15->n14, n16, n14 — As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition.
   - n16|n15->n14: "While “Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition” holds, should “The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter” hold, those relief men, once on scheme turns, keep no box of their own and stay callable to Junction 9 on requisition, slightly lifting the odds. Should it not, they stay tied to their own rostered boxes nearby rather than being callable outward, leaving the odds slightly lower."
   - n16: "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition."
   - n14: "Working turns at Junction 9 were covered round the clock in twelve-hour shifts by men brought to the site from outside the area."
   - Why it misleads: As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition. That by itself makes it easier to man Junction 9 round the clock with men from outside the area (the outcome n14), whatever n15 turns out to be. The model gives n16 no direct influence on n14 (weight 0.0), so a judge who reasonably reads the rule as opening a supply of travelling men will push n14 up on the gate alone, a movement the graph does not have.
   - Words at fault: Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition
   - Why still open: The edit was made, then undone: the rewrite of n16 ties it to n10, n11 beyond the case's links: The edit does not merely restate the old role in other words: it drops the "no box of his own / callable at requisition" fact and substitutes a funding and establishment-record fact, so it is additiv…
-- **I11** · major · unresolved · n7|n4->n6, n7, n6 — The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard.
+- **I10** · major · unresolved · n7|n4->n6, n7, n6 — The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard.
   - n7|n4->n6: "While the gate holds, should “The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked” hold, the long-travel buffers and tight screw couplings soak up the surge, so the sharp stop lifts the odds of the guard's fall only slightly. Should it not, without that braking the odds of the guard being thrown fall faintly, since the cushioned couplings would have smoothed the run-in either way."
   - n7: "The down freight's wagons were coupled throughout with screw couplings and fitted with self-contained buffers of the later long-travel pattern."
   - n6: "The guard of the down freight was thrown off his seat in the brake van hard enough to bend the van's hand-brake standard."
@@ -117,7 +111,7 @@ A gate should only change how strongly its link's cause acts; read on its own, i
 
 The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.
 
-- **I12** · unresolved · n10->n9, n8->n9 — n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone.
+- **I11** · unresolved · n10->n9, n8->n9 — n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone.
   - n10->n9: "Should the cause hold, a yearly figure held at last year's level limits how many renewals can be programmed, so the crossing's set waits its turn through more years and moderately likelier outlasts its stated life. Should it not, an account set on the year's actual renewal need lets more sets be taken out and replaced each year, appreciably shortening how long the crossing's apparatus stands and moderately cutting those odds."
   - n8->n9: "Should the cause hold, waiting for the travelling gangs' turn to come round again leaves the crossing's set standing in place appreciably longer, moderately raising the odds it ran past its stated life. Should it not, changes made as each set comes due, without waiting on any rota turn, shorten the time apparatus stands and moderately cut the chance of a set in service that long."
   - Opposed assumption: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone. — n10 has extra funds immediately buying more renewals each year (labour freely available, no rota bottleneck), while n8 has gang availability as the binding constraint that holds sets in place regardless of funding.
@@ -134,7 +128,7 @@ A claim or a link account that misleads on its own: it restates its cause, rules
 
 A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.
 
-- **I13** · unresolved · n15 — Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)
+- **I12** · unresolved · n15 — Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)
   - n15: "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter."
   - The review agreed: n15 does contain 'for that quarter', a reference nothing in the claim or the setting fixes. It stays minor: a judge reads it as the quarter of the scheme's work and concludes nothing differently, so I record it (F8).
   - Why still open: Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it.
@@ -143,7 +137,7 @@ A claim or report that points at something (“for that quarter”, “those ent
 
 A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.
 
-- **I14** · disputed · n10->n8, n10, n8 — Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)
+- **I13** · disputed · n10->n8, n10, n8 — Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)
   - n10->n8: "Should the cause hold, a frozen yearly figure leaves little for district installation staff of its own, so relay renewals tend to be passed to the headquarters gangs' rota, mildly raising those odds. Should it not, an account set on present need lets the district fund and keep its own fitting staff, weakly reducing the chance relay replacement went onto the headquarters rota."
   - n10: "The signal engineering account for the two lines approaching Junction 9 was set each year at the figure spent the year before, under a regional finance office instruction."
   - n8: "Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota."
@@ -155,7 +149,7 @@ A link's account must be about the two claims as stated, give a way the cause br
 
 A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.
 
-- **I15** · disputed · n15-ve, n15 — The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper
+- **I14** · disputed · n15-ve, n15 — The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper
   - n15-ve: "Kelbrook wages office pay sheets for that quarter enter the district's relief signalmen against established box vacancies at places well away from Thrapton. Given this, the odds fall moderately, since pay entries of this sort usually follow where a man actually worked his turns."
   - n15: "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter."
   - The review judged it no defect: The report of n15 names a source of its own (Kelbrook wages office pay sheets) and states a fact the claim does not — the relief men entered against established box vacancies at places away from Thrapton. That is a separate observation, not the claim behind a wrapper.
@@ -171,7 +165,7 @@ Rule-based wording faults: reserved strength words in the wrong band, near-certa
 
 A text that uses a word reserved for another strength band.
 
-- **I16** · unresolved · n14 — Effect (dramatic) uses 'large' — reserved words of another band
+- **I15** · unresolved · n14 — Effect (dramatic) uses 'large' — reserved words of another band
   - n14: "Working turns at Junction 9 were covered round the clock in twelve-hour shifts by men brought to the site from outside the area."
   - Why still open: Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it.
 

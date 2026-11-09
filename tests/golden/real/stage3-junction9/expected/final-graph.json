@@ -818,7 +818,7 @@
     },
     "issues": [
      {
-      "id": "I11",
+      "id": "I10",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard."
@@ -839,7 +839,7 @@
     },
     "issues": [
      {
-      "id": "I14",
+      "id": "I13",
       "kind": "missing_mechanism",
       "status": "disputed",
       "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)"
@@ -860,7 +860,7 @@
     },
     "issues": [
      {
-      "id": "I9",
+      "id": "I8",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work."
@@ -887,7 +887,7 @@
       "summary": "n10 (faint) read as moving n9 more than n8 (moderate): A budget frozen each year at the prior year's spend leaves no capital room for replacement, near-guaranteeing the relay set stays in service; a standing rota only delays the district's turn."
      },
      {
-      "id": "I12",
+      "id": "I11",
       "kind": "opposed_link_accounts",
       "status": "unresolved",
       "summary": "n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone."
@@ -914,7 +914,7 @@
       "summary": "n10 (faint) read as moving n9 more than n8 (moderate): A budget frozen each year at the prior year's spend leaves no capital room for replacement, near-guaranteeing the relay set stays in service; a standing rota only delays the district's turn."
      },
      {
-      "id": "I12",
+      "id": "I11",
       "kind": "opposed_link_accounts",
       "status": "unresolved",
       "summary": "n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone."
@@ -1000,7 +1000,7 @@
     },
     "issues": [
      {
-      "id": "I10",
+      "id": "I9",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
@@ -1242,7 +1242,7 @@
     },
     "issues": [
      {
-      "id": "I15",
+      "id": "I14",
       "kind": "report_restates_claim",
       "status": "disputed",
       "summary": "The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper"
@@ -1476,7 +1476,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I11",
+      "id": "I10",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard."
@@ -1498,7 +1498,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I11",
+      "id": "I10",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard."
@@ -1526,13 +1526,13 @@
       "summary": "With n1, n12, n9 known either way, n0 informs n10: A signal engineering account frozen at last year's figure leaves no provision for relay renewal, raising the likelihood the collision came of a relay fault.; n0 informs n8: If relay renewal rests with outside HQ gangs reaching the district only on a turn-by-turn rota, a worn relay would sit unreplaced, making a relay fault as the collision's cause more likely; conversely a relay fault being the cause supports that replacement was not locally controlled."
      },
      {
-      "id": "I9",
+      "id": "I8",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work."
      },
      {
-      "id": "I14",
+      "id": "I13",
       "kind": "missing_mechanism",
       "status": "disputed",
       "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)"
@@ -1582,7 +1582,7 @@
       "summary": "With n1, n12, n9 known either way, n0 informs n10: A signal engineering account frozen at last year's figure leaves no provision for relay renewal, raising the likelihood the collision came of a relay fault.; n0 informs n8: If relay renewal rests with outside HQ gangs reaching the district only on a turn-by-turn rota, a worn relay would sit unreplaced, making a relay fault as the collision's cause more likely; conversely a relay fault being the cause supports that replacement was not locally controlled."
      },
      {
-      "id": "I14",
+      "id": "I13",
       "kind": "missing_mechanism",
       "status": "disputed",
       "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)"
@@ -1604,13 +1604,13 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I8",
+      "id": "I7",
       "kind": "cross_strand_coupling",
       "status": "disputed",
       "summary": "The screen's flag was (two further judgments named no carrier)"
      },
      {
-      "id": "I9",
+      "id": "I8",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work."
@@ -1632,7 +1632,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I7",
+      "id": "I6",
       "kind": "cross_strand_coupling",
       "status": "unresolved",
       "summary": "n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails."
@@ -1668,13 +1668,13 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I10",
+      "id": "I9",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
      },
      {
-      "id": "I16",
+      "id": "I15",
       "kind": "band_words",
       "status": "unresolved",
       "summary": "Effect (dramatic) uses 'large' — reserved words of another band"
@@ -1702,25 +1702,19 @@
       "summary": "n15 informs n16: If scheme-duty signalmen are carried with no box of their own and remain callable at any district's requisition, a resident engineer's holding the relief men on his own temporary-box turns for a whole quarter is differently likely (and its effect on their availability differently read); learning of the engineer's appropriation likewise bears on whether such a rostering rule was in force."
      },
      {
-      "id": "I6",
-      "kind": "claims_inform_each_other",
-      "status": "disputed",
-      "summary": "n16 informs n15: The rule that scheme-duty signalmen are carried with no rostered box and are callable anywhere is the mechanism that makes the resident engineer's absorption of the district's relief men onto his temporary-box turns possible (and leaves them unattached), so each raises the likelihood of the other."
-     },
-     {
-      "id": "I8",
+      "id": "I7",
       "kind": "cross_strand_coupling",
       "status": "disputed",
       "summary": "The screen's flag was (two further judgments named no carrier)"
      },
      {
-      "id": "I13",
+      "id": "I12",
       "kind": "dangling_reference",
       "status": "unresolved",
       "summary": "Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
      },
      {
-      "id": "I15",
+      "id": "I14",
       "kind": "report_restates_claim",
       "status": "disputed",
       "summary": "The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper"
@@ -1748,13 +1742,7 @@
       "summary": "n15 informs n16: If scheme-duty signalmen are carried with no box of their own and remain callable at any district's requisition, a resident engineer's holding the relief men on his own temporary-box turns for a whole quarter is differently likely (and its effect on their availability differently read); learning of the engineer's appropriation likewise bears on whether such a rostering rule was in force."
      },
      {
-      "id": "I6",
-      "kind": "claims_inform_each_other",
-      "status": "disputed",
-      "summary": "n16 informs n15: The rule that scheme-duty signalmen are carried with no rostered box and are callable anywhere is the mechanism that makes the resident engineer's absorption of the district's relief men onto his temporary-box turns possible (and leaves them unattached), so each raises the likelihood of the other."
-     },
-     {
-      "id": "I10",
+      "id": "I9",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition."
@@ -1804,7 +1792,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I7",
+      "id": "I6",
       "kind": "cross_strand_coupling",
       "status": "unresolved",
       "summary": "n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails."

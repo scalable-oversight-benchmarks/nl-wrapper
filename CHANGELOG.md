@@ -85,6 +85,10 @@ turns that heading into its version.
 - Fix (minor, review): the `align_links` writer reads each finding's
   feedback once. A finding about both aligned links was in both links'
   notes, so the one call that writes them both showed it twice.
+- Issues files: stage 2's findings of one check on one defect (the same
+  claim pair judged from each side, as in G4 5.5's n16/n19 and Junction 9's
+  n15/n16) are one issue. The one judged on the latest graph is kept: a
+  fresh verdict over one the review's sweep carried over.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

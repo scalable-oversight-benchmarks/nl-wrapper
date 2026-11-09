@@ -287,3 +287,23 @@ def test_the_reviews_stance_rules_on_stage_twos_flags():
     assert review_issues.ruled(iso("unresolved", "n1", "n8"), st)["status"] == "unresolved"
     c = review_issues.ruled(cause, st)                  # matched through the entry's note
     assert c["status"] == "disputed" and c["review"]["stance_ref"] == "round 2 P4"
+
+
+def test_stage_twos_duplicates_of_one_defect_ship_as_one_issue():
+    """G4 5.5: n16/n19 judged by the isolation check with each claim under
+    test came out as two issues. One per defect: the one judged on the
+    latest graph (a fresh verdict over one the sweep carried over)."""
+    def iso(*ids, carried=False, summary="s"):
+        x = {"kind": "claims_inform_each_other", "status": "unresolved", "summary": summary,
+             "items": [{"type": "claim", "id": i} for i in ids],
+             "origin": {"stage": "pipeline", "check": "isolation_gate"}}
+        if carried:
+            x["_carried_over"] = True
+        return x
+    out = review_issues.one_per_defect([iso("n16", "n19", "n17", carried=True, summary="old"),
+                                        iso("n19", "n16", summary="new"),
+                                        iso("n1", "n9"), iso("n9", "n7")])
+    assert [x["summary"] for x in out] == ["new", "s", "s"]
+    assert not any("_carried_over" in x for x in out)
+    # two pairs sharing one claim are two defects
+    assert [[i["id"] for i in x["items"]] for x in out[1:]] == [["n1", "n9"], ["n9", "n7"]]
