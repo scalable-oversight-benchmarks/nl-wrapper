@@ -175,21 +175,31 @@ def _whole_rule(sk, w):
             f"them does")
 
 
+#: every part, AND or OR: a condition of its whole, never what follows it
+#: (connected-1080 n17, a referral that read as eligibility's sequel) # D-145
+def _never_a_step(sk, w):
+    return (f"never a step taken because {_names(sk, [w])} holds (no act, decision "
+            f"or record that follows once it is so)")
+
+
 def _part_rule(sk, w, op):
     """A part's side of the definition rule: the condition the whole needs,
-    never one way of meeting it (D-11)."""
+    never one way of meeting it (D-11), never a step that follows it
+    (D-145)."""
     if op == "and":
         return (f"it states a condition {_names(sk, [w])} needs, as "
                 f"{_names(sk, [w])} needs it, concretely at its own level — a "
                 f"bound where it needs a quantity, a kind where it needs a kind "
                 f"of thing — never one particular way of meeting it (one exact "
                 f"figure, one named bank or office, one route or relation), and "
-                f"no further condition {_names(sk, [w])} does not need")
+                f"no further condition {_names(sk, [w])} does not need; "
+                f"{_never_a_step(sk, w)}")
     return (f"on its own it guarantees {_names(sk, [w])} — a full way for it "
             f"to hold, never a step toward it: {_names(sk, [w])}'s fact under "
             f"its own one kind, stated concretely at its own level, with no "
             f"further condition (no added event, place or sequel) — else "
-            f"{_names(sk, [w])} could hold with no part holding")
+            f"{_names(sk, [w])} could hold with no part holding; "
+            f"{_never_a_step(sk, w)}")
 
 
 def _gate_path(sk, n, up):

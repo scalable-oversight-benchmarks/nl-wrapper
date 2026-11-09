@@ -151,8 +151,10 @@ _PART_NOTE = {
             "undetermined — the whole states that side in its own wording. "
             "State it concretely at its own level, and add no further "
             "condition the whole does not need (an added event, place or "
-            "sequel makes it no longer necessary); joined by AND, the parts "
-            "must settle the whole fully"),
+            "sequel makes it no longer necessary); never a step taken because "
+            "the whole holds (no act, decision or record that follows once it "
+            "is so): the whole cannot need what comes after it; joined by AND, "
+            "the parts must settle the whole fully"),
     "or": (". State the whole's fact under its own one kind, concretely at "
            "its own level, and add no further condition (no added event, "
            "place or sequel): else the whole could hold with no part holding; "

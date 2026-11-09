@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Prompts (minor, contract): a definition part is never a step taken
+  because its whole holds, meaning no act, decision or record that follows
+  once the whole is so (D-145). Every part role in stage 1 (AND and OR)
+  says so, and so does the claim writer's AND-part note. On connected-1080,
+  n16's part n17 (a committee referral) read as what follows eligibility.
+
 - Review (minor, contract): the confirmers judge a cause order from the
   claims, like the reviewer and stage 2's check (D-144). The claims-only
   rule moved from rubric B1 into A7's "order" bullet, so every Part A
