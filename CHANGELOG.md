@@ -78,6 +78,10 @@ turns that heading into its version.
   was retried once with "change only the words the findings name", and on
   G4 5.5 (`replace_fact` on n4) the squeezed retry spliced fragments of the
   old wording into the new and produced a garbled claim.
+- Fix (issues files): a gate finding named by its gate (`g|s->t`) and one
+  named by the link it gates (`s->t`) are one issue. On G4 5.5, stage 2's
+  gate-alone flag on n4 | n2->n3 and the review's own finding on n2->n3
+  shipped as two.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

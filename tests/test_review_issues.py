@@ -179,6 +179,13 @@ def test_one_issue_per_defect_across_the_pipeline_and_the_review(decorated):
     assert not review_issues.same_defect(mech, issue("underdescribed", "n9"))  # a claim gap
     assert not review_issues.same_defect(mech, issue("underdescribed", "n0->n3", "n0", "n3"))
     assert not review_issues.same_defect(mech, issue("link_strength", "n10->n9", "n10", "n9"))
+    # G4 5.5: stage 2's gate-alone flag names the gate (n4 | n2->n3), the
+    # review's names the gated link; one defect, so one issue
+    gate = {"kind": "gate_alone", "items": [
+        {"type": "gate", "id": "n4|n2->n3", "gate": "n4", "source": "n2", "target": "n3"},
+        {"type": "claim", "id": "n4"}, {"type": "claim", "id": "n2"}]}
+    assert review_issues.same_defect(gate, issue("gate_alone", "n2->n3", "n4", "n3"))
+    assert not review_issues.same_defect(gate, issue("gate_alone", "n5->n3", "n5", "n3"))
 
 
 def test_changes_list_what_the_review_renumbered_and_rewrote():

@@ -169,8 +169,13 @@ def _sentence(text, limit=300):
 
 
 def _principal(issue):
-    """The ids an issue is about: its non-claim items, else its claims."""
+    """The ids an issue is about: its non-claim items, else its claims. A
+    gate item (`g|s->t`) also stands for the link it gates (`s->t`): the
+    review names a gate finding by that link (G4 5.5: stage 2's gate-alone
+    flag on n4 | n2->n3 and the review's on n2->n3 shipped as two issues)."""
     ids = {x["id"] for x in issue["items"] if x["type"] != "claim"}
+    ids |= {f"{x['source']}->{x['target']}" for x in issue["items"]
+            if x["type"] == "gate" and x.get("source") and x.get("target")}
     return ids or {x["id"] for x in issue["items"]}
 
 
