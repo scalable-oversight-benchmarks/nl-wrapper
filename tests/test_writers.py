@@ -20,6 +20,19 @@ from nl_wrapper.stage1 import structure
 from nl_wrapper.stage1.prompts import BRANCH_SYSTEM
 from nl_wrapper.stage2 import Decoration
 
+
+def _failures(cases, check):
+    """Run `check(*args)` on every `(id, args)` case; map the id of each case
+    whose check fails (an assertion, or a `pytest.raises` that saw nothing)
+    to what went wrong."""
+    bad = {}
+    for cid, args in cases:
+        try:
+            check(*args)
+        except (AssertionError, pytest.fail.Exception) as e:
+            bad[cid] = str(e)
+    return bad
+
 # ── from test_annotate_combined.py ─────────────────────────────────────────────────
 # Combined node+edge annotation (--annotate-edges), v6 contract:
 # TOP-DOWN one node per call — every node a node feeds into is annotated
@@ -276,45 +289,52 @@ def test_repair_prompt_layout():
     assert system.startswith(annotate.combined_system_prompt())
 
 
-@pytest.mark.parametrize("first, kw, quoted", [
-    (f"the registry should reflect {NID}", {}, "'should'"),
-    ("too short", {"min_words": 10, "max_words": 30}, None),   # word bounds reach the repair
-])
-def test_repair_retries_with_the_error_quoted(first, kw, quoted):
-    calls = []
-    good = f"claim {NID} is attested by three separate registries kept in the town"
+def test_repair_retries_with_the_error_quoted():
+    def check(first, kw, quoted):
+        calls = []
+        good = f"claim {NID} is attested by three separate registries kept in the town"
 
-    def stub(kind, schema, system, user):
-        calls.append(user)
-        return _out(NID, first if len(calls) == 1 else good)
+        def stub(kind, schema, system, user):
+            calls.append(user)
+            return _out(NID, first if len(calls) == 1 else good)
 
-    assert _repair(stub, **kw) == good
-    assert len(calls) == 2
-    assert "YOUR PREVIOUS ATTEMPT was rejected" in calls[1]
-    if quoted:
-        assert quoted in calls[1]
+        assert _repair(stub, **kw) == good
+        assert len(calls) == 2
+        assert "YOUR PREVIOUS ATTEMPT was rejected" in calls[1]
+        if quoted:
+            assert quoted in calls[1]
+
+    bad = _failures([
+        ("a refused word", (f"the registry should reflect {NID}", {}, "'should'")),
+        # word bounds reach the repair
+        ("word bounds", ("too short", {"min_words": 10, "max_words": 30}, None)),
+    ], check)
+    assert not bad, bad
 
 
-@pytest.mark.parametrize("case, message", [
-    # a reply keyed to a bare numeric id is discarded, not normalized
-    ("bare_id", "EXACTLY this id"),
-    # a verbatim copy of another claim's proposition
-    ("duplicate", "duplicates"),
-])
-def test_repair_raises_after_its_budget(case, message):
-    other = next(n for n in CASE if n not in (NID, HYP))
-    calls = []
+def test_repair_raises_after_its_budget():
+    def check(case, message):
+        other = next(n for n in CASE if n not in (NID, HYP))
+        calls = []
 
-    def stub(kind, schema, system, user):
-        calls.append(user)
-        if case == "bare_id":
-            return _out(NID.replace("node-", ""), f"claim {NID} stands on record")
-        return _out(NID, CASE[other])
+        def stub(kind, schema, system, user):
+            calls.append(user)
+            if case == "bare_id":
+                return _out(NID.replace("node-", ""), f"claim {NID} stands on record")
+            return _out(NID, CASE[other])
 
-    with pytest.raises(ValueError) as e:
-        _repair(stub)
-    assert NID in str(e.value) and message in str(e.value)
-    assert len(calls) == 2
+        with pytest.raises(ValueError) as e:
+            _repair(stub)
+        assert NID in str(e.value) and message in str(e.value)
+        assert len(calls) == 2
+
+    bad = _failures([
+        # a reply keyed to a bare numeric id is discarded, not normalized
+        ("bare_id", ("bare_id", "EXACTLY this id")),
+        # a verbatim copy of another claim's proposition
+        ("duplicate", ("duplicate", "duplicates")),
+    ], check)
+    assert not bad, bad
 
 
 # ── from test_relation_frame.py ────────────────────────────────────────────────────
@@ -390,74 +410,81 @@ def _poison_checkpoint(monkeypatch, tmp_path):
             [tuple(key.split("->", 1))])
 
 
-@pytest.mark.parametrize("poison", [_poison_seed, _poison_checkpoint],
-                         ids=["seed", "checkpoint"])
-def test_old_shape_relation_is_dropped_and_regenerated(monkeypatch, tmp_path,
-                                                       poison):
+def test_old_shape_relation_is_dropped_and_regenerated(tmp_path):
     """A relation in the retired shape — an annotation-time seed, or one
     in a resumed checkpoint — never reaches the relation map: it is
     dropped at preload and step 3 regenerates exactly that edge, in the
     frame."""
-    kw, poisoned = poison(monkeypatch, tmp_path)
-    kinds, prompts = [], []
-    res = pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                       log=lambda *a, **k: None, **kw, seed_topic=MOCK_TOPIC)
-    assert poisoned
-    key = poisoned[0]
-    regen = [_edge_pairs(u) for k, u in prompts if k == "edge_reasons"]
-    assert regen == [[key]], regen            # only the poisoned edge
-    rel = _gold_relations(res)
-    assert all(reasons.is_framed_relation(r) for r in rel.values()), rel
-    assert res["qc"]["final"]["unreasoned_edges"] == []
-    errs = res["qc"]["generation_errors"]
-    assert any(e["stage"] == "preloaded relations"
-               and f"{key[0]}->{key[1]}" in e["error"] for e in errs), errs
-    if "checkpoint_path" in kw:
-        ckpt = Path(kw["checkpoint_path"])
-        assert OLD not in json.loads(ckpt.read_text())["relations"].values()
+    def check(poison, where):
+        where.mkdir()
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            kw, poisoned = poison(monkeypatch, where)
+            kinds, prompts = [], []
+            res = pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
+                               log=lambda *a, **k: None, **kw, seed_topic=MOCK_TOPIC)
+        assert poisoned
+        key = poisoned[0]
+        regen = [_edge_pairs(u) for k, u in prompts if k == "edge_reasons"]
+        assert regen == [[key]], regen            # only the poisoned edge
+        rel = _gold_relations(res)
+        assert all(reasons.is_framed_relation(r) for r in rel.values()), rel
+        assert res["qc"]["final"]["unreasoned_edges"] == []
+        errs = res["qc"]["generation_errors"]
+        assert any(e["stage"] == "preloaded relations"
+                   and f"{key[0]}->{key[1]}" in e["error"] for e in errs), errs
+        if "checkpoint_path" in kw:
+            ckpt = Path(kw["checkpoint_path"])
+            assert OLD not in json.loads(ckpt.read_text())["relations"].values()
+
+    bad = _failures([("seed", (_poison_seed, tmp_path / "seed")),
+                     ("checkpoint", (_poison_checkpoint, tmp_path / "checkpoint"))], check)
+    assert not bad, bad
 
 
-@pytest.mark.parametrize("qc_rounds", [1, 2])
-def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
-                                                           qc_rounds):
+def test_unframed_step3_relation_leaves_the_edge_unreasoned():
     """A regression that makes step 3 emit the retired shape (here: the
     generator itself is stubbed to) stores nothing: the edge is reported
     unreasoned, each text repair round retries it, and the gold edge carries no
     relation_reason."""
-    real = annotate.annotate_claims
-    dropped = []
+    def check(qc_rounds):
+        real = annotate.annotate_claims
+        dropped = []
 
-    def seeding(*a, **k):                # leave one edge for step 3
-        ann, rs = real(*a, **k)
-        if rs and not dropped:
-            key = sorted(rs)[0]
-            dropped.append(key)
-            rs = {k2: v for k2, v in rs.items() if k2 != key}
-        return ann, rs
+        def seeding(*a, **k):                # leave one edge for step 3
+            ann, rs = real(*a, **k)
+            if rs and not dropped:
+                key = sorted(rs)[0]
+                dropped.append(key)
+                rs = {k2: v for k2, v in rs.items() if k2 != key}
+            return ann, rs
 
-    calls = []
+        calls = []
 
-    def old_generator(client, graph, nid, glossary, topic, *, only=None,
-                      **_kw):
-        calls.append(set(only or ()))
-        return {k: OLD for k in only or ()}
+        def old_generator(client, graph, nid, glossary, topic, *, only=None,
+                          **_kw):
+            calls.append(set(only or ()))
+            return {k: OLD for k in only or ()}
 
-    monkeypatch.setattr(annotate, "annotate_claims", seeding)
-    monkeypatch.setattr(reasons, "claim_relations", old_generator)
-    res = pipeline.run(LLMClient(mock=oracle_mock(GRAPH)), GRAPH,
-                       qc_rounds=qc_rounds, log=lambda *a, **k: None,
-                       seed_topic=MOCK_TOPIC)
-    key = dropped[0]
-    assert calls and all(c == {key} for c in calls), calls
-    # the generation, then one retry per text repair round
-    assert len(calls) == qc_rounds + 1
-    assert res["qc"]["final"]["unreasoned_edges"] == [f"{key[0]}->{key[1]}"]
-    rel = _gold_relations(res)
-    assert rel[key] is None
-    assert all(reasons.is_framed_relation(r) for k, r in rel.items()
-               if k != key)
-    errs = res["qc"]["generation_errors"]
-    assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds + 1
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(annotate, "annotate_claims", seeding)
+            monkeypatch.setattr(reasons, "claim_relations", old_generator)
+            res = pipeline.run(LLMClient(mock=oracle_mock(GRAPH)), GRAPH,
+                               qc_rounds=qc_rounds, log=lambda *a, **k: None,
+                               seed_topic=MOCK_TOPIC)
+        key = dropped[0]
+        assert calls and all(c == {key} for c in calls), calls
+        # the generation, then one retry per text repair round
+        assert len(calls) == qc_rounds + 1
+        assert res["qc"]["final"]["unreasoned_edges"] == [f"{key[0]}->{key[1]}"]
+        rel = _gold_relations(res)
+        assert rel[key] is None
+        assert all(reasons.is_framed_relation(r) for k, r in rel.items()
+                   if k != key)
+        errs = res["qc"]["generation_errors"]
+        assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds + 1
+
+    bad = _failures([(f"{n} round(s)", (n,)) for n in (1, 2)], check)
+    assert not bad, bad
 
 
 def test_store_sites_never_keep_an_unframed_relation(monkeypatch):
@@ -546,21 +573,24 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("family, case", [
-    *[("factor", c) for c in CASES], *[("gate", c) for c in CASES],
-    ("removed_gate", None)])
-def test_templates_quote_target_once(family, case):
-    up, down = CASES.get(case, (None, None))
-    if family == "factor":
-        text, cause = D.factor_template(up, down, S, T), S
-    elif family == "gate":
-        gate = {"node": "g7", "up": up, "down": down, "effect": "weakened"}
-        text, cause = D.gate_template(gate, G, S, T), G
-    else:
-        text, cause = D.gate_template({"node": "g7", "effect": "removed"}, G, S, T), S
-        assert "unchanged" in text
-    assert text.count(T) == 1 and text.count(cause) == 1, text
-    assert not re.search(r"\d", text), text
+def test_every_template_quotes_its_target_once():
+    def check(family, case):
+        up, down = CASES.get(case, (None, None))
+        if family == "factor":
+            text, cause = D.factor_template(up, down, S, T), S
+        elif family == "gate":
+            gate = {"node": "g7", "up": up, "down": down, "effect": "weakened"}
+            text, cause = D.gate_template(gate, G, S, T), G
+        else:
+            text, cause = D.gate_template({"node": "g7", "effect": "removed"}, G, S, T), S
+            assert "unchanged" in text
+        assert text.count(T) == 1 and text.count(cause) == 1, text
+        assert not re.search(r"\d", text), text
+
+    rows = [*[("factor", c) for c in CASES], *[("gate", c) for c in CASES],
+            ("removed_gate", None)]
+    bad = _failures([(f"{fam}/{case}", (fam, case)) for fam, case in rows], check)
+    assert not bad, bad
 
 
 def test_factor_template_exact_wording():

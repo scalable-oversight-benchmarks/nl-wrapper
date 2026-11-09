@@ -10,8 +10,6 @@ phrase test (it depends on the operator, counts, or a regex) is a test of
 its own below the table."""
 import re
 
-import pytest
-
 from nl_wrapper import annotate, gating, qc, reasons
 from nl_wrapper import review as R
 from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM, SHAPE_AUDIT_SYSTEM
@@ -261,14 +259,13 @@ def _definition_lines():
     return out
 
 
-@pytest.mark.parametrize("what, prompts, must, never, ruling", CONTRACTS,
-                         ids=[c[0] for c in CONTRACTS])
-def test_a_ruled_phrase_stays_in_its_prompt(what, prompts, must, never, ruling):
-    for text in prompts():
-        for phrase in must:
-            assert phrase in text, f"{what}: {phrase!r} is gone ({ruling})"
-        for phrase in never:
-            assert phrase not in text, f"{what}: {phrase!r} is back ({ruling})"
+def test_every_ruled_phrase_stays_in_its_prompt():
+    broken = []
+    for what, prompts, must, never, ruling in CONTRACTS:
+        for text in prompts():
+            broken += [f"{what}: {p!r} is gone ({ruling})" for p in must if p not in text]
+            broken += [f"{what}: {p!r} is back ({ruling})" for p in never if p in text]
+    assert not broken, "\n".join(broken)
 
 
 def test_each_definition_prompt_carries_only_its_own_operator():

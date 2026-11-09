@@ -6,7 +6,6 @@ import threading
 import time
 from pathlib import Path
 
-import pytest
 from _support import needs_pf
 
 from nl_wrapper import runner, set_runner, util
@@ -34,7 +33,7 @@ GRAPHS = [{"path": str(FIXTURE)},
           {"path": str(SHOWCASE)}]
 
 
-@pytest.mark.parametrize("set_lines, graphs, message", [
+BAD_SETS = [
     ([], [{"path": str(FIXTURE)}, {"path": str(FIXTURE)}], "share the run folder"),
     ([], [{"path": str(FIXTURE), "config": "x.toml"}], "either path"),
     ([], [{"path": "nothing-*.json"}], "no graph matches"),
@@ -44,11 +43,20 @@ GRAPHS = [{"path": str(FIXTURE)},
           {"path": str(SHOWCASE), "set": ['advanced.effort_by_kind={review = "low"}']}],
      "one process holds one value"),
     (["concurrency = 0"], [{"path": str(FIXTURE)}], "set.concurrency"),
-])
-def test_the_set_is_checked_whole_before_any_call(tmp_path, set_lines, graphs, message):
-    with pytest.raises(S.ConfigError) as e:
-        set_runner.load_set(_files(tmp_path, set_lines, graphs))
-    assert message in str(e.value)
+]
+
+
+def test_the_set_is_checked_whole_before_any_call(tmp_path):
+    wrong = {}
+    for set_lines, graphs, message in BAD_SETS:
+        try:
+            set_runner.load_set(_files(tmp_path, set_lines, graphs))
+        except S.ConfigError as e:
+            if message not in str(e):
+                wrong[message] = f"message was: {e}"
+        else:
+            wrong[message] = "no ConfigError"
+    assert not wrong, wrong
 
 
 def test_each_graph_gets_its_folder_and_the_set_budget(tmp_path):

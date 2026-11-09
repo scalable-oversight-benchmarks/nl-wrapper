@@ -42,9 +42,24 @@ STAGE2_FAMILIES = ["stage2-port-eldin-score27", "stage2-port-eldin-score12",
                    "stage2-pier9-27oct", "stage2-junction-16oct"]
 
 
-@needs_pf
-@pytest.mark.parametrize("case", STAGE2 + STAGE2_FAMILIES)
-def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
+def _every_case(cases, check):
+    """`check(case)` on every case; {case: what failed} (a golden that moved
+    or a failed assert), so one test reports every case that changed. In
+    update mode (NLW_UPDATE_GOLDEN=1) every case writes its files."""
+    wrong = {}
+    for case in cases:
+        try:
+            check(case)
+        except (AssertionError, pytest.fail.Exception) as e:
+            wrong[case] = str(e)
+    return wrong
+
+
+def _report(wrong):
+    return "\n\n".join(f"── {case}: {msg}" for case, msg in wrong.items())
+
+
+def _stage2_case(case, tmp_path):
     doc = json.dumps(load_input(f"real/{case}/document.json.gz"))
     qc = {"final": load_input(f"real/{case}/qc_final.json.gz")}
     written = issues.write_final(tmp_path, doc, qc, graph=case, log=lambda *_: None)
@@ -61,6 +76,15 @@ def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
     check_json(f"{exp}/unresolved.json",
                {str(k): v for k, v in sorted(unresolved_items(qc["final"]).items(),
                                               key=lambda kv: str(kv[0]))})
+
+
+@needs_pf
+def test_every_stage2_outsider_file_from_a_real_run(tmp_path):
+    def check(case):
+        (tmp_path / case).mkdir()
+        _stage2_case(case, tmp_path / case)
+    wrong = _every_case(STAGE2 + STAGE2_FAMILIES, check)
+    assert not wrong, _report(wrong)
 
 
 # ── real runs: stage 3 ──────────────────────────────────────────────────────
@@ -97,15 +121,19 @@ def rebuild_review_issues(case):
     return doc, r, f
 
 
-@needs_pf
-@pytest.mark.parametrize("case", STAGE3)
-def test_stage3_outsider_files_from_a_real_run(case):
+def _stage3_case(case):
     doc, r, f = rebuild_review_issues(case)
     files = review_issues.final_files(doc, {"final_issues": f, "edits": r["edits"]})
     exp = f"real/{case}/expected"
     check_json(f"{exp}/final-issues.json", json.loads(files[issues.FINAL_ISSUES]))
     check_text(f"{exp}/final-issues.md", files[issues.FINAL_ISSUES_MD])
     check_json(f"{exp}/final-graph.json", json.loads(files[issues.FINAL_GRAPH]))
+
+
+@needs_pf
+def test_every_stage3_outsider_file_from_a_real_run():
+    wrong = _every_case(STAGE3, _stage3_case)
+    assert not wrong, _report(wrong)
 
 
 # ── mock runs, stages 1-3 ───────────────────────────────────────────────────
@@ -205,12 +233,10 @@ def _calls(out):
     return calls, {k: sorted(v) for k, v in sorted(prompts.items())}
 
 
-@needs_pf
-@pytest.mark.parametrize("case", list(MOCK))
-def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
+def _mock_case(case, tmp_path):
+    """One MOCK case run in `tmp_path` (the flaky and stubborn backends
+    registered), every output compared with its goldens."""
     graph, framing, backend, sets = MOCK[case]
-    monkeypatch.setitem(runner.BACKENDS, "golden_stubborn", _stubborn)
-    monkeypatch.setitem(runner.BACKENDS, "golden_flaky", _flaky)
     out = tmp_path / "out"
     cfg = tmp_path / "run.toml"
     # the stubborn case runs at concurrency 4 and must match the goldens
@@ -245,6 +271,18 @@ def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
     calls, prompts = _calls(out)
     check_json(f"{exp}/calls.json", calls)
     check_json(f"{exp}/system-prompts.json", prompts, subs)
+
+
+@needs_pf
+def test_every_mock_run_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.setitem(runner.BACKENDS, "golden_stubborn", _stubborn)
+    monkeypatch.setitem(runner.BACKENDS, "golden_flaky", _flaky)
+
+    def check(case):
+        (tmp_path / case).mkdir()
+        _mock_case(case, tmp_path / case)
+    wrong = _every_case(MOCK, check)
+    assert not wrong, _report(wrong)
 
 
 # ── known bugs, pinned until their fix (docs/history/cleanup-checklist E1, E8) ─────

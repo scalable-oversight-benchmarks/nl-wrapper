@@ -54,12 +54,14 @@ def test_item_noise_is_reproducible_and_item_specific():
     assert a != R.band_factor(2, R.item_rng(8, "w:A->B"))
 
 
-@pytest.mark.parametrize("q", [0.5, 0.3, 0.8])
-def test_weight_for_factor_lands_the_stronger_half(q):
-    w = R.weight_for_factor(4.0, q, -1)
-    up, down = 2 ** ((1 - q) * w), 2 ** (-q * w)
-    assert max(up, 1 / up, down, 1 / down) == pytest.approx(4.0)
-    assert w < 0
+def test_weight_for_factor_lands_the_stronger_half_at_every_credence():
+    def check(q):
+        w = R.weight_for_factor(4.0, q, -1)
+        up, down = 2 ** ((1 - q) * w), 2 ** (-q * w)
+        assert max(up, 1 / up, down, 1 / down) == pytest.approx(4.0)
+        assert w < 0
+    failed = _failing_rows([(q, q) for q in (0.5, 0.3, 0.8)], check)
+    assert not failed, failed
 
 
 @needs_pf
@@ -126,6 +128,25 @@ def _state(folder, tmp_path):
 def _finding(i, sev, action, fallback=None):
     return ReviewFinding(id=f"F{i}", severity=sev, items=list(action.items),
                          action=action, fallback=fallback or ReviewAction())
+
+
+def _failing_rows(rows, check):
+    """Runs `check(row)` on every (id, row) and returns {id: why} for each
+    row that failed (a skip is not caught), so one assert lists them all."""
+    failed = {}
+    for rid, row in rows:
+        try:
+            check(row)
+        except Exception as e:                    # recorded per row, asserted once
+            failed[rid] = f"{type(e).__name__}: {e}"
+    return failed
+
+
+def _row_state(folder, tmp_path, rid):
+    """A fresh review state for one row, on a scratch folder of its own."""
+    scratch = tmp_path / re.sub(r"\W+", "_", str(rid))
+    scratch.mkdir()
+    return _state(folder, scratch)
 
 
 # ── the pre-screen ──────────────────────────────────────────────────────────
@@ -704,19 +725,21 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
 
 
 @needs_pf
-@pytest.mark.parametrize("rewrite", ["rewrite_claim", "replace_fact"])
-def test_a_legal_structure_edit_wins_over_any_claim_rewrite(plain_run, tmp_path, rewrite):
+def test_a_legal_structure_edit_wins_over_every_claim_rewrite(plain_run, tmp_path):
     """Ruling Q37 (cleanup E20): an executed structure edit (here a
     `delete_node` fallback) is tried before a claim rewrite, which stays the
     runtime alternative."""
-    st = _state(plain_run, tmp_path)
-    nodes = [n["id"] for n in st.d.graph["nodes"]]
-    b = _legal(st, "delete_node", [(x,) for x in nodes])
-    other = next(n for n in nodes if n not in (b.items[0], st.d.hyp_id))
-    f = _finding(1, "major", ReviewAction(type=rewrite, items=[other]), fallback=b)
-    _units, planned = _run(st, f)
-    assert planned[0].action.type == "delete_node" and planned[0].fallback_used
-    assert [a.type for a, _fb in planned[0].alts] == [rewrite]
+    def check(rewrite):
+        st = _row_state(plain_run, tmp_path, rewrite)
+        nodes = [n["id"] for n in st.d.graph["nodes"]]
+        b = _legal(st, "delete_node", [(x,) for x in nodes])
+        other = next(n for n in nodes if n not in (b.items[0], st.d.hyp_id))
+        f = _finding(1, "major", ReviewAction(type=rewrite, items=[other]), fallback=b)
+        _units, planned = _run(st, f)
+        assert planned[0].action.type == "delete_node" and planned[0].fallback_used
+        assert [a.type for a, _fb in planned[0].alts] == [rewrite]
+    failed = _failing_rows([(r, r) for r in ("rewrite_claim", "replace_fact")], check)
+    assert not failed, failed
 
 
 @needs_pf
@@ -815,72 +838,84 @@ def _claim_edit_verdict(st, verdict):
     return seen
 
 
-@needs_pf
-@pytest.mark.parametrize("verdict, fails", [
+CLAIM_EDIT_VERDICTS = [
     (dict(kind="substitutive"), None),
     # new content is allowed (user, 2026-11-05): held to the ties check and
     # the strength checks instead of refused
     (dict(kind="additive", new_content="a second ferry"), None),
     (dict(kind="substitutive", ties=["H"]), "ties it to H"),
     (dict(kind="additive", new_content="a second ferry", ties=["H"]), "ties it to H"),
-])
-def test_a_claim_rewrites_new_words_are_checked(plain_run, tmp_path, monkeypatch,
-                                                verdict, fails):
-    from nl_wrapper.schemas import ClaimEditCheck
-    st = _state(plain_run, tmp_path)
-    gl0 = dict(st.d.glossary)
-    seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict))
-    rechecked = []
-
-    def recheck(st_, g, k):
-        rechecked.append(g)
-        return [], [], False
-    st.recheck = recheck
-    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=["K"])))
-    ok = R.execute_unit(st, units[0])
-    assert seen and "NEW WORDS" in seen[0]
-    if fails is None:
-        chk = st.edits[-1]["claim_checks"]["K"]
-        assert ok and chk["kind"] == verdict["kind"]
-        if verdict["kind"] == "additive":
-            assert chk["new_content"] == "a second ferry"
-        # the links at K and its report are held to their numbers (an
-        # additive rewrite, and a substitutive one since ruling Q35)
-        assert "evidence" in rechecked or "K" not in st.d.evidence_texts
-    else:
-        assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
+]
 
 
 @needs_pf
-@pytest.mark.parametrize("kind", ["additive", "substitutive"])
-@pytest.mark.parametrize("flagged, why", [
-    ("edge", "no longer reads at its number (magnitude)"),
-    ("evidence", "its report reads at 9x"),
-])
+def test_a_claim_rewrites_new_words_are_checked_under_every_verdict(plain_run, tmp_path):
+    from nl_wrapper.schemas import ClaimEditCheck
+
+    def check(case):
+        i, (verdict, fails) = case
+        st = _row_state(plain_run, tmp_path, i)
+        gl0 = dict(st.d.glossary)
+        seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict))
+        rechecked = []
+
+        def recheck(st_, g, k):
+            rechecked.append(g)
+            return [], [], False
+        st.recheck = recheck
+        units, _ = _run(st, _finding(1, "major",
+                                     ReviewAction(type="rewrite_claim", items=["K"])))
+        ok = R.execute_unit(st, units[0])
+        assert seen and "NEW WORDS" in seen[0]
+        if fails is None:
+            chk = st.edits[-1]["claim_checks"]["K"]
+            assert ok and chk["kind"] == verdict["kind"]
+            if verdict["kind"] == "additive":
+                assert chk["new_content"] == "a second ferry"
+            # the links at K and its report are held to their numbers (an
+            # additive rewrite, and a substitutive one since ruling Q35)
+            assert "evidence" in rechecked or "K" not in st.d.evidence_texts
+        else:
+            assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
+    failed = _failing_rows([(f"{i}-{v}", (i, (v, f)))
+                            for i, (v, f) in enumerate(CLAIM_EDIT_VERDICTS)], check)
+    assert not failed, failed
+
+
+@needs_pf
 def test_a_claim_rewrite_with_new_words_is_undone_when_a_link_or_report_moves(
-        plain_run, tmp_path, monkeypatch, flagged, why, kind):
+        plain_run, tmp_path):
     """The strength re-check after an additive rewrite, and after a
     substitutive one (ruling Q35, cleanup E19)."""
     from nl_wrapper.schemas import ClaimEditCheck
-    st = _state(plain_run, tmp_path)
-    x = next(n for n in st.d.glossary if n in st.d.evidence_texts
-             and any(k in st.d.relations for k in R.links_at(st.d, n))
-             and n != st.d.hyp_id and not any(n in k for k in st.d.gate_keys)
-             and n not in st.d.parts_of and R.whole_of(st.d, n) is None)
-    gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
-    _claim_edit_verdict(st, ClaimEditCheck(kind=kind, new_content="a second ferry"))
 
-    def recheck(st_, g, k):
-        if g == flagged == "edge":
-            return ["- strength"], [{"kind": "magnitude", "note": "reads strong"}], False
-        if g == flagged == "evidence":
-            return ["- strength"], [{"kind": "magnitude", "graded_factor": 9,
-                                     "gold_factor": 2}], False
-        return [], [], False
-    st.recheck = recheck
-    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
-    assert not R.execute_unit(st, units[0]) and why in units[0][0].reason
-    assert st.d.glossary == gl0 and st.d.relations == rel0
+    def check(case):
+        kind, flagged, why = case
+        st = _row_state(plain_run, tmp_path, f"{kind}-{flagged}")
+        x = next(n for n in st.d.glossary if n in st.d.evidence_texts
+                 and any(k in st.d.relations for k in R.links_at(st.d, n))
+                 and n != st.d.hyp_id and not any(n in k for k in st.d.gate_keys)
+                 and n not in st.d.parts_of and R.whole_of(st.d, n) is None)
+        gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
+        _claim_edit_verdict(st, ClaimEditCheck(kind=kind, new_content="a second ferry"))
+
+        def recheck(st_, g, k):
+            if g == flagged == "edge":
+                return ["- strength"], [{"kind": "magnitude", "note": "reads strong"}], False
+            if g == flagged == "evidence":
+                return ["- strength"], [{"kind": "magnitude", "graded_factor": 9,
+                                         "gold_factor": 2}], False
+            return [], [], False
+        st.recheck = recheck
+        units, _ = _run(st, _finding(1, "major",
+                                     ReviewAction(type="rewrite_claim", items=[x])))
+        assert not R.execute_unit(st, units[0]) and why in units[0][0].reason
+        assert st.d.glossary == gl0 and st.d.relations == rel0
+    cases = [(kind, flagged, why) for kind in ("additive", "substitutive")
+             for flagged, why in (("edge", "no longer reads at its number (magnitude)"),
+                                  ("evidence", "its report reads at 9x"))]
+    failed = _failing_rows([(f"{k}-{f}", (k, f, w)) for k, f, w in cases], check)
+    assert not failed, failed
 
 
 def _two_causes(st):
@@ -912,38 +947,41 @@ def test_align_links_is_legal_only_on_two_written_causes_with_a_fact(plain_run, 
 
 
 @needs_pf
-@pytest.mark.parametrize("still_clashing", [False, True])
-def test_align_links_rewrites_both_accounts_on_one_fact(plain_run, tmp_path, monkeypatch,
-                                                        still_clashing):
-    st = _state(plain_run, tmp_path)
-    y, a, b = _two_causes(st)
-    fact = "the district had no money for new sets that year"
-    rel0 = dict(st.d.relations)
-    notes = []
-    real = R.regen_relations
+def test_align_links_rewrites_both_accounts_on_one_fact_whether_or_not_they_still_clash(
+        plain_run, tmp_path):
+    def check(still_clashing):
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            st = _row_state(plain_run, tmp_path, f"clash-{still_clashing}")
+            y, a, b = _two_causes(st)
+            fact = "the district had no money for new sets that year"
+            rel0 = dict(st.d.relations)
+            notes = []
+            real = R.regen_relations
 
-    def spy(st_, keys, note):
-        notes.append((sorted(keys), note))
-        return real(st_, keys, note)
-    _patch(monkeypatch, "regen_relations", spy)
+            def spy(st_, keys, note):
+                notes.append((sorted(keys), note))
+                return real(st_, keys, note)
+            _patch(monkeypatch, "regen_relations", spy)
 
-    def recheck(st_, g, k):
-        if g == "link_consistency" and still_clashing:
-            return ["- clash"], [{"target": y, "conflicts": [
-                {"pair": sorted([a, b]), "fact": "money for new sets"}]}], False
-        return [], [], False
-    st.recheck = recheck
-    units, _ = _run(st, _finding(1, "major", ReviewAction(
-        type="align_links", items=[y, a, b], shared_fact=fact)))
-    ok = R.execute_unit(st, units[0])
-    written = {k for ks, _n in notes for k in ks}
-    assert written == {(a, y), (b, y)}
-    assert all(fact in n for _k, n in notes)
-    if still_clashing:
-        assert not ok and "still assume opposite things" in units[0][0].reason
-        assert st.d.relations == rel0
-    else:
-        assert ok, units[0][0].reason
+            def recheck(st_, g, k):
+                if g == "link_consistency" and still_clashing:
+                    return ["- clash"], [{"target": y, "conflicts": [
+                        {"pair": sorted([a, b]), "fact": "money for new sets"}]}], False
+                return [], [], False
+            st.recheck = recheck
+            units, _ = _run(st, _finding(1, "major", ReviewAction(
+                type="align_links", items=[y, a, b], shared_fact=fact)))
+            ok = R.execute_unit(st, units[0])
+            written = {k for ks, _n in notes for k in ks}
+            assert written == {(a, y), (b, y)}
+            assert all(fact in n for _k, n in notes)
+            if still_clashing:
+                assert not ok and "still assume opposite things" in units[0][0].reason
+                assert st.d.relations == rel0
+            else:
+                assert ok, units[0][0].reason
+    failed = _failing_rows([(f"still_clashing={c}", c) for c in (False, True)], check)
+    assert not failed, failed
 
 
 @needs_pf
@@ -979,38 +1017,42 @@ def test_add_edge_rewrites_a_co_cause_account_that_leans_on_the_new_cause(
 
 
 @needs_pf
-@pytest.mark.parametrize("flags, ok", [(1, True), (2, False)])
-def test_a_written_link_account_is_held_to_the_mechanism_check(plain_run, tmp_path,
-                                                               monkeypatch, flags, ok):
+def test_a_written_link_account_is_held_to_the_mechanism_check(plain_run, tmp_path):
     """2026-10-30: flagged once -> rewritten with the judge's reading;
     flagged again -> the unit fails and nothing is kept."""
-    st = _state(plain_run, tmp_path)
-    k = next(iter(st.d.relations))
-    rel0 = dict(st.d.relations)
-    calls = []
+    def check(case):
+        flags, ok = case
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            st = _row_state(plain_run, tmp_path, f"flags-{flags}")
+            k = next(iter(st.d.relations))
+            rel0 = dict(st.d.relations)
+            calls = []
 
-    def fake(st_, g, key):
-        if g == "mechanism":
-            calls.append(key)
-            if len(calls) <= flags:
-                return (["- no way the cause brings it about"], [{"note": "nearby fact"}],
-                        False)
-        return ([], [], False)
-    st.recheck = fake
-    notes = []
-    real = R.regen_relations
+            def fake(st_, g, key):
+                if g == "mechanism":
+                    calls.append(key)
+                    if len(calls) <= flags:
+                        return (["- no way the cause brings it about"],
+                                [{"note": "nearby fact"}], False)
+                return ([], [], False)
+            st.recheck = fake
+            notes = []
+            real = R.regen_relations
 
-    def spy(st_, keys, note):
-        notes.append(note)
-        return real(st_, keys, note)
-    _patch(monkeypatch, "regen_relations", spy)
-    units, _ = _run(st, _finding(1, "major", ReviewAction(type="regen_relation",
-                                                          items=list(k))))
-    assert R.execute_unit(st, units[0]) is ok
-    assert calls == [k, k] and len(notes) == 2
-    assert "no way the cause brings it about" in notes[1]
-    if not ok:
-        assert "no mechanism" in units[0][0].reason and st.d.relations == rel0
+            def spy(st_, keys, note):
+                notes.append(note)
+                return real(st_, keys, note)
+            _patch(monkeypatch, "regen_relations", spy)
+            units, _ = _run(st, _finding(1, "major", ReviewAction(type="regen_relation",
+                                                                  items=list(k))))
+            assert R.execute_unit(st, units[0]) is ok
+            assert calls == [k, k] and len(notes) == 2
+            assert "no way the cause brings it about" in notes[1]
+            if not ok:
+                assert "no mechanism" in units[0][0].reason and st.d.relations == rel0
+    failed = _failing_rows([(f"flagged {f}x", (f, ok)) for f, ok in ((1, True), (2, False))],
+                           check)
+    assert not failed, failed
 
 
 @needs_pf
@@ -1838,28 +1880,31 @@ def test_a_claim_rewrite_fits_the_reports_observation_to_the_words_it_lost(
 
 
 @needs_pf
-@pytest.mark.parametrize("new_words", [False, True])
-def test_a_minor_findings_claim_edit_only_removes_words(plain_run, tmp_path, monkeypatch,
-                                                        new_words):
-    st = _state(plain_run, tmp_path)
-    x = "K"
-    words = st.d.glossary[x].rstrip(".").split()
-    after = " ".join(words[:-1] + (["obsidian"] if new_words else [])) + "."
-    seen = []
+def test_a_minor_findings_claim_edit_only_removes_words(plain_run, tmp_path):
+    def check(new_words):
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            st = _row_state(plain_run, tmp_path, f"new_words-{new_words}")
+            x = "K"
+            words = st.d.glossary[x].rstrip(".").split()
+            after = " ".join(words[:-1] + (["obsidian"] if new_words else [])) + "."
+            seen = []
 
-    def edit(nid, feedback, *a, **kw):
-        seen.append(feedback)
-        return after if nid == x else st.d.annotations[nid]
-    monkeypatch.setattr(st.d, "reannotate", edit)
-    st.recheck = lambda st_, g, k: ([], [], False)
-    units, _ = _run(st, _finding(1, "minor", ReviewAction(type="rewrite_claim", items=[x])))
-    ok = R.execute_unit(st, units[0])
-    assert "replace nothing and add nothing" in seen[0]
-    if new_words:
-        assert not ok and "only removes words" in units[0][0].reason
-    else:
-        assert ok and st.d.glossary[x] == after
-        assert st.edits[-1]["claim_checks"][x]["kind"] == "subtractive"
+            def edit(nid, feedback, *a, **kw):
+                seen.append(feedback)
+                return after if nid == x else st.d.annotations[nid]
+            monkeypatch.setattr(st.d, "reannotate", edit)
+            st.recheck = lambda st_, g, k: ([], [], False)
+            units, _ = _run(st, _finding(1, "minor",
+                                         ReviewAction(type="rewrite_claim", items=[x])))
+            ok = R.execute_unit(st, units[0])
+            assert "replace nothing and add nothing" in seen[0]
+            if new_words:
+                assert not ok and "only removes words" in units[0][0].reason
+            else:
+                assert ok and st.d.glossary[x] == after
+                assert st.edits[-1]["claim_checks"][x]["kind"] == "subtractive"
+    failed = _failing_rows([(f"new_words={n}", n) for n in (False, True)], check)
+    assert not failed, failed
 
 
 def _lone_gate(st):
@@ -1938,20 +1983,23 @@ def test_replace_fact_on_a_gate_is_judged_again_inside_the_edit(plain_run, tmp_p
 
 
 @needs_pf
-@pytest.mark.parametrize("how, why", [
-    ({"acts_alone": True}, "by itself"),
-    ({"flagged": "gate_family"}, "gate_family check"),
-    ({"ties": ["H"]}, "ties it to H"),
-])
-def test_a_replaced_gate_that_fails_a_check_is_undone(plain_run, tmp_path, monkeypatch,
-                                                      how, why):
-    st = _state(plain_run, tmp_path)
-    g = _lone_gate(st)
-    gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
-    _replacing(st, monkeypatch, **how)
-    units, _ = _run(st, _finding(1, "major", ReviewAction(type="replace_fact", items=[g])))
-    assert not R.execute_unit(st, units[0]) and why in units[0][0].reason
-    assert st.d.glossary == gl0 and st.d.relations == rel0
+def test_a_replaced_gate_that_fails_any_check_is_undone(plain_run, tmp_path):
+    def check(case):
+        how, why = case
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            st = _row_state(plain_run, tmp_path, why)
+            g = _lone_gate(st)
+            gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
+            _replacing(st, monkeypatch, **how)
+            units, _ = _run(st, _finding(1, "major",
+                                         ReviewAction(type="replace_fact", items=[g])))
+            assert not R.execute_unit(st, units[0]) and why in units[0][0].reason
+            assert st.d.glossary == gl0 and st.d.relations == rel0
+    cases = [({"acts_alone": True}, "by itself"),
+             ({"flagged": "gate_family"}, "gate_family check"),
+             ({"ties": ["H"]}, "ties it to H")]
+    failed = _failing_rows([(str(how), (how, why)) for how, why in cases], check)
+    assert not failed, failed
 
 
 @needs_pf
@@ -2011,8 +2059,7 @@ def test_minor_findings_are_counted_apart():
 
 
 @needs_pf
-@pytest.mark.parametrize("rounds", [1, 2])
-def test_only_the_last_rounds_cold_review_reads_at_high_effort(plain_run, tmp_path, rounds):
+def test_only_the_last_rounds_cold_review_reads_at_high_effort(plain_run, tmp_path):
     """The cold read runs at medium (kind review_cold) except the last
     round's cold review after the edits (review_cold_last), which the
     outsider issues file is built from (user, 2026-11-05)."""
@@ -2020,17 +2067,21 @@ def test_only_the_last_rounds_cold_review_reads_at_high_effort(plain_run, tmp_pa
     from nl_wrapper.client import LLMClient
     assert C.effort_for(R.COLD_KIND) == "medium" and C.effort_for(R.COLD_KIND_LAST) == "high"
     doc = (plain_run / DOCUMENT_FILE).read_text()
-    base, calls = oracle_mock(json.loads(doc)), []
 
-    def counting(kind, **kw):
-        calls.append(kind)
-        return base(kind, **kw)
-    res = R.review_folder(plain_run, LLMClient(mock=counting), out=tmp_path / "r",
-                          rounds=rounds, log=lambda *_: None)
-    ran = len(res["review"]["rounds"])
-    assert calls.count(R.COLD_KIND_LAST) == (1 if ran == rounds else 0)
-    # step 1's own cold read in round 1, and every earlier round's after-edits read
-    assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < rounds else 0)
+    def check(rounds):
+        base, calls = oracle_mock(json.loads(doc)), []
+
+        def counting(kind, **kw):
+            calls.append(kind)
+            return base(kind, **kw)
+        res = R.review_folder(plain_run, LLMClient(mock=counting), out=tmp_path / f"r{rounds}",
+                              rounds=rounds, log=lambda *_: None)
+        ran = len(res["review"]["rounds"])
+        assert calls.count(R.COLD_KIND_LAST) == (1 if ran == rounds else 0)
+        # step 1's own cold read in round 1, and every earlier round's after-edits read
+        assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < rounds else 0)
+    failed = _failing_rows([(f"rounds={n}", n) for n in (1, 2)], check)
+    assert not failed, failed
 
 
 # ── gates with sub-graphs of their own, and nested gates ────────────────────
@@ -2077,44 +2128,46 @@ def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
 
 
 @needs_pf
-@pytest.mark.parametrize("flagged", [None, "gate_text"])
-def test_a_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path, monkeypatch,
-                                                          flagged):
+def test_a_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path):
     """A rewrite_claim on a gate claim (the rubric's fix for a gate tied to
     its outcome) gets the gate checks replace_fact gets: gate family, gate
     text, the gate-alone judge (2026-11-05)."""
     from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
-    st = _state(plain_run, tmp_path)
-    g = next(iter(sorted(st.d.gate_keys)))[0]
-    gl0 = dict(st.d.glossary)
-    real = st.d.client._mock
-    asked = []
 
-    def mock(kind, schema, system, user):
-        if kind == "review_claim_edit":
-            return ClaimEditCheck(kind="substitutive")
-        if kind == "review_gate_alone":
-            asked.append(user)
-            return GateAloneJudgment(acts_alone=False, words="", reason="gates only")
-        return real(kind=kind, schema=schema, system=system, user=user)
-    st.d.client._mock = mock
-    rechecked = []
+    def check(flagged):
+        st = _row_state(plain_run, tmp_path, f"flagged-{flagged}")
+        g = next(iter(sorted(st.d.gate_keys)))[0]
+        gl0 = dict(st.d.glossary)
+        real = st.d.client._mock
+        asked = []
 
-    def recheck(st_, name, key):
-        rechecked.append(name)
-        if name == flagged:
-            return [f"- {name}: flagged"], [{"note": f"{name} flagged"}], False
-        return [], [], False
-    st.recheck = recheck
-    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[g])))
-    ok = R.execute_unit(st, units[0])
-    assert {"gate_family", "gate_text"} <= set(rechecked)
-    if flagged:
-        assert not ok and "fails the gate_text check" in units[0][0].reason
-        assert st.d.glossary == gl0
-    else:
-        assert ok, units[0][0].reason
-        assert asked                                              # the gate-alone judge ran
+        def mock(kind, schema, system, user):
+            if kind == "review_claim_edit":
+                return ClaimEditCheck(kind="substitutive")
+            if kind == "review_gate_alone":
+                asked.append(user)
+                return GateAloneJudgment(acts_alone=False, words="", reason="gates only")
+            return real(kind=kind, schema=schema, system=system, user=user)
+        st.d.client._mock = mock
+        rechecked = []
+
+        def recheck(st_, name, key):
+            rechecked.append(name)
+            if name == flagged:
+                return [f"- {name}: flagged"], [{"note": f"{name} flagged"}], False
+            return [], [], False
+        st.recheck = recheck
+        units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[g])))
+        ok = R.execute_unit(st, units[0])
+        assert {"gate_family", "gate_text"} <= set(rechecked)
+        if flagged:
+            assert not ok and "fails the gate_text check" in units[0][0].reason
+            assert st.d.glossary == gl0
+        else:
+            assert ok, units[0][0].reason
+            assert asked                                              # the gate-alone judge ran
+    failed = _failing_rows([(f"flagged={f}", f) for f in (None, "gate_text")], check)
+    assert not failed, failed
 
 
 @needs_pf
@@ -2319,37 +2372,40 @@ def test_a_flipped_links_gate_text_trades_its_clauses(plain_run, tmp_path):
 
 
 @needs_pf
-@pytest.mark.parametrize("seed", range(4))
-def test_no_sequence_of_model_edits_spends_more_than_the_budget(plain_run, tmp_path, seed):
+def test_no_sequence_of_model_edits_spends_more_than_the_budget(plain_run, tmp_path):
     """A property of the 1.5-bit budget (D-54): whatever model edits a round
     makes, in whatever order, no committed one leaves the hypothesis's
     full-reveal credence further than MODEL_MAX_TOTAL_BITS from where the
     review started; a unit that would is undone whole."""
-    st = _state(plain_run, tmp_path)
-    rng = random.Random(seed)
-    links = [k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None]
-    committed = 0
-    for i in range(6):
-        s, t = rng.choice(links)
-        cur = R.link_band(st.d.emap[(s, t)])
-        if rng.random() < 0.3:
-            a = ReviewAction(type="flip_sign", items=[s, t])
-        else:
-            step = rng.choice([-2, -1, 1, 2])
-            to = min(len(R.BAND_NAMES) - 1, max(0, cur + step))
-            if to == cur:
+    def check(seed):
+        st = _row_state(plain_run, tmp_path, f"seed-{seed}")
+        rng = random.Random(seed)
+        links = [k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None]
+        committed = 0
+        for i in range(6):
+            s, t = rng.choice(links)
+            cur = R.link_band(st.d.emap[(s, t)])
+            if rng.random() < 0.3:
+                a = ReviewAction(type="flip_sign", items=[s, t])
+            else:
+                step = rng.choice([-2, -1, 1, 2])
+                to = min(len(R.BAND_NAMES) - 1, max(0, cur + step))
+                if to == cur:
+                    continue
+                a = ReviewAction(type="shift_weight", items=[s, t], to_band=R.BAND_NAMES[to])
+            units, planned = _run(st, _finding(i, "critical", a))
+            if not units:
                 continue
-            a = ReviewAction(type="shift_weight", items=[s, t], to_band=R.BAND_NAMES[to])
-        units, planned = _run(st, _finding(i, "critical", a))
-        if not units:
-            continue
-        doc0, n0 = st.doc, len(st.edits)
-        if R.execute_unit(st, units[0]):
-            committed += 1
-            assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_TOTAL_BITS + 1e-9
-        else:
-            assert st.doc == doc0 and len(st.edits) == n0     # nothing half-done
-    assert committed                     # the property was put to the test
+            doc0, n0 = st.doc, len(st.edits)
+            if R.execute_unit(st, units[0]):
+                committed += 1
+                bits = st.edits[-1]["impact"]["round_shift_bits"]
+                assert bits <= R.MODEL_MAX_TOTAL_BITS + 1e-9
+            else:
+                assert st.doc == doc0 and len(st.edits) == n0     # nothing half-done
+        assert committed                     # the property was put to the test
+    failed = _failing_rows([(f"seed={s}", s) for s in range(4)], check)
+    assert not failed, failed
 
 
 def test_the_ledger_reads_in_the_rubrics_words():

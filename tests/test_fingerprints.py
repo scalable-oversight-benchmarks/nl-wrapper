@@ -117,20 +117,23 @@ def _change(d, gl, where):
     return lambda: dd.__setitem__(where[1], old)
 
 
-@needs_pf
-@pytest.mark.parametrize("gate", [g.name for g in D.CHECK_ROWS])
-def test_a_fingerprint_holds_every_text_its_judge_reads(tagged, gate):
+def _fingerprint_gaps(tagged, g):
+    """What check `g`'s fingerprint misses: a problem with the fixture, or
+    {item: texts its judge reads that its fingerprint does not hold}."""
     d, gl, src, seen, client = tagged
-    g = next(x for x in D.CHECK_ROWS if x.name == gate)
-    assert g.enabled(d), f"{gate}: the fixture run leaves it off"
+    if not g.enabled(d):
+        return "the fixture run leaves it off"
     universe = sorted(g.universe(d, gl), key=str)
-    assert universe
+    if not universe:
+        return "no item to judge"
     missing = {}
     for k in universe:
         seen.clear()
         g.run(d, client, gl, {k}, False)
         read = set(TAG.findall("\n".join(seen)))
-        assert read, f"{gate} {k}: no prompt recorded"
+        if not read:
+            missing[D.item_name(k)] = "no prompt recorded"
+            continue
         base = g.fp(d, k, gl)
         for t in sorted(read):
             undo = _change(d, gl, src[t])
@@ -140,7 +143,13 @@ def test_a_fingerprint_holds_every_text_its_judge_reads(tagged, gate):
                 undo()
             if same:
                 missing.setdefault(D.item_name(k), []).append(src[t])
-    assert not missing, f"{gate}: texts its judge reads, not in its fingerprint: {missing}"
+    return missing
+
+
+@needs_pf
+def test_every_fingerprint_holds_every_text_its_judge_reads(tagged):
+    gaps = {g.name: gap for g in D.CHECK_ROWS if (gap := _fingerprint_gaps(tagged, g))}
+    assert not gaps, f"texts each judge reads, not in its fingerprint: {gaps}"
 
 
 def test_a_definition_reads_the_claims_its_parts_share():
@@ -215,15 +224,17 @@ def test_the_final_pass_rejudges_exactly_the_stale_items(finished, tmp_path):
 
 
 @needs_pf
-@pytest.mark.parametrize("gate", [g.name for g in D.CHECK_ROWS])
-def test_a_judge_failure_names_its_item(tagged, gate):
+def test_every_judge_failure_names_its_item(tagged):
     """`gate_error` writes an item's key where the check's own failures
     carry it: its `fkey` reads it back."""
     d, gl = tagged[0], tagged[1]
-    g = next(x for x in D.CHECK_ROWS if x.name == gate)
-    for k in g.universe(d, gl):
-        f = D.judge_error(g, k, "x")
-        assert D.item_key(g.fkey(f)) == D.item_key(k) and f["kind"] == "gate_error"
+    wrong = {}
+    for g in D.CHECK_ROWS:
+        for k in g.universe(d, gl):
+            f = D.judge_error(g, k, "x")
+            if not (D.item_key(g.fkey(f)) == D.item_key(k) and f["kind"] == "gate_error"):
+                wrong.setdefault(g.name, []).append(D.item_name(k))
+    assert not wrong, wrong
 
 
 @needs_pf

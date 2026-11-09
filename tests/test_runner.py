@@ -48,7 +48,7 @@ def test_relative_paths_are_read_against_the_config(tmp_path):
     assert cfg.run.graph == str(tmp_path / "g.json") and cfg.run.out == str(tmp_path / "out")
 
 
-@pytest.mark.parametrize("sets, message", [
+BAD_SETTINGS = [
     (["run.colour=1"], "run.colour: no such setting"),
     (["stage9.x=1"], "[stage9]: no such section"),
     (["run.concurrency=\"many\""], "run.concurrency: expected int"),
@@ -61,11 +61,21 @@ def test_relative_paths_are_read_against_the_config(tmp_path):
     (["topic.framing=\"benchmark\""], "needs topic.source = benchmark"),
     (["stage2.claim_words=[30, 8]"], "stage2.claim_words"),
     (["advanced.models={a = \"anthropic/x\"}"], "per-task routing needs backend = api"),
-])
-def test_validation_lists_every_problem_before_any_call(tmp_path, sets, message):
-    with pytest.raises(S.ConfigError) as e:
-        S.load(_config(tmp_path), sets)
-    assert message in str(e.value)
+]
+
+
+def test_validation_lists_every_problem_before_any_call(tmp_path):
+    path = _config(tmp_path)
+    wrong = {}
+    for sets, message in BAD_SETTINGS:
+        try:
+            S.load(path, sets)
+        except S.ConfigError as e:
+            if message not in str(e):
+                wrong[" ".join(sets)] = f"message lacks {message!r}: {e}"
+        else:
+            wrong[" ".join(sets)] = "no ConfigError"
+    assert not wrong, wrong
 
 
 def test_points_are_ordered_on_the_run_path():

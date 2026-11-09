@@ -4,7 +4,6 @@ and resume, model routing.
 Sections, one per former test file: test_client.py, test_schema_retry.py,
 test_caching.py, test_resume_and_retry.py, test_model_routing.py (the
 batch client and the groq provider were retired on 2026-11-05)."""
-import contextlib
 import csv
 import json
 import threading
@@ -121,28 +120,53 @@ def _client(script, tmp_path=None):
     return c
 
 
-@pytest.mark.parametrize("script, modes", [
+RETRY_SCRIPTS = [
     (["clean"], ["api"]),                                 # one attempt, untouched
     (["fail", "ok"], ["api-error", "api-schema-retry"]),
     # initial + ONE amended attempt, no loop; both failures leave evidence
     (["fail", "fail"], ["api-error", "api-error"]),
-])
-def test_schema_retry(tmp_path, script, modes):
+]
+
+
+def _schema_retry_problems(tmp_path, script, modes):
+    """What went wrong running one planned `script` (empty: nothing)."""
     from orchestral.llm.base.structured import StructuredOutputError
     recovers = script[-1] != "fail"
     c = _client(list(script), tmp_path)
-    with contextlib.nullcontext() if recovers else pytest.raises(StructuredOutputError):
+    problems = []
+    try:
         out = c.structured(kind="qc_factors", schema=FactorEstimate, system="S", user="U")
-        assert out.up == 3.0
+    except StructuredOutputError:
+        if recovers:
+            problems.append("raised though the retry recovers")
+    else:
+        if not recovers:
+            problems.append("no StructuredOutputError")
+        elif out.up != 3.0:
+            problems.append(f"up={out.up}")
     # one accrual per attempt
-    assert c.usage_total()["calls"] == len(modes)
-    assert c.usage_total()["cost"] == pytest.approx(0.01 * len(modes))
+    u = c.usage_total()
+    if u["calls"] != len(modes) or u["cost"] != pytest.approx(0.01 * len(modes)):
+        problems.append(f"usage {u['calls']} calls, cost {u['cost']}")
     with open(c.log_path, newline="") as fh:
         rows = list(csv.DictReader(fh))
-    assert [r["mode"] for r in rows] == modes
-    if script[0] == "fail":
-        # the failed attempt carries its raw payload as evidence
-        assert "restatement" in rows[0]["output"] and '"up"' not in rows[0]["output"]
+    if [r["mode"] for r in rows] != modes:
+        problems.append(f"modes {[r['mode'] for r in rows]}")
+    # the failed attempt carries its raw payload as evidence
+    if script[0] == "fail" and rows and not (
+            "restatement" in rows[0]["output"] and '"up"' not in rows[0]["output"]):
+        problems.append(f"failed attempt logged {rows[0]['output']!r}")
+    return problems
+
+
+def test_every_schema_retry_script_logs_and_accrues_each_attempt(tmp_path):
+    wrong = {}
+    for i, (script, modes) in enumerate(RETRY_SCRIPTS):
+        d = tmp_path / str(i)
+        d.mkdir()
+        if problems := _schema_retry_problems(d, script, modes):
+            wrong["+".join(script)] = problems
+    assert not wrong, wrong
 
 
 def test_xml_drift_salvaged_without_api_call():

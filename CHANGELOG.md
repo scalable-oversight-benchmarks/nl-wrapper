@@ -81,6 +81,9 @@ turns that heading into its version.
   reason. Before, it was cut at 400 characters from the front, so a refusal
   that opened "The defect is real." read like an approval in `review.md`
   and in the round history.
+- Tests: every per-row parametrization is one test per rule that checks
+  every row and lists every failing one (1376 collected tests → 530, the
+  same 530 test functions, and the same package lines covered).
 
 ## 1.0.0 (2026-11-07)
 

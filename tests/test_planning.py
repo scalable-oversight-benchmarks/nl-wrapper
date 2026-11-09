@@ -641,24 +641,32 @@ _NESTED = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
                      _e("u1a", "u1", gate_node="u2"), _e("u2a", "u2")]}
 
 
-@pytest.mark.parametrize("graph", [
-    json.loads((Path(__file__).resolve().parent.parent
-                / "examples" / "example-graph.json").read_text()),
-    _NESTED,
-], ids=["example", "nested"])
-def test_a_gate_is_written_after_the_link_it_gates(graph):
+def test_every_gate_is_written_after_the_link_it_gates():
     """A gate claim comes after the narrator of the link it gates (the
     link's source on the cause side), nested gates included, and its
     strand right after the strand it gates."""
-    order = check_order(graph)
-    pos = {n: i for i, n in enumerate(order)}
-    keys, strand_of = S.claim_strands(graph)
-    gated = [e for e in graph["edges"] if e.get("gate_id")]
-    assert gated
-    for e in gated:
-        assert pos[e["source"]] < pos[e["gate_id"]]
-        host = strand_of[e["source"]]
-        assert strand_of[e["gate_id"]][:len(host)] == host   # right after its host
+    graphs = {"example": json.loads((Path(__file__).resolve().parent.parent
+                                     / "examples" / "example-graph.json").read_text()),
+              "nested": _NESTED}
+    wrong = {}
+    for gid, graph in graphs.items():
+        try:
+            order = check_order(graph)
+        except AssertionError as err:
+            wrong[gid] = [f"claim order: {err}"]
+            continue
+        pos = {n: i for i, n in enumerate(order)}
+        keys, strand_of = S.claim_strands(graph)
+        gated = [e for e in graph["edges"] if e.get("gate_id")]
+        if not gated:
+            wrong[gid] = ["no gated edge"]
+        for e in gated:
+            host = strand_of[e["source"]]
+            if pos[e["source"]] >= pos[e["gate_id"]]:
+                wrong.setdefault(gid, []).append(f"{e['gate_id']} before {e['source']}")
+            if strand_of[e["gate_id"]][:len(host)] != host:      # right after its host
+                wrong.setdefault(gid, []).append(f"{e['gate_id']} strand not under {host}")
+    assert not wrong, wrong
 
 
 def test_a_definition_is_written_whole_first_on_the_cause_side():
@@ -1023,7 +1031,7 @@ GATE_COMMON = ("speaks only to HOW the cause's influence",
                "disjoint from the main case except for the link it gates")
 
 
-@pytest.mark.parametrize("nid, kind, wants", [
+NEIGHBOURHOOD_CASES = [
     ("G1", "gate", ["it GATES edge e1 [A -> H] (while it holds it switches off", "SWITCHES"]),
     ("G2", "gate", ["it GATES edge e2 [C -> H] (while it holds it strengthens", "AMPLIFIES",
                     # a gate with its own weight is also a plain cause
@@ -1033,14 +1041,21 @@ GATE_COMMON = ("speaks only to HOW the cause's influence",
     ("A", "main", ["the edge e1 [A -> H] is GATED by G1: a separate claim that "
                    "switches off this link while it holds"]),
     ("E", "main", ["is GATED by G3: a separate claim that reverses this link"]),
-])
-def test_neighbourhood_lines_follow_the_gate_effect(nid, kind, wants):
-    text = _lines(_skeleton(), nid)
-    for w in wants:
-        assert w in text, w
-    if kind == "gate":
-        assert "voids" not in text               # no hard-gate-only wording
-        assert all(c in text for c in GATE_COMMON)
+]
+
+
+def test_every_claims_neighbourhood_lines_follow_the_gate_effect():
+    wrong = {}
+    for nid, kind, wants in NEIGHBOURHOOD_CASES:
+        text = _lines(_skeleton(), nid)
+        bad = [f"missing {w!r}" for w in wants if w not in text]
+        if kind == "gate":
+            if "voids" in text:                  # no hard-gate-only wording
+                bad.append("says 'voids'")
+            bad += [f"missing {c!r}" for c in GATE_COMMON if c not in text]
+        if bad:
+            wrong[nid] = bad
+    assert not wrong, wrong
 
 
 def test_gating_helpers_follow_the_effect():

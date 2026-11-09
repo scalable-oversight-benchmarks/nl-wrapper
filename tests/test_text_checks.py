@@ -47,6 +47,20 @@ from nl_wrapper.stage2 import (
     route_restatement,
 )
 
+
+def _failures(cases, check):
+    """Run `check(*args)` on every `(id, args)` case; map the id of each case
+    whose check fails (an assertion, or a `pytest.raises` that saw nothing)
+    to what went wrong."""
+    bad = {}
+    for cid, args in cases:
+        try:
+            check(*args)
+        except (AssertionError, pytest.fail.Exception) as e:
+            bad[cid] = str(e)
+    return bad
+
+
 # ── from test_gate_checks.py ───────────────────────────────────────────────────────
 # Gates (phase D of the r3 review plan, 2026-10-15; revised 2026-10-16): a
 # gate and the cause it gates stay independent; a gate's mechanism must
@@ -144,38 +158,45 @@ def test_gate_effect_check():
 FIRM = (6.3, 1 / 6.3)                       # "powerful" both ways
 
 
-@pytest.mark.parametrize("gold, effect, read, change, want", [
+#: (id, (gold, effect, read, change, the findings wanted))
+GATE_TEXT_CASES = [
     # the gate-text gate shares `check_factors`' ONE band of tolerance
     # (ruling 2026-10-13): one band off passes …
-    (FIRM, None, (10.0, 0.1), "switched off", []),
+    ("one band off", (FIRM, None, (10.0, 0.1), "switched off", [])),
     # … two bands off fails, confirmed ("moderate" both ways vs "powerful";
     # the implied ratio 6.25 is two bands from gold's 39.7 too)
-    (FIRM, None, (2.5, 0.4), "switched off", [("magnitude", "g")]),
+    ("two bands off", (FIRM, None, (2.5, 0.4), "switched off", [("magnitude", "g")])),
     # the numbers land but the text describes a switch-off for a REVERSED
     # link (r3's n4)
-    ((1.36, 0.73), "reversed", (1.36, 0.73), "switched off", [("effect_mismatch", "g")]),
-])
-def test_gate_text_gate_findings(gold, effect, read, change, want):
-    from nl_wrapper.schemas import FactorEstimate
-    graph = {"edges": [{"source": "s", "target": "t", "up": 0.65, "down": 1.53}],
-             "gates": [{"node": "g", "source": "s", "target": "t", "up": gold[0],
-                        "down": gold[1], "effect": effect}]}
-    gl = {"g": "G holds", "s": "S holds", "t": "T holds"}
+    ("switch-off for reversed", ((1.36, 0.73), "reversed", (1.36, 0.73), "switched off",
+                                 [("effect_mismatch", "g")])),
+]
 
-    def stub(kind, schema, system, user):
-        if kind == "qc_gate_effect":
-            assert "Normally, the cause inhibits" in user
-            return GateEffectVerdict(change=change, mechanism_fits=True)
-        assert kind == "qc_factors" and "Established gate" in user
-        return FactorEstimate(up=read[0], down=read[1])
 
-    keys, fails = qc.run_gate_text_check(LLMClient(mock=stub), graph, gl,
-                                        {("g", "s", "t"): {"text": "x"}}, workers=1,
-                                        prime=False)
-    assert keys == [("g", "s", "t")]
-    assert [(f["kind"], f["gate"]) for f in fails] == want
-    assert all(f["confirmed"] for f in fails)
-    assert all(f["check"] == "gate_text_gate" for f in fails if f["kind"] == "magnitude")
+def test_every_gate_text_gate_case_finds_its_findings():
+    def check(gold, effect, read, change, want):
+        graph = {"edges": [{"source": "s", "target": "t", "up": 0.65, "down": 1.53}],
+                 "gates": [{"node": "g", "source": "s", "target": "t", "up": gold[0],
+                            "down": gold[1], "effect": effect}]}
+        gl = {"g": "G holds", "s": "S holds", "t": "T holds"}
+
+        def stub(kind, schema, system, user):
+            if kind == "qc_gate_effect":
+                assert "Normally, the cause inhibits" in user
+                return GateEffectVerdict(change=change, mechanism_fits=True)
+            assert kind == "qc_factors" and "Established gate" in user
+            return FactorEstimate(up=read[0], down=read[1])
+
+        keys, fails = qc.run_gate_text_check(LLMClient(mock=stub), graph, gl,
+                                            {("g", "s", "t"): {"text": "x"}}, workers=1,
+                                            prime=False)
+        assert keys == [("g", "s", "t")]
+        assert [(f["kind"], f["gate"]) for f in fails] == want
+        assert all(f["confirmed"] for f in fails)
+        assert all(f["check"] == "gate_text_gate" for f in fails if f["kind"] == "magnitude")
+
+    bad = _failures(GATE_TEXT_CASES, check)
+    assert not bad, bad
 
 
 # ── from test_factor_tolerance.py ──────────────────────────────────────────────────
@@ -239,29 +260,37 @@ NEAR = (4.0, 0.25)                       # one band from gold both ways
 WEAK = (1.2, 0.9)                        # far too weak
 
 
-@pytest.mark.parametrize("votes, n_calls, kind, outcome, note_has", [
-    ([NEAR], 1, None, None, None),                       # a pass needs no confirm
-    ([MISS, MISS], 2, "magnitude", "confirmed", None),   # flag + independent confirm
+#: (id, (votes, n_calls, kind, outcome, note_has))
+MAJORITY_CASES = [
+    ("pass", ([NEAR], 1, None, None, None)),                      # a pass needs no confirm
+    ("confirmed", ([MISS, MISS], 2, "magnitude", "confirmed", None)),  # flag + confirm
     # the confirmation is judged at one band too: a split, the third decides
-    ([MISS, NEAR, NEAR], 3, "magnitude", "advisory", "NOT confirmed"),
-    ([WEAK, (8.0, 0.12), (7.5, 0.13)], 3, "magnitude", "advisory", "NOT confirmed"),
+    ("split, near", ([MISS, NEAR, NEAR], 3, "magnitude", "advisory", "NOT confirmed")),
+    ("split, strong", ([WEAK, (8.0, 0.12), (7.5, 0.13)], 3, "magnitude", "advisory",
+                       "NOT confirmed")),
     # a direction flip on the confirmation escalates to the most severe kind
-    ([WEAK, (0.2, 5.0)], 2, "direction", "confirmed", "2 of 2"),
-])
-def test_check_factors_majority(votes, n_calls, kind, outcome, note_has):
-    c, calls = _seq("qc_factors", [FactorEstimate(up=u, down=d) for u, d in votes])
-    f = qc.check_factors(c, EDGE, "X", "Y", TEXT, FIRM_UP, FIRM_DOWN)
-    assert len(calls) == n_calls
-    if kind is None:
-        assert f is None
-        return
-    assert f["kind"] == kind
-    if outcome == "confirmed":
-        assert f.get("confirmed") is True and not f.get("advisory")
-    else:
-        assert f["advisory"] is True and f["confirm_up"] == votes[1][0]
-    if note_has:
-        assert note_has in f["note"]
+    ("flip escalates", ([WEAK, (0.2, 5.0)], 2, "direction", "confirmed", "2 of 2")),
+]
+
+
+def test_every_check_factors_majority_case():
+    def check(votes, n_calls, kind, outcome, note_has):
+        c, calls = _seq("qc_factors", [FactorEstimate(up=u, down=d) for u, d in votes])
+        f = qc.check_factors(c, EDGE, "X", "Y", TEXT, FIRM_UP, FIRM_DOWN)
+        assert len(calls) == n_calls
+        if kind is None:
+            assert f is None
+            return
+        assert f["kind"] == kind
+        if outcome == "confirmed":
+            assert f.get("confirmed") is True and not f.get("advisory")
+        else:
+            assert f["advisory"] is True and f["confirm_up"] == votes[1][0]
+        if note_has:
+            assert note_has in f["note"]
+
+    bad = _failures(MAJORITY_CASES, check)
+    assert not bad, bad
 
 
 def test_edge_gate_odds_ratio_backup_is_one_band():
@@ -284,17 +313,22 @@ def _evidence(factor_seq, gold=3.0):
     return f, calls
 
 
-@pytest.mark.parametrize("reads, n_calls, fails", [
-    ([4.5], 1, False),          # gold 3.0 "moderate", read "substantial": a pass
-    ([8.5], 2, True),           # read "dramatic": the reviewed v31 miss, confirmed
-])
-def test_evidence_gate_tolerance(reads, n_calls, fails):
-    f, calls = _evidence(reads)
-    assert len(calls) == n_calls
-    if not fails:
-        assert f is None
-    else:
-        assert f["kind"] == "magnitude" and f["graded_factor"] == reads[0] and f["confirmed"]
+def test_evidence_gate_passes_one_band_off_and_fails_two():
+    def check(reads, n_calls, fails):
+        f, calls = _evidence(reads)
+        assert len(calls) == n_calls
+        if not fails:
+            assert f is None
+        else:
+            assert f["kind"] == "magnitude" and f["graded_factor"] == reads[0] and f["confirmed"]
+
+    bad = _failures([
+        # gold 3.0 "moderate", read "substantial": a pass
+        ("one band", ([4.5], 1, False)),
+        # read "dramatic": the reviewed v31 miss, confirmed
+        ("two bands", ([8.5], 2, True)),
+    ], check)
+    assert not bad, bad
 
 
 # ── from test_credence_and_unresolved.py ───────────────────────────────────────────
@@ -303,35 +337,41 @@ def test_evidence_gate_tolerance(reads, n_calls, fails):
 # ship with an open issue. Offline; the pipeline tests need the
 # probability-flow 1.x package.
 
-@pytest.mark.parametrize("gold, guess, kind", [
-    (0.68, 0.72, None),             # same band
-    (0.62, 0.55, None),             # across a band edge, within CREDENCE_TOL
-    (0.68, 0.50, "magnitude"),      # likely read as an even chance
-    (0.30, 0.75, "direction"),      # unlikely read as likely
-    (0.68, 1.4, "magnitude"),       # not a probability
-])
-def test_credence_verdict(gold, guess, kind):
-    assert qc.credence_verdict(guess, gold)[0] == kind
+def test_every_credence_verdict_reads_its_band():
+    cases = [  # (gold, guess, kind)
+        (0.68, 0.72, None),             # same band
+        (0.62, 0.55, None),             # across a band edge, within CREDENCE_TOL
+        (0.68, 0.50, "magnitude"),      # likely read as an even chance
+        (0.30, 0.75, "direction"),      # unlikely read as likely
+        (0.68, 1.4, "magnitude"),       # not a probability
+    ]
+    wrong = {(gold, guess): {"got": got, "want": kind} for gold, guess, kind in cases
+             if (got := qc.credence_verdict(guess, gold)[0]) != kind}
+    assert not wrong, wrong
 
 
-@pytest.mark.parametrize("probs, outcome", [
-    ([0.7], None),                        # a pass costs one judgment
-    ([0.2, 0.2], "confirmed"),
-    ([0.2, 0.7, 0.65], "advisory"),       # a split: the third decides (user, 2026-10-16)
-    ([0.2, 0.7, 0.25], "confirmed"),
-])
-def test_credence_flag_needs_a_confirming_judgment(probs, outcome):
-    seq = iter(CredenceEstimate(probability=p) for p in probs)
-    f = qc.check_credence(LLMClient(mock=lambda **_: next(seq)), "n1", "A claim.",
-                          "this is likely", 0.68)
-    if outcome is None:
-        assert f is None
-        return
-    assert f["kind"] == "direction" and f["judgments"] == probs
-    if outcome == "advisory":
-        assert f["advisory"] is True and not f.get("confirmed")
-    else:
-        assert f["confirmed"] is True and not f.get("advisory")
+def test_credence_flag_needs_a_confirming_judgment():
+    def check(probs, outcome):
+        seq = iter(CredenceEstimate(probability=p) for p in probs)
+        f = qc.check_credence(LLMClient(mock=lambda **_: next(seq)), "n1", "A claim.",
+                              "this is likely", 0.68)
+        if outcome is None:
+            assert f is None
+            return
+        assert f["kind"] == "direction" and f["judgments"] == probs
+        if outcome == "advisory":
+            assert f["advisory"] is True and not f.get("confirmed")
+        else:
+            assert f["confirmed"] is True and not f.get("advisory")
+
+    bad = _failures([
+        ("pass", ([0.7], None)),                        # a pass costs one judgment
+        ("confirmed", ([0.2, 0.2], "confirmed")),
+        # a split: the third decides (user, 2026-10-16)
+        ("split, cleared", ([0.2, 0.7, 0.65], "advisory")),
+        ("split, confirmed", ([0.2, 0.7, 0.25], "confirmed")),
+    ], check)
+    assert not bad, bad
 
 
 def _fixture():
@@ -487,40 +527,51 @@ _D_obs = FakeView(
     repair_pick=lambda nodes: sorted(nodes)[-1])
 
 
-@pytest.mark.parametrize("verdict, expect, routes", [
-    (dict(restates_claim=True, restated=_RESTATED,
-          note="the plate re-scan finds the claimed periodic fading"),
-     {"kind": "restates_claim", "restates_claim": True, "restated": _RESTATED},
-     [(("evidence", "v12"), "observation_restates", [_RESTATED, "RE-ASSERTS"])]),
-    (dict(denies_claim=True, denied=_DENIED,
-          note="the gauge reading says the wheel was not jammed"),
-     {"kind": "denies_claim", "denies_claim": True, "restates_claim": False,
-      "denied": _DENIED},
-     [(("evidence", "v12"), "observation_denies", [_DENIED, "DENIES"])]),
-    (dict(screen="v0"),
-     {"kind": "bears_beyond", "beyond_claim": "v0"},
-     [(("evidence", "v12"), "observation_beyond:v0", ["shows the dispersal"])]),
-    (dict(screen="v0", restates_claim=True, restated="x", note="n"),
-     {"restates_claim": True},
-     [(("evidence", "v12"), "observation_restates", []),
-      (("evidence", "v12"), "observation_beyond:v0", [])]),
-], ids=["restates", "denies", "screening-off", "both"])
-def test_observation_verdicts_route(verdict, expect, routes):
+#: (id, (verdict, the finding's fields wanted, the routes wanted))
+OBSERVATION_VERDICTS = [
+    ("restates", (
+        dict(restates_claim=True, restated=_RESTATED,
+             note="the plate re-scan finds the claimed periodic fading"),
+        {"kind": "restates_claim", "restates_claim": True, "restated": _RESTATED},
+        [(("evidence", "v12"), "observation_restates", [_RESTATED, "RE-ASSERTS"])])),
+    ("denies", (
+        dict(denies_claim=True, denied=_DENIED,
+             note="the gauge reading says the wheel was not jammed"),
+        {"kind": "denies_claim", "denies_claim": True, "restates_claim": False,
+         "denied": _DENIED},
+        [(("evidence", "v12"), "observation_denies", [_DENIED, "DENIES"])])),
+    ("screening-off", (
+        dict(screen="v0"),
+        {"kind": "bears_beyond", "beyond_claim": "v0"},
+        [(("evidence", "v12"), "observation_beyond:v0", ["shows the dispersal"])])),
+    ("both", (
+        dict(screen="v0", restates_claim=True, restated="x", note="n"),
+        {"restates_claim": True},
+        [(("evidence", "v12"), "observation_restates", []),
+         (("evidence", "v12"), "observation_beyond:v0", [])])),
+]
+
+
+def test_every_failing_observation_verdict_routes():
     """Each failing verdict is a finding of its kind, routed to evidence
     regeneration with the problem quoted."""
-    verdict = dict(verdict)
-    rid = verdict.pop("screen", None)
-    screen = (ScreeningVerdict(beyond=[BeyondClaim(claim=rid, when="both",
-                                                   why="shows the dispersal")])
-              if rid else None)
-    c, _ = _judge(ObservationIndependence(**{"restates_claim": False, **verdict}), screen)
-    f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
-                             f"The mill log records {_DENIED}.", {"v0": "H"})
-    assert {k: f[k] for k in expect} == expect
-    got = stage2.route_observation(_D_obs, f)
-    assert [(item, kind) for item, kind, _ in got] == [(i, k) for i, k, _ in routes]
-    for (_, _, line), (_, _, words) in zip(got, routes):
-        assert all(w in line for w in words), line
+    def check(verdict, expect, routes):
+        verdict = dict(verdict)
+        rid = verdict.pop("screen", None)
+        screen = (ScreeningVerdict(beyond=[BeyondClaim(claim=rid, when="both",
+                                                       why="shows the dispersal")])
+                  if rid else None)
+        c, _ = _judge(ObservationIndependence(**{"restates_claim": False, **verdict}), screen)
+        f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
+                                 f"The mill log records {_DENIED}.", {"v0": "H"})
+        assert {k: f[k] for k in expect} == expect
+        got = stage2.route_observation(_D_obs, f)
+        assert [(item, kind) for item, kind, _ in got] == [(i, k) for i, k, _ in routes]
+        for (_, _, line), (_, _, words) in zip(got, routes):
+            assert all(w in line for w in words), line
+
+    bad = _failures(OBSERVATION_VERDICTS, check)
+    assert not bad, bad
 
 
 def test_beyond_claim_ids_outside_the_case_or_its_own_never_count():
@@ -619,19 +670,26 @@ def _rows():
         KIC9_OBSERVATIONS, KIC9_CLAIMS, exempt_texts=EXEMPT)}
 
 
-@pytest.mark.parametrize("gl, obs, flagged", [
-    ({"v0": KIC9_CLAIMS["v0"], "v12": KIC9_CLAIMS["v12"]},
-     {"v12": KIC9_OBSERVATIONS["v12"]}, ["v12"]),
-    ({"v0": KIC9_CLAIMS["v0"], "v12": KIC9_CLAIMS["v12"]},
-     {"v12": "The Okafor survey's spectra from two recent dimming "
-             "episodes show the star's colour shifting redward in each."}, []),
-    # mock-style texts: one shared id token never reaches the floor
-    ({"v1": "claim v1 holds"}, {"v1": "v1 archive logs v1 report v1 filed"}, []),
-], ids=["v12-hit", "distinct-miss", "mock-miss"])
-def test_overlap_screen_on_a_small_glossary(gl, obs, flagged):
-    exempt = EXEMPT if "v0" in gl else ()
-    fails = qc.observation_overlap(obs, gl, exempt_texts=exempt)
-    assert [(f["node"], f["level"]) for f in fails] == [(n, "failure") for n in flagged]
+def test_overlap_screen_on_a_small_glossary():
+    cases = {  # id: (glossary, observations, the nodes flagged)
+        "v12-hit": ({"v0": KIC9_CLAIMS["v0"], "v12": KIC9_CLAIMS["v12"]},
+                    {"v12": KIC9_OBSERVATIONS["v12"]}, ["v12"]),
+        "distinct-miss": ({"v0": KIC9_CLAIMS["v0"], "v12": KIC9_CLAIMS["v12"]},
+                          {"v12": "The Okafor survey's spectra from two recent dimming "
+                                  "episodes show the star's colour shifting redward in each."},
+                          []),
+        # mock-style texts: one shared id token never reaches the floor
+        "mock-miss": ({"v1": "claim v1 holds"}, {"v1": "v1 archive logs v1 report v1 filed"},
+                      []),
+    }
+    wrong = {}
+    for cid, (gl, obs, flagged) in cases.items():
+        exempt = EXEMPT if "v0" in gl else ()
+        fails = qc.observation_overlap(obs, gl, exempt_texts=exempt)
+        got = [(f["node"], f["level"]) for f in fails]
+        if got != [(n, "failure") for n in flagged]:
+            wrong[cid] = got
+    assert not wrong, wrong
 
 
 def test_overlap_screen_calibration_on_the_pack():
@@ -657,22 +715,25 @@ def test_overlap_screen_calibration_on_the_pack():
     assert fails[0]["check"] == "observation_overlap"
 
 
-@pytest.mark.parametrize("level", ["failure", "warning"])
-def test_overlap_det_row_splits_levels(level):
-    d = FakeView(
-        evidence_texts={k: {"observation": v}
-                        for k, v in KIC9_OBSERVATIONS.items()},
-        pv_exempt=EXEMPT)
-    det = stage2.OBSERVATION_OVERLAP
-    assert det in stage2.DETS and det.name in stage2.QC_DET
-    got = det.check(d, KIC9_CLAIMS) if level == "failure" else det.warnings(d, KIC9_CLAIMS)
-    assert {f["level"] for f in got} == {level}
-    if level == "failure":
-        routed = stage2.route_observation_overlap(
-            FakeView(claims={"v12": "c"}),
-            next(f for f in got if f["node"] == "v12"))
-        assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
-        assert "“bellamy”" in routed[0][2]
+def test_overlap_det_row_splits_levels():
+    def check(level):
+        d = FakeView(
+            evidence_texts={k: {"observation": v}
+                            for k, v in KIC9_OBSERVATIONS.items()},
+            pv_exempt=EXEMPT)
+        det = stage2.OBSERVATION_OVERLAP
+        assert det in stage2.DETS and det.name in stage2.QC_DET
+        got = det.check(d, KIC9_CLAIMS) if level == "failure" else det.warnings(d, KIC9_CLAIMS)
+        assert {f["level"] for f in got} == {level}
+        if level == "failure":
+            routed = stage2.route_observation_overlap(
+                FakeView(claims={"v12": "c"}),
+                next(f for f in got if f["node"] == "v12"))
+            assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
+            assert "“bellamy”" in routed[0][2]
+
+    bad = _failures([(lvl, (lvl,)) for lvl in ("failure", "warning")], check)
+    assert not bad, bad
 
 
 # ── from test_whole_case.py ────────────────────────────────────────────────────────

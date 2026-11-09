@@ -12,8 +12,6 @@ import json
 import re
 from pathlib import Path
 
-import pytest
-
 from nl_wrapper import calibration as C
 from nl_wrapper import qc, reasons
 from nl_wrapper.stage2 import duplicate_claims
@@ -63,11 +61,10 @@ def test_the_register_is_well_formed():
         assert r["label"] != "bad" or r.get("breaks"), r["id"]
 
 
-@pytest.mark.parametrize("row", [r for r in ROWS if not r.get("computed")],
-                         ids=lambda r: r["id"])
-def test_every_registered_example_is_still_in_its_prompt(row):
-    missing = [p for p in _pieces(row["text"]) if p not in CORPUS]
-    assert not missing, f"{row['id']} ({row['source']}): not in any prompt: {missing}"
+def test_every_registered_example_is_still_in_its_prompt():
+    gone = {f"{r['id']} ({r['source']})": missing for r in ROWS if not r.get("computed")
+            if (missing := [p for p in _pieces(r["text"]) if p not in CORPUS])}
+    assert not gone, f"not in any prompt: {gone}"
 
 
 def test_every_good_or_bad_example_in_a_prompt_is_registered():
@@ -156,10 +153,10 @@ def screens(row):
     return hits
 
 
-@pytest.mark.parametrize("row", [r for r in ROWS if r["label"] == "good"
-                                 and r["text_kind"] != "phrase"], ids=lambda r: r["id"])
-def test_a_good_example_passes_every_screen(row):
-    assert screens(row) == [], f"{row['id']} ({row['prompt']}): {screens(row)}"
+def test_every_good_example_passes_every_screen():
+    tripped = {f"{r['id']} ({r['prompt']})": hits for r in ROWS
+               if r["label"] == "good" and r["text_kind"] != "phrase" if (hits := screens(r))}
+    assert not tripped, tripped
 
 
 def test_the_screens_still_catch_the_bad_examples_they_caught():

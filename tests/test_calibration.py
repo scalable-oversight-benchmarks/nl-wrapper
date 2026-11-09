@@ -117,33 +117,45 @@ def test_blurb_fallback_lands_the_claims_own_band():
     assert qc.band_word_screen(g, gl, blurbs=out) == []
 
 
-@pytest.mark.parametrize("assembled, want", [
-    (lambda R: R.evidence_effect_sentence("given this, the odds fall mildly"),
+FRAME_CASES = [
+    ("evidence-own-frame",
+     lambda R: R.evidence_effect_sentence("given this, the odds fall mildly"),
      "Given this, the odds fall mildly."),
-    (lambda R: R.evidence_effect_sentence("the odds rise", "Had it not been so, they fall"),
+    ("evidence-with-counterfactual",
+     lambda R: R.evidence_effect_sentence("the odds rise", "Had it not been so, they fall"),
      "Given this, the odds rise. Had it not been so, they fall."),
-    (lambda R: R.assemble_factor_relation("Should the cause hold, x lifts them",
+    ("factor-relation",
+     lambda R: R.assemble_factor_relation("Should the cause hold, x lifts them",
                                           "should it not, y lowers them"),
      "Should the cause hold, x lifts them. Should it not, y lowers them."),
-    (lambda R: R.assemble_gate_relation("“C”", "while “G” holds, should “C” hold, "
+    ("gate-relation-named-gate",
+     lambda R: R.assemble_gate_relation("“C”", "while “G” holds, should “C” hold, "
                                         "it lifts them", "it eases them", gate_q="“G”"),
      "While “G” holds, should “C” hold, it lifts them. Should it not, it eases them."),
-    (lambda R: R.assemble_gate_relation("“C”", "while the gate holds, should “C” hold, "
+    ("gate-relation-the-gate",
+     lambda R: R.assemble_gate_relation("“C”", "while the gate holds, should “C” hold, "
                                         "it lifts them", "it eases them", gate_q="“G”"),
      "While “G” holds, should “C” hold, it lifts them. Should it not, it eases them."),
-    (lambda R: R.evidence_effect_sentence("given that the log is kept, odds rise"),
-     "Given this, and given that the log is kept, odds rise."),  # not a frame: joined
-    (lambda R: R.evidence_effect_sentence("Given a book that marks lots, odds rise"),
+    ("given-that-is-not-a-frame",                                # not a frame: joined
+     lambda R: R.evidence_effect_sentence("given that the log is kept, odds rise"),
+     "Given this, and given that the log is kept, odds rise."),
+    ("given-a-is-not-a-frame",
+     lambda R: R.evidence_effect_sentence("Given a book that marks lots, odds rise"),
      "Given this, and given a book that marks lots, odds rise."),
-    (lambda R: R.evidence_effect_sentence(R.effect_clause("given that it is kept, odds rise")),
-     "Given this, and given that it is kept, odds rise."),       # repairing twice is once
-])
-def test_a_frame_the_writer_repeats_is_not_doubled(assembled, want):
+    ("repairing-twice-is-once",
+     lambda R: R.evidence_effect_sentence(R.effect_clause("given that it is kept, odds rise")),
+     "Given this, and given that it is kept, odds rise."),
+]
+
+
+def test_a_frame_the_writer_repeats_is_never_doubled():
     """Regression (r3 lighthouse run, 2026-10-15): six evidence texts read
     "Given this, given this, …" — the writer opened its clause with the
     frame the assembler adds."""
     from nl_wrapper import reasons
-    assert assembled(reasons) == want
+    wrong = {cid: {"got": got, "want": want} for cid, assembled, want in FRAME_CASES
+             if (got := assembled(reasons)) != want}
+    assert not wrong, wrong
 
 
 def test_blurb_problems_name_the_broken_rule():

@@ -4,6 +4,7 @@ generator, and the viewer.
 Sections, one per former test file: test_causal_graph.py,
 test_causal_graph_pipeline.py, test_generate_cg.py, test_viewer.py."""
 import csv
+import importlib.util
 import json
 import math
 import os
@@ -30,6 +31,18 @@ if HAVE_PF:
 # Needs probability-flow on the path and skips itself otherwise:
 #
 #     PYTHONPATH="<pf 1.x checkout>:." python -m pytest tests/test_causal_graph.py
+
+def _failing_rows(rows, check):
+    """{row: what failed} for every row whose `check(row)` fails an assert
+    (or a pytest.raises that did not raise): one test reports every row."""
+    wrong = {}
+    for row in rows:
+        try:
+            check(row)
+        except (AssertionError, pytest.fail.Exception) as e:
+            wrong[row] = str(e) or "assertion failed"
+    return wrong
+
 
 PF_EXAMPLES = (os.path.join(os.path.dirname(pf.__file__), "..", "examples")
                if pf else "")
@@ -565,16 +578,7 @@ def _no_calls(kind, schema, system, user):
     raise AssertionError(f"a model call ({kind}) before the refusal")
 
 
-@needs_pf
-@pytest.mark.parametrize("name", ["twelve-angry-men", "speeding-camera"])
-def test_hand_authored_table_cpds_are_refused_up_front(name, tmp_path):
-    """pf's hand-authored examples carry table CPDs over parents (no odds
-    factors to word): run refuses them with every problem listed and no
-    model call; the adapter's skeleton raises a clear error, not an
-    AttributeError."""
-    path = PF_EXAMPLES_cgp / f"{name}.json"
-    if not path.exists():
-        pytest.skip("probability-flow examples not present")
+def _refused_up_front(path, tmp_path):
     doc = path.read_text()
     problems = preflight(doc)
     assert problems and all("table CPD over its parents" in p or "operator" in p
@@ -596,6 +600,24 @@ def test_hand_authored_table_cpds_are_refused_up_front(name, tmp_path):
     assert bad[broken][0].startswith("unreadable")
     report = preflight_report(bad)
     assert report.startswith("2 input(s) cannot be decorated — nothing was started")
+
+
+@needs_pf
+def test_every_hand_authored_table_cpd_example_is_refused_up_front(tmp_path):
+    """pf's hand-authored examples carry table CPDs over parents (no odds
+    factors to word): run refuses them with every problem listed and no
+    model call; the adapter's skeleton raises a clear error, not an
+    AttributeError."""
+    paths = [p for name in ("twelve-angry-men", "speeding-camera")
+             if (p := PF_EXAMPLES_cgp / f"{name}.json").exists()]
+    if not paths:
+        pytest.skip("probability-flow examples not present")
+
+    def check(path):
+        (tmp_path / path.stem).mkdir()
+        _refused_up_front(path, tmp_path / path.stem)
+    wrong = _failing_rows(paths, check)
+    assert not wrong, wrong
 
 
 @needs_pf
@@ -831,13 +853,17 @@ def test_panel_text_comes_from_the_document(decorated, tmp_path):
 
 
 @needs_pf
-@pytest.mark.parametrize("layout, wrap", [("layered", 'class="wrap "'),
-                                          (None, 'class="wrap mpl"')])
-def test_picture_has_a_hit_area_per_item(decorated, tmp_path, layout, wrap):
+def test_both_pictures_have_a_hit_area_per_item(decorated, tmp_path):
     """Both pictures — the layered one and pf's matplotlib tree (the default
     left panel) — carry one hit area per item, on the viewer's ids."""
-    if layout is None:
-        pytest.importorskip("matplotlib")
+    pictures = [("layered", 'class="wrap "')]
+    if importlib.util.find_spec("matplotlib"):
+        pictures.append((None, 'class="wrap mpl"'))
+    wrong = _failing_rows(pictures, lambda row: _hit_areas(decorated, tmp_path, *row))
+    assert not wrong, wrong
+
+
+def _hit_areas(decorated, tmp_path, layout, wrap):
     i, text = decorated
     n_claims, n_causal, n_gates, n_conj, n_ev = _counts(json.loads(text))
     kw = {"layout_name": layout} if layout else {}

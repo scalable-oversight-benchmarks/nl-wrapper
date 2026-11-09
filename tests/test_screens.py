@@ -59,35 +59,56 @@ def _gl(**over):
     return gl
 
 
-@pytest.mark.parametrize("over, kind, level, cross, phrase", [
-    (KARVEL, "shared_entity", "failure", True, "karvel ledger"),
+def _failing_rows(rows, check):
+    """Run `check(*row)` on every row of `rows` ({id: row}); return {id: why}
+    for each row whose check failed, so one assert reports them all."""
+    bad = {}
+    for rid, row in rows.items():
+        try:
+            check(*row)
+        except (AssertionError, pytest.fail.Exception) as e:
+            bad[rid] = str(e) or repr(e)
+    return bad
+
+
+PROP_VARIETY_LEVELS = {
+    "entity-cross": (KARVEL, "shared_entity", "failure", True, "karvel ledger"),
     # co-parents under a1: same strand, not chained — advisory here (the
     # co-parent gate provides the judged check)
-    ({"a2": KARVEL["a2"],
-      "a3": "the Karvel Ledger omits the harbor fees for that season"},
-     "shared_entity", "warning", False, "karvel ledger"),
+    "entity-same-strand": (
+        {"a2": KARVEL["a2"],
+         "a3": "the Karvel Ledger omits the harbor fees for that season"},
+        "shared_entity", "warning", False, "karvel ledger"),
     # a >= 5-token shared run (two overlapping windows) is a strong signal
-    ({"b1": "the harbor master logged twelve barrels of refined pitch that night",
-      "c1": "customs officers counted twelve barrels of refined pitch at dawn"},
-     "shared_phrase", "failure", True, "barrels of refined"),
+    "long-ngram": (
+        {"b1": "the harbor master logged twelve barrels of refined pitch that night",
+         "c1": "customs officers counted twelve barrels of refined pitch at dawn"},
+        "shared_phrase", "failure", True, "barrels of refined"),
     # one generic 4-gram ("by a wide margin" class) is register, not
     # dependence — advisory even cross-branch
-    ({"b1": "the flood gauge reading exceeded the design limit by a wide margin",
-      "c1": "voting returns favored the levy by a wide margin across wards"},
-     "shared_phrase", "warning", True, None),
+    "plain-window": (
+        {"b1": "the flood gauge reading exceeded the design limit by a wide margin",
+         "c1": "voting returns favored the levy by a wide margin across wards"},
+        "shared_phrase", "warning", True, None),
     # a numeral-bearing shared window is specific enough to be strong
-    ({"b1": "the ledger entry records 4,700 marks paid at the gate",
-      "c1": "a receipt copy shows 4,700 marks paid at settlement"},
-     "shared_phrase", "failure", True, None),
-], ids=["entity-cross", "entity-same-strand", "long-ngram", "plain-window", "numeral"])
-def test_prop_variety_levels(over, kind, level, cross, phrase):
-    out = qc.prop_variety(_gl(**over), G, "hypothesis")
-    assert len(out) == 1, out
-    f = out[0]
-    assert (f["kind"], f["level"], f["cross_branch"]) == (kind, level, cross)
-    assert f["nodes"] == sorted(over)
-    if phrase:
-        assert phrase in f["phrase"]
+    "numeral": (
+        {"b1": "the ledger entry records 4,700 marks paid at the gate",
+         "c1": "a receipt copy shows 4,700 marks paid at settlement"},
+        "shared_phrase", "failure", True, None),
+}
+
+
+def test_every_prop_variety_collision_gets_its_kind_and_level():
+    def check(over, kind, level, cross, phrase):
+        out = qc.prop_variety(_gl(**over), G, "hypothesis")
+        assert len(out) == 1, out
+        f = out[0]
+        assert (f["kind"], f["level"], f["cross_branch"]) == (kind, level, cross)
+        assert f["nodes"] == sorted(over)
+        if phrase:
+            assert phrase in f["phrase"]
+    bad = _failing_rows(PROP_VARIETY_LEVELS, check)
+    assert not bad, bad
 
 
 def _gated_b1():
@@ -109,50 +130,59 @@ FINCH = {"b1": "Finch's Workshop billed the crown for repairs in 1902",
          "c1": "a fire watch log notes smoke over Finch's Workshop"}
 
 
-@pytest.mark.parametrize("graph, over, exempt, control", [
+PROP_VARIETY_EXEMPTIONS = {
     # an evidence chain (a2 -> a1) legitimately stays on one subject
-    (G, {"a2": KARVEL["a2"],
-         "a1": "the Karvel Ledger was seized by the auditors in April"}, (), None),
+    "chain": (G, {"a2": KARVEL["a2"],
+                  "a1": "the Karvel Ledger was seized by the auditors in April"}, (), None),
     # the hypothesis names Aldous Finch: the token-level exemption covers
     # derived phrases like "Finch's Workshop"
-    (G, FINCH, ("Aldous Finch forged the deed",), "with no exempt texts"),
+    "topic-furniture": (G, FINCH, ("Aldous Finch forged the deed",),
+                        "with no exempt texts"),
     # an entity in >= topical_at propositions is graph-wide furniture; at
     # three occurrences (below the threshold) it still flags
-    (G, MERIDIAN, (), "c1 back to its base text"),
+    "topical-entity": (G, MERIDIAN, (), "c1 back to its base text"),
     # a window shared by >= topical_at propositions is the case's furniture
-    (G, {"a1": f"the audit trail was archived {TAIL} under seal",
-         "a2": f"a template defect memo circulated {TAIL} internally",
-         "b1": f"the exercise calendar shifted {TAIL} by two weeks",
-         "c1": f"trading access logs were rotated {TAIL} as scheduled"}, (), None),
-    ({"nodes": [], "edges": EDGES,
-      "conjunctions": [{"target": "a1", "sources": ["b1", "c1"]}]},
-     {"b1": "the Vessel Arna cleared the strait before the storm",
-      "c1": "the Vessel Arna carried no registered pilot aboard"}, (), None),
+    "topical-window": (G, {"a1": f"the audit trail was archived {TAIL} under seal",
+                           "a2": f"a template defect memo circulated {TAIL} internally",
+                           "b1": f"the exercise calendar shifted {TAIL} by two weeks",
+                           "c1": f"trading access logs were rotated {TAIL} as scheduled"},
+                       (), None),
+    "conjunction-members": (
+        {"nodes": [], "edges": EDGES,
+         "conjunctions": [{"target": "a1", "sources": ["b1", "c1"]}]},
+        {"b1": "the Vessel Arna cleared the strait before the storm",
+         "c1": "the Vessel Arna carried no registered pilot aboard"}, (), None),
     # a gate node may share its gated edge's source's subject (the head pair
     # must engage the gated inference's machinery)
-    (_gated_b1(), {"b1": "the Ostrel Assay reported tin in the north seam",
-                   "c1": "the Ostrel Assay was run on a contaminated sample"}, (), None),
+    "gate-head-pair": (
+        _gated_b1(), {"b1": "the Ostrel Assay reported tin in the north seam",
+                      "c1": "the Ostrel Assay was run on a contaminated sample"}, (), None),
     # d1 feeds BOTH a2 and b1: their common ancestor licenses a shared anchor
-    ({"nodes": [], "edges": EDGES + [{"source": "d1", "target": "a2", "lr": 2.0},
-                                     {"source": "d1", "target": "b1", "lr": 2.0}]},
-     dict(KARVEL, d1="a clerk resigned from the counting house that winter"),
-     (), "without the shared ancestor"),
-], ids=["chain", "topic-furniture", "topical-entity", "topical-window",
-        "conjunction-members", "gate-head-pair", "shared-upstream"])
-def test_prop_variety_exemptions(graph, over, exempt, control):
-    gl = _gl(**over)
-    assert qc.prop_variety(gl, graph, "hypothesis", exempt_texts=exempt) == []
-    if control is None:
-        return
-    # the negative control: the same pair flags once its exemption is gone
-    if control == "with no exempt texts":
-        out = qc.prop_variety(gl, graph, "hypothesis")
-    elif control == "c1 back to its base text":
-        out = qc.prop_variety(dict(gl, c1=BASE["c1"]), graph, "hypothesis")
-    else:
-        out = qc.prop_variety({k: v for k, v in gl.items() if k != "d1"},
-                              G, "hypothesis")
-    assert [f["level"] for f in out if f["level"] == "failure"], out
+    "shared-upstream": (
+        {"nodes": [], "edges": EDGES + [{"source": "d1", "target": "a2", "lr": 2.0},
+                                        {"source": "d1", "target": "b1", "lr": 2.0}]},
+        dict(KARVEL, d1="a clerk resigned from the counting house that winter"),
+        (), "without the shared ancestor"),
+}
+
+
+def test_every_prop_variety_exemption_clears_its_pair():
+    def check(graph, over, exempt, control):
+        gl = _gl(**over)
+        assert qc.prop_variety(gl, graph, "hypothesis", exempt_texts=exempt) == []
+        if control is None:
+            return
+        # the negative control: the same pair flags once its exemption is gone
+        if control == "with no exempt texts":
+            out = qc.prop_variety(gl, graph, "hypothesis")
+        elif control == "c1 back to its base text":
+            out = qc.prop_variety(dict(gl, c1=BASE["c1"]), graph, "hypothesis")
+        else:
+            out = qc.prop_variety({k: v for k, v in gl.items() if k != "d1"},
+                                  G, "hypothesis")
+        assert [f["level"] for f in out if f["level"] == "failure"], out
+    bad = _failing_rows(PROP_VARIETY_EXEMPTIONS, check)
+    assert not bad, bad
 
 
 def test_cross_branch_collision_repairs_the_later_claim():
@@ -236,43 +266,53 @@ def _filled(cores):
             for nid, core in cores.items()}
 
 
-@pytest.mark.parametrize("cores, graph, kind, level, phrase", [
+BLURB_VARIETY_HITS = {
     # a named source reused anywhere is a failure
-    ({"node-1": "the Vellmark Registry attests this",
-      "node-2": "per the Vellmark Registry this is doubted"},
-     None, "named_source", "failure", "vellmark registry"),
+    "named-source": ({"node-1": "the Vellmark Registry attests this",
+                      "node-2": "per the Vellmark Registry this is doubted"},
+                     None, "named_source", "failure", "vellmark registry"),
     # shared wording: a warning between unrelated claims ...
-    (CREW, None, "shared_phrase", "warning", None),
+    "phrase-unrelated": (CREW, None, "shared_phrase", "warning", None),
     # ... a failure between co-parents (sources of a common target)
-    (CREW, SIBLINGS, "shared_phrase", "failure", None),
-], ids=["named-source", "phrase-unrelated", "phrase-coparents"])
-def test_blurb_variety_hits(cores, graph, kind, level, phrase):
-    out = [f for f in qc.blurb_variety(_filled(cores), graph) if f["kind"] == kind]
-    assert [f["level"] for f in out] == [level], out
-    if phrase:
-        assert out[0]["nodes"] == ["node-1", "node-2"] and out[0]["phrase"] == phrase
+    "phrase-coparents": (CREW, SIBLINGS, "shared_phrase", "failure", None),
+}
+
+
+def test_every_blurb_variety_collision_gets_its_level():
+    def check(cores, graph, kind, level, phrase):
+        out = [f for f in qc.blurb_variety(_filled(cores), graph) if f["kind"] == kind]
+        assert [f["level"] for f in out] == [level], out
+        if phrase:
+            assert out[0]["nodes"] == ["node-1", "node-2"] and out[0]["phrase"] == phrase
+    bad = _failing_rows(BLURB_VARIETY_HITS, check)
+    assert not bad, bad
 
 
 PROP = "the northern dam failed during the spring flood season entirely"
 
 
-@pytest.mark.parametrize("pr", [
+BLURB_VARIETY_MISSES = {
     # attribution verbs + hedge adverbs + rumor-tier nouns are the rung's
     # voice, not a source identity
-    _filled({"node-1": "a dockside whisper alleges this, though such whispers "
-                       "are rarely reliable",
-             "node-2": "a quayside tale mentions this, though such whispers "
-                       "are rarely borne out"}),
+    "register-scaffolding": _filled({
+        "node-1": "a dockside whisper alleges this, though such whispers "
+                  "are rarely reliable",
+        "node-2": "a quayside tale mentions this, though such whispers "
+                  "are rarely borne out"}),
     # both frames quote the SAME claim: frame and suffix are stripped first
-    {"node-1": reasons.fill_blurb("a market rumor attests this", PROP),
-     "node-2": reasons.fill_blurb("an old census entry implies this", PROP)},
-    _filled({"node-1": "Harbormaster Voss's tide log records this",
-             "node-2": "a Guild of Lampwrights petition presumes this"}),
-    _filled({nid: mock_blurb(nid, 0.5)
-             for nid in ("node-1", "node-2", "node-3")}),
-], ids=["register-scaffolding", "frame-text", "distinct-sources", "mock-blurbs"])
-def test_blurb_variety_misses(pr):
-    assert qc.blurb_variety(pr) == []
+    "frame-text": {"node-1": reasons.fill_blurb("a market rumor attests this", PROP),
+                   "node-2": reasons.fill_blurb("an old census entry implies this", PROP)},
+    "distinct-sources": _filled({"node-1": "Harbormaster Voss's tide log records this",
+                                 "node-2": "a Guild of Lampwrights petition presumes this"}),
+    "mock-blurbs": _filled({nid: mock_blurb(nid, 0.5)
+                            for nid in ("node-1", "node-2", "node-3")}),
+}
+
+
+def test_no_blurb_variety_finding_on_distinct_sources():
+    tripped = {rid: out for rid, pr in BLURB_VARIETY_MISSES.items()
+               if (out := qc.blurb_variety(pr)) != []}
+    assert not tripped, tripped
 
 
 def test_frame_is_stripped_and_topic_furniture_is_not_a_named_source():
@@ -419,35 +459,38 @@ LEAK_WORDS = ("also", "another", "the other", "other", "remaining", "both",
               "alongside", "rest")
 
 
-@pytest.mark.parametrize("gl, text, want", SCREEN_CASES)
-def test_constituent_leak_screen(gl, text, want):
-    fails = qc.constituent_leaks({("p", "w"): text}, gl)
-    if not want:
-        assert fails == []
-        return
-    (fail,) = fails
-    assert fail["part"] == "p" and fail["whole"] == "w"
-    assert set(fail["phrase"].split(", ")) == want
+def test_every_constituent_leak_screen_case_flags_exactly_its_phrases():
+    # each case: exactly one finding on (p, w) naming the expected phrases,
+    # or none when the expected set is empty
+    wrong = {}
+    for i, (gl, text, want) in enumerate(SCREEN_CASES):
+        fails = qc.constituent_leaks({("p", "w"): text}, gl)
+        got = [(f["part"], f["whole"], set(f["phrase"].split(", "))) for f in fails]
+        if got != ([("p", "w", want)] if want else []):
+            wrong[i] = (text, got, want)
+    assert not wrong, wrong
 
 
 S, T = D.quote("The signed waiver is on file"), D.quote("The claim is settled")
 
 
-@pytest.mark.parametrize("op", D.DEFINITION_OPERATORS)
-@pytest.mark.parametrize("leak", (0.0, 0.01))
-def test_constituent_template(op, leak):
-    text = D.constituent_template(op, S, T, leak)
-    bare = text.replace(S, "").replace(T, "")
-    for w in LEAK_WORDS:
-        assert not re.search(rf"\b{w}\b", bare, re.I), (w, text)
-    assert qc.constituent_leak_phrases(text) == []
-    assert not re.search(r"\d", text)
-    assert text.count(T) == 1 and text.count(S) == 1, text   # the whole once
-    want = {"and": f"{S} is required for {T}: that claim cannot hold without "
-                   f"it, and it does not by itself make that claim true.",
-            "or": f"{S} is sufficient for {T}: if it holds, so does that "
-                  f"claim, which can still hold without it."}[op]
-    assert text == want + (" Rarely, that claim holds regardless." if leak else "")
+def test_every_constituent_template_is_leak_free_and_exact():
+    def check(op, leak):
+        text = D.constituent_template(op, S, T, leak)
+        bare = text.replace(S, "").replace(T, "")
+        for w in LEAK_WORDS:
+            assert not re.search(rf"\b{w}\b", bare, re.I), (w, text)
+        assert qc.constituent_leak_phrases(text) == []
+        assert not re.search(r"\d", text)
+        assert text.count(T) == 1 and text.count(S) == 1, text   # the whole once
+        want = {"and": f"{S} is required for {T}: that claim cannot hold without "
+                       f"it, and it does not by itself make that claim true.",
+                "or": f"{S} is sufficient for {T}: if it holds, so does that "
+                      f"claim, which can still hold without it."}[op]
+        assert text == want + (" Rarely, that claim holds regardless." if leak else "")
+    rows = {(op, leak): (op, leak) for op in D.DEFINITION_OPERATORS for leak in (0.0, 0.01)}
+    bad = _failing_rows(rows, check)
+    assert not bad, bad
 
 
 class _Topic:
@@ -521,76 +564,91 @@ class _Counting:
             kind=kind, schema=schema, system=system, user=user)
 
 
-@pytest.mark.parametrize("via", ("screen", "judge"))
-def test_constituent_leak_regenerates_the_whole(via):
+def test_a_constituent_leak_from_screen_or_judge_regenerates_the_whole():
     """A leak found by the screen (the first writing says "also … its
     other") or by the judge (one the screen cannot see, flagged until the
     whole's part texts are regenerated twice) routes to constituent
     REGENERATION of the whole with the leak quoted back, and the text
     rounds repair it until clean."""
     doc, i = _fixture()
-    stub = None
 
-    def override(kind, user):
-        n_written = len(stub.users.get("constituent_texts", []))
-        if via == "screen" and kind == "constituent_texts" and n_written == 1:
-            return ConstituentTextList(constituents=[
-                ConstituentText(source=i["C"], target=i["B"],
-                                text="the whole also needs its other condition here"),
-                ConstituentText(source=i["D"], target=i["B"],
-                                text="the whole cannot hold unless this part holds here")])
-        if via == "judge" and kind == "qc_constituent" and n_written < 3:
-            return ConstituentLeakVerdict(leaks=[ConstituentLeak(
-                part=i["D"], words="as well", note="alludes to the C part")])
-        return None
+    def check(via):
+        stub = None
 
-    stub = _Counting(oracle_mock(doc), override)
-    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG,
-                       qc_pass1_records=True, seed_topic=MOCK_TOPIC)
-    q = res["qc"]
-    check = "constituent_screen" if via == "screen" else "constituent_gate"
-    p1 = q["pass-1"][check]
-    if via == "screen":
-        assert [f["part"] for f in p1["failures"]] == [i["C"]]
-    else:
-        assert p1["failures"][0]["whole"] == i["B"]
-    assert q["texts"]["rounds"][0]["repaired"]["constituent_regen_wholes"] == [i["B"]]
-    regen = stub.users["constituent_texts"][1]
-    assert "REVISION FEEDBACK" in regen
-    if via == "screen":
-        assert "“also, its other”" in regen
-    else:
-        assert "alludes to the C part" in regen and f"part {i['D']}" in regen
-    assert p1["remaining"] == []
-    final = q["final"][check]
-    assert (final if via == "screen" else final["remaining"]) == []
-    assert q["final"]["issues"] == 0
-    parts = res["gold"]["conjunctions"][0]["parts"]
-    assert all(not qc.constituent_leak_phrases(p["reason"]) for p in parts.values())
+        def override(kind, user):
+            n_written = len(stub.users.get("constituent_texts", []))
+            if via == "screen" and kind == "constituent_texts" and n_written == 1:
+                return ConstituentTextList(constituents=[
+                    ConstituentText(source=i["C"], target=i["B"],
+                                    text="the whole also needs its other condition here"),
+                    ConstituentText(source=i["D"], target=i["B"],
+                                    text="the whole cannot hold unless this part holds here")])
+            if via == "judge" and kind == "qc_constituent" and n_written < 3:
+                return ConstituentLeakVerdict(leaks=[ConstituentLeak(
+                    part=i["D"], words="as well", note="alludes to the C part")])
+            return None
+
+        stub = _Counting(oracle_mock(doc), override)
+        res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG,
+                           qc_pass1_records=True, seed_topic=MOCK_TOPIC)
+        q = res["qc"]
+        name = "constituent_screen" if via == "screen" else "constituent_gate"
+        p1 = q["pass-1"][name]
+        if via == "screen":
+            assert [f["part"] for f in p1["failures"]] == [i["C"]]
+        else:
+            assert p1["failures"][0]["whole"] == i["B"]
+        assert q["texts"]["rounds"][0]["repaired"]["constituent_regen_wholes"] == [i["B"]]
+        regen = stub.users["constituent_texts"][1]
+        assert "REVISION FEEDBACK" in regen
+        if via == "screen":
+            assert "“also, its other”" in regen
+        else:
+            assert "alludes to the C part" in regen and f"part {i['D']}" in regen
+        assert p1["remaining"] == []
+        final = q["final"][name]
+        assert (final if via == "screen" else final["remaining"]) == []
+        assert q["final"]["issues"] == 0
+        parts = res["gold"]["conjunctions"][0]["parts"]
+        assert all(not qc.constituent_leak_phrases(p["reason"]) for p in parts.values())
+    bad = _failing_rows({"screen": ("screen",), "judge": ("judge",)}, check)
+    assert not bad, bad
 
 
 def _never(kind, schema, system, user):
     raise AssertionError(f"no call may be made before the refusal ({kind})")
 
 
-@pytest.mark.parametrize("source", ("document", "skeleton"))
-def test_counted_definitions_are_refused(source):
-    if source == "document":
-        pytest.importorskip("probability_flow")
-        if not TWELVE.exists():
-            pytest.skip("pf's twelve-angry-men example not present")
-        from nl_wrapper import causal_graph
-        graph = TWELVE.read_text()
-        assert causal_graph.load(graph).node("v9").operator == "exactly"  # loading works
-        match = r"node v9 uses the 'exactly' operator"
-    else:
-        graph = {"nodes": [{"id": "h", "hypothesis": True}, {"id": "a"}, {"id": "b"}],
-                 "edges": [],
-                 "conjunctions": [{"target": "h", "sources": ["a", "b"],
-                                   "operator": "at_least", "k": 1}]}
-        match = r"node h uses the 'at_least' operator"
-    with pytest.raises(ValueError, match=match):
-        pipeline.run(LLMClient(mock=_never), graph, **NOLOG, seed_topic=MOCK_TOPIC)
+def test_counted_definitions_are_refused_from_a_document_or_a_skeleton():
+    def check(source):
+        if source == "document":
+            pytest.importorskip("probability_flow")
+            if not TWELVE.exists():
+                pytest.skip("pf's twelve-angry-men example not present")
+            from nl_wrapper import causal_graph
+            graph = TWELVE.read_text()
+            assert causal_graph.load(graph).node("v9").operator == "exactly"  # loading works
+            match = r"node v9 uses the 'exactly' operator"
+        else:
+            graph = {"nodes": [{"id": "h", "hypothesis": True}, {"id": "a"}, {"id": "b"}],
+                     "edges": [],
+                     "conjunctions": [{"target": "h", "sources": ["a", "b"],
+                                       "operator": "at_least", "k": 1}]}
+            match = r"node h uses the 'at_least' operator"
+        with pytest.raises(ValueError, match=match):
+            pipeline.run(LLMClient(mock=_never), graph, **NOLOG, seed_topic=MOCK_TOPIC)
+    # a row whose input is missing is skipped only after every other row ran
+    skipped = []
+
+    def check_or_skip(source):
+        try:
+            check(source)
+        except pytest.skip.Exception as e:
+            skipped.append(str(e))
+    bad = _failing_rows({"skeleton": ("skeleton",), "document": ("document",)}, check_or_skip)
+    assert not bad, bad
+    if skipped:
+        pytest.skip("; ".join(skipped))
 
 
 GP, SP, TP = "The pumps are running", "The levee is breached", "The lower town floods"
@@ -609,25 +667,27 @@ def _gate_graph(effect, up, down):
                        "up": up, "down": down, "effect": effect}]}
 
 
-@pytest.mark.parametrize("effect", CASES)
-def test_gate_template_names_the_gate_by_its_claim(effect):
+def test_every_gate_template_names_the_gate_by_its_claim():
     """The template names the gate by its claim — never its id — whatever
     the gate text says (the back-reference to "the gate" is gone: the
     document's description puts the template first)."""
-    (g,) = D.enrich(_gate_graph(effect, *CASES[effect]), GL)["gates"]
-    assert g["gate_template"].startswith(f"While {D.quote(GP)} holds, ")
-    assert "v9" not in g["gate_template"] and "v9" not in g["fuzzy"]
-    if effect == "removed":
-        assert g["gate_template"] == (
-            f"While {D.quote(GP)} holds, the odds of {D.quote(TP)} are "
-            f"unchanged whether or not {D.quote(SP)} holds.")
-    reason = ("Should the cause hold, since the PUMPS ARE RUNNING, the breach "
-              "drains away. Should it not, nothing changes.")
-    (g,) = D.enrich(_gate_graph(effect, *CASES[effect]), GL,
-                    gate_texts={("v9", "v3", "v4"): {"text": reason}})["gates"]
-    assert g["gate_template"].startswith(f"While {D.quote(GP)} holds")
-    assert g["fuzzy"].split(" Overall, ", 1)[1].startswith(f"while {D.quote(GP)} holds, ")
-    assert "v9" not in g["fuzzy"]
+    def check(effect):
+        (g,) = D.enrich(_gate_graph(effect, *CASES[effect]), GL)["gates"]
+        assert g["gate_template"].startswith(f"While {D.quote(GP)} holds, ")
+        assert "v9" not in g["gate_template"] and "v9" not in g["fuzzy"]
+        if effect == "removed":
+            assert g["gate_template"] == (
+                f"While {D.quote(GP)} holds, the odds of {D.quote(TP)} are "
+                f"unchanged whether or not {D.quote(SP)} holds.")
+        reason = ("Should the cause hold, since the PUMPS ARE RUNNING, the breach "
+                  "drains away. Should it not, nothing changes.")
+        (g,) = D.enrich(_gate_graph(effect, *CASES[effect]), GL,
+                        gate_texts={("v9", "v3", "v4"): {"text": reason}})["gates"]
+        assert g["gate_template"].startswith(f"While {D.quote(GP)} holds")
+        assert g["fuzzy"].split(" Overall, ", 1)[1].startswith(f"while {D.quote(GP)} holds, ")
+        assert "v9" not in g["fuzzy"]
+    bad = _failing_rows({effect: (effect,) for effect in CASES}, check)
+    assert not bad, bad
 
 
 # ── from test_prose.py ─────────────────────────────────────────────────────────────
@@ -716,16 +776,22 @@ def test_every_limit_is_enforced_at_4_40():
     assert any(e.startswith("effect has no subject") for e in errs)
 
 
-@pytest.mark.parametrize("clause, problem", [
+EFFECT_CLAUSES = [
     ("powerfully raises the claim's odds, ordinary neighbourliness aside", "no subject"),
     ("raises the claim's odds", "no subject"),
     ("given that shop takes in all such work, the claim's odds fall", None),  # repaired
     ("the record raises the claim's odds", None),
     ("such a gathering weakly raises the odds", None),
-])
-def test_effect_clause_problem(clause, problem):
-    p = reasons.effect_clause_problem(clause)
-    assert (p is None) if problem is None else (problem in p)
+]
+
+
+def test_every_effect_clause_gets_its_problem_or_none():
+    wrong = {}
+    for clause, problem in EFFECT_CLAUSES:
+        p = reasons.effect_clause_problem(clause)
+        if not ((p is None) if problem is None else (p is not None and problem in p)):
+            wrong[clause] = (p, problem)
+    assert not wrong, wrong
 
 
 def test_model_vocabulary_and_repeated_endings_and_closings():

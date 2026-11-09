@@ -206,10 +206,11 @@ TARGET_CASES = [
 ]
 
 
-@pytest.mark.parametrize("check, finding, want", TARGET_CASES,
-                         ids=[f"{c}-{i}" for i, (c, _f, _w) in enumerate(TARGET_CASES)])
-def test_each_checks_finding_names_its_items(check, finding, want):
-    assert issue_targets(check, finding) == want
+def test_every_checks_finding_names_its_items():
+    wrong = {f"{c}-{i}": {"got": got, "want": want}
+             for i, (c, finding, want) in enumerate(TARGET_CASES)
+             if (got := issue_targets(c, finding)) != want}
+    assert not wrong, wrong
 
 
 def test_every_check_of_the_catalogue_names_an_item_for_a_plain_finding():

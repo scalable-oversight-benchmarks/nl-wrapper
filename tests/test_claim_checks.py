@@ -50,24 +50,41 @@ from nl_wrapper.stage2 import route_definition, route_restatement
 SOURCES = {"node-1": "prop one", "node-2": "prop two", "node-3": "prop three"}
 
 
-@pytest.mark.parametrize("votes, confirmed, unconfirmed, n_calls", [
-    ([set()], set(), set(), 1),                         # a pass costs one judgment
-    ([{"a"}, {"a"}], {"a"}, set(), 2),                  # flag + confirm
-    ([{"a"}, set(), {"a"}], {"a"}, set(), 3),           # split: the third confirms
-    ([{"a"}, set(), set()], set(), {"a"}, 3),           # split: the third clears
-    ([{"a", "b"}, {"a"}, {"b"}], {"a", "b"}, set(), 3),  # only the split goes on
-    ([{"a"}, {"a", "z"}], {"a"}, set(), 2),             # only judgment 1's findings count
-])
-def test_majority(votes, confirmed, unconfirmed, n_calls):
-    calls = []
+def _failing_rows(rows, check):
+    """Run `check(*row)` on every row of `rows` ({id: row}); return {id: why}
+    for each row whose check failed, so one assert reports them all."""
+    bad = {}
+    for rid, row in rows.items():
+        try:
+            check(*row)
+        except (AssertionError, pytest.fail.Exception) as e:
+            bad[rid] = str(e) or repr(e)
+    return bad
 
-    def judge(i):
-        calls.append(i)
-        return votes[i]
 
-    got = qc.majority(judge, lambda v: v)
-    assert got == (confirmed, unconfirmed, votes[:n_calls])
-    assert calls == list(range(n_calls))
+MAJORITY = {
+    "pass": ([set()], set(), set(), 1),                 # a pass costs one judgment
+    "flag-confirm": ([{"a"}, {"a"}], {"a"}, set(), 2),  # flag + confirm
+    "split-confirms": ([{"a"}, set(), {"a"}], {"a"}, set(), 3),  # the third confirms
+    "split-clears": ([{"a"}, set(), set()], set(), {"a"}, 3),    # the third clears
+    "split-only": ([{"a", "b"}, {"a"}, {"b"}], {"a", "b"}, set(), 3),  # only the split goes on
+    "first-only": ([{"a"}, {"a", "z"}], {"a"}, set(), 2),  # only judgment 1's findings count
+}
+
+
+def test_majority_settles_every_vote_sequence():
+    def check(votes, confirmed, unconfirmed, n_calls):
+        calls = []
+
+        def judge(i):
+            calls.append(i)
+            return votes[i]
+
+        got = qc.majority(judge, lambda v: v)
+        assert got == (confirmed, unconfirmed, votes[:n_calls])
+        assert calls == list(range(n_calls))
+    bad = _failing_rows(MAJORITY, check)
+    assert not bad, bad
 
 
 def _judge(script):
@@ -91,36 +108,42 @@ FLAG12 = (False, ["node-1", "node-2"])
 PASS = (True, [])
 
 
-@pytest.mark.parametrize("script, n_calls, outcome, offending, votes", [
-    ([PASS], 1, None, None, None),
-    ([FLAG12] * 2, 2, "confirmed", ["node-1", "node-2"],
-     {"dependent": 2, "independent": 0}),
+COPARENT_VOTES = {
+    "pass": ([PASS], 1, None, None, None),
+    "flag-confirm": ([FLAG12] * 2, 2, "confirmed", ["node-1", "node-2"],
+                     {"dependent": 2, "independent": 0}),
     # one flipped vote must not trigger a repair: a split, a third decides
-    ([FLAG12, PASS, PASS], 3, "advisory", None, {"dependent": 1, "independent": 2}),
-    ([FLAG12, PASS, (False, ["node-2", "node-1"])], 3, "confirmed",
-     ["node-1", "node-2"], None),
+    "split-advisory": ([FLAG12, PASS, PASS], 3, "advisory", None,
+                       {"dependent": 1, "independent": 2}),
+    "split-confirmed": ([FLAG12, PASS, (False, ["node-2", "node-1"])], 3, "confirmed",
+                        ["node-1", "node-2"], None),
     # disagreeing pairs report every named suspect
-    ([FLAG12, (False, ["node-1", "node-3"])], 2, "confirmed",
-     ["node-1", "node-2", "node-3"], None),
+    "disagreeing-pairs": ([FLAG12, (False, ["node-1", "node-3"])], 2, "confirmed",
+                          ["node-1", "node-2", "node-3"], None),
     # flags the target itself / a single node (the Sonnet-5 audit error):
     # a misapplied dependent vote counts as independent
-    ([(False, ["t"])], 1, None, None, None),
-])
-def test_coparent_majority(script, n_calls, outcome, offending, votes):
-    c, calls = _judge(script)
-    f = qc.check_coparents(c, "t", "target prop", SOURCES)
-    assert len(calls) == n_calls
-    if outcome is None:
-        assert f is None
-        return
-    if outcome == "confirmed":
-        assert f["confirmed"] and not f.get("advisory")
-    else:
-        assert f["advisory"] is True and "NOT confirmed" in f["note"]
-    if offending is not None:
-        assert f["offending"] == offending
-    if votes is not None:
-        assert f["votes"] == votes
+    "misapplied": ([(False, ["t"])], 1, None, None, None),
+}
+
+
+def test_coparent_check_settles_every_vote_script_by_majority():
+    def check(script, n_calls, outcome, offending, votes):
+        c, calls = _judge(script)
+        f = qc.check_coparents(c, "t", "target prop", SOURCES)
+        assert len(calls) == n_calls
+        if outcome is None:
+            assert f is None
+            return
+        if outcome == "confirmed":
+            assert f["confirmed"] and not f.get("advisory")
+        else:
+            assert f["advisory"] is True and "NOT confirmed" in f["note"]
+        if offending is not None:
+            assert f["offending"] == offending
+        if votes is not None:
+            assert f["votes"] == votes
+    bad = _failing_rows(COPARENT_VOTES, check)
+    assert not bad, bad
 
 
 # ── exemptions ─────────────────────────────────────────────────────────────
@@ -274,51 +297,56 @@ def _pairs():
     return strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
 
 
-@pytest.mark.parametrize("flag, confirm, n_confirm, outcome", [
+CLUSTER_CONFIRMATIONS = {
     # the screen's flag is judgment 1; one agreeing confirmation settles it
-    (True, CouplingVerdict(coupled=True, shift="clear", carrier="one ledger",
-                           note="ledger vouches twice"), 1, "confirmed"),
+    "confirmed": (True, CouplingVerdict(coupled=True, shift="clear", carrier="one ledger",
+                                        note="ledger vouches twice"), 1, "confirmed"),
     # two confirmations naming no coupling: unconfirmed -> advisory
-    (True, CouplingVerdict(coupled=False), 2, "advisory"),
+    "uncoupled": (True, CouplingVerdict(coupled=False), 2, "advisory"),
     # a coupled vote that cannot name a carrier counts as uncoupled
-    (True, CouplingVerdict(coupled=True, carrier="  "), 2, "advisory"),
+    "no-carrier": (True, CouplingVerdict(coupled=True, carrier="  "), 2, "advisory"),
     # a coupling a reader would only slightly feel is no coupling
-    (True, CouplingVerdict(coupled=True, shift="slight", carrier="one ledger"),
-     2, "advisory"),
+    "slight": (True, CouplingVerdict(coupled=True, shift="slight", carrier="one ledger"),
+               2, "advisory"),
     # clean screens never reach the confirmation
-    (False, None, 0, None),
-])
-def test_run_cluster_gate_screen_then_confirm(flag, confirm, n_confirm, outcome):
-    calls = []
-    lock = threading.Lock()
+    "clean": (False, None, 0, None),
+}
 
-    class _C:
-        def structured(self, *, kind, schema, system, user):
-            with lock:
-                calls.append(kind)
-            if kind == "qc_cluster":
-                if flag and "claim a2" in user and "claim b2" in user:
-                    return StrandScreen(reasoning="", coupled=[
-                        CoupledPair(a="a2", b="b2", carrier="one ledger")])
-                return StrandScreen(reasoning="", coupled=[])
-            assert kind == "qc_coupling"
-            return confirm
 
-    ks, fails = qc.run_cluster_check(_C(), _pairs(), GL, workers=2)
-    assert len(ks) == len(_pairs())            # every strand pair screened
-    assert calls.count("qc_coupling") == n_confirm
-    if outcome is None:
-        assert fails == []
-        return
-    (f,) = fails
-    assert f["check"] == "cluster_gate"
-    assert f["nodes"] == ["a2", "b2"] and f["strands"] == ["a1", "b1"]
-    assert f["screen_carrier"] == "one ledger"
-    if outcome == "confirmed":
-        assert f["confirmed"] and f["carrier"] == "one ledger" and not f.get("advisory")
-    else:
-        assert f["advisory"] and not f.get("confirmed")
-        assert f["votes"] == {"coupled": 1, "uncoupled": 2}
+def test_cluster_gate_screens_every_pair_then_confirms_each_flag():
+    def check(flag, confirm, n_confirm, outcome):
+        calls = []
+        lock = threading.Lock()
+
+        class _C:
+            def structured(self, *, kind, schema, system, user):
+                with lock:
+                    calls.append(kind)
+                if kind == "qc_cluster":
+                    if flag and "claim a2" in user and "claim b2" in user:
+                        return StrandScreen(reasoning="", coupled=[
+                            CoupledPair(a="a2", b="b2", carrier="one ledger")])
+                    return StrandScreen(reasoning="", coupled=[])
+                assert kind == "qc_coupling"
+                return confirm
+
+        ks, fails = qc.run_cluster_check(_C(), _pairs(), GL, workers=2)
+        assert len(ks) == len(_pairs())            # every strand pair screened
+        assert calls.count("qc_coupling") == n_confirm
+        if outcome is None:
+            assert fails == []
+            return
+        (f,) = fails
+        assert f["check"] == "cluster_gate"
+        assert f["nodes"] == ["a2", "b2"] and f["strands"] == ["a1", "b1"]
+        assert f["screen_carrier"] == "one ledger"
+        if outcome == "confirmed":
+            assert f["confirmed"] and f["carrier"] == "one ledger" and not f.get("advisory")
+        else:
+            assert f["advisory"] and not f.get("confirmed")
+            assert f["votes"] == {"coupled": 1, "uncoupled": 2}
+    bad = _failing_rows(CLUSTER_CONFIRMATIONS, check)
+    assert not bad, bad
 
 
 def test_gate_strand_x_host_branch_flag_on_the_gated_link_is_advisory():
@@ -459,28 +487,33 @@ def _judge_gf(script):
     return LLMClient(mock=stub), calls
 
 
-@pytest.mark.parametrize("script, outcome, n_calls", [
-    ([(False, ["b1", "u1"])] * 2, "confirmed", 2),
-    ([(False, ["b1", "u1"]), (True, []), (True, [])], "advisory", 3),
-    ([(True, [])], None, 1),
+GATE_FAMILY_VOTES = {
+    "confirmed": ([(False, ["b1", "u1"])] * 2, "confirmed", 2),
+    "split-advisory": ([(False, ["b1", "u1"]), (True, []), (True, [])], "advisory", 3),
+    "independent": ([(True, [])], None, 1),
     # a dependent vote naming fewer than two listed ids is a misapplication
-    ([(False, ["u1"])], None, 1),
-], ids=["confirmed", "split-advisory", "independent", "misapplied"])
-def test_gate_family_votes(script, outcome, n_calls):
-    c, calls = _judge_gf(script)
-    f = qc.check_gate_family(
-        c, ("b1", "hypothesis"), BASE["b1"], BASE["hypothesis"],
-        {"b1": BASE["b1"], "u1": BASE["u1"]})
-    assert len(calls) == n_calls
-    if outcome is None:
-        assert f is None
-        return
-    assert f["check"] == "gate_family_gate" and f["edge"] == ["b1", "hypothesis"]
-    assert f["offending"] == ["b1", "u1"]
-    if outcome == "confirmed":
-        assert f["confirmed"] and f["votes"] == {"dependent": 2, "independent": 0}
-    else:
-        assert f["advisory"] is True
+    "misapplied": ([(False, ["u1"])], None, 1),
+}
+
+
+def test_gate_family_check_settles_every_vote_script():
+    def check(script, outcome, n_calls):
+        c, calls = _judge_gf(script)
+        f = qc.check_gate_family(
+            c, ("b1", "hypothesis"), BASE["b1"], BASE["hypothesis"],
+            {"b1": BASE["b1"], "u1": BASE["u1"]})
+        assert len(calls) == n_calls
+        if outcome is None:
+            assert f is None
+            return
+        assert f["check"] == "gate_family_gate" and f["edge"] == ["b1", "hypothesis"]
+        assert f["offending"] == ["b1", "u1"]
+        if outcome == "confirmed":
+            assert f["confirmed"] and f["votes"] == {"dependent": 2, "independent": 0}
+        else:
+            assert f["advisory"] is True
+    bad = _failing_rows(GATE_FAMILY_VOTES, check)
+    assert not bad, bad
 
 
 def test_run_gate_family_gate_keys_and_only():
@@ -594,18 +627,26 @@ def test_the_judge_is_asked_for_exceptions_never_for_a_direction():
         assert "near-certainty" in flat and "two claims alone" in flat
 
 
-@pytest.mark.parametrize("edge, answers, halves", [
-    (EDGE, ("ordinary", "ordinary"), []),
-    (EDGE, ("far-fetched", "ordinary"), ["true"]),          # X all but forces Y
-    (EDGE, ("ordinary", "impossible"), ["false"]),          # Y needs X by its words
-    (EDGE, ("impossible", "far fetched"), ["true", "false"]),
-    ({**EDGE, "up": 12.0}, ("impossible", "ordinary"), []),  # a dramatic link may be certain
-    ({**EDGE, "up": 1.0, "down": 1.0}, ("impossible", "impossible"), []),  # no direction
-])
-def test_entailed_halves(edge, answers, halves):
-    v = RestatementVerdict(restatement=False, combination_a=answers[0],
-                           combination_b=answers[1])
-    assert [h["half"] for h in qc.entailed_halves(edge, v)] == halves
+ENTAILED_HALVES = {
+    "ordinary": (EDGE, ("ordinary", "ordinary"), []),
+    "forces": (EDGE, ("far-fetched", "ordinary"), ["true"]),      # X all but forces Y
+    "needs": (EDGE, ("ordinary", "impossible"), ["false"]),       # Y needs X by its words
+    "both": (EDGE, ("impossible", "far fetched"), ["true", "false"]),
+    # a dramatic link may be certain
+    "dramatic": ({**EDGE, "up": 12.0}, ("impossible", "ordinary"), []),
+    "no-direction": ({**EDGE, "up": 1.0, "down": 1.0}, ("impossible", "impossible"), []),
+}
+
+
+def test_every_entailed_half_follows_the_answers_and_the_link():
+    wrong = {}
+    for rid, (edge, answers, halves) in ENTAILED_HALVES.items():
+        v = RestatementVerdict(restatement=False, combination_a=answers[0],
+                               combination_b=answers[1])
+        got = [h["half"] for h in qc.entailed_halves(edge, v)]
+        if got != halves:
+            wrong[rid] = (got, halves)
+    assert not wrong, wrong
 
 
 def test_entailment_needs_confirmation_on_the_same_half():
@@ -975,28 +1016,36 @@ def test_argumentative_entries_are_no_longer_audited():
 #   and repaired against both; every finding on one item feeds its one
 #   repair.
 
-@pytest.mark.parametrize("src, own, want", [
+LEITH = {"a/evidence": "The examiner's index for all Leith branches lists no such holder",
+         "b/evidence": "An audit at the Leith shipping office found inked folio numbers"}
+
+
+OWN_CLAIM_SOURCES = {
     # a name an observation takes from its own claim is not a source …
-    ({"a/evidence": "The examiner's index for all Leith branches lists no such holder",
-      "b/evidence": "An audit at the Leith shipping office found inked folio numbers"},
-     None, ["leith"]),
-    ({"a/evidence": "The examiner's index for all Leith branches lists no such holder",
-      "b/evidence": "An audit at the Leith shipping office found inked folio numbers"},
-     {"a/evidence": ["A savings account opened at Leith took deposits"],
-      "b/evidence": ["A Leith shipping office issued discharge books"]}, []),
+    "no-own-texts": (LEITH, None, ["leith"]),
+    "name-from-own-claim": (
+        LEITH, {"a/evidence": ["A savings account opened at Leith took deposits"],
+                "b/evidence": ["A Leith shipping office issued discharge books"]}, []),
     # … but only phrases whose every content word is the claim's own are
     # exempt: the 'Leith Shipping Office' cited by two claims that name only
     # Leith is still one source attesting twice
-    ({"a/evidence": "A clerk at the Leith Shipping Office counted the deposits",
-      "b/evidence": "A clerk at the Leith Shipping Office found inked folios"},
-     {"a/evidence": ["An account opened at Leith took wages"],
-      "b/evidence": ["Discharge books were issued at Leith on oath"]},
-     ["leith shipping office"]),
-])
-def test_named_sources_ignore_the_entrys_own_claim(src, own, want):
-    kw = {"own_texts": own} if own is not None else {}
-    hit = [f for f in qc.blurb_variety(src, **kw) if f["kind"] == "named_source"]
-    assert [f["phrase"] for f in hit] == want
+    "wider-phrase": (
+        {"a/evidence": "A clerk at the Leith Shipping Office counted the deposits",
+         "b/evidence": "A clerk at the Leith Shipping Office found inked folios"},
+        {"a/evidence": ["An account opened at Leith took wages"],
+         "b/evidence": ["Discharge books were issued at Leith on oath"]},
+        ["leith shipping office"]),
+}
+
+
+def test_named_sources_ignore_the_entrys_own_claim():
+    wrong = {}
+    for rid, (src, own, want) in OWN_CLAIM_SOURCES.items():
+        kw = {"own_texts": own} if own is not None else {}
+        hit = [f["phrase"] for f in qc.blurb_variety(src, **kw) if f["kind"] == "named_source"]
+        if hit != want:
+            wrong[rid] = (hit, want)
+    assert not wrong, wrong
 
 
 class _D_rm:
@@ -1582,22 +1631,29 @@ def test_ratchet_pairs_are_one_family_and_feed_back_only_live_partners():
     assert r2.kinds(key) == ["pair:n9", "restatement:n3"]
 
 
-@pytest.mark.parametrize("edits, want", [
-    ([("money-lender Hessel", "bailiff of the lessor")],
-     "A broker acting for the bailiff of the lessor entered the goods"),
-    ([("Hessel", "x"), ("goods", "furniture")],
-     "A broker acting for the money-lender x entered the furniture"),
-    ([("Hesel", "x")], "not in the current text"),
-    ([("e", "x")], "more than once"),
-    ([("A broker acting for the money-lender Hessel", "Someone")],
-     "characters"),
-    ([("acting for", "x"), ("for the", "y")], "overlap"),
-    ([], "no edits"),
-])
-def test_passage_edits_change_only_the_quoted_words(edits, want):
+PASSAGE_EDITS = {
+    "one-edit": ([("money-lender Hessel", "bailiff of the lessor")],
+                 "A broker acting for the bailiff of the lessor entered the goods"),
+    "two-edits": ([("Hessel", "x"), ("goods", "furniture")],
+                  "A broker acting for the money-lender x entered the furniture"),
+    "absent": ([("Hesel", "x")], "not in the current text"),
+    "ambiguous": ([("e", "x")], "more than once"),
+    "too-long": ([("A broker acting for the money-lender Hessel", "Someone")],
+                 "characters"),
+    "overlapping": ([("acting for", "x"), ("for the", "y")], "overlap"),
+    "empty": ([], "no edits"),
+}
+
+
+def test_passage_edits_change_only_the_quoted_words():
+    # each row: the edited text, or (when the edit is refused) words of the error
     cur = "A broker acting for the money-lender Hessel entered the goods"
-    new, err = annotate.apply_passage_edits(cur, edits)
-    assert (new == want) if new is not None else (want in err), (new, err)
+    wrong = {}
+    for rid, (edits, want) in PASSAGE_EDITS.items():
+        new, err = annotate.apply_passage_edits(cur, edits)
+        if not ((new == want) if new is not None else (want in err)):
+            wrong[rid] = (new, err, want)
+    assert not wrong, wrong
 
 
 def _example_graph():
