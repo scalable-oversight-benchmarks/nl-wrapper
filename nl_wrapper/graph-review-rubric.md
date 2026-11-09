@@ -502,6 +502,17 @@ action is refused or fails when carried out. A legal `add_edge` or
 only if it fails. Name a target step by its scale word (`to_band`), never
 a number.
 
+Your rationale is what the edit's writer reads, and the checks after it
+judge what the writer makes of it. Suggest only what passes them:
+- new words for a claim or a fact never reuse a place, office, date or
+  record that a claim with no link to it names, not even to match that
+  claim;
+- a suggested link half says how the cause moves the odds of its
+  outcome, never whether the outcome came about;
+- a suggested source for a report fits the report's step: a source that
+  would settle its claim by itself is too strong for any step below
+  dramatic.
+
 ## B3. The actions
 
 **Number edits** (critical or major findings only; at most 10 a round).

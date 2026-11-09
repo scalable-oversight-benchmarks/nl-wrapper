@@ -120,6 +120,12 @@ turns that heading into its version.
   every text written again with it: link accounts, gate texts, part texts,
   starting-credence text, report (D-128). On G4 5.5, both judges refused a
   definition rewrite for texts they thought would stay stale.
+- Review (minor; rubric B2): the reviewer's rationale suggests only what
+  the checks after it pass (D-129). New words never reuse a place, office,
+  date or record of an unlinked claim; a suggested link half never says
+  whether the outcome came about; a suggested report source fits the
+  report's step. These are the three faults behind G4 5.5's ties-check
+  failures and refusals.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with
