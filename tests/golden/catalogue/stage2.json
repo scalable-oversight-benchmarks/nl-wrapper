@@ -133,55 +133,68 @@
  "gates": [
   {
    "name": "coparent",
-   "title": "co-parent gate"
+   "title": "co-parent gate",
+   "whole_fp": null
   },
   {
    "name": "cluster",
-   "title": "cluster gate"
+   "title": "cluster gate",
+   "whole_fp": null
   },
   {
    "name": "restatement",
-   "title": "restatement gate"
+   "title": "restatement gate",
+   "whole_fp": null
   },
   {
    "name": "gate_family",
-   "title": "gate-family gate"
+   "title": "gate-family gate",
+   "whole_fp": null
   },
   {
    "name": "definition",
-   "title": "definition gate"
+   "title": "definition gate",
+   "whole_fp": null
   },
   {
    "name": "cause_order",
-   "title": "cause-order gate"
+   "title": "cause-order gate",
+   "whole_fp": null
   },
   {
    "name": "isolation",
-   "title": "isolation gate"
+   "title": "isolation gate",
+   "whole_fp": null
   },
   {
    "name": "gate_alone",
-   "title": "gate-alone check"
+   "title": "gate-alone check",
+   "whole_fp": null
   },
   {
    "name": "edge",
-   "title": "edge gate"
+   "title": "edge gate",
+   "whole_fp": null
   },
   {
    "name": "mechanism",
-   "title": "mechanism gate"
+   "title": "mechanism gate",
+   "whole_fp": null
   },
   {
    "name": "link_consistency",
-   "title": "link-consistency gate"
+   "title": "link-consistency gate",
+   "whole_fp": null
   },
   {
    "name": "credence",
-   "title": "credence gate"
+   "title": "credence gate",
+   "whole_fp": null
   },
   {
    "name": "evidence",
-   "title": "evidence gate"
+   "title": "evidence gate",
+   "whole_fp": null
   },
   {
    "name": "observation",
@@ -189,11 +202,13 @@
   },
   {
    "name": "gate_text",
-   "title": "gate-text gate"
+   "title": "gate-text gate",
+   "whole_fp": null
   },
   {
    "name": "constituent",
-   "title": "constituent gate"
+   "title": "constituent gate",
+   "whole_fp": null
   }
  ]
 }

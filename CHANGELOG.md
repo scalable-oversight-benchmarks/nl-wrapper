@@ -190,6 +190,27 @@ turns that heading into its version.
   check is in `catalogue.RETIRED`, so the issues files skip it (as they do
   `plan_fidelity_gate`) and the QC viewer lists it under its key. The
   removed `qc` names are internal, not the public API.
+- **MINOR: the observation check re-judges only changed reports in the
+  repair rounds** (user decision, 2026-11-09). Until now a report was
+  re-judged whenever any claim or any report of the case changed, so every
+  text pass re-judged all of them (about 19) though only 4 or 5 had
+  changed. On the G4 5.5 run that was 21, 21, 23 and 19 calls over 4
+  passes, about 45 wasted calls a run. The extra judgments only flipped
+  borderline `restates_claim` verdicts on unchanged reports, and never
+  found a whole-case kind. In the rounds a report is now re-judged when
+  its own source or observation, its claim, or a claim linked to it
+  changes. A report that is re-judged is still judged against the whole
+  case. Stage 2's final judgment, and stage 3's sweep, still hold every
+  report to the whole case: a report judged before another report's
+  rewrite is re-judged there once. The final judgment cannot repair, so a
+  whole-case finding on an unchanged report (a shared source, a
+  presupposition, a report reaching another claim) that the rounds used to
+  repair now ships as a final-pass issue. MINOR: the same run makes fewer
+  calls and can end differently; no file changes shape. **Revert
+  condition (the user's):** go back to the whole-case fingerprint in the
+  rounds if final-pass findings start turning up that aren't getting
+  repaired. The revert is one line: the observation row's `fp` in
+  `stage2/table.py` becomes its `whole_fp`.
 
 ## 1.0.0 (2026-11-07)
 

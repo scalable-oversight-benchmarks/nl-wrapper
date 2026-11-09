@@ -6,7 +6,11 @@ check is adding a row. With the fingerprint helpers the rows read.
 A check's fingerprint holds every text its judge's prompt contains, so a
 verdict goes stale when ANY of them changes, not only the item's own text
 (tests/test_fingerprints.py holds every check to this; D-40). Texts fixed
-for a run (the topic's plan notes and overlap notes) are left out.
+for a run (the topic's plan notes and overlap notes) are left out. One
+check is narrower in the repair rounds by decision (D-NEXT-2): the
+observation check re-judges a report there only when the report, its claim
+or a claim linked to it changes; its `whole_fp` (every claim and every
+report, what its prompt shows) is what the final judgment holds it to.
 """
 from dataclasses import dataclass, field
 
@@ -54,8 +58,13 @@ from .text_routes import (
 def _reports(d):
     """Every report on file as the observation judge reads it: its claim,
     its source and its observation."""
-    return tuple(sorted((k, (v or {}).get("source", ""), (v or {}).get("observation", ""))
-                        for k, v in d.evidence_texts.items()))
+    return tuple(sorted((k, *_report(d, k)) for k in d.evidence_texts))
+
+
+def _report(d, k):
+    """One report's source and observation."""
+    v = d.evidence_texts.get(k) or {}
+    return (v.get("source", ""), v.get("observation", ""))
 
 
 def cluster_reads(graph, topic, hyp_id):
@@ -102,7 +111,11 @@ class Check:
     iff its CURRENT fingerprint carries a successful judgment — a phase's
     next pass re-judges exactly the uncovered items);
     `route(d, f)` -> repair items. `enabled(d)` gates the family. Every
-    family splits unconfirmed flags out of its failures (advisory)."""
+    family splits unconfirmed flags out of its failures (advisory).
+    `whole_fp(d, key, gl)`, when set: a wider fingerprint than `fp`, the
+    one the final judgment and stage 3's sweep hold an item's last
+    judgment to (`final_fp`; `Phases.stale`) — `fp` is then the repair
+    rounds' only."""
     name: str
     title: str
     run: object
@@ -114,10 +127,16 @@ class Check:
     # a measure-only check: which links of a confirmed finding get the one
     # end-of-phase repair round (`measure_only`); none by default (Q30, D-38)
     end_repair: object = field(default=lambda link: False)
+    whole_fp: object = None
 
     @property
     def report_key(self):
         return f"{self.name}_gate"
+
+    def final_fp(self, d, k, gl):
+        """The fingerprint the final judgment holds item `k` to: `whole_fp`
+        where the check has one, else `fp`."""
+        return (self.whole_fp or self.fp)(d, k, gl)
 
 
 def _pair(f):
@@ -308,10 +327,18 @@ TEXT_CHECKS = (
           universe=lambda d, gl: {nid for nid in d.evidence_texts
                                   if nid in gl},
           fkey=lambda f: f.get("node"),
-          # the whole case: every claim and every report's source and
-          # observation, its own included — a rewritten report can change
-          # the verdict on another (a shared source, a presupposition)
-          fp=lambda d, k, gl: (case_fp(gl), _reports(d)),
+          # in the repair rounds, what the verdict on this report rests on:
+          # its claim, the claims linked to it (the judge's list) and the
+          # report itself — another report's rewrite re-judges only that
+          # one, against the whole case (D-NEXT-2; revert to `whole_fp` if
+          # final-pass findings start going unrepaired)
+          fp=lambda d, k, gl: (gl.get(k), tuple((n, gl.get(n)) for n in d.linked_of.get(k, ())),
+                               _report(d, k)),
+          # the final judgment's: the whole case its prompt shows, every
+          # claim and every report's source and observation, its own
+          # included — a rewritten report can change the verdict on another
+          # (a shared source, a presupposition)
+          whole_fp=lambda d, k, gl: (case_fp(gl), _reports(d)),
           route=route_observation,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair

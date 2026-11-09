@@ -152,20 +152,20 @@ class Phases:
         for k in keys:
             if k in errored:
                 continue
-            fp = gate.fp(self, k, gl)
-            # judged, pass or fail: the text this verdict is on
-            self.seen.setdefault(gate.name, {})[k] = fp
+            # judged, pass or fail: the texts this verdict is on, by the
+            # final judgment's fingerprint; the sign-off by the rounds'
+            self.seen.setdefault(gate.name, {})[k] = gate.final_fp(self, k, gl)
             if k not in skip:
-                self.judged[gate.name][k] = fp
+                self.judged[gate.name][k] = gate.fp(self, k, gl)
 
     def stale(self, gate, gl, universe=None):
         """The items of `gate` whose LAST judgment, passed or failed, was not
-        on their current texts: something its judge reads changed since,
-        it was never judged, or its judge call failed."""
+        on their current texts (`Check.final_fp`): something its judge reads
+        changed since, it was never judged, or its judge call failed."""
         if universe is None:
             universe = gate.universe(self, gl)
         seen = self.seen.get(gate.name) or {}
-        return {k for k in universe if seen.get(k) != gate.fp(self, k, gl)}
+        return {k for k in universe if seen.get(k) != gate.final_fp(self, k, gl)}
 
     def _run_check(self, g, slots, gl, only, final=False):
         """Check `g`'s judgment of the items `only` (None: its whole
@@ -216,11 +216,12 @@ class Phases:
         judgments. Returns (the QC report of this judgment, its unwritten
         texts, the enabled checks, {report key: every item}, {report key:
         the items judged})."""
-        saved, signed = copy.deepcopy(self.report), self.judged
-        # the phase engine judges what `judged` does not hold: here, what
-        # `seen` does not
-        self.judged = {g.name: ({} if g.name in full
-                                else dict(self.seen.get(g.name) or {})) for g in CHECK_ROWS}
+        saved, signed, gl = copy.deepcopy(self.report), self.judged, self.glossary
+        # the phase engine judges what `judged` does not sign off: here,
+        # every item but the stale ones
+        self.judged = {g.name: {} if g.name in full or not g.enabled(self) else {
+            k: g.fp(self, k, gl) for k in g.universe(self, gl) - self.stale(g, gl)}
+            for g in CHECK_ROWS}
         self.report = {"semantics": saved.get("semantics")}
         self._rejudged = {}
         try:
@@ -231,7 +232,6 @@ class Phases:
                                             for x in v]
                                         for k, v in self.unwritten().items() if k != "reason"}
             out = structure_qc_report(self.report)
-            gl = self.glossary
             live = [g for g in CHECK_ROWS if g.enabled(self)]
             universe = {g.report_key: {item_key(k) for k in g.universe(self, gl)}
                         for g in live}
