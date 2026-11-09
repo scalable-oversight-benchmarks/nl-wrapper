@@ -2443,3 +2443,23 @@ def test_a_rejected_finding_stays_rejected_until_a_text_it_reads_changes(plain_r
     n = len(calls)
     R.confirm_findings(st, st.doc, [finding("mechanism")], workers=1)
     assert len(calls) == n + 2
+
+
+def test_a_failed_unit_of_several_edits_runs_each_edit_on_its_own():
+    """User, 2026-11-09 (D-134; G4 5.5 R1: a sound n13->n12 shift failed with
+    the n13 rewrite merged into its unit): each edit of a failed unit of two
+    or more runs again alone; a lone edit, a committed unit and an internal
+    error are not split."""
+    from nl_wrapper.review.state import Planned
+
+    def unit(*statuses, reason="unit failed: UnitFailed: the rewrite of n13 brought in words"):
+        return [Planned(finding=_finding(i, "major", ReviewAction(type="regen_credence",
+                                                                  items=[f"n{i}"])),
+                        index=i, status=s, reason=reason) for i, s in enumerate(statuses)]
+    failed, lone = unit("carry_over", "carry_over"), unit("carry_over")
+    done = unit("committed", "committed", reason="")
+    bug = unit("carry_over", "carry_over", reason="internal error: KeyError: 'x'")
+    out = R.split_failed([failed, lone, done, bug])
+    assert out == [[failed[0]], [failed[1]]]
+    assert all(p.status == "pending" and p.split_from.startswith("unit failed") for p in failed)
+    assert lone[0].status == "carry_over" and bug[0].status == "carry_over"

@@ -273,6 +273,25 @@ def _admit(units, used=None):
     return admitted
 
 
+def split_failed(units):
+    """The edits of each failed unit of two or more, as units of their own
+    (user, 2026-11-09; D-134). Edits touching one text are carried out
+    together, so one edit's failure undid the others (G4 5.5 R1: a sound
+    n13->n12 shift failed with the n13 rewrite it was merged with). An
+    internal error is never split: it is a bug, not an edit's fault. The
+    failed unit's reason is kept on each edit (`split_from`)."""
+    out = []
+    for u in units:
+        if len(u) < 2 or not all(p.status == "carry_over" for p in u):
+            continue
+        if any((p.reason or "").startswith("internal error") for p in u):
+            continue
+        for p in u:
+            p.split_from, p.status, p.reason = p.reason, "pending", ""
+            out.append([p])
+    return out
+
+
 def refill(st, planned):
     """Units for the slots the permission check's refusals freed: the edits
     held over the round's limit, merged again and admitted by priority

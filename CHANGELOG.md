@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): when a unit of two or more edits fails, each edit runs
+  again on its own, so one edit's failure no longer undoes the others
+  (D-134). An internal error is never split. On G4 5.5 round 1, a sound
+  n13→n12 shift failed with the n13 rewrite it was merged with.
+
 - Screen (minor): `prop_variety` leaves out a shared window made only of
   stop words and the hypothesis's and World text's own words ("for the
   Port Eldin"), which is the debate's furniture (D-133). All 5 hits on the

@@ -152,6 +152,8 @@ class Planned:
     alts: list = field(default_factory=list)
     #: its unit failed on the review's impact limit (`OverImpact`)
     over_impact: bool = False
+    #: the reason its merged unit failed, when it then ran on its own
+    split_from: str = ""
     #: a refusal's amendment, and whether the edit was asked again with it
     amendment: str = ""
     amended: bool = False

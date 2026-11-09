@@ -25,7 +25,7 @@ from .hybrid import (
 from .ledger import counts_text, findings_list, findings_list_text, item_label, severity_counts
 from .legality import edit_sig, legality
 from .permission import permission
-from .plan import alternative_units, prescreen, refill
+from .plan import alternative_units, prescreen, refill, split_failed
 from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
 from .prompts import permission_system, review_message, review_system
 from .report import (
@@ -159,6 +159,11 @@ def _edits(st, document, result, state, progress):
                 ok = execute_unit(st, u)
                 st.say(f"review unit [{', '.join(p.finding.id for p in u)}]: "
                        + ("committed" if ok else f"carried over — {u[0].reason}"))
+        # a failed unit's edits, each on its own (D-134)
+        for u in split_failed(units):
+            ok = execute_unit(st, u)
+            st.say(f"review unit [{u[0].finding.id}, on its own]: "
+                   + ("committed" if ok else f"carried over — {u[0].reason}"))
         # every candidate the reviewer gave, in turn, until one commits or
         # none is left (each alternative carries the ones after it)
         while alts := alternative_units(st, planned):

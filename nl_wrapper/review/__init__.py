@@ -131,6 +131,7 @@ from .plan import (  # noqa: F401  (the package's API)
     gate_rewrite_for,
     prescreen,
     refill,
+    split_failed,
 )
 from .progress import (  # noqa: F401  (the package's API)
     ST_SAVED,
