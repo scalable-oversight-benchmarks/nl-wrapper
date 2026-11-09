@@ -75,6 +75,12 @@ turns that heading into its version.
   failing. On the G4 run a starting-credence call answered a bare
   `{node_id, blurb}` four times and the writer fell back to its default
   text. The harness has the same fix for claude-code runs.
+- Review (minor: the next round reads it): a refused edit's reason now
+  opens with why the permission check refused it ("permission refused (the
+  edit creates a new problem): …") and keeps the end of the judge's own
+  reason. Before, it was cut at 400 characters from the front, so a refusal
+  that opened "The defect is real." read like an approval in `review.md`
+  and in the round history.
 
 ## 1.0.0 (2026-11-07)
 

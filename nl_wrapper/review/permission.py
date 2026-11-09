@@ -17,6 +17,37 @@ def describe_action(a):
     return rec.describe(a) if rec else a.type
 
 
+def refusal_grounds(v, known, flip):
+    """Why one permission verdict refuses its edit, in plain words; empty
+    when it grants it. `known`: the defect was confirmed before the check;
+    `flip`: the edit flips a sign."""
+    out = []
+    if not (v.defect_real or known):
+        out.append("the defect is not real")
+    if not v.edit_fixes_it:
+        out.append("the edit does not fix it")
+    if v.creates_problem:
+        out.append("the edit creates a new problem")
+    if flip and not v.sign_mismatch_clear:
+        out.append("the sign mismatch is not clear")
+    return out
+
+
+def refusal_reason(verdicts, known, flip, limit=400):
+    """A refused edit's reason: the refusing verdicts' grounds first, then
+    one judge's own reason, cut from the front when long, since a judge
+    states the defect first and the refusal last (the G4 rows that read
+    like approvals)."""
+    refusing = [v for v in verdicts if refusal_grounds(v, known, flip)]
+    grounds = list(dict.fromkeys(g for v in refusing for g in refusal_grounds(v, known, flip)))
+    why = next((v.reason for v in refusing if v.reason), "")
+    if len(why) > limit:
+        tail = why[-limit:]
+        cut = tail.find(". ")
+        why = "… " + (tail[cut + 2:] if 0 <= cut < limit // 3 else tail)
+    return f"permission refused ({'; '.join(grounds)})" + (f": {why}" if why else "")
+
+
 def _verdict_key(p):
     a = p.action
     return f"{p.finding.id}|{a.type}|{','.join(a.items)}|{a.to_band}|{a.direction}"
@@ -63,8 +94,7 @@ def permission(st, system, units, progress=None):
                                         system=system, user=user)
 
         def refuses(v):
-            return not ((v.defect_real or known) and v.edit_fixes_it
-                        and not v.creates_problem and (v.sign_mismatch_clear or not flip))
+            return bool(refusal_grounds(v, known, flip))
         # two judgments always, a third on a split, as confirmation (Q14a)
         refused, verdicts = qc_checks.balanced(judge, refuses)
         return ({"refuse"} if refused else set()), set(), verdicts
@@ -85,6 +115,6 @@ def permission(st, system, units, progress=None):
         p.permission = [v.model_dump() for v in verdicts]
         if "refuse" in conf:
             p.status = "refused"
-            p.reason = "permission refused: " + "; ".join(
-                v.reason for v in verdicts if v.reason)[:400]
+            p.reason = refusal_reason(verdicts, p.finding.id in confirmed,
+                                      p.action.type in ("flip_sign", "flip_report"))
     return [[p for p in u if p.status == "pending"] for u in units]

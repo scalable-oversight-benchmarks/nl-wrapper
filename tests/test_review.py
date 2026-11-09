@@ -361,6 +361,27 @@ def test_a_permission_verdict_has_no_permissive_defaults():
         PermissionVerdict(reason="silent")
 
 
+def test_a_refused_edit_leads_with_its_grounds_and_keeps_the_judges_last_words():
+    """G4: the reason was cut at 400 characters from the front, so a refusal
+    that opened "The defect is real." read like an approval."""
+    from nl_wrapper.review.permission import refusal_grounds, refusal_reason
+    from nl_wrapper.schemas import PermissionVerdict
+    long = ("The defect is real. " + "Context. " * 60
+            + "The problem is that the edit says two things.")
+    grant = PermissionVerdict(defect_real=True, edit_fixes_it=True, creates_problem=False,
+                              sign_mismatch_clear=True, reason="fine")
+    refuse = PermissionVerdict(defect_real=True, edit_fixes_it=True, creates_problem=True,
+                               sign_mismatch_clear=False, reason=long)
+    assert refusal_grounds(grant, False, True) == []
+    assert refusal_grounds(refuse, False, True) == ["the edit creates a new problem",
+                                                    "the sign mismatch is not clear"]
+    why = refusal_reason([grant, refuse], known=False, flip=False)
+    assert why.startswith("permission refused (the edit creates a new problem): … ")
+    assert why.endswith("says two things.") and "The defect is real" not in why
+    unreal = refuse.model_copy(update={"defect_real": False, "creates_problem": False})
+    assert refusal_grounds(unreal, True, False) == []        # confirmed before the check
+
+
 @needs_pf
 def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp_path):
     st = _state(plain_run, tmp_path)
