@@ -1,0 +1,93 @@
+"""Pydantic schemas for the structured LLM stages (used with the client's
+structured() / orchestral Agent.structured). Kept simple — no numeric/length
+constraints, which structured outputs don't support.
+
+One module per stage: `planning` (stage 1), `writing` (stage 2's
+writers), `judges` (the QC judges), `review` (stage 3); `common` holds
+the shared pieces. This package's names are its modules' public names,
+imported here."""
+from .common import (  # noqa: F401  (the package's API)
+    Severity,
+    _choice,
+)
+from .judges import (  # noqa: F401  (the package's API)
+    BeyondClaim,
+    CauseOrderVerdict,
+    CausePair,
+    ConstituentLeak,
+    ConstituentLeakVerdict,
+    CouplingVerdict,
+    CredenceEstimate,
+    DefinitionPart,
+    DefinitionVerdict,
+    Entity,
+    EntityConflict,
+    EntityMention,
+    EntityRegister,
+    EvidenceFactorEstimate,
+    FactorEstimate,
+    GateAloneJudgment,
+    GateEffectVerdict,
+    GateFactorEstimate,
+    IndependenceVerdict,
+    IsolationLink,
+    IsolationVerdict,
+    LinkConflict,
+    LinkConsistencyVerdict,
+    LinkRanking,
+    MechanismVerdict,
+    ObservationIndependence,
+    PartOverlap,
+    PartRewordingVerdict,
+    RestatementVerdict,
+    ScreeningVerdict,
+)
+from .planning import (  # noqa: F401  (the package's API)
+    ArgumentativeEntry,
+    BranchHint,
+    BranchPlan,
+    BranchReplan,
+    CoupledPair,
+    EntryAudit,
+    EntryEdit,
+    GateHint,
+    PlanFlag,
+    ShapeAudit,
+    SlotEntry,
+    StrandScreen,
+    SubtopicAudit,
+    SubtopicOverlap,
+    Topic,
+)
+from .review import (  # noqa: F401  (the package's API)
+    ClaimEditCheck,
+    ColdReviewFinding,
+    ColdReviewResult,
+    ConfirmVerdict,
+    EditedClauses,
+    FindingStance,
+    MergeLink,
+    MergeResult,
+    PermissionVerdict,
+    ReviewAction,
+    ReviewFinding,
+    ReviewResult,
+    SeverityGrade,
+    StanceList,
+)
+from .writing import (  # noqa: F401  (the package's API)
+    BlurbList,
+    ConstituentText,
+    ConstituentTextList,
+    EdgeFactorList,
+    EdgeFactors,
+    EvidenceList,
+    GateText,
+    GateTextList,
+    NodeAnnotationWithFactors,
+    NodeBlurb,
+    NodeEvidence,
+    NodeProp,
+    PassageEdit,
+    PassageEdits,
+)

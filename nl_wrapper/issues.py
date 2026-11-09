@@ -179,6 +179,42 @@ MISFIT = {"not_necessary": "the whole can hold without it",
            "not_settled": "with every part as stated the whole is still open"}
 
 
+def _isolation_lines(f, items, add, details):
+    """An isolation finding's claims (`add`), its words at fault
+    (`details`), and its summary, for `describe`."""
+    held = f.get("held") or []
+    bits = []
+    for x in f.get("links") or []:
+        add(items.claim(f["node"]))
+        add(items.claim(x["other"]))
+        verb = "cannot both hold with" if x.get("excludes") else "informs"
+        bits.append(f"{f['node']} {verb} {x['other']}: {x.get('inference', '')}")
+        if x.get("carrier"):
+            details.append({"label": "Words at fault",
+                            "text": f"{x['carrier']!r} in {x.get('carrier_in', f['node'])}"})
+    return ("With " + ", ".join(held) + " known either way, " if held else "") + "; ".join(bits)
+
+
+def _definition_lines(f, items, add):
+    """A definition finding's whole and parts (`add`) and one line per
+    misfit or overlap, for `describe`."""
+    w = f.get("whole")
+    add(items.claim(w))
+    parts = []
+    for m in f.get("misfits") or []:
+        p = m.get("part")
+        if p and p != "*":
+            add(items.pair(p, w))
+        parts.append(f"{'the parts together' if p == '*' else p}: "
+                     f"{MISFIT.get(m.get('kind'), m.get('kind'))} — {m.get('note', '')}")
+    for o in f.get("overlaps") or []:
+        for p in o.get("parts") or []:
+            add(items.pair(p, w))
+        parts.append(f"{' and '.join(o.get('parts') or [])} are one fact: "
+                     f"{o.get('carrier', '')}")
+    return parts
+
+
 def describe(check, f, items):
     """(items, summary, details) of one finding for an outsider."""
     ids = set(items.d["nodes"])
@@ -208,18 +244,7 @@ def describe(check, f, items):
         why = re.sub(r"\bA's\b", f"{a}'s", re.sub(r"\bB's\b", f"{b}'s", f.get("note") or ""))
         details.append({"label": "Why it couples them", "text": _plain(why, ids)})
     if check == "isolation_gate":
-        held = f.get("held") or []
-        bits = []
-        for x in f.get("links") or []:
-            add(items.claim(f["node"]))
-            add(items.claim(x["other"]))
-            verb = "cannot both hold with" if x.get("excludes") else "informs"
-            bits.append(f"{f['node']} {verb} {x['other']}: {x.get('inference', '')}")
-            if x.get("carrier"):
-                details.append({"label": "Words at fault",
-                                "text": f"{x['carrier']!r} in {x.get('carrier_in', f['node'])}"})
-        summary = _plain(("With " + ", ".join(held) + " known either way, " if held else "")
-                         + "; ".join(bits), ids)
+        summary = _plain(_isolation_lines(f, items, add, details), ids)
     if check == "link_consistency_gate":
         for c in f.get("conflicts") or []:
             for a in c.get("pair") or []:
@@ -227,23 +252,10 @@ def describe(check, f, items):
             details.append({"label": "Opposed assumption",
                             "text": f"{c.get('fact', '')} — {c.get('note', '')}".strip(" —")})
     if check == "definition_gate":
-        w = f.get("whole")
-        add(items.claim(w))
-        parts = []
-        for m in f.get("misfits") or []:
-            p = m.get("part")
-            if p and p != "*":
-                add(items.pair(p, w))
-            parts.append(f"{'the parts together' if p == '*' else p}: "
-                         f"{MISFIT.get(m.get('kind'), m.get('kind'))} — {m.get('note', '')}")
-        for o in f.get("overlaps") or []:
-            for p in o.get("parts") or []:
-                add(items.pair(p, w))
-            parts.append(f"{' and '.join(o.get('parts') or [])} are one fact: "
-                         f"{o.get('carrier', '')}")
+        parts = _definition_lines(f, items, add)
         details += [{"label": "Misfit", "text": x} for x in parts]
         if parts:
-            summary = _plain(f"{w}'s parts do not fit its rule: " + "; ".join(
+            summary = _plain(f"{f.get('whole')}'s parts do not fit its rule: " + "; ".join(
                 x.split(" — ")[0] for x in parts), ids)
     if check == "mechanism_gate":
         for k, label in (("nearby", "About a nearby fact"), ("missing", "No mechanism"),

@@ -43,7 +43,7 @@ FUNCTION_MAX = 80
 #: over the limit on 2026-11-07: a ceiling, never to grow
 MODULE_CEILING = {"stage2/phases.py": 820}
 FUNCTION_CEILING = {"runner.py::execute": 98, "review/legality.py::check_proposal": 93,
-                    "issues.py::describe": 90, "stage1/replan.py::plan_feedback": 88,
+                    "stage1/replan.py::plan_feedback": 88,
                     "stage1/check.py::audit_plan": 84}
 
 

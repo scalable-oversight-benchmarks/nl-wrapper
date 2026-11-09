@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Move (patch): `schemas.py` is now the `schemas/` package, with one
+  module per stage: `planning`, `writing`, `judges`, `review`, plus
+  `common`. Every name is still imported from `nl_wrapper.schemas`. It had
+  reached the 800-line module limit. `issues.describe` hands its isolation
+  and definition lines to two helpers and leaves the function-size ceiling
+  list.
+
 - Prompts (minor, contract): a definition part is never a step taken
   because its whole holds, meaning no act, decision or record that follows
   once the whole is so (D-145). Every part role in stage 1 (AND and OR)
