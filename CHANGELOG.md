@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- QC (minor): a confirmed claim-isolation link between a claim and the
+  question in dispute is repaired in the claims phase's end-of-phase round
+  (D-164), as two claims that cannot both hold already were. The claim is
+  rewritten, never the hypothesis. Other isolation findings stay measured.
+
 - Delete (patch): the list of retired checks (`catalogue.RETIRED`:
   `plan_fidelity_gate`, `observation_overlap`) goes, and nothing in the
   pipeline mentions plan fidelity. An older run's report carrying them is

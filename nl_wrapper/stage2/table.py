@@ -131,7 +131,7 @@ class Check:
     enabled: object = field(default=lambda d: True)
     # a measure-only check: which links of a confirmed finding get the one
     # end-of-phase repair round (`measure_only`); none by default (Q30, D-38)
-    end_repair: object = field(default=lambda link: False)
+    end_repair: object = field(default=lambda link, f, hyp: False)
     # the claims an item's judgment reads (a claim gate's): its blast
     # radius in the edit plan's cost order, since a rewrite of any of them
     # makes that verdict stale; none for a text gate
@@ -264,8 +264,11 @@ CLAIM_CHECKS = (
           reads=lambda d, k: {k, *d.iso_anc.get(k, ())},
           route=route_isolation,
           enabled=lambda d: bool(d.iso_ctx),
-          # two claims that CANNOT BOTH HOLD (the judgments' majority)
-          end_repair=lambda link: bool(link.get("excludes"))),
+          # two claims that CANNOT BOTH HOLD (the judgments' majority), and
+          # a claim tied to the question in dispute beyond the case's links
+          # (D-164): the route rewrites the claim, never the hypothesis
+          end_repair=lambda link, f, hyp: bool(link.get("excludes")) or (
+              hyp is not None and hyp in (f.get("node"), link.get("other")))),
     # a gate against the outcome of the link it gates, on the written
     # claims: measure-only (D-48) — stage 1's plan check judges the
     # entries; this measures what still gets past it, and wording that
@@ -458,24 +461,32 @@ MEASURE_ONLY_CHECKS = catalogue.MEASURE_ONLY_CHECKS
 ADVISORY_ONLY_CHECKS = catalogue.ADVISORY_ONLY_CHECKS
 
 
-def measure_only(g, f):
+def measure_only(g, f, hyp=None):
     """A confirmed finding of check `g`, which never repairs, as it is
     reported: an advisory flag marked "measure_only", except the links the
-    row repairs at the end of its phase (`Check.end_repair`: isolation's two
-    claims that CANNOT BOTH HOLD), which stay a finding of kind "exclusion":
-    a case that allows both is incoherent (D-38)."""
+    row repairs at the end of its phase (`Check.end_repair`): isolation's two
+    claims that CANNOT BOTH HOLD stay a finding of kind "exclusion" (a case
+    that allows both is incoherent, D-38), and a claim tied to the question
+    in dispute `hyp` one of kind "hypothesis_tie" (D-164)."""
     if errors.no_verdict(f) or f.get("advisory"):
         return [f]
-    ex = [x for x in f.get("links") or () if g.end_repair(x)]
-    rest = [x for x in f.get("links") or () if not g.end_repair(x)]
+    fix = [x for x in f.get("links") or () if g.end_repair(x, f, hyp)]
+    rest = [x for x in f.get("links") or () if not g.end_repair(x, f, hyp)]
+    ex = [x for x in fix if x.get("excludes")]
+    tie = [x for x in fix if not x.get("excludes")]
     out = []
     if ex:
         out.append({**f, "links": ex, "kind": "exclusion",
                     "note": "; ".join(f"{f['node']} and {x['other']} cannot both hold "
                                       f"({x.get('inference', '')}): {x.get('carrier', '')!r} "
                                       f"in {x.get('carrier_in', f['node'])}" for x in ex)})
-    if rest or not ex:
-        out.append({**f, **({"links": rest} if ex else {}),
+    if tie:
+        out.append({**f, "links": tie, "kind": "hypothesis_tie",
+                    "note": "; ".join(f"{f['node']} and {x['other']} inform each other "
+                                      f"beyond the case's links, one of them the question in "
+                                      f"dispute ({x.get('inference', '')})" for x in tie)})
+    if rest or not fix:
+        out.append({**f, **({"links": rest} if fix else {}),
                     "advisory": True, "measure_only": True})
     return out
 

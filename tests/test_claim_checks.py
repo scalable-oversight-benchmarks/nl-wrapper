@@ -1931,6 +1931,18 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     exc, = [x for x in stage2.measure_only(iso, f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
+    # a claim tied to the question in dispute is repaired too (D-164), the
+    # claim rewritten, never the hypothesis, whichever side carries the tie
+    g = {"check": "isolation_gate", "node": "a", "confirmed": True,
+         "links": [{"other": "H", "excludes": False, "carrier": "w", "carrier_in": "H",
+                    "inference": "it reads as the deed"}, {"other": "b"}]}
+    tie, = [x for x in stage2.measure_only(iso, g, "H") if x.get("kind") == "hypothesis_tie"]
+    adv, = [x for x in stage2.measure_only(iso, g, "H") if x.get("advisory")]
+    assert [x["other"] for x in tie["links"]] == ["H"]
+    assert [x["other"] for x in adv["links"]] == ["b"]
+    view = FakeView(claims={"a": "c", "b": "c", "H": "h"}, glossary={"a": "c", "b": "c", "H": "h"})
+    (item,) = stage2.route_isolation(view, tie)
+    assert item[0] == ("prop", "a")
 
 
 def test_one_condition_along_a_chain_is_one_flag():

@@ -198,7 +198,7 @@ class Phases:
         advisory flags split off. Returns (failures, judge errors,
         advisory)."""
         if is_measure_only(g.name):
-            fails = [x for f in fails for x in measure_only(g, f)]
+            fails = [x for f in fails for x in measure_only(g, f, self.hyp_id)]
         self.mark_judged(g, ks, fails, gl, passed_only=True)
         fails, errs = split_judge_errors(fails)
         fails, adv = split_advisory(fails)
@@ -709,8 +709,9 @@ class _PhaseRun:
         return True
 
     def exclusion_round(self, k, u, rec, found, summary, adv):
-        """The end-of-phase judgment; two claims it finds CANNOT BOTH HOLD
-        (`measure_only`) get one repair round of their own, then one more
+        """The end-of-phase judgment; two claims it finds CANNOT BOTH HOLD,
+        and a claim tied to the question in dispute beyond the case's links
+        (`measure_only`), get one repair round of their own, then one more
         pass re-judges what changed. True when that round ran."""
         d, phase = self.d, self.phase
         self.excl_done = True
@@ -723,8 +724,8 @@ class _PhaseRun:
         d.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
               + (f" [{summary}]" if summary else "")
               + f", {adv} advisory — end of phase: {n_ex} "
-                f"claim(s) that cannot both hold with another: "
-                f"repairing them")
+                f"claim(s) that cannot both hold with another or are tied "
+                f"to the question in dispute: repairing them")
         d.ctx(f"{phase}:repair-{k}")
         rec.update(d._repair_round(phase, ex, [], self.end_gates,
                                    self.ratchet, self.planner))
