@@ -303,40 +303,7 @@ def check_proposal(st, a):
         return seen == set(nodes) - drop_nodes
 
     if t == "add_edge":
-        if len(it) != 2 or any(x not in nodes for x in it):
-            return "add_edge takes two claims"
-        x, y = it
-        if hyp in (x, y):
-            return "no link may be added at the hypothesis"
-        cx, cy = nodes[x].get("cluster"), nodes[y].get("cluster")
-        if cx is None or cx != cy:
-            return "a link may be added only within one cluster"
-        if (x, y) in d.emap or (y, x) in d.emap:
-            return "the two claims are already linked"
-        # a gate claim takes links in its own side branch like any claim: the
-        # cluster rule above keeps them there (D-157)
-        if y in d.parts_of:
-            return "a definition's whole takes no causal link (its parts settle it)"
-        if not action_direction(a):
-            return "add_edge needs direction \"promotes\" or \"inhibits\""
-        if band_index(a.to_band) is None:
-            return f"add_edge needs a scale word (got {a.to_band!r})"
-        edges = [*d.graph["edges"], {"source": x, "target": y}]
-        if _parts_joined(d, edges) - _parts_joined(d, d.graph["edges"]):
-            return "the link would join two parts of one definition"
-        # G1: y must not already reach x
-        down = {s: [] for s in nodes}
-        for (s, tt) in d.emap:
-            down[s].append(tt)
-        seen, stack = set(), [y]
-        while stack:
-            v = stack.pop()
-            if v == x:
-                return "the link would close a directed cycle"
-            if v not in seen:
-                seen.add(v)
-                stack += down.get(v, [])
-        return None
+        return _add_edge_why(d, hyp, nodes, a)
     if t == "delete_edge":
         if len(it) != 2 or tuple(it) not in d.emap:
             return "no such causal link"
@@ -382,3 +349,47 @@ def action_size(st, a):
     dynamic: counted on the current graph): the registry's `size`."""
     rec = action_of(a)
     return rec.size(st, a) if rec else 0
+
+
+def _add_edge_why(d, hyp, nodes, a):
+    """Why `add_edge` x -> y is illegal on the current graph, or None
+    (`check_proposal`'s G1–G5 for a new link)."""
+    it = list(a.items)
+    if len(it) != 2 or any(x not in nodes for x in it):
+        return "add_edge takes two claims"
+    x, y = it
+    if hyp in (x, y):
+        return "no link may be added at the hypothesis"
+    cx, cy = nodes[x].get("cluster"), nodes[y].get("cluster")
+    if cx is None or cx != cy:
+        return "a link may be added only within one cluster"
+    if (x, y) in d.emap or (y, x) in d.emap:
+        return "the two claims are already linked"
+    # a gate claim takes links in its own side branch like any claim: the
+    # cluster rule above keeps them there (D-157)
+    if y in d.parts_of:
+        return "a definition's whole takes no causal link (its parts settle it)"
+    # a claim with no causes keeps a fixed prior and has no causal weights
+    # for a new link to join (D-158)
+    if nodes[y].get("kind") != "additive":
+        return f"{y} has no causes of its own: it takes no new causal link"
+    if not action_direction(a):
+        return "add_edge needs direction \"promotes\" or \"inhibits\""
+    if band_index(a.to_band) is None:
+        return f"add_edge needs a scale word (got {a.to_band!r})"
+    edges = [*d.graph["edges"], {"source": x, "target": y}]
+    if _parts_joined(d, edges) - _parts_joined(d, d.graph["edges"]):
+        return "the link would join two parts of one definition"
+    # G1: y must not already reach x
+    down = {s: [] for s in nodes}
+    for (s, tt) in d.emap:
+        down[s].append(tt)
+    seen, stack = set(), [y]
+    while stack:
+        v = stack.pop()
+        if v == x:
+            return "the link would close a directed cycle"
+        if v not in seen:
+            seen.add(v)
+            stack += down.get(v, [])
+    return None

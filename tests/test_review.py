@@ -2247,6 +2247,16 @@ def test_add_edge_works_inside_a_gate_side_branch_and_never_across_it(tmp_path):
     why = R.check_proposal(st, ReviewAction(type="add_edge", items=[outside, g],
                                           direction="promotes", to_band="weak"))
     assert why == "a link may be added only within one cluster"
+    # a claim with no causes of its own takes no new link (D-158): staging it
+    # failed inside probability-flow before legality said so
+    tag_of = {n["id"]: n.get("cluster") for n in d.graph["nodes"]}
+    src, root = next((m, r) for r in sorted(tag_of) for m in sorted(tag_of)
+                     if r != d.hyp_id and m != r and tag_of[r] and tag_of[m] == tag_of[r]
+                     and next(n for n in d.graph["nodes"] if n["id"] == r)["kind"] == "root"
+                     and (m, r) not in d.emap and (r, m) not in d.emap)
+    why = R.check_proposal(st, ReviewAction(type="add_edge", items=[src, root],
+                                            direction="promotes", to_band="weak"))
+    assert why == f"{root} has no causes of its own: it takes no new causal link"
 
 
 # ── the vote rules (cleanup E15-E17: rulings Q14a, Q14b, Q34) ──────────────

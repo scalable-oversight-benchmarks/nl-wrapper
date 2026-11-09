@@ -244,7 +244,8 @@ CONTRACTS = [
     ("add_edge's stated legality is the coded one",
      lambda: _flat(R.rubric("AB")),
      ["never into or out of the hypothesis, a gate claim only to or from claims of its "
-      "own side branch, never into a definition's whole",
+      "own side branch, never into a definition's whole or a claim with no causes of "
+      "its own",
       "never one whose loss cuts claims off"],
      ["The legality index lists what each allows"], "G9 REV-17"),
     ("the merge and the stances call each say what they return",

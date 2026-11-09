@@ -58,6 +58,10 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Fix (minor, contract): `add_edge` into a claim with no causes of its own
+  is refused at the pre-screen (D-158). Before, it passed legality and
+  failed inside probability-flow when staged. Rubric B3 says so.
+
 - Review (minor, contract): `add_edge` may link a gate claim to or from
   a claim of its own side branch (D-157). Links across a branch's
   boundary stay illegal. Rubric B3 says so.
