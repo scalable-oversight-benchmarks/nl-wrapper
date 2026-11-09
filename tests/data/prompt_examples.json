@@ -4334,7 +4334,8 @@
   "breaks": "",
   "context": {
    "outcome": "The hillside vineyard's vintage reached the autumn market.",
-   "direction": "inhibits"
+   "direction": "inhibits",
+   "band": "dramatic"
   },
   "context_built": false,
   "risk": "THIRD question: 'X holds, and so does Y' is far-fetched for a requisition of the WHOLE crop, so `entailed` fires unless the link's factor is dramatic or stronger (NEAR_CERTAIN_BAND = 5) (G9: the name 'Ammar' dropped)"

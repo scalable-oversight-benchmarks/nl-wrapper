@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Tests (patch): the example register gives judges-15 (the whole-crop
+  requisition, restatement's worked example 10) its dramatic band. The
+  live example check built it at the default moderate band, where the
+  restatement rule itself flags a link that all but rules its outcome out
+  (NEAR_CERTAIN_BAND). No prompt changes.
+
 - Review (patch, fix): a cold read after a round's edits that fails no
   longer crashes the round (D-169). It is tried twice; if both fail, the
   round records the verdict `failed` (a new value of `review.json`'s
