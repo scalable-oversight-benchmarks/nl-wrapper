@@ -19,6 +19,7 @@ from ..schemas import (
 )
 from ..util import ThreadPool
 from ..util import trunc as _trunc
+from . import rejected
 from .catalogue import SEVERITY_RANK, severity_rank
 from .ledger import counts_text, severity_counts
 from .legality import legality_text
@@ -151,12 +152,26 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
         return qc_checks.balanced(one, lambda v: v.real)
 
     todo = list(findings) if only else [f for f in findings if _needs_confirming(f)]
+    # a finding an earlier round rejected, on claims whose texts have not
+    # changed since, stays rejected with no call (D-130)
+    memory = not only and hasattr(st, "history")
+    kept = {f.id: r for f in todo if (r := rejected.carried(st, f))} if memory else {}
+    judged = [f for f in todo if f.id not in kept]
     failed = object()
     with ThreadPool(max_workers=max(1, min(8, workers))) as ex:
         res = list(ex.map(lambda f: st.d.try_(f"confirm {f.id}", lambda: judge(f), failed),
-                          todo))
+                          judged))
     out = {}
-    for f, vs in zip(todo, res, strict=True):
+    for f in todo:
+        if f.id in kept:
+            out[f.id] = {"real": False, "severity_before": f.severity, "severity": None,
+                         "verdicts": [], "carried_from": kept[f.id],
+                         "action_before": f.action.model_dump()}
+            f.action = ReviewAction(type="record", rationale=(
+                f"not confirmed: rejected in round {kept[f.id]}, and nothing it reads "
+                "has changed since"))
+            f.fallback = ReviewAction()
+    for f, vs in zip(judged, res, strict=True):
         real, vs = (False, []) if vs is failed else vs
         sev = None
         if real:
@@ -177,6 +192,8 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
             f.fallback = ReviewAction()
         elif sev:
             f.severity = sev
+    if memory:
+        rejected.remember(st, todo, out)
     return out
 
 
@@ -197,7 +214,10 @@ def confirmation_note(st, fid):
         bits.append(f"the cold review rated it {disp['cold']}, the editing review "
                     f"{disp['editing']}: {disp['outcome']}")
     c = (h.get("confirmation") or {}).get(fid)
-    if c:
+    if c and c.get("carried_from"):
+        bits.append(f"NOT confirmed (rejected in round {c['carried_from']}; nothing it "
+                    "reads has changed since)")
+    elif c:
         n = sum(v["real"] for v in c["verdicts"])
         if c["real"]:
             bits.append(f"confirmed {n} of {len(c['verdicts'])}"

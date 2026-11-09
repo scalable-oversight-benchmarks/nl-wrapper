@@ -126,6 +126,15 @@ turns that heading into its version.
   whether the outcome came about; a suggested report source fits the
   report's step. These are the three faults behind G4 5.5's ties-check
   failures and refusals.
+- Review (minor): a finding the confirmation step rejected is remembered
+  by the claims it names (`review/rejected.py`, D-130). A later round's
+  finding on the same claims, in any category, stays rejected with no
+  confirmation call while nothing it reads has changed: its claims, their
+  credence texts and reports, the links at them with their gate texts and
+  far ends, the claims in their isolation held sets, and their
+  definitions' part texts. Any change reconfirms it, and one later judged
+  real is forgotten. On G4, the same rejected findings were re-confirmed
+  every round.
 
 - Tests: `tests/test_architecture.py` holds the package's import layers and
   its size limits (a module at most 800 lines, a function at most 80, with

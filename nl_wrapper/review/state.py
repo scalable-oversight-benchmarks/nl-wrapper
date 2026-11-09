@@ -40,6 +40,9 @@ class History:
     #: per round: its findings' outcomes and its committed edits, for the
     #: next editing review to read
     rounds: list = field(default_factory=list)
+    #: {claims: {"round", "fp"}}: findings the confirmation rejected, kept
+    #: rejected while nothing they read changes (`review.rejected`, D-130)
+    rejected: dict = field(default_factory=dict)
 
 
 @dataclass

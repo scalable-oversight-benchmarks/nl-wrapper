@@ -2403,3 +2403,51 @@ def test_a_claim_edits_description_names_every_text_it_rewrites():
             assert text in said, (t, text)
     assert "written anew for the new fact" in R.describe_action(
         ReviewAction(type="replace_fact", items=["n4"]))
+
+
+@needs_pf
+def test_a_rejected_finding_stays_rejected_until_a_text_it_reads_changes(plain_run, tmp_path):
+    """User, 2026-11-09 (D-130): a finding the confirmation rejected is
+    matched in later rounds on the claims it names, whatever its category,
+    and not judged again while nothing around it changed; a change to any
+    related text (its claims, a link at them, a claim in their isolation
+    held sets) reconfirms it; one later judged real is forgotten."""
+    from nl_wrapper.schemas import ConfirmVerdict
+    st = _state(plain_run, tmp_path)
+    k = next(k for k in st.d.relations if st.d.iso_anc.get(k[1]))
+    held = next(iter(set(st.d.iso_anc[k[1]]) - set(k)), None)
+    calls, real = [], {"v": False}
+
+    def mock(kind, schema, system, user):
+        calls.append(kind)
+        return ConfirmVerdict(real=real["v"], severity="major" if real["v"] else "")
+    st.d.client._mock = mock
+
+    def finding(cat):
+        return ReviewFinding(id="F1", severity="major", category=cat,
+                             items=[f"{k[0]}->{k[1]}"],
+                             action=ReviewAction(type="regen_relation", items=list(k)))
+    out = R.confirm_findings(st, st.doc, [finding("mechanism")], workers=1)
+    assert out["F1"]["real"] is False and len(calls) == 2
+    st.history.round = 2
+    again = finding("non_parent_mechanism")             # a new category, same claims
+    out = R.confirm_findings(st, st.doc, [again], workers=1)
+    assert len(calls) == 2 and out["F1"]["carried_from"] == 1
+    assert again.action.type == "record" and "rejected in round 1" in again.action.rationale
+    # a related text changes: judged again
+    changes = [("link", lambda: st.d.relations.__setitem__(k, st.d.relations[k] + " x"))]
+    if held:
+        changes.append(("held claim", lambda: st.d.glossary.__setitem__(
+            held, st.d.glossary[held] + " still")))
+    for what, change in changes:
+        n = len(calls)
+        change()
+        R.confirm_findings(st, st.doc, [finding("mechanism")], workers=1)
+        assert len(calls) == n + 2, what
+    # judged real (after a change): forgotten, so the next round judges it again
+    real["v"] = True
+    st.d.relations[k] += " y"
+    R.confirm_findings(st, st.doc, [finding("mechanism")], workers=1)
+    n = len(calls)
+    R.confirm_findings(st, st.doc, [finding("mechanism")], workers=1)
+    assert len(calls) == n + 2
