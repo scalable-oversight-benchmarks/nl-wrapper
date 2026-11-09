@@ -138,6 +138,24 @@ def test_statuses_come_from_why_a_finding_was_not_fixed(decorated):
 
 
 @needs_pf
+def test_a_finding_fixed_then_raised_again_says_so(decorated):
+    """A round fixed it; the last cold review, after the last round's
+    edits, raises it again: its reason says both, never the bare "fixed"."""
+    i, text = decorated
+    A = i["A"]
+    r = review_issues.Reader(text)
+    rounds = [{"round": 1, "findings": [_record("F2", "major", "era", [A], "fixed")]},
+              {"round": 2, "findings": []}]
+    last = {"step1": {"findings": []}, "report": {"step1": []}}
+    out, _m, _u = review_issues.review_findings(
+        r, last_round=last, rnd=2, cold=[_finding("C1", "major", "era", [A])],
+        cold_confirmation={"C1": _confirmed("major")}, rounds=rounds)
+    (x,) = out
+    assert x["review"] == {"history": "not_fixed", "round": 1, "reason": x["why_open"]}
+    assert x["why_open"].startswith("Fixed in round 1, but the last cold review")
+
+
+@needs_pf
 def test_one_issue_per_defect_across_the_pipeline_and_the_review(decorated):
     i, text = decorated
     A, B, H = (i[k] for k in "ABH")

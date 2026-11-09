@@ -263,6 +263,10 @@ def _reason(rec, rnd=None):
     if out == "persisting":
         return (f"Edited{f' in round {rnd}' if rnd else ''}, but the cold review after the "
                 f"edits still finds it.")
+    if out == "fixed":
+        # an earlier round fixed it; the last cold review raised it again
+        return (f"Fixed{f' in round {rnd}' if rnd else ''}, but the last cold review, "
+                f"after the last round's edits, finds it again.")
     for pat, rep in _REASONS:
         if re.match(pat, why):
             why = re.sub(pat, rep, why)

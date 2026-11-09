@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Fix (patch, issues file): a finding that a round fixed and the last cold
+  review raised again says so ("Fixed in round k, but the last cold review,
+  after the last round's edits, finds it again.") instead of the bare
+  "fixed". On connected-1080 I10 and I11 read "why open: fixed".
+
 - Fix (minor, cause order): the cause-order check's fingerprint includes
   the strength band of every link into the outcome, which its judge reads
   (D-141). Before, a number edit left the verdict "current". On
