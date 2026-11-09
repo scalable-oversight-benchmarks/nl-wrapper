@@ -138,6 +138,12 @@ PROP_VARIETY_EXEMPTIONS = {
     # derived phrases like "Finch's Workshop"
     "topic-furniture": (G, FINCH, ("Aldous Finch forged the deed",),
                         "with no exempt texts"),
+    # a window of stop words and the hypothesis's own words is furniture too
+    # (D-133: "for the Port Eldin" was all five of the recent runs' hits)
+    "topic-words-window": (
+        G, {"b1": "the ward clerk lodged a protest over the Halden Reach ferry seat in March",
+            "c1": "two shipping agents filed proxies for the Halden Reach ferry seat that winter"},
+        ("Forged returns won the ferry seat at Halden Reach",), "with no exempt texts"),
     # an entity in >= topical_at propositions is graph-wide furniture; at
     # three occurrences (below the threshold) it still flags
     "topical-entity": (G, MERIDIAN, (), "c1 back to its base text"),

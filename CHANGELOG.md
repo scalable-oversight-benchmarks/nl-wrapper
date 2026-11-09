@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Screen (minor): `prop_variety` leaves out a shared window made only of
+  stop words and the hypothesis's and World text's own words ("for the
+  Port Eldin"), which is the debate's furniture (D-133). All 5 hits on the
+  recent runs were such windows, and one forced a pointless rewrite. A
+  shared record or name the topic texts don't carry still fires.
+
 - Default (minor): the review's editing read (`review`), its merge
   (`review_merge`) and the last round's cold review (`review_cold_last`)
   run at medium effort instead of high (D-123). On the 2026-11-09 3-round

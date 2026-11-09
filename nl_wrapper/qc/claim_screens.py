@@ -301,8 +301,9 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
         windows appearing in >= `topical_at` propositions (graph-wide
         recurrence is topical furniture — the debate's central event — not
         a leak between two strands);
-      - n-gram windows made of pure stop/register tokens, or occurring
-        verbatim in `exempt_texts`.
+      - n-gram windows made of pure stop/register tokens, occurring
+        verbatim in `exempt_texts`, or made of stop tokens and the exempt
+        texts' own words only (D-133).
 
     Severity (D-27): a failure
     needs BOTH a cross-branch pair (different strands under `strand_of`,
@@ -392,11 +393,14 @@ def _pv_entities(props, exempt_texts, topical_at):
 
 def _pv_windows(props, exempt_texts, min_ngram, topical_at):
     """({claim: its `min_ngram`-token windows}, the furniture windows in
-    `topical_at` or more claims): windows of the exempt texts and of stop
-    words only are left out."""
-    ex_wins = set()
+    `topical_at` or more claims): windows of the exempt texts, of stop
+    words only, and of stop words and the exempt texts' own words only
+    ("for the Port Eldin" when the hypothesis names Port Eldin: the
+    debate's furniture, D-133) are left out."""
+    ex_wins, ex_words = set(), set()
     for t in exempt_texts:
         tk = word_tokens(t)
+        ex_words |= {w for w in tk if w not in VARIETY_STOP}
         ex_wins |= {tuple(tk[j:j + min_ngram])
                     for j in range(len(tk) - min_ngram + 1)}
 
@@ -405,7 +409,7 @@ def _pv_windows(props, exempt_texts, min_ngram, topical_at):
         return {w for w in (tuple(tk[j:j + min_ngram])
                             for j in range(len(tk) - min_ngram + 1))
                 if w not in ex_wins
-                and not all(t in VARIETY_STOP for t in w)}
+                and not all(t in VARIETY_STOP or t in ex_words for t in w)}
 
     win = {nid: wins(p) for nid, p in props.items()}
     win_df = Counter()
