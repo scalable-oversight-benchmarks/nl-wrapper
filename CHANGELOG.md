@@ -60,7 +60,7 @@ turns that heading into its version.
 
 - QC (minor, contract): a new claims-phase check, gate strand (D-151).
   For each gated link whose gate has a strand of claims, it asks whether,
-  with the gate observed to hold, any strand claim still bears on the
+  with the gate known either way (holding or not), any strand claim still bears on the
   link by itself. A confirmed finding rewrites that strand claim. New kind
   `gate_strand`, call kind `qc_gate_strand`, schemas `GateStrandVerdict` /
   `StrandClaim`. Mock nested graphs: 4–5 more calls.

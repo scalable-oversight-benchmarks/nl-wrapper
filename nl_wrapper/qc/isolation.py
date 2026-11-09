@@ -394,14 +394,15 @@ G: once G is known, they add nothing more about it.
 You get X, Y, G, the change G makes to the link while it holds, and the
 other claims of G's strand.
 
-The question, for each strand claim M: with G observed to hold, does M
-have any additional influence on the gated link? That is, does learning M
-still change how a careful reader expects X to act on Y, or make Y likelier
-or less likely, beyond what G holding already tells them? What M does to
-the link by making G likelier or less likely is G's work, never a finding.
-M influences the link of its own when its wording speaks to how X acts on
-Y, to X's or Y's own arrangements, or to Y itself. Naming the link's
-setting (its people, places, institutions) is no influence by itself.
+The question, for each strand claim M: with G known either way, holding
+or not, does M have any additional influence on the gated link? That is,
+does learning M still change how a careful reader expects X to act on Y,
+or make Y likelier or less likely, beyond what knowing G already tells
+them? What M does to the link by making G likelier or less likely is G's
+work, never a finding. M influences the link of its own when its wording
+speaks to how X acts on Y, to X's or Y's own arrangements, or to Y
+itself. Naming the link's setting (its people, places, institutions) is
+no influence by itself.
 
 When in doubt, do not flag. Fill every field: claims, one entry per listed
 strand claim, with claim (its id exactly as listed), adds (true or false),
@@ -417,7 +418,7 @@ def gate_strand_claims(graph, g):
 
 
 def check_gate_strand(client, g, s, t, texts, strand, effect):
-    """With gate g holding, does any claim of its strand still bear on the
+    """With gate g known either way, does any claim of its strand still bear on the
     link s -> t by itself (D-151)? Decided per claim by `majority`. Returns
     [] or one row per confirmed or unconfirmed group, in the isolation
     shape: each link names the strand claim (`carrier_in`) and its words."""
@@ -447,8 +448,8 @@ def check_gate_strand(client, g, s, t, texts, strand, effect):
             out.append(finalize(
                 {"check": "gate_strand", "node": rows[0]["carrier_in"], "held": [g],
                  "unknown": [], "links": rows}, done,
-                "; ".join(f"with {g} holding, {r['carrier_in']} still bears on {s} -> {t}: "
-                          f"{r['inference']}" for r in rows)))
+                "; ".join(f"with {g} known either way, {r['carrier_in']} still bears "
+                          f"on {s} -> {t}: {r['inference']}" for r in rows)))
     return out
 
 

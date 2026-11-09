@@ -174,7 +174,7 @@ def route_gate_alone(d: RepairView, f):
 
 
 def route_gate_strand(d: RepairView, f):
-    """A claim of a gate's strand that, with the gate holding, still bears
+    """A claim of a gate's strand that, with the gate known either way, still bears
     on the gated link by itself (D-151): rewrite that claim, so it reaches
     the link only through the gate."""
     g, s, t = f["key"]
@@ -186,7 +186,7 @@ def route_gate_strand(d: RepairView, f):
         words = f", carried by {q(x['carrier'])}" if x.get("carrier") else ""
         out.append((("prop", m), f"gate_strand:{g}:{s}->{t}",
                     f"- your claim {m} bears on the gate {g}, which changes how {s} "
-                    f"acts on {t}; with {g} holding, your claim still bears on that "
+                    f"acts on {t}; whether or not {g} holds, your claim still bears on that "
                     f"link by itself ({x.get('inference', '')}){words}. Remove what "
                     f"speaks to how {s} acts on {t}, or to {t} itself, so it reaches "
                     f"that link only through {g}.{KEEP}"))

@@ -309,13 +309,13 @@ class IsolationVerdict(BaseModel):
 class StrandClaim(BaseModel):
     """One claim of a gate's strand, as the gate-strand check asks it."""
     claim: str              # the claim's id exactly as given
-    adds: bool = False      # with the gate holding, it still bears on the link
+    adds: bool = False      # with the gate known either way, it still bears on the link
     words: str = ""         # the fewest words of the claim carrying it
     why: str = ""           # one line
 
 
 class GateStrandVerdict(BaseModel):
-    """For each claim of one gate's strand: with the gate known to hold,
+    """For each claim of one gate's strand: with the gate known either way,
     does it still bear on the gated link by itself (D-151)?"""
     claims: List[StrandClaim]   # REQUIRED: one entry per listed claim
     reasoning: str = ""
