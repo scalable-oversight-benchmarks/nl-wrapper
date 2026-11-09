@@ -29,6 +29,7 @@ from .judges import (  # noqa: F401  (the package's API)
     GateAloneJudgment,
     GateEffectVerdict,
     GateFactorEstimate,
+    GateStrandVerdict,
     IndependenceVerdict,
     IsolationLink,
     IsolationVerdict,
@@ -43,6 +44,7 @@ from .judges import (  # noqa: F401  (the package's API)
     PremiseVerdict,
     RestatementVerdict,
     ScreeningVerdict,
+    StrandClaim,
 )
 from .planning import (  # noqa: F401  (the package's API)
     ArgumentativeEntry,

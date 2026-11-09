@@ -688,7 +688,7 @@
    "unjudged": []
   },
   {
-   "desc": "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie.",
+   "desc": "A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie.",
    "items": [
     {
      "head": "NOT confirmed — advisory only: n4 gates n2 -> n3 and moves n3 by itself: G does more than sever the route from candidate thrift to the borough's arrangements: it describes a standing funding arrangement — an outside county fund paying a fixed sum for each poll held — that exists whether or not the candidates spent anything. Take the candidates out of the story entirely and a careful reader still finds the next year's poll more likely to run at the same Quay Street and Netloft stations under the unamended standing order, because the borough faces no cost pressure of its own to consolidate or revise its polling arrangements; its outlay is reimbursed at a flat rate per poll held, which actively underwrites holding polls in the customary way. That is an independent push on Y through a fiscal arrangement external to X, not merely a weakening of how X's cause bears on the outcome.",
@@ -721,7 +721,7 @@
     }
    ],
    "key": "gate_alone_gate",
-   "never_repaired": true,
+   "never_repaired": false,
    "title": "Gate acts alone",
    "unjudged": []
   },

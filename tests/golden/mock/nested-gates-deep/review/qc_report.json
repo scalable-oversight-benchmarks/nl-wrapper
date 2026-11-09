@@ -18,13 +18,12 @@
      "checks": [
       "cause_order",
       "premise",
-      "isolation",
-      "gate_alone"
+      "isolation"
      ],
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 41,
+      "calls": 38,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -35,7 +34,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 71,
+     "calls": 74,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -110,6 +109,10 @@
     "items": 3,
     "unjudged_final": []
    },
+   "gate_strand_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
    "gate_text_gate": {
     "items": 3,
     "unjudged_final": []
@@ -173,6 +176,11 @@
    "remaining": []
   },
   "gate_family_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_strand_gate": {
    "advisory": [],
    "gate_errors": [],
    "remaining": []
@@ -1066,6 +1074,13 @@
    "gate_errors_first": 0,
    "left_at_end": 0
   },
+  "gate_strand_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
   "gate_text_gate": {
    "advisory_first": 0,
    "checked": 3,
@@ -1209,7 +1224,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 180,
+   "calls": 181,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1248,7 +1263,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 71,
+   "calls": 74,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1256,7 +1271,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 239,
+   "calls": 242,
    "cost": 0.0,
    "in": 0,
    "out": 0

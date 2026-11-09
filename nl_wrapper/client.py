@@ -549,6 +549,7 @@ CALL_KINDS = {
     "entity_register": ("entity_register", None),
     "qc_gate_effect": ("gate_effect_gate", None),
     "qc_gate_alone": ("gate_alone_gate", None),
+    "qc_gate_strand": ("gate_strand_gate", None),
     # stage 3: the review calls, the permission check per edit, and the
     # minimal text edits; the editing read, the merge and every cold read at
     # medium (D-123)

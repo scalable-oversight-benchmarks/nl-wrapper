@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- QC (minor, contract): a new claims-phase check, gate strand (D-151).
+  For each gated link whose gate has a strand of claims, it asks whether,
+  with the gate observed to hold, any strand claim still bears on the
+  link by itself. A confirmed finding rewrites that strand claim. New kind
+  `gate_strand`, call kind `qc_gate_strand`, schemas `GateStrandVerdict` /
+  `StrandClaim`. Mock nested graphs: 4–5 more calls.
+
+- QC (minor): stage 2 repairs gate-alone findings (D-152). The check is
+  judged every claim pass instead of once at the end, and a confirmed
+  finding rewrites the gate claim, keeping the change it makes. The kind
+  `gate_alone` is now marked repaired.
+
+- Review (minor): 7 restricted edits a round, up from 5 (D-153).
+
 - Review (minor, contract): `regen_credence` is allowed for a minor
   `credence_text` finding (D-149, the shelved R6). It is the only
   restricted edit a minor finding may make that adds words. It is still

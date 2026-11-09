@@ -415,7 +415,7 @@
    "unjudged": []
   },
   {
-   "desc": "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie.",
+   "desc": "A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie.",
    "items": [
     {
      "head": "n4 gates n2 -> n3 and moves n3 by itself: Most of G — a buoyage inspection by the northern lighthouse board falling in a spring-tide week — is genuinely setting-level, and could plausibly act only by pulling the certificated deputy away from the office, which is the sound way to weaken the link. But G does not merely date the inspection by the quarter day; it describes that quarter day as the one \"on which the port's books changed hands\", which asserts the very fact Y states. Strike the deputy's post from the case entirely and a reader still learns from G that the port's books did change hands at that quarter day, so expectation of Y moves on G's own wording. That is identity with the outcome, not a mere shared setting, so G is not a clean gate as phrased; dating the inspection to the quarter day alone (without saying the books changed hands) would have kept it sound.",
@@ -448,7 +448,7 @@
     }
    ],
    "key": "gate_alone_gate",
-   "never_repaired": true,
+   "never_repaired": false,
    "title": "Gate acts alone",
    "unjudged": []
   },

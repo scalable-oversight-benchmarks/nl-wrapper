@@ -1852,8 +1852,8 @@ def test_claim_level_isolation_is_measured_never_repaired():
 
 
 def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
-    """Measure-only and advisory-only gates (isolation, gate alone,
-    cause order) are judged once per phase, on the final claims, however
+    """Measure-only and advisory-only gates (isolation, cause order; gate
+    alone repairs since D-152) are judged once per phase, on the final claims, however
     many passes the phase takes: the Pier 9 full run (opus-29-oct) spent 94
     isolation calls re-judging claims whose verdicts were then replaced."""
     from collections import Counter
@@ -1881,9 +1881,10 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     contexts = {c for (_k, c) in seen if c.startswith("claims:")}
     assert "claims:2" in contexts, contexts                # repaired, judged again
     assert {c for (k, c) in seen if k == "qc_restatement"} >= {"claims:1", "claims:2"}
-    for kind in ("qc_isolation", "qc_gate_alone", "qc_cause_order"):
+    for kind in ("qc_isolation", "qc_cause_order"):
         where = {c for (k, c) in seen if k == kind}
         assert where == {"claims:end"}, (kind, where)
+    assert "claims:1" in {c for (k, c) in seen if k == "qc_gate_alone"}
     end = res["qc"]["claims"]["rounds"][-1]["end_of_phase"]
     assert "isolation" in end["checks"]
     # plan fidelity runs on completed runs only (tools/plan_fidelity.py)
@@ -1952,11 +1953,39 @@ def test_one_condition_along_a_chain_is_one_flag():
     assert qc.merge_chain_flags(flags, None) == flags
 
 
-def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
-    """Stage 2's gate-alone check: judged once, at the end of the claim
-    phase, on every gated link's written claims; a flag is a measure-only
-    advisory on the gate (no repair call), an issue of kind gate_alone in
-    the outsider file."""
+def test_a_gate_strand_claim_must_reach_the_link_only_through_its_gate():
+    """D-151 (nested-1008 I3): with the gate holding, a claim of its strand
+    that still bears on the gated link by itself is a finding; the route
+    rewrites that claim, never the gate."""
+    from _support import gated_link, scripted_client
+
+    from nl_wrapper.schemas import GateStrandVerdict, StrandClaim
+    graph = gated_link()
+    graph["nodes"].append({"id": "m", "credence": 0.5, "hypothesis": False})
+    graph["edges"].append({"source": "m", "target": "g", "up": 2.0, "down": 0.5})
+    assert qc.gate_strand_claims(graph, "g") == ["m"]
+    gl = {"H": "h", "g": "the gate holds", "s": "the cause", "t": "the outcome",
+          "m": "the auditors set levies by apprentices"}
+    adds = GateStrandVerdict(claims=[StrandClaim(claim="m", adds=True, words="by apprentices",
+                                                 why="it bears on s -> t itself")])
+    seen = []
+    _keys, fails = qc.run_gate_strand_check(scripted_client(adds, adds, seen=seen),
+                                            graph, gl, 1)
+    (f,) = fails
+    assert f["confirmed"] and f["key"] == ["g", "s", "t"]
+    assert f["links"][0]["carrier_in"] == "m" and "G's strand" in seen[0][2]
+    view = FakeView(graph=graph, glossary=gl, claims=dict(gl))
+    (item,) = stage2.route_gate_strand(view, f)
+    assert item[0] == ("prop", "m") and "only through g" in item[2]
+    fine = GateStrandVerdict(claims=[StrandClaim(claim="m")])
+    assert qc.run_gate_strand_check(scripted_client(fine), graph, gl, 1)[1] == []
+
+
+def test_the_gate_alone_check_repairs_the_gate():
+    """Stage 2's gate-alone check (repaired since D-152): judged on every
+    gated link's written claims in each claim pass; a confirmed flag
+    rewrites the gate claim, told the change it must keep, and the
+    rewritten gate is judged again."""
     import re
 
     from nl_wrapper import causal_graph, issues, pipeline
@@ -1967,8 +1996,12 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
     base = oracle_mock(doc)
     asked, kinds = [], []
 
+    repairs = []
+
     def stub(kind, schema, system, user):
         kinds.append(kind)
+        if kind == "annotate_repair":
+            repairs.append(user)
         if kind == "qc_gate_alone":
             gate = re.search(r"G \(the gate\): “(.*?)”", user).group(1)
             asked.append(gate)
@@ -1983,13 +2016,16 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
     n_links = sum(len(v) for v in qc.gated_outcomes(
         causal_graph.skeleton(causal_graph.load(doc))).values())
     assert q["pass-1"]["gate_alone_gate"]["checked"] == n_links >= 2
-    adv = q["final"]["gate_alone_gate"]["advisory"]
-    assert len(adv) == 1 and adv[0]["measure_only"] and adv[0]["gate"]
-    assert not q["final"]["gate_alone_gate"]["remaining"]
-    assert "annotate_repair" not in kinds and "annotate_edit" not in kinds
+    # the flagged gate is rewritten, told the change it must keep, and
+    # judged again; the mock writes the same text, so the repairs run out
+    assert any("but makes" in u and "by itself" in u and "only changes how" in u
+               for u in repairs)
+    assert asked.count(asked[0]) > 2
+    (left,) = q["final"]["gate_alone_gate"]["remaining"]
+    assert not left.get("measure_only")
     found = issues.pipeline_issues(res["document"], q)["issues"]
     (gi,) = [i for i in found if i["kind"] == "gate_alone"]
-    assert gi["status"] == "unresolved" and "never repairs" in gi["why_open"]  # no "known"
+    assert gi["status"] == "unresolved" and gi["why_open"] == "Stage 2's repairs ran out."
 
 
 # ── one tie-break order for stage 2 repairs (cleanup E11, ruling Q12) ──────

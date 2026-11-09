@@ -378,7 +378,7 @@
    "unjudged": []
   },
   {
-   "desc": "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie.",
+   "desc": "A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie.",
    "items": [
     {
      "head": "n4 gates n2 -> n3 and moves n3 by itself: G does not merely blunt the effect of an advertised, publicly opened letting; it removes the pool of craft able to take the work at all. The owners of the dredging and towage vessels on the Eldin coast are a party existing independently of whether the trust advertised or negotiated privately, and their simultaneous withdrawal for classification survey means that during those weeks there is no contractor in a position to commit to and sign engagements for the coming year. Picture the tendering gone entirely — the trust settling the work by private treaty or renewal — and a careful reader still lowers the expectation that signed engagements are in place before the running ones expire, because the only available craft are off station. G therefore shifts Y by itself, not only through the strength of the link.",
@@ -411,7 +411,7 @@
     }
    ],
    "key": "gate_alone_gate",
-   "never_repaired": true,
+   "never_repaired": false,
    "title": "Gate acts alone",
    "unjudged": []
   },

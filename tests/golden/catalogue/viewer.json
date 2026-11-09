@@ -71,11 +71,15 @@
   ],
   "gate_alone_gate": [
    "Gate acts alone",
-   "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."
+   "A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."
   ],
   "gate_family_gate": [
    "Gate family",
    "A gated link's cause and its gates must be independent of each other before anything downstream is known."
+  ],
+  "gate_strand_gate": [
+   "Gate strand acts on the link",
+   "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself."
   ],
   "gate_text_gate": [
    "Gate text",

@@ -306,6 +306,21 @@ class IsolationVerdict(BaseModel):
     reasoning: str = ""
 
 
+class StrandClaim(BaseModel):
+    """One claim of a gate's strand, as the gate-strand check asks it."""
+    claim: str              # the claim's id exactly as given
+    adds: bool = False      # with the gate holding, it still bears on the link
+    words: str = ""         # the fewest words of the claim carrying it
+    why: str = ""           # one line
+
+
+class GateStrandVerdict(BaseModel):
+    """For each claim of one gate's strand: with the gate known to hold,
+    does it still bear on the gated link by itself (D-151)?"""
+    claims: List[StrandClaim]   # REQUIRED: one entry per listed claim
+    reasoning: str = ""
+
+
 class GateAloneJudgment(BaseModel):
     """A gate against the outcome of the link it gates: apart from changing
     how the link's cause acts, does the gate move the outcome by itself?"""

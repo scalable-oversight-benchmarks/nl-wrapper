@@ -212,4 +212,6 @@ ITEM_CLAIMS = {
     "cause_order": lambda d, k: {k, *d.cause_ids.get(k, ())},
     "premise": lambda d, k: {k, *(c for c, _w in qc_checks.premise_links(d.graph).get(k, ()))},
     "isolation": lambda d, k: {k, *d.iso_anc.get(k, ())},
+    "gate_alone": lambda d, k: set(k),
+    "gate_strand": lambda d, k: {*k, *qc_checks.gate_strand_claims(d.graph, k[0])},
 }

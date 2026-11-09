@@ -18,13 +18,12 @@
      "checks": [
       "cause_order",
       "premise",
-      "isolation",
-      "gate_alone"
+      "isolation"
      ],
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 11,
+      "calls": 10,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -110,6 +109,10 @@
     "items": 1,
     "unjudged_final": []
    },
+   "gate_strand_gate": {
+    "items": 0,
+    "unjudged_final": []
+   },
    "gate_text_gate": {
     "items": 1,
     "unjudged_final": []
@@ -173,6 +176,11 @@
    "remaining": []
   },
   "gate_family_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_strand_gate": {
    "advisory": [],
    "gate_errors": [],
    "remaining": []
@@ -489,6 +497,13 @@
   "gate_family_gate": {
    "advisory_first": 0,
    "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_strand_gate": {
+   "advisory_first": 0,
+   "checked": 0,
    "failed_first": 0,
    "gate_errors_first": 0,
    "left_at_end": 0

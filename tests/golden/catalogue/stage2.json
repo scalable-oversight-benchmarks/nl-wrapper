@@ -4,7 +4,6 @@
   "premise"
  ],
  "MEASURE_ONLY_GATES": [
-  "gate_alone",
   "isolation"
  ],
  "QC_DET": [
@@ -36,6 +35,7 @@
   "premise_gate",
   "isolation_gate",
   "gate_alone_gate",
+  "gate_strand_gate",
   "edge_gate",
   "mechanism_gate",
   "link_consistency_gate",
@@ -176,6 +176,11 @@
   {
    "name": "gate_alone",
    "title": "gate-alone check",
+   "whole_fp": null
+  },
+  {
+   "name": "gate_strand",
+   "title": "gate-strand check",
    "whole_fp": null
   },
   {

@@ -178,7 +178,7 @@
    "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
    "found": 1,
    "group": "independence",
-   "repaired": false,
+   "repaired": true,
    "title": "Gate acts alone"
   },
   "gate_coupling": {
@@ -187,6 +187,13 @@
    "group": "independence",
    "repaired": true,
    "title": "Gate family"
+  },
+  "gate_strand": {
+   "description": "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Gate strand acts on the link"
   },
   "gate_strength": {
    "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",

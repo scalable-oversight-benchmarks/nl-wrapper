@@ -156,6 +156,43 @@ def route_gate_family(d: RepairView, f):
     return out
 
 
+def route_gate_alone(d: RepairView, f):
+    """A gate that moves its link's outcome by itself (D-152): rewrite the
+    gate claim, keeping the change it makes to the link."""
+    g, s, t = f["key"]
+    if g not in d.claims or g == d.hyp_id:
+        return []
+    eff = gating.effect_of(d.graph, g, s, t)
+    x = (f.get("links") or [{}])[0]
+    words = f" — the words {q(x['carrier'])} carry it" if x.get("carrier") else ""
+    return [(("prop", g), f"gate_alone:{s}->{t}",
+             f"- your claim {g} gates the link {s} -> {t} (while it holds it "
+             f"{gating.verb(eff)} the link) but makes {t} likelier or less likely by "
+             f"itself ({x.get('inference', '')}){words}. Rewrite it so it only changes "
+             f"how {s} acts on {t}: with {s}'s subject gone from the case, learning "
+             f"that it holds says nothing about {t}.{KEEP}")]
+
+
+def route_gate_strand(d: RepairView, f):
+    """A claim of a gate's strand that, with the gate holding, still bears
+    on the gated link by itself (D-151): rewrite that claim, so it reaches
+    the link only through the gate."""
+    g, s, t = f["key"]
+    out = []
+    for x in f.get("links") or []:
+        m = x.get("carrier_in")
+        if m not in d.claims or m == d.hyp_id:
+            continue
+        words = f", carried by {q(x['carrier'])}" if x.get("carrier") else ""
+        out.append((("prop", m), f"gate_strand:{g}:{s}->{t}",
+                    f"- your claim {m} bears on the gate {g}, which changes how {s} "
+                    f"acts on {t}; with {g} holding, your claim still bears on that "
+                    f"link by itself ({x.get('inference', '')}){words}. Remove what "
+                    f"speaks to how {s} acts on {t}, or to {t} itself, so it reaches "
+                    f"that link only through {g}.{KEEP}"))
+    return out
+
+
 def cluster_item(d: RepairView, f, late, keep):
     return (("prop", late), f"cluster:{keep}",
             f"- your claim {late} reads as coupled with claim {keep} "

@@ -27,6 +27,8 @@ SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.ca
 #: definitions whose parts are linked directly and through a connector
 #: (D-135, D-137): the drift test runs on it too
 CONNECTED = SHOWCASE.parent / "connected-definitions-20.causal-graph.json"
+#: gates three deep, each gate with a strand of claims (D-151's check)
+NESTED = SHOWCASE.parent / "nested-gates-deep-20.causal-graph.json"
 TAG = re.compile(r"QQ\d+Q")
 
 
@@ -78,6 +80,12 @@ def tagged(finished, tmp_path_factory):
 def tagged_connected(tmp_path_factory):
     """The connected-definitions graph's run, reloaded and tagged."""
     return _tagged(_finished(tmp_path_factory, CONNECTED), tmp_path_factory)
+
+
+@pytest.fixture(scope="module")
+def tagged_nested(tmp_path_factory):
+    """The deep nested-gates graph's run, reloaded and tagged."""
+    return _tagged(_finished(tmp_path_factory, NESTED), tmp_path_factory)
 
 
 def _tagged(finished, tmp_path_factory):
@@ -170,16 +178,22 @@ def _fingerprint_gaps(tagged, g):
 
 
 @needs_pf
-def test_every_fingerprint_holds_every_text_its_judge_reads(tagged, tagged_connected):
-    """On the showcase graph, and on one whose definition parts are linked
-    directly and through a connector (D-137: the connector's claims)."""
-    gaps = {}
-    for graph, t in (("showcase", tagged), ("connected-definitions", tagged_connected)):
+def test_every_fingerprint_holds_every_text_its_judge_reads(tagged, tagged_connected,
+                                                           tagged_nested):
+    """On the showcase graph, on one whose definition parts are linked
+    directly and through a connector (D-137: the connector's claims), and
+    on one with gate strands (D-151). Every check must be exercised by at
+    least one of them."""
+    gaps, unexercised = {}, {}
+    for graph, t in (("showcase", tagged), ("connected-definitions", tagged_connected),
+                     ("nested-gates-deep", tagged_nested)):
         for g in D.CHECK_ROWS:
             gap = _fingerprint_gaps(t, g)
-            # a check this graph does not exercise is the showcase's to cover
-            if gap and not (graph != "showcase" and isinstance(gap, str)):
+            if isinstance(gap, str):
+                unexercised.setdefault(g.name, []).append(f"{graph}: {gap}")
+            elif gap:
                 gaps[f"{graph}: {g.name}"] = gap
+    gaps.update({k: v for k, v in unexercised.items() if len(v) == 3})
     assert not gaps, f"texts each judge reads, not in its fingerprint: {gaps}"
 
 

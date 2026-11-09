@@ -1605,7 +1605,7 @@
    "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
    "found": 1,
    "group": "independence",
-   "repaired": false,
+   "repaired": true,
    "title": "Gate acts alone"
   },
   "gate_coupling": {

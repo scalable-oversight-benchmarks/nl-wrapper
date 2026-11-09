@@ -24,7 +24,9 @@ from .routes import (
     route_dangling,
     route_definition,
     route_duplicate,
+    route_gate_alone,
     route_gate_family,
+    route_gate_strand,
     route_isolation,
     route_negation,
     route_prop_variety,
@@ -272,7 +274,21 @@ CLAIM_CHECKS = (
           universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
           fkey=lambda f: tuple(f.get("key") or ()),
           fp=lambda d, k, gl: tuple(gl.get(n) for n in k),
-          route=lambda d, f: [],
+          # repaired since 2026-11-10 (D-152): the gate claim is rewritten
+          route=route_gate_alone,
+          enabled=lambda d: bool(d.gate_keys)),
+    # with the gate holding, a claim of its strand must not bear on the
+    # gated link by itself: screening off (D-151)
+    Check("gate_strand", "gate-strand check",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_strand_check(
+              cl, d.graph, gl, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)
+                                  and any(m in gl for m in qc_checks.gate_strand_claims(
+                                      d.graph, k[0]))},
+          fkey=lambda f: tuple(f.get("key") or ()),
+          fp=lambda d, k, gl: (tuple(gl.get(n) for n in k), tuple(
+              (m, gl.get(m)) for m in qc_checks.gate_strand_claims(d.graph, k[0]))),
+          route=route_gate_strand,
           enabled=lambda d: bool(d.gate_keys)),
 )
 
@@ -406,7 +422,7 @@ _KEY_FIELDS = {"coparent": "target", "cluster": "strands",
                "restatement": ("source", "target"), "gate_family": "edge",
                "definition": "whole", "cause_order": "target", "premise": "target",
                "isolation": "node",
-               "gate_alone": "key", "edge": ("source", "target"),
+               "gate_alone": "key", "gate_strand": "key", "edge": ("source", "target"),
                "mechanism": ("source", "target"), "link_consistency": "target",
                "credence": "node", "evidence": "node", "observation": "node",
                "gate_text": ("gate", "source", "target"), "constituent": "whole"}

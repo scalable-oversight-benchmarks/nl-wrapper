@@ -552,7 +552,7 @@
     "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
     "found": 1,
     "group": "independence",
-    "repaired": false,
+    "repaired": true,
     "title": "Gate acts alone"
    },
    "gate_coupling": {
@@ -561,6 +561,13 @@
     "group": "independence",
     "repaired": true,
     "title": "Gate family"
+   },
+   "gate_strand": {
+    "description": "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Gate strand acts on the link"
    },
    "gate_strength": {
     "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
@@ -884,7 +891,7 @@
  },
  "rounds": [
   {
-   "calls": 175,
+   "calls": 177,
    "cold_verdict": "ready",
    "committed": 6,
    "confirmed": 8,
@@ -1857,13 +1864,12 @@
       "checks": [
        "cause_order",
        "premise",
-       "isolation",
-       "gate_alone"
+       "isolation"
       ],
       "usage": {
        "cache_read": 0,
        "cache_write": 0,
-       "calls": 22,
+       "calls": 21,
        "cost": 0.0,
        "in": 0,
        "out": 0
@@ -1874,7 +1880,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 35,
+      "calls": 37,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -1939,6 +1945,11 @@
     "remaining": []
    },
    "gate_family_gate": {
+    "advisory": [],
+    "gate_errors": [],
+    "remaining": []
+   },
+   "gate_strand_gate": {
     "advisory": [],
     "gate_errors": [],
     "remaining": []
@@ -2026,6 +2037,11 @@
      "flags_carried_over": 0,
      "kept": 5,
      "rejudged": 1
+    },
+    "gate_strand_gate": {
+     "flags_carried_over": 0,
+     "kept": 1,
+     "rejudged": 2
     },
     "gate_text_gate": {
      "flags_carried_over": 0,
@@ -2662,6 +2678,13 @@
     "gate_errors_first": 0,
     "left_at_end": 0
    },
+   "gate_strand_gate": {
+    "advisory_first": 0,
+    "checked": 2,
+    "failed_first": 0,
+    "gate_errors_first": 0,
+    "left_at_end": 0
+   },
    "gate_text_gate": {
     "advisory_first": 0,
     "checked": 1,
@@ -2787,7 +2810,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 175,
+  "calls": 177,
   "cost": 0.0,
   "in": 0,
   "out": 0

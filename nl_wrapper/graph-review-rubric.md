@@ -562,7 +562,7 @@ of one cause read out of order are fixed with `shift_weight`.
 **Restricted edits** (critical or major findings only — except a claim or
 definition-member edit that only removes words, and `regen_credence` for
 a minor `credence_text` finding — when no number, link-text or structure
-edit resolves them; at most 5 a round; never the hypothesis's own wording
+edit resolves them; at most 7 a round; never the hypothesis's own wording
 or starting-credence text):
 
 | Action | Changes |

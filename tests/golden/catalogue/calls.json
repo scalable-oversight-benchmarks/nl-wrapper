@@ -53,6 +53,9 @@
   "gate_effect_gate": [
    "qc_gate_effect"
   ],
+  "gate_strand_gate": [
+   "qc_gate_strand"
+  ],
   "isolation_gate": [
    "qc_isolation"
   ],

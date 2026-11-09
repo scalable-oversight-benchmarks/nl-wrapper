@@ -57,7 +57,8 @@ KINDS = {
     # the whole-graph review's own kinds: what no pipeline check judges
     # (review_issues.CATEGORY_KIND maps the rest of its categories onto the
     # kinds above); a review finding in the file is one it did not fix
-    "gate_alone": ("Gate acts alone", "independence", "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.", False),
+    "gate_alone": ("Gate acts alone", "independence", "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.", True),
+    "gate_strand": ("Gate strand acts on the link", "independence", "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself.", True),
     "insinuation": ("Insinuation", "independence", "A claim's wording hints at the answer to the question through a route the case's links do not contain.", False),
     "gate_mechanism": ("Gate mechanism", "soundness", "A gate's text must give a way its condition changes how the cause acts on the outcome.", False),
     "contradiction": ("Contradiction", "soundness", "The case's world contradicts itself: two of its texts cannot both be true.", False),
@@ -117,7 +118,8 @@ CHECKS = {
     'cause_order_gate': Check('cause_order', description="Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."),
     'premise_gate': Check('unstated_premise', description="Recorded, never repaired. Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states."),
     'isolation_gate': Check('claims_inform_each_other', title='Isolation', description="Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them."),
-    'gate_alone_gate': Check('gate_alone', description="Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."),
+    'gate_alone_gate': Check('gate_alone', description="A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."),
+    'gate_strand_gate': Check('gate_strand'),
     'edge_gate': Check('link_strength'),
     'mechanism_gate': Check('missing_mechanism', description="A link's account must be about the two claims as stated (not a nearby version of either), give a way the cause brings the outcome about, and keep both its halves inside the case's setting."),
     'link_consistency_gate': Check('opposed_link_accounts'),
@@ -131,7 +133,7 @@ CHECKS = {
 
 #: the judged checks that never repair: measured only (a confirmed finding is
 #: an advisory flag marked "measure_only"), or advisory by design
-MEASURE_ONLY_CHECKS = {"isolation", "gate_alone"}
+MEASURE_ONLY_CHECKS = {"isolation"}
 ADVISORY_ONLY_CHECKS = {"cause_order", "premise"}
 
 #: the observation check's finding kinds that concern ANOTHER claim
@@ -225,6 +227,8 @@ _TARGETS = {
     "definition_gate": _definition_targets,
     "duplicate": lambda f: [("node", f.get("node"))],
     "gate_alone_gate": lambda f: [("node", f.get("gate")), ("node", f.get("target"))],
+    "gate_strand_gate": lambda f: [("node", x.get("carrier_in")) for x in f.get("links") or []]
+    + [("edge", (f.get("source"), f.get("target")))],
     "isolation_gate": lambda f: [("node", f.get("node"))] + [
         ("node", x.get("other")) for x in f.get("links") or []],
     "link_consistency_gate": lambda f: [("edge", (s, f.get("target")))

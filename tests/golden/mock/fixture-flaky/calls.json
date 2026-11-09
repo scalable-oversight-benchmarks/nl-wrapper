@@ -609,7 +609,15 @@
  ],
  [
   "qc_gate_alone",
-  "claims:end",
+  "claims:1",
+  "",
+  "a2e549fd752b",
+  "aa023368aceb",
+  "247ab1939f6f"
+ ],
+ [
+  "qc_gate_alone",
+  "claims:2",
   "",
   "a2e549fd752b",
   "a9f7e6e8ee29",
@@ -947,7 +955,7 @@
   "review",
   "review:1",
   "",
-  "62348abc80ae",
+  "008581ee0eca",
   "151155ee4ba5",
   "c904ac44d732"
  ],

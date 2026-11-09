@@ -99,7 +99,7 @@
    "Gate acts alone",
    "independence",
    "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
-   false
+   true
   ],
   "gate_coupling": [
    "Gate family",
@@ -112,6 +112,12 @@
    "soundness",
    "A gate's text must give a way its condition changes how the cause acts on the outcome.",
    false
+  ],
+  "gate_strand": [
+   "Gate strand acts on the link",
+   "independence",
+   "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself.",
+   true
   ],
   "gate_strength": [
    "Gate text",
@@ -294,6 +300,7 @@
   "evidence_gate": "report_strength",
   "gate_alone_gate": "gate_alone",
   "gate_family_gate": "gate_coupling",
+  "gate_strand_gate": "gate_strand",
   "gate_text_gate": "gate_strength",
   "inference_language": "inference_language",
   "isolation_gate": "claims_inform_each_other",
@@ -330,6 +337,7 @@
   "evidence_gate": "report_strength",
   "gate_alone_gate": "gate_alone",
   "gate_family_gate": "gate_coupling",
+  "gate_strand_gate": "gate_strand",
   "gate_text_gate": "gate_strength",
   "inference_language": "inference_language",
   "isolation_gate": "claims_inform_each_other",

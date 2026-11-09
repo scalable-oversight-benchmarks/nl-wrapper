@@ -57,7 +57,7 @@ A gate should only change how strongly its link's cause acts; read on its own, i
   - Words at fault: (mock)
   - Why still open: Proposed as a change to the graph's structure, which the review never carries out.
 
-Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate family, Link consistency, Part texts.
+Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate family, Gate strand acts on the link, Link consistency, Part texts.
 
 ## Claim soundness
 

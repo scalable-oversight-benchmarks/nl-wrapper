@@ -15,6 +15,7 @@ carries it); an unconfirmed one is advisory.
 """
 
 from .. import gating
+from ..util import natural_key
 from .factors import CHANGE_OF
 from .geometry import claim_list, claim_marks, gated_outcomes, hypothesis_of, isolation_contexts
 from .judge import (
@@ -379,6 +380,101 @@ def run_gate_alone_check(client, graph, glossary, workers, only=None, prime=True
     for (g, s, t), r in res.items():
         for f in as_rows(r):
             fails.append({**f, "check": "gate_alone_gate", "key": [g, s, t],
+                          "gate": g, "source": s, "target": t})
+    return list(jobs), fails
+
+
+GATE_STRAND_SYSTEM = """\
+You check the strand of ONE GATE of a fictional case file. A gate G sits on
+one causal link, a cause X acting on an outcome Y: while G holds it changes
+ONLY how X acts on Y. G's strand is the other claims that bear on G, its
+causes and their own causes. They are meant to reach the link ONLY THROUGH
+G: once G is known, they add nothing more about it.
+
+You get X, Y, G, the change G makes to the link while it holds, and the
+other claims of G's strand.
+
+The question, for each strand claim M: with G observed to hold, does M
+have any additional influence on the gated link? That is, does learning M
+still change how a careful reader expects X to act on Y, or make Y likelier
+or less likely, beyond what G holding already tells them? What M does to
+the link by making G likelier or less likely is G's work, never a finding.
+M influences the link of its own when its wording speaks to how X acts on
+Y, to X's or Y's own arrangements, or to Y itself. Naming the link's
+setting (its people, places, institutions) is no influence by itself.
+
+When in doubt, do not flag. Fill every field: claims, one entry per listed
+strand claim, with claim (its id exactly as listed), adds (true or false),
+words (the fewest words of M that carry the influence, quoted exactly;
+empty when none) and why (one line); then reasoning (brief)."""
+
+
+def gate_strand_claims(graph, g):
+    """The claims of gate `g`'s strand other than `g` (its side-debate,
+    `pf_core.gate_cluster`; a gate nested in it has a strand of its own)."""
+    from .. import pf_core
+    return sorted(set(pf_core.gate_cluster(graph, g)) - {g}, key=natural_key)
+
+
+def check_gate_strand(client, g, s, t, texts, strand, effect):
+    """With gate g holding, does any claim of its strand still bear on the
+    link s -> t by itself (D-151)? Decided per claim by `majority`. Returns
+    [] or one row per confirmed or unconfirmed group, in the isolation
+    shape: each link names the strand claim (`carrier_in`) and its words."""
+    from ..describe import quote
+    from ..schemas import GateStrandVerdict
+    change = CHANGE_OF.get(effect or "removed", "switched off")
+    user = "\n".join([f"X (the cause) — {s}: {quote(texts[s])}",
+                      f"Y (the outcome) — {t}: {quote(texts[t])}",
+                      f"G (the gate) — {g}: {quote(texts[g])}",
+                      f"While G holds, the link is {change}.", "", "G's strand:",
+                      *(f"  - {m}: {quote(texts[m])}" for m in strand)])
+
+    def adds(v):
+        return {x.claim.strip(): x for x in v.claims or []
+                if x.claim.strip() in strand and x.adds}
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_gate_strand", schema=GateStrandVerdict,
+                                     system=GATE_STRAND_SYSTEM, user=user),
+        lambda v: set(adds(v)))
+    first = adds(vs[0])
+    out = []
+    for done in (True, False):
+        rows = [{"other": t, "inference": x.why.strip(), "carrier": x.words.strip(),
+                 "carrier_in": m, "excludes": False}
+                for m, x in sorted(first.items()) if (m in confirmed) == done]
+        if rows:
+            out.append(finalize(
+                {"check": "gate_strand", "node": rows[0]["carrier_in"], "held": [g],
+                 "unknown": [], "links": rows}, done,
+                "; ".join(f"with {g} holding, {r['carrier_in']} still bears on {s} -> {t}: "
+                          f"{r['inference']}" for r in rows)))
+    return out
+
+
+def run_gate_strand_check(client, graph, glossary, workers, only=None, prime=True):
+    """Every gated link (gate, source, target) whose gate has a strand of
+    claims beyond itself, judged by `check_gate_strand` (call kind
+    qc_gate_strand). Returns (keys judged, failures), each failure
+    carrying `key`, `gate`, `source` and `target`."""
+    jobs = {}
+    for g, links in gated_outcomes(graph).items():
+        strand = [m for m in gate_strand_claims(graph, g) if m in glossary]
+        if not strand:
+            continue
+        for s, t in links:
+            key = (g, s, t)
+            if (only is not None and key not in only) or not all(x in glossary for x in key):
+                continue
+            eff = gating.effect_of(graph, g, s, t)
+            jobs[key] = ({"check": "gate_strand_gate", "node": g, "key": [g, s, t]},
+                         lambda g=g, s=s, t=t, eff=eff, strand=strand: check_gate_strand(
+                             client, g, s, t, glossary, strand, eff))
+    res = run_guarded_jobs(jobs, workers, prime=prime)
+    fails = []
+    for (g, s, t), r in res.items():
+        for f in as_rows(r):
+            fails.append({**f, "check": "gate_strand_gate", "key": [g, s, t],
                           "gate": g, "source": s, "target": t})
     return list(jobs), fails
 

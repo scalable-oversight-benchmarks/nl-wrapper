@@ -42,7 +42,7 @@ STRUCTURE_EXECUTED = ("add_edge", "delete_node")
 CLAIM_REWRITES = ("rewrite_claim", "replace_fact", "rewrite_definition")
 
 
-LIMITS = {"number": 10, "restricted": 5, "structure": 2}
+LIMITS = {"number": 10, "restricted": 7, "structure": 2}
 
 
 #: every edit that changes the model (a number or structure edit) keeps

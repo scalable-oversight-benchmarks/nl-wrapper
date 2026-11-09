@@ -111,13 +111,17 @@ from .independence import (  # noqa: F401  (the package's API)
 )
 from .isolation import (  # noqa: F401  (the package's API)
     GATE_ALONE_SYSTEM,
+    GATE_STRAND_SYSTEM,
     ISOLATION_CHECK_SYSTEM,
     PLAN_ISOLATION_SYSTEM,
     check_gate_alone,
+    check_gate_strand,
     check_isolation,
+    gate_strand_claims,
     isolation_case_system,
     isolation_user,
     run_gate_alone_check,
+    run_gate_strand_check,
     run_isolation_check,
     run_plan_isolation,
 )

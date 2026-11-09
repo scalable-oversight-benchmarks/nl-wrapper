@@ -1681,7 +1681,7 @@
  ],
  [
   "qc_gate_alone",
-  "claims:end",
+  "claims:1",
   "",
   "a2e549fd752b",
   "7120e340c446",
@@ -1689,7 +1689,7 @@
  ],
  [
   "qc_gate_alone",
-  "claims:end",
+  "claims:1",
   "",
   "a2e549fd752b",
   "b65a2bc666d0",
@@ -1697,7 +1697,7 @@
  ],
  [
   "qc_gate_alone",
-  "claims:end",
+  "claims:1",
   "",
   "a2e549fd752b",
   "c0f80af63f03",
@@ -1705,7 +1705,7 @@
  ],
  [
   "qc_gate_alone",
-  "claims:end",
+  "claims:1",
   "",
   "a2e549fd752b",
   "dd98eaedd6fb",
@@ -1774,6 +1774,38 @@
   "615ecd149cc8",
   "b794b4b3e239",
   "35c4dbff7e2a"
+ ],
+ [
+  "qc_gate_strand",
+  "claims:1",
+  "",
+  "6e79908a1077",
+  "1ec743b7777c",
+  "5f76fbd013c9"
+ ],
+ [
+  "qc_gate_strand",
+  "claims:1",
+  "",
+  "6e79908a1077",
+  "6c87694db736",
+  "5f76fbd013c9"
+ ],
+ [
+  "qc_gate_strand",
+  "claims:1",
+  "",
+  "6e79908a1077",
+  "c05a9a8c6e9a",
+  "5f76fbd013c9"
+ ],
+ [
+  "qc_gate_strand",
+  "claims:1",
+  "",
+  "6e79908a1077",
+  "c31b2d59f994",
+  "5f76fbd013c9"
  ],
  [
   "qc_isolation",
@@ -3347,7 +3379,7 @@
   "review",
   "review:1",
   "",
-  "62348abc80ae",
+  "008581ee0eca",
   "e77ad1573b7e",
   "86475723222a"
  ],
