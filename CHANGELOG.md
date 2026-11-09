@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Input (minor): parts of one definition joined by a causal path, directly
+  or through other claims, are no longer an input problem. Stage 1 names
+  the link and the definition check reads the path (D-135, D-137), so the
+  run neither warns ("cannot be written as a separate fact") nor records
+  them in `input_warnings`, and `tools/generate_cg.py` keeps such seeds.
+  Still a problem: the hypothesis as a part, and a part that is itself a
+  part of another part (`pf_core.definition_problems`, kind
+  `nested_parts`, was `linked_parts`; D-138).
+
 - Tests: two more mock golden runs, `connected-definitions` (definition
   parts linked directly and through a connector) and `nested-gates-deep`
   (gates three deep). The fingerprint drift test runs on the

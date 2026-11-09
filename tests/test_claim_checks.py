@@ -764,10 +764,15 @@ def test_definition_problems():
     assert pf_core.definition_problems(clean) == []
     hyp = _graph({"target": "w", "sources": ["H", "a"], "operator": "or"})
     assert [p["kind"] for p in pf_core.definition_problems(hyp)] == ["hypothesis_part"]
+    # parts joined by causal links are decorated now (D-138): no problem
     linked = _graph({"target": "w", "sources": ["a", "b", "c"], "operator": "or"},
                     edges=[("a", "c"), ("c", "b")])
-    probs = pf_core.definition_problems(linked)
-    assert {tuple(p["parts"]) for p in probs} == {("a", "c"), ("c", "b"), ("a", "b")}
+    assert pf_core.definition_problems(linked) == []
+    # a part that is itself a part of another part collapses the definition
+    nested = _graph({"target": "w", "sources": ["a", "b"], "operator": "or"})
+    nested["conjunctions"].append({"target": "b", "sources": ["a", "c"], "operator": "and"})
+    probs = pf_core.definition_problems(nested)
+    assert [(p["kind"], tuple(p["parts"])) for p in probs] == [("nested_parts", ("a", "b"))]
     no_op = _graph({"target": "w", "sources": ["H", "a"]})          # a noisy join
     assert pf_core.definition_problems(no_op) == []
 
@@ -778,7 +783,7 @@ def _pf():
         pytest.skip("probability-flow 1.x not on the path")
 
 
-def test_generator_skips_unwritable_definitions(tmp_path):
+def test_generator_keeps_definitions_whose_parts_are_causally_linked(tmp_path):
     _pf()
     sys.path.insert(0, str(ROOT / "tools"))
     import generate_cg
@@ -786,16 +791,12 @@ def test_generator_skips_unwritable_definitions(tmp_path):
         "structures": [{"n": 1, "m": 1, "size": 7}, {"n": 2, "m": 0, "size": 5},
                        {"n": 0, "m": 2, "size": 7}],
         "definitional_leak_range": [0.0, 0.0], "gate_prob": 0.4})
-    # seed 26 under pf 1.5 draws two linked parts (pf now keeps the
-    # hypothesis out of every definition itself; seed 142 drew that before)
+    # seed 26 under pf 1.5 draws two parts joined by a causal path: kept
+    # since D-138 (decorated, D-135/D-137); a part nested in another part
+    # is still filtered (test_definition_problems)
     logs = []
-    assert generate_cg.generate_documents([26], spec, tmp_path / "f",
-                                          log=logs.append) == []
-    assert "definitions:" in logs[0] and "are linked" in logs[0]
-    (path,) = generate_cg.generate_documents([26], spec, tmp_path / "k",
-                                             log=logs.append,
-                                             filter_definitions=False)
-    assert generate_cg.definition_filter(path.read_text())
+    (path,) = generate_cg.generate_documents([26], spec, tmp_path / "f", log=logs.append)
+    assert generate_cg.definition_filter(path.read_text()) == []
 
 
 def test_effect_side_or_whole_is_told_its_own_rule():

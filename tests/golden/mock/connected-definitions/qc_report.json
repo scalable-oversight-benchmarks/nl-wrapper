@@ -874,12 +874,6 @@
   }
  },
  "format": "nl-wrapper/qc-report",
- "input_warnings": [
-  "parts n4 and n2 of n10 are linked (n4 leads to n2)",
-  "parts n11 and n2 of n10 are linked (n11 leads to n2)",
-  "parts n11 and n4 of n10 are linked (n11 leads to n4)",
-  "parts n5 and n17 of n16 are linked (n5 leads to n17)"
- ],
  "pass-1": {
   "band_words": {
    "checked": 66,

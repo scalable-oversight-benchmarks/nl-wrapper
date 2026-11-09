@@ -169,12 +169,16 @@ def definition_problems(graph):
         question in dispute plus other claims). PROVISIONAL (user,
         2026-10-15): this rejection is expected to change later — keep it
         separable from "linked_parts";
-      - "linked_parts": two parts are joined by a directed path over causal
-        and constitutive links (one part brings about or defines the other:
-        r3's n2 = AND(n0, n1) with n1 -> n0, n18 = OR(n0, n13, n15) along
-        n0 -> n15 -> n13).
+      - "nested_parts": one part is itself a part of another (followed down
+        constitutive links only): the definition collapses to the larger
+        part. Two parts joined by a CAUSAL path (one part acts on another,
+        directly or through other claims) are no longer a problem: stage 1
+        names the link in the part's role and the definition check reads
+        the path (D-135, D-137, D-138; this was "linked_parts", r3's n2 =
+        AND(n0, n1) with n1 -> n0).
     Gate links are not followed. Empty for a graph without definitions."""
-    links = _links(graph)
+    links = [{"source": s, "target": c["target"]}
+             for c in graph.get("conjunctions") or [] for s in c["sources"]]
     all_ids = {n["id"] for n in graph["nodes"]}
     hyp = hypothesis_id(graph["nodes"]) or graph.get("hypothesis")
     out = []
@@ -191,10 +195,10 @@ def definition_problems(graph):
             for b in parts[i + 1:]:
                 if b in below[a] or a in below[b]:
                     up, down = (a, b) if b in below[a] else (b, a)
-                    out.append({"whole": t, "kind": "linked_parts",
+                    out.append({"whole": t, "kind": "nested_parts",
                                 "parts": [up, down],
-                                "note": f"parts {up} and {down} of {t} are "
-                                        f"linked ({up} leads to {down})"})
+                                "note": f"part {up} of {t} is itself a part of "
+                                        f"its part {down}"})
     return out
 
 

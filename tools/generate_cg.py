@@ -18,11 +18,13 @@ still refuses, so the presets keep both at 0.
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seeds 1-20 --preset medium
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seed 7 --spec '{"gate_prob": 0.5}'
 
-DEFINITION FILTER (user ruling 2026-10-15): a seed whose definitional
-nodes cannot be written as claims is skipped by default — a definitional
-node with the hypothesis among its parts, or with two parts linked by a
-path (`nl_wrapper.pf_core.definition_problems`; the r3 lighthouse review's
-n2 and n18). `--allow-linked-definitions` keeps them. The rejection of the
+DEFINITION FILTER (user ruling 2026-10-15, narrowed 2026-11-09, D-138): a
+seed whose definitional nodes cannot be written as claims is skipped by
+default — a definitional node with the hypothesis among its parts, or with
+one part that is itself a part of another
+(`nl_wrapper.pf_core.definition_problems`). Parts joined by a causal path
+are kept: they are decorated (D-135, D-137). `--allow-linked-definitions`
+keeps every seed. The rejection of the
 hypothesis as a part is PROVISIONAL (user, 2026-10-15) and expected to
 change later.
 
@@ -257,8 +259,8 @@ def main(argv=None):
                     help="also write a skeleton viewer.html per document")
     ap.add_argument("--allow-linked-definitions", action="store_true",
                     help="keep seeds whose definitional nodes have the "
-                         "hypothesis as a part or two linked parts "
-                         "(skipped by default)")
+                         "hypothesis as a part or a part nested in another "
+                         "part (skipped by default)")
     ap.add_argument("--observations", choices=list(OBSERVATIONS), default="all-true",
                     help="every report on file and positive (the game's rule, "
                          "default) or pf's world-drawn outcomes")
