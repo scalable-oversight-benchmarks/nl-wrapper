@@ -596,7 +596,7 @@ def isolation_item(d: RepairView, f, x, nn):
 def run_isolation(d: RepairView, cl, gl, only, prime):
     """The isolation check's run over the claims' fixed contexts. A claim
     is not asked about the question in dispute here: the hypothesis-tie
-    check asks that every pass (D-167)."""
+    check asks that every pass (D-168)."""
     ctx = {a: (held, unknown, [t for t in targets if a == d.hyp_id or t != d.hyp_id])
            for a, (held, unknown, targets) in d.iso_ctx.items()}
     return qc_checks.run_isolation_check(cl, d.graph, gl, d.workers, only=only, prime=prime,

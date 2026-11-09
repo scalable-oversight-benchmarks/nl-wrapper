@@ -231,7 +231,7 @@ def run_isolation_check(client, graph, glossary, workers, only=None,
 def hyp_tie_pairs(graph, contexts=None):
     """{claim: its held causes} for every claim the isolation contexts test
     against the question in dispute: a claim neither cause nor descendant
-    of it (D-167)."""
+    of it (D-168)."""
     contexts = contexts if contexts is not None else isolation_contexts(graph)
     hyp = hypothesis_of(graph)
     return {a: held for a, (held, _u, targets) in contexts.items()
@@ -241,7 +241,7 @@ def hyp_tie_pairs(graph, contexts=None):
 def run_hyp_tie_check(client, graph, glossary, workers, only=None, prime=True,
                       pairs=None):
     """Each claim against the question in dispute, its own causes held
-    (`check_isolation` with one target, call kind qc_hyp_tie, D-167). The
+    (`check_isolation` with one target, call kind qc_hyp_tie, D-168). The
     judge reads only the claim, its causes and the hypothesis, so a claim is
     judged again only when one of those changes. Returns (checked claims,
     failures)."""

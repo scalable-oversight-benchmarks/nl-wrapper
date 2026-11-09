@@ -268,7 +268,7 @@ CLAIM_CHECKS = (
           end_repair=lambda link, f, hyp: bool(link.get("excludes"))),
     # each claim against the question in dispute, its causes held: judged
     # every pass and repaired like any claim finding, the claim rewritten,
-    # never the hypothesis (D-167). The judge reads the claim, its causes
+    # never the hypothesis (D-168). The judge reads the claim, its causes
     # and the hypothesis only
     Check("hyp_tie", "hypothesis-tie check",
           run=lambda d, cl, gl, only, prime: qc_checks.run_hyp_tie_check(

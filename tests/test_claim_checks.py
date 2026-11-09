@@ -1932,7 +1932,7 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
     # a claim tied to the question in dispute is the hypothesis-tie
-    # check's, judged every pass (D-167): the end of phase no longer repairs it
+    # check's, judged every pass (D-168): the end of phase no longer repairs it
     g = {"check": "isolation_gate", "node": "a", "confirmed": True,
          "links": [{"other": "H", "excludes": False}]}
     (only,) = stage2.measure_only(iso, g, "H")
@@ -1940,7 +1940,7 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
 
 
 def test_a_claims_tie_to_the_hypothesis_is_judged_and_repaired_every_pass():
-    """D-167: each claim the isolation contexts test against the question in
+    """D-168: each claim the isolation contexts test against the question in
     dispute is judged against it every claims pass, reading only the claim,
     its causes and the hypothesis; a confirmed tie is repaired in the
     normal rounds, the claim rewritten, never the hypothesis, and the claim

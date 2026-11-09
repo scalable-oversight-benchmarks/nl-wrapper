@@ -68,7 +68,7 @@ turns that heading into its version.
   `ask_plan` and `select_branch_subtopics` take no tone argument.
 
 - QC (minor, contract): a hypothesis-tie check in the claims phase
-  (D-167). Each claim tested against the question in dispute is judged
+  (D-168). Each claim tested against the question in dispute is judged
   every pass, with its own causes held, on just the claim, its causes and
   the hypothesis. A confirmed tie is repaired in the normal rounds,
   rewriting the claim, never the hypothesis.
