@@ -271,14 +271,21 @@ def _round_record(st, planned, report):
 def _settled(history, f):
     """An earlier round's finding that `f` (a cold-review finding) restates
     and that round left unedited for good: refused, failed, recorded, or a
-    structure proposal (same category, an item in common)."""
+    structure proposal, matched on an item in common whatever its category
+    (D-160: a re-raised finding changes category between reads, so the
+    early stop never fired)."""
+    mine = {_item(i) for i in f.items}
     for r in history.rounds:
         for g in r["findings"]:
             if (g["outcome"] in ("refused", "carry_over", "record", "proposal")
-                    and (g["category"] or "").lower() == (f.category or "").lower()
-                    and set(g["items"]) & set(f.items)):
+                    and mine & {_item(i) for i in g["items"]}):
                 return True
     return False
+
+
+def _item(i):
+    """An item as findings name it, one spelling for a link ("n5→n3")."""
+    return str(i).replace("→", "->").replace(" ", "")
 
 
 def confirmed_open(res, cold_conf):

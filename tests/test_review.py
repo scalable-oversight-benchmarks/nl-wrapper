@@ -1887,6 +1887,18 @@ def test_rounds_stop_when_no_confirmed_cold_finding_is_left(plain_run, tmp_path)
     unconfirmed = {"F1": {"real": False}, "F2": {"real": True, "severity": "minor"}}
     assert "confirmation found real" in R.stop_reason(h, res, 1, 2, unconfirmed)
     assert R.stop_reason(h, res, 1, 2, {"F1": {"real": True, "severity": "major"}}) is None
+    # an open finding an earlier round left unedited for good stops the
+    # rounds, matched on its items whatever its category (D-160): the cold
+    # read re-raises it under another one, a link spelled with an arrow
+    h.rounds.append({"round": 1, "findings": [
+        {"id": "F7", "severity": "major", "category": "mechanism", "items": ["a->b"],
+         "action": "regen_relation", "outcome": "refused", "reason": "", "why": ""}]})
+    res2 = {"review": {"cold_review": ColdReviewResult(verdict="not_ready", findings=[
+        ColdReviewFinding(id="F1", severity="major", category="underdescribed",
+                          items=["a→b"], why_it_misleads="w")]).model_dump(),
+        "edits": [{"x": 1}]}}
+    real = {"F1": {"real": True, "severity": "major"}}
+    assert "earlier round refused" in R.stop_reason(h, res2, 1, 3, real)
 
 
 @needs_pf

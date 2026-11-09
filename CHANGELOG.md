@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): the early stop matches a finding an earlier round left
+  unedited on an item in common, whatever its category, with link
+  spellings unified (D-160, [R10]). Before, a finding re-raised under
+  another category never matched, so the rule never stopped a run early.
+
 - Fix (minor, contract): `add_edge` into a claim with no causes of its own
   is refused at the pre-screen (D-158). Before, it passed legality and
   failed inside probability-flow when staged. Rubric B3 says so.
