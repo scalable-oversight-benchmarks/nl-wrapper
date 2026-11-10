@@ -62,6 +62,11 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): a failed judge call is asked once more (D-179): a
+  confirmation (step 1's, the cold reading's, a re-check's), and each item
+  a check's call failed on in the sweep, judged again on its own. Only a
+  second failure ships as `not_judged`.
+
 - Review (minor, contract): an edited finding is re-checked on the new
   text (D-178). After each round, every open finding whose text the edits
   changed, and that nothing judged since, goes to the confirmers on its

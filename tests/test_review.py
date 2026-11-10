@@ -1444,6 +1444,46 @@ def test_the_sweep_rejudges_only_what_changed_and_lists_its_judge_failures(plain
     assert R.sweep_judge_failures({}) == {}
 
 
+@needs_pf
+def test_a_failed_judge_call_of_the_sweep_is_asked_once_more(plain_run, tmp_path):
+    """D-179: an item whose judge call failed in the sweep is judged again
+    on its own; answered, it is no longer a judge failure (and a finding
+    the second try confirms is the check's finding); failing twice, it
+    stays one."""
+    st = _row_state(plain_run, tmp_path, "retry")
+    k = next(iter(sorted(st.d.relations)))
+    st.d.relations[k] = st.d.relations[k] + " "            # stale: the sweep judges it
+    from nl_wrapper.stage2 import CHECK_BY_KEY
+    g = CHECK_BY_KEY["edge_gate"]
+    real_run, calls = g.run, []
+
+    def run(first_fails, found):
+        def fake(d, slots, gl, only, final):
+            keys = sorted(only) if only else [k]
+            calls.append(tuple(keys))
+            if len(calls) <= first_fails:
+                return keys, [{"check": "edge_gate", "source": x[0], "target": x[1],
+                               "kind": "gate_error", "note": "judge call failed"}
+                              for x in keys]
+            return keys, [{"check": "edge_gate", "source": k[0], "target": k[1],
+                           "kind": "magnitude", "note": "reads too strong"}] * found
+        return fake
+    for first_fails, found, left, remaining in ((1, 0, 0, 0), (1, 1, 0, 1), (2, 0, 1, 0)):
+        calls.clear()
+        st.d.judged[g.name].pop(k, None)
+        st.d.relations[k] = st.d.relations[k] + " "
+        object.__setattr__(g, "run", run(first_fails, found))
+        try:
+            out = R.sweep(st)["final"]
+        finally:
+            object.__setattr__(g, "run", real_run)
+        assert len(calls) == 2 and calls[1] == (k,)        # the one item, once more
+        assert len(out["edge_gate"]["gate_errors"]) == left
+        assert len(out["judge_failures"].get("edge_gate", [])) == left
+        assert len([f for f in out["edge_gate"]["remaining"]
+                    if not f.get("carried_over")]) == remaining
+
+
 # ── the Junction 9 editing test's fixes (2026-11-02) ────────────────────────
 
 @needs_pf
@@ -2528,6 +2568,23 @@ def test_the_votes_take_two_judgments_a_third_on_a_split_and_the_harsher_severit
     out = R.confirm_findings(st, "{}", [f], workers=1)
     assert out["F1"]["real"] and out["F1"]["severity"] == "critical"
     assert f.severity == "critical"
+    # a confirmation whose call fails is asked once more (D-179); failing
+    # twice, it has no verdict and its finding is recorded
+    for fails, real in ((1, True), (2, False)):
+        st = _vote_state([ConfirmVerdict(real=True, severity="major")] * 2)
+        left = [fails]
+
+        def flaky(label, fn, failed=None, left=left):
+            if left[0]:
+                left[0] -= 1
+                return failed
+            return fn()
+        st.d.try_ = flaky
+        g = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
+                          why_it_misleads="w",
+                          action=ReviewAction(type="regen_relation", items=["A", "B"]))
+        got = R.confirm_findings(st, "{}", [g], workers=1)["F1"]
+        assert got["real"] is real and len(got["verdicts"]) == (2 if real else 0)
 
 
 @needs_pf

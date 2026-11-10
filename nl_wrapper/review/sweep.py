@@ -5,10 +5,13 @@ import json
 
 from .. import causal_graph, describe, errors
 from ..stage2 import (
+    ADVISORY_ONLY_CHECKS,
     CHECK_ROWS,
+    MEASURE_ONLY_CHECKS,
     item_key,
     item_name,
 )
+from .recheck import run_recheck
 
 #: checks the sweep re-judges on EVERY item, edited or not: a claim's
 #: isolation is judged against every claim it has no link to, so an edit
@@ -59,8 +62,45 @@ def sweep(st):
         counts[rk] = {"rejudged": len(rejudge.get(rk, ())), "kept": len(kept),
                       "flags_carried_over": carried}
     final["sweep"] = counts
+    retried = _retry_failed(st, live, final)
+    if retried:
+        st.say(f"review: {retried} failed judge call(s) of the sweep answered on a second try")
     final["judge_failures"] = sweep_judge_failures(final)
     return out
+
+
+def _retry_failed(st, live, final):
+    """Each item a check's judge call failed on is judged once more, on its
+    own (D-179): a text with no verdict would ship as not judged. A second
+    failure stays a judge failure. A finding the second try confirms joins
+    the check's findings as one of its own would: a measured or recorded
+    check's as its confirmed advisory. Returns how many were answered."""
+    n = 0
+    for g in live:
+        v = final.get(g.report_key) or {}
+        left = []
+        for f in v.get("gate_errors") or []:
+            try:
+                key = g.fkey(f)
+            except Exception as e:  # noqa: BLE001 — a malformed entry stays a failure
+                errors.internal(e, f"retrying {g.report_key}")
+                left.append(f)
+                continue
+            _lines, found, err = run_recheck(st, g.name, key)
+            if err:
+                left.append(f)
+                continue
+            n += 1
+            if g.name in MEASURE_ONLY_CHECKS or g.name in ADVISORY_ONLY_CHECKS:
+                v.setdefault("advisory", []).extend(
+                    {**x, "advisory": True, "confirmed": True,
+                     "measure_only": g.name in MEASURE_ONLY_CHECKS} for x in found)
+            else:
+                v.setdefault("remaining", []).extend(found)
+                final["issues"] = final.get("issues", 0) + len(found)
+        if "gate_errors" in v:
+            v["gate_errors"] = left
+    return n
 
 
 def sweep_judge_failures(final):

@@ -183,9 +183,16 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False, note=""):
     kept = {f.id: r for f in todo if (r := rejected.carried(st, f))} if memory else {}
     judged = [f for f in todo if f.id not in kept]
     failed = object()
+    def tried(f):
+        """A confirmation whose call fails is asked once more (D-179): a
+        finding with no verdict would be left not judged."""
+        for _attempt in (1, 2):
+            got = st.d.try_(f"confirm {f.id}", lambda: judge(f), failed)
+            if got is not failed:
+                return got
+        return failed
     with ThreadPool(max_workers=max(1, min(8, workers))) as ex:
-        res = list(ex.map(lambda f: st.d.try_(f"confirm {f.id}", lambda: judge(f), failed),
-                          judged))
+        res = list(ex.map(tried, judged))
     out = {}
     for f in todo:
         if f.id in kept:
