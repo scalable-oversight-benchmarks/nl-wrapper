@@ -143,6 +143,13 @@ reading the whole case yourself by Part A of the rubric above. Answer:
 - reason: one paragraph."""
 
 
+#: added to the confirmation's message when the finding is re-checked
+#: after an edit (D-178): the judges read the case as it now stands
+RECHECK_NOTE = ("This finding was raised on an earlier text of the case, and an edit has "
+                "changed that text since. Judge whether the defect is still in the case as "
+                "it now stands: the words it quotes may be gone.")
+
+
 GRADE_TASK = """\
 You are GRADING one finding the case's automated checks raised about the
 case below, reading the whole case yourself by Part A of the rubric above.

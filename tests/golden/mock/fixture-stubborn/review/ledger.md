@@ -2,14 +2,14 @@
 
 The case of round 1 of 2 shipped.
 
-12 unresolved · 0 disputed · 0 not rechecked · 0 not judged · 0 dismissed
+12 unresolved · 0 disputed · 0 not rechecked · 0 not judged · 0 fixed · 0 dismissed
 
 ## Unresolved — 12
 
 A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen).
 
 - **L1 (issue I1)** · Wrong direction or contradiction · report strength · v8, v1 — (mock)
-  - Judgments (agreed): round 1's editing reading F5 [earlier text]; the confirmers on round 1's editing reading F5: 2 of 2 [earlier text]; round 2's editing reading F5; the confirmers on round 2's editing reading F5: 2 of 2
+  - Judgments (agreed): round 1's editing reading F5 [earlier text]; the confirmers on round 1's editing reading F5: 2 of 2 [earlier text]; the re-check after round 1's edits: 2 of 2; round 2's editing reading F5; the confirmers on round 2's editing reading F5: 2 of 2
   - Fix: edited. Edited in round 1 and still found on the shipped text.
 - **L2 (issue I8)** · Wrong strength or false connection · restatement · v0->v5, v0, v5 — Source is the target (or its negation/verdict) in different words
   - Judgments (agreed): stage 2's restatement check: 2 of 2; round 1 P2, the reviewer's ruling: a defect

@@ -62,6 +62,14 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): an edited finding is re-checked on the new
+  text (D-178). After each round, every open finding whose text the edits
+  changed, and that nothing judged since, goes to the confirmers on its
+  own, in parallel, its message saying the text was edited (a new line in
+  the confirmation's message). Judged gone, it is `fixed` in the ledger and
+  leaves the issues file; judged real, it stays unresolved. The round's
+  progress saves the verdicts.
+
 - Issues file and ledger (run files; version 2 of `nl-wrapper/issues`, new
   `nl-wrapper/ledger` 1) (D-177). The review gathers every finding of every
   round and of stage 2's checks in a ledger, one record per defect

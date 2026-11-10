@@ -2026,6 +2026,43 @@ def test_the_best_rounds_case_ships_not_the_last(plain_run, tmp_path):
 
 
 @needs_pf
+def test_edited_findings_are_re_checked_one_call_each_never_by_a_reading(plain_run,
+                                                                         tmp_path):
+    """D-178: after a round's edits, each finding whose text changed and
+    that nothing judged on the new text goes to the confirmers on its own,
+    told the text was edited. Judged gone, it is fixed and leaves the
+    issues file; nothing is left "not re-checked"; no extra reading is
+    made; a resume makes no call."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ConfirmVerdict
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base, calls = oracle_mock(json.loads(doc)), []
+
+    def mock(kind, schema, system, user):
+        calls.append((kind, user))
+        if kind == "review_confirm" and "an edit has changed that text since" in user:
+            return ConfirmVerdict(real=False, reason="gone")
+        return base(kind=kind, schema=schema, system=system, user=user)
+    out = tmp_path / "rv"
+    res = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
+                          rounds=1)
+    asked = [u for k, u in calls if k == "review_confirm" and "an edit has changed" in u]
+    led = res["review"]["ledger"]
+    fixed = [r for r in led["records"] if r["status"] == "fixed"]
+    assert fixed and len(asked) == 2 * len(fixed)             # two judgments each
+    assert all(r["judgments"][-1]["kind"] == "recheck" for r in fixed)
+    assert led["counts"]["not_rechecked"] == 0
+    assert not {r["id"] for r in fixed} & {
+        r["id"] for r in led["records"] if r.get("issue")}
+    # one editing reading, the cold one beside it and the cold one after: no more
+    assert sum(k in ("review", R.COLD_KIND, R.COLD_KIND_LAST) for k, _u in calls) == 3
+    n = len(calls)
+    again = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
+                            rounds=1, resume=True)
+    assert len(calls) == n and again["review"]["ledger"]["counts"] == led["counts"]
+
+
+@needs_pf
 def test_a_review_resumes_when_only_the_pipelines_notes_changed(plain_run, tmp_path):
     """connected-1080 (2026-11-10): a resume re-judged a residual and its
     note in the document changed, so the review refused its saved rounds.

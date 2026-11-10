@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .. import causal_graph, errors, issues, review_issues, review_ledger
 from ..schemas import (
+    ColdReviewFinding,
     ReviewResult,
     StanceList,
 )
@@ -31,7 +32,7 @@ from .legality import edit_sig, legality
 from .permission import permission
 from .plan import alternative_units, prescreen, refill, split_failed
 from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
-from .prompts import permission_system, review_message, review_system
+from .prompts import RECHECK_NOTE, permission_system, review_message, review_system
 from .report import (
     annotate_document,
     output_files,
@@ -306,7 +307,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     edit."""
     history = History(of=rounds)
     doc, qc, cold, results, table, stopped = document, qc_report, None, [], [], None
-    cold_conf, conf_usage, confs, histories = {}, [], [], []
+    cold_conf, conf_usage, confs, histories, rechecks = {}, [], [], [], []
     for k in range(1, rounds + 1):
         history.round = k
         log(f"=== review round {k} (at most {rounds}) ===")
@@ -345,8 +346,10 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         # rounds table's count; the last round's are the outsider file's
         u0 = d.client.usage_total()
         cold_conf = confirm_last_cold(d, res, progress, log=log)
-        conf_usage.append(_usage_delta(u0, d.client.usage_total()))
         confs.append(cold_conf)
+        rechecks.append(recheck_edited(d, document, qc_report, results, confs, rechecks,
+                                       progress, log))
+        conf_usage.append(_usage_delta(u0, d.client.usage_total()))
         histories.append(copy.deepcopy(history))     # as round k left it
         table.append({**round_row(k, res, history, d.hyp_id),
                       "confirmed_open": len(confirmed_open(res, cold_conf))})
@@ -363,7 +366,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     if "next_document" not in last:
         return last
     return _close_review(d, document, qc_report, results, table, histories, stopped,
-                         confs, sum_usage(conf_usage), log, progress)
+                         confs, sum_usage(conf_usage), log, progress, rechecks)
 
 
 def best_round(results, table):
@@ -400,7 +403,7 @@ def _grader(d, doc, progress, log):
 
 
 def _close_review(d, document, qc_report, results, table, histories, stopped, confs,
-                  conf_usage, log, progress=None):
+                  conf_usage, log, progress=None, rechecks=None):
     """After the last round (each round's cold read confirmed in the loop):
     the BEST round's case ships (`best_round`, D-174), with that round's
     edits, report and cold read; every round's record is joined into one,
@@ -446,7 +449,7 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
             pre_final=(qc_report or {}).get("final"),
             edited={item_label(kind, ref) for kind, ref in history.edited},
             grade=_grader(d, last["document"], progress, log),
-            plan_notes=getattr(d.topic, "slot_notes", None))
+            plan_notes=getattr(d.topic, "slot_notes", None), rechecks=rechecks)
         counts, _listed = review_issues.changes(
             history.edits, review_issues.Reader(last["document"]).items.ev_of)
         review["final_issues"] = review_ledger.issues_file(
@@ -463,6 +466,42 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
         md += [f"# Round {k}", "", r.get("markdown") or ""]
     return {"document": last["document"], "pre_review_document": document, "review": review,
             "qc_report": qc_out, "markdown": "\n".join(md)}
+
+
+def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=None,
+                   log=print):
+    """The last round's re-check (D-178): every finding still open whose
+    text the round's edits changed, and that no reading or check has judged
+    on the new text, is put to the confirmers on the case as it now stands.
+    One finding a call, in parallel (`confirm_findings`), never a whole
+    reading. Judged gone, it is fixed; judged real, it stays open. Returns
+    [{"finding", "conf"}]; saved in the round's progress."""
+    if progress is not None and "rechecked" in progress.state:
+        log("review: the re-check reused from saved progress")
+        return progress.state["rechecked"]
+    k, res = len(results), results[-1]
+    led = review_ledger.build(
+        [document, *[r["next_document"] for r in results]], [r["review"] for r in results],
+        k, confs, sweep_final=(res["review"].get("sweep") or {}).get("final"),
+        pre_final=(qc_report or {}).get("final"), rechecks=rechecks)
+    todo = [r["finding"] for r in led["records"] if r["status"] == "not_rechecked"]
+    out = []
+    if todo:
+        d.ctx("review:recheck")
+        fs = [ColdReviewFinding(id=f"R{n}", severity=f.get("severity") or "major",
+                                category=f.get("category") or "other",
+                                items=list(f.get("items") or []), quote=f.get("quote") or "",
+                                why_it_misleads=f.get("why_it_misleads") or "")
+              for n, f in enumerate(todo, 1)]
+        ctx = ReviewState(d=d, doc=res["next_document"], log=log)
+        got = confirm_findings(ctx, strip_for_cold(res["next_document"]), fs,
+                               workers=d.workers, only=True, note=RECHECK_NOTE)
+        out = [{"finding": f, "conf": got[x.id]} for f, x in zip(todo, fs)]
+        log(f"review: re-checked {len(out)} finding(s) on the edited text: "
+            f"{sum(bool(x['conf']['real']) for x in out)} still found")
+    if progress is not None:
+        progress.put_state("rechecked", out)
+    return out
 
 
 def confirm_last_cold(d, res, progress=None, log=print):

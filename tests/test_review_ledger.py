@@ -249,3 +249,44 @@ def test_the_reviews_files(decorated):
     assert [x["status"] for x in V[A]["metadata"]["issues"]] == ["unresolved"]
     assert json.loads(files["ledger.json"])["records"][0]["issue"] == "I1"
     assert review_issues.final_files(reviewed, {}) == {}
+
+
+@needs_pf
+def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
+    """D-178: a finding whose text an edit changed is judged again on the
+    new text. Judged gone, it is fixed and leaves the issues file; judged
+    real, it is unresolved; with no re-check it is listed as not
+    re-checked. Once fixed, a later edit of the same text does not open it
+    again."""
+    i, d0 = decorated
+    A, H = i["A"], i["H"]
+    link = f"{A}->{H}"
+    d1 = _rewritten(d0, A, H)
+    f1 = _f("F1", "major", "mechanism", [link])
+    round1 = _round([f1], {"F1": _conf(True, 2, 2, "major")},
+                    [_row("F1", "major", "mechanism", [link], "committed", "fixed")])
+
+    def status(docs, rounds, shipped, rechecks):
+        led = L.build(docs, rounds, shipped, [{}] * len(rounds), sweep_final={}, pre_final={},
+                      rechecks=rechecks)
+        (rec,) = led["records"]
+        return rec, L.issues_file(led)
+    rec, f = status([d0, d1], [round1], 1, None)
+    assert rec["status"] == "not_rechecked" and f["counts"]["not_rechecked"] == 1
+    assert f["issues"][0]["note"].startswith("An edit changed this text")
+    gone = [{"finding": rec["finding"], "conf": _conf(False, 0, 2)}]
+    rec, f = status([d0, d1], [round1], 1, [gone])
+    assert (rec["status"], rec["verified"]) == ("fixed", True) and f["issues"] == []
+    assert rec["judgments"][-1]["by"] == "the re-check after round 1's edits: 0 of 2"
+    still = [{"finding": rec["finding"], "conf": _conf(True, 2, 2, "major")}]
+    rec, f = status([d0, d1], [round1], 1, [still])
+    assert (rec["status"], rec["fix"]) == ("unresolved", "edited")
+    assert "still found on the shipped text" in rec["fix_note"]
+    # fixed after round 1; round 2 rewrites the link again and raises nothing
+    d2 = _rewritten(d1, A, H)
+    rec, _f2 = status([d0, d1, d2], [round1, _round(reused=True)], 2, [gone, []])
+    assert rec["status"] == "fixed"
+    # a re-check that gave no verdict judged nothing
+    none = [{"finding": rec["finding"], "conf": {"real": False, "verdicts": []}}]
+    rec, f = status([d0, d1], [round1], 1, [none])
+    assert rec["status"] == "not_judged" and f["counts"]["not_judged"] == 1

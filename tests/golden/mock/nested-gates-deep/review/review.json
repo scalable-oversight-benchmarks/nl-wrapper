@@ -3139,6 +3139,7 @@
   "counts": {
    "dismissed": 0,
    "disputed": 0,
+   "fixed": 0,
    "not_judged": 0,
    "not_rechecked": 0,
    "unresolved": 8
@@ -3178,6 +3179,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "sign",
+     "items": [
+      "n3->n0"
+     ],
+     "quote": "(mock)",
+     "severity": "critical",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L1",
@@ -3211,6 +3221,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "critical",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3220,6 +3231,17 @@
       "on_shipped_text": false,
       "says": true,
       "severity": "critical",
+      "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the re-check after round 1's edits: 2 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "critical",
+      "version": 1,
       "yes": 2
      },
      {
@@ -3230,6 +3252,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "critical",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3239,6 +3262,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "critical",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3268,6 +3292,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "report_direction",
+     "items": [
+      "n2"
+     ],
+     "quote": "(mock)",
+     "severity": "critical",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L2",
@@ -3295,6 +3328,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "critical",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3304,6 +3338,17 @@
       "on_shipped_text": false,
       "says": true,
       "severity": "critical",
+      "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the re-check after round 1's edits: 2 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "critical",
+      "version": 1,
       "yes": 2
      },
      {
@@ -3314,6 +3359,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "critical",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3323,6 +3369,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "critical",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3352,6 +3399,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "relative_strength",
+     "items": [
+      "n4->n0"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L3",
@@ -3385,6 +3441,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3394,6 +3451,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 2
      },
      {
@@ -3404,6 +3462,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3413,6 +3472,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3442,6 +3502,16 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "relative_strength",
+     "items": [
+      "n13->n12",
+      "n14->n12"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L4",
@@ -3487,6 +3557,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3496,6 +3567,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 2
      },
      {
@@ -3506,6 +3578,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3515,6 +3588,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3544,6 +3618,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "non_parent_mechanism",
+     "items": [
+      "n2->n1"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L5",
@@ -3577,6 +3660,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3586,6 +3670,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 2
      },
      {
@@ -3596,6 +3681,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3605,6 +3691,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3634,6 +3721,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "relative_strength",
+     "items": [
+      "n1"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L6",
@@ -3655,6 +3751,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3664,6 +3761,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 2
      },
      {
@@ -3674,6 +3772,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3683,6 +3782,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3712,6 +3812,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "claim_meaning",
+     "items": [
+      "n5"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L7",
@@ -3733,6 +3842,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3742,6 +3852,17 @@
       "on_shipped_text": false,
       "says": true,
       "severity": "major",
+      "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the re-check after round 1's edits: 2 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "major",
+      "version": 1,
       "yes": 2
      },
      {
@@ -3752,6 +3873,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3761,6 +3883,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3790,6 +3913,15 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "gate_alone",
+     "items": [
+      "n6"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
     "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L8",
@@ -3811,6 +3943,7 @@
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 1
      },
      {
@@ -3820,6 +3953,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 0,
       "yes": 2
      },
      {
@@ -3830,6 +3964,7 @@
       "reader": "round 2's editing reading",
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 1
      },
      {
@@ -3839,6 +3974,7 @@
       "on_shipped_text": true,
       "says": true,
       "severity": "major",
+      "version": 1,
       "yes": 2
      }
     ],
@@ -3854,6 +3990,7 @@
   "statuses": {
    "dismissed": "Only one judgment of three or more calls it a defect.",
    "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+   "fixed": "An edit changed its text, and the re-check on the new text judged the defect gone.",
    "not_judged": "A judge call failed, so this text carries no verdict.",
    "not_rechecked": "Found on an earlier text. An edit changed that text since, and nothing has judged the finding on the new one: it may be fixed or not.",
    "unresolved": "A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen)."
@@ -6037,7 +6174,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 354,
+  "calls": 362,
   "cost": 0.0,
   "in": 0,
   "out": 0
