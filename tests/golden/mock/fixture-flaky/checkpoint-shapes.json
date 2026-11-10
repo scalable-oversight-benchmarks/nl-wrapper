@@ -8,6 +8,7 @@
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
+  "register": "NoneType",
   "relations": {},
   "report": {},
   "semantics": "str",
@@ -169,6 +170,19 @@
     "planner": "dict",
     "ratchet": "list",
     "records": "list"
+   }
+  },
+  "register": {
+   "claims": {
+    "__t__": "list"
+   },
+   "fp": {
+    "__t__": "list"
+   },
+   "register": {
+    "conflicts": "list",
+    "entities": "list",
+    "reasoning": "str"
    }
   },
   "relations": {
@@ -672,6 +686,19 @@
     "records": "list"
    }
   },
+  "register": {
+   "claims": {
+    "__t__": "list"
+   },
+   "fp": {
+    "__t__": "list"
+   },
+   "register": {
+    "conflicts": "list",
+    "entities": "list",
+    "reasoning": "str"
+   }
+  },
   "relations": {
    "v0->v5": "str",
    "v3->v5": "str",
@@ -1048,6 +1075,7 @@
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
+  "register": "NoneType",
   "relations": {},
   "report": {},
   "semantics": "str",

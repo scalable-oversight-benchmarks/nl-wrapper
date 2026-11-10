@@ -744,7 +744,7 @@
  },
  "rounds": [
   {
-   "calls": 39,
+   "calls": 38,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 6,
@@ -1492,7 +1492,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 3,
+      "calls": 2,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -2121,7 +2121,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 39,
+  "calls": 38,
   "cost": 0.0,
   "in": 0,
   "out": 0

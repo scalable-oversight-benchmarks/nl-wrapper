@@ -103,6 +103,7 @@ class Decoration(Phases, Texts):
         # stamp every logged LLM call with the stage/round it belongs to
         self._setctx = getattr(client, "set_context", lambda *_: None)
         self.glossary = self.glossary_now()
+        self.restore_register(self.preload.get("register"))
 
     def index_graph(self, graph):
         """Every structure-derived table, from `graph` (the skeleton): run
@@ -225,7 +226,49 @@ class Decoration(Phases, Texts):
                 "gate_texts": self.gate_texts,
                 "constituent_texts": self.constituent_texts,
                 "judged": self.judged, "report": self.report,
-                "phase_rounds": self.phase_rounds}
+                "phase_rounds": self.phase_rounds, "register": self.register_state()}
+
+    def run_or_reuse(self, phase, dets, gates, max_rounds):
+        """`run_phase`, unless a resumed run had finished this phase (its
+        record is in the report it had reached) under a round cap no lower
+        than this one: its records are put back and nothing is judged
+        again, so a resume never re-judges a residual and rewrites its note
+        (connected-1080, 2026-11-10). Returns the phase's residuals."""
+        prev = (self.report.get("resumed") or {}).get("previous_report") or {}
+        rec = (prev.get("phases") or {}).get(phase)
+        cap = (self.phase_rounds.get(phase) or {}).get("cap", 0)
+        if not rec or (rec.get("residuals") and cap < max_rounds):
+            return self.run_phase(phase, dets, gates, max_rounds, register=True)
+        self.report.setdefault("phases", {})[phase] = rec
+        for key in [x.name for x in dets] + [g.report_key for g in gates]:
+            if key in prev:
+                self.report[key] = prev[key]
+        self.say(f"{phase}: finished before the resume — its judgments kept, "
+                 f"nothing judged again")
+        return rec.get("residuals") or {}
+
+    def register_state(self):
+        """The entity register as the checkpoint keeps it: the register,
+        the texts it read and the claims its hints came from (None before
+        it is first read)."""
+        if self.entity_register is None:
+            return None
+        return {"register": self.entity_register.model_dump(),
+                "fp": self._register_fp, "claims": self._hints_claims}
+
+    def restore_register(self, saved):
+        """A resumed run's entity register, and the hints derived from it
+        (deterministic): no register call on resume, and the claim checks
+        whose fingerprints read the hints match what the run judged."""
+        if not saved:
+            return
+        from ..schemas import EntityRegister
+        reg = EntityRegister.model_validate(saved["register"])
+        self.entity_register, self._register_fp = reg, saved["fp"]
+        self._hints_claims = saved["claims"]
+        self.entity_hints = qc_checks.entity_cluster_hints(qc_checks.entity_name_warnings(
+            reg, self.n2s, gate_pairs=qc_checks.gate_link_end_pairs(self.graph)))
+        self.conflict_hints = qc_checks.conflict_pairs(reg, {*self.n2s, self.hyp_id})
 
     def keep_phase(self, phase, k, rounds, cap, extra, planner, ratchet):
         """Record a check phase's progress for the checkpoint — the rounds
@@ -545,11 +588,11 @@ def decorate(client, graph, stage1, annotations, workers, *, with_judges,
     d = Decoration(client, graph, stage1, annotations, workers, with_judges=with_judges,
                    word_limits=word_limits, preload=preload, ckpt=ckpt, log=log)
     u0 = d.usage()
-    d.run_phase("claims", STEP1_DETS, CLAIM_CHECKS, claim_rounds, register=True)
+    d.run_or_reuse("claims", STEP1_DETS, CLAIM_CHECKS, claim_rounds)
     u1 = d.usage()
     d.generate()
     u2 = d.usage()
-    d.run_phase("texts", TEXT_DETS, TEXT_CHECKS, text_rounds, register=True)
+    d.run_or_reuse("texts", TEXT_DETS, TEXT_CHECKS, text_rounds)
     u3 = d.usage()
     # every check, once more, on what changed since it last judged
     d.final_pass()

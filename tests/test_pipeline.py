@@ -1221,6 +1221,41 @@ def test_a_resume_redoes_only_what_is_not_signed_off(tmp_path):
     assert res["qc"]["resumed"]["stage"] == "judged:restatement"
 
 
+@needs_pf
+def test_a_resume_of_a_run_with_residuals_judges_nothing_again(tmp_path):
+    """connected-1080 (2026-11-10): a finished run whose claims phase left a
+    residual. Its resume ran the phase's last pass again, re-judged the
+    residual (it last failed) and rewrote its note, so the document changed
+    and the review's saved progress no longer matched. A finished phase is
+    now kept, and the entity register comes back from the checkpoint: no
+    judge call and no register call, the same document."""
+    from nl_wrapper.schemas import RestatementVerdict
+    g = build()
+    doc = g.to_json()
+    ck = tmp_path / "decoration_checkpoint.json"
+
+    def run(resume):
+        base, seen = oracle_mock(doc), Counter()
+
+        def stub(kind, schema, system, user):
+            seen[kind] += 1
+            if kind == "qc_restatement":                 # every judgment flags
+                return RestatementVerdict(restatement=True)
+            return base(kind=kind, schema=schema, system=system, user=user)
+        res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=1,
+                           checkpoint_path=str(ck), resume=resume,
+                           log=lambda *_: None, seed_topic=MOCK_TOPIC)
+        return res, seen
+    res1, first = run(False)
+    assert res1["qc"]["claims"]["residuals"]          # it left residuals
+    assert first["entity_register"] and json.loads(ck.read_text())["register"]
+    res2, second = run(True)
+    called = {k: n for k, n in second.items() if k.startswith("qc_") or k == "entity_register"}
+    assert not called, called
+    assert res2["document"] == res1["document"]
+    assert res2["qc"]["claims"] == res1["qc"]["claims"]
+
+
 # ── from test_constitutive_restatement.py ──────────────────────────────────────────
 # Regression (showcase run 2026-10-06): the restatement gate judges a 1.x
 # constitutive (part, whole) pair under the strict-pair rubric, but the

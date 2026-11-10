@@ -50,6 +50,10 @@ class CheckpointData(TypedDict):
     evidence_texts: dict      # {claim: report fields}
     gate_texts: dict          # {"g|s->t": gate text fields}
     constituent_texts: dict   # {"part->whole": part text}
+    register: dict            # the entity register, the texts it read and the
+                              # claims its hints came from (`Decoration.
+                              # register_state`), or None; older checkpoints
+                              # have none (the register is read again)
 
 
 def _tuples_to_lists(x):
@@ -131,7 +135,8 @@ def write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
             "gate_texts": {f"{g}|{s}->{t}": v for (g, s, t), v in
                            (extras.get("gate_texts") or {}).items()},
             "constituent_texts": {f"{s}->{t}": v for (s, t), v in
-                                  (extras.get("constituent_texts") or {}).items()}}
+                                  (extras.get("constituent_texts") or {}).items()},
+            "register": _tuples_to_lists(extras.get("register"))}
     tmp = f"{path}.tmp"
     Path(tmp).write_text(json.dumps(data))
     os.replace(tmp, str(path))
@@ -152,6 +157,7 @@ def checkpoint_extras(ck):
             "judged": judged_load(ck.get("judged")),
             "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),
+            "register": _lists_to_tuples(ck.get("register")),
             "stage": ck.get("stage")}
 
 

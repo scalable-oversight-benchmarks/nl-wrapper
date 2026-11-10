@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Checkpoints (minor, run files): a resume judges nothing a finished
+  check phase already judged, and the decoration checkpoint keeps the
+  entity register (new field `register`; older checkpoints read the
+  register again) (D-172). Before, resuming a finished run re-judged its
+  residuals and could rewrite their notes in the document. Stage 3's
+  rebuilt decoration now restores the register too: its sweep makes one
+  register call fewer. MINOR: no file stops working; the review's calls
+  change.
+
 - Review (minor): the early stop is strict (D-171). An open critical or
   major finding counts as settled only by an earlier critical or major
   finding on the same items (half the smaller item set) that the round

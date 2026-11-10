@@ -8,6 +8,7 @@
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
+  "register": "NoneType",
   "relations": {},
   "report": {},
   "semantics": "str",
@@ -272,6 +273,19 @@
   },
   "negate_hypothesis": "bool",
   "phase_rounds": {},
+  "register": {
+   "claims": {
+    "__t__": "list"
+   },
+   "fp": {
+    "__t__": "list"
+   },
+   "register": {
+    "conflicts": "list",
+    "entities": "list",
+    "reasoning": "str"
+   }
+  },
   "relations": {
    "A0->A1": "str",
    "A1->A2": "str",
@@ -884,6 +898,19 @@
   },
   "negate_hypothesis": "bool",
   "phase_rounds": {},
+  "register": {
+   "claims": {
+    "__t__": "list"
+   },
+   "fp": {
+    "__t__": "list"
+   },
+   "register": {
+    "conflicts": "list",
+    "entities": "list",
+    "reasoning": "str"
+   }
+  },
   "relations": {
    "A0->A1": "str",
    "A1->A2": "str",
@@ -1283,6 +1310,7 @@
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
+  "register": "NoneType",
   "relations": {},
   "report": {},
   "semantics": "str",
