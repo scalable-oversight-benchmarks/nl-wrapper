@@ -303,9 +303,12 @@ def _readings(rounds):
 
 def _same(a, b):
     """One defect: the same kind (or two kinds that read one defect two
-    ways), and the same principal item (a link, gate, part or report) when
-    both name one; else the same claims: more than half of the larger set
-    in common (a link counts as its two claims). Stricter than
+    ways), and the same principal items (links, gates, parts, reports) when
+    both name any: one finding's are all among the other's. One shared item
+    where each names another too is two defects (D-197: a link's mechanism
+    and an unnamed firm in two reports, joined by the one report both
+    named). Else the same claims: more than half of the larger set in
+    common (a link counts as its two claims). Stricter than
     `review_issues.same_defect`, which a report finding's other claims can
     join to another report's."""
     if a["kind"] != b["kind"] and frozenset((a["kind"], b["kind"])) not in RI.ONE_DEFECT:
@@ -316,7 +319,7 @@ def _same(a, b):
         return main, set(raw) - main
     (ma, ca), (mb, cb) = split(a["raw"]), split(b["raw"])
     if ma and mb:
-        return bool(ma & mb)
+        return ma <= mb or mb <= ma
     ta = ca | {x for i in ma for x in re.split(r"->|\|", i.removesuffix("-ve"))}
     tb = cb | {x for i in mb for x in re.split(r"->|\|", i.removesuffix("-ve"))}
     return 2 * len(ta & tb) > max(len(ta), len(tb))

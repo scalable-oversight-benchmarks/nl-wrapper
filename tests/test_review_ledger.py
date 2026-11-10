@@ -113,6 +113,26 @@ def test_one_record_per_defect_tied_to_the_text_it_was_read_on(decorated):
     assert L.agreement(none[0]["judgments"]) == "not_judged"
 
 
+def test_two_findings_are_one_only_when_ones_items_are_all_the_others(decorated):
+    """D-197 (connected-1080 round 2): a mechanism finding on a link that
+    also named a report, and a finding on that report and another, became
+    one issue carrying two defects. Two findings of one kind are one defect
+    when one's principal items are all among the other's, never for one
+    shared item where each names another too."""
+    i, d0 = decorated
+    A, B, C, H = (i[k] for k in "ABCH")
+    one, two, three = f"{A}->{H}", f"{B}->{H}", f"{C}->{H}"
+
+    def records(*item_sets):
+        fs = [_f(f"F{n}", "major", "mechanism", list(its)) for n, its in enumerate(item_sets, 1)]
+        conf = {f["id"]: _conf(True, 2, 2, "major") for f in fs}
+        return L.review_records([d0, d0], [_round(fs, conf)], 1, [{}])
+    assert len(records([one, two], [two, three])) == 2      # one shared link of two each
+    assert len(records([one], [one, two])) == 1             # the same link, and one more
+    assert len(records([one, two], [two, one])) == 1
+    assert len(records([one], [two])) == 2
+
+
 @needs_pf
 def test_a_later_rounds_reading_of_an_unchanged_text_counts_for_the_shipped_case(decorated):
     """The case of round 1 ships; round 2 read on. Its finding on a text

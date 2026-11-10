@@ -62,6 +62,10 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Ledger (minor): two findings of one kind are one defect only when one's
+  principal items (links, gates, parts, reports) are all among the
+  other's. One shared item, where each names another too, no longer
+  joins them (D-197).
 - Review (minor): every cold review is two readings made side by side and
   joined into one (D-196). A new call, `review_cold_union`, says which of
   the second reading's findings repeat one of the first's; the others are
