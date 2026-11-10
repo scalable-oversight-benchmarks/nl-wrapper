@@ -24,6 +24,11 @@ beside the document, or `qc_report=`) the page also gets a QC issues list
 (`issues`): every record of the report's `final` section by kind of
 check, each kind with what it checks, each issue with its status and links
 to every item it names; an item's panel shows the issues that name it.
+
+The OUTSIDER's viewer (final-viewer.html, `outsider`) is the same page in
+another mode: built from the final graph, its issues file and its ledger
+alone, worded for a reader who knows nothing of the pipeline, with the
+issues to look at first on top and the rest folded.
 Command line:
 
     python -m nl_wrapper.viewer <decorated-dir | document.json> \
@@ -41,9 +46,15 @@ from .layout import (  # noqa: F401  (the package's API)
     layout,
     prepare,
 )
+from .outsider import (  # noqa: F401  (the package's API)
+    JS_FINAL,
+    final_issues,
+)
 from .page import (  # noqa: F401  (the package's API)
     CSS,
-    JS,
+    JS_CORE,
+    JS_QC,
+    JS_RUN,
     build_html,
 )
 from .qc_issues import (  # noqa: F401  (the package's API)
@@ -51,7 +62,6 @@ from .qc_issues import (  # noqa: F401  (the package's API)
     ISSUE_KINDS,
     ISSUE_STATUS,
     issues,
-    issues_from_file,
 )
 from .svg import (  # noqa: F401  (the package's API)
     render_svg,

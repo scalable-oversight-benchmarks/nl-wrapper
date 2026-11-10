@@ -1371,6 +1371,10 @@
  "format": "probability-flow/causal-graph",
  "hypothesis": "n0",
  "metadata": {
+  "decorated_by": {
+   "issues": "final-issues.json",
+   "tool": "nl-wrapper"
+  },
   "generator": "probability_flow.generation",
   "generator_commit": "44947ac0af238e833248da709c7b8f2dbd236654",
   "generator_remote": "https://github.com/scalable-oversight-benchmarks/probability-flow.git",

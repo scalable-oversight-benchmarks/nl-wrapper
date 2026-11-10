@@ -39,6 +39,13 @@ STATUSES = {
 #: an outsider's one line on a text a failed judge call left unjudged
 NOT_JUDGED_NOTE = "A judge call failed; this text carries no verdict."
 
+#: a status as a reader sees it (the files' keys keep their underscores)
+STATUS_LABELS = {"not_rechecked": "not re-checked", "not_judged": "not judged"}
+
+
+def status_label(status):
+    return STATUS_LABELS.get(status, str(status).replace("_", " "))
+
 #: how far an issue misleads (the review's severity, by what it means);
 #: none (`null`) when no review graded it
 IMPACTS = {
@@ -452,7 +459,7 @@ def render_md(f):
     c = f["counts"]
     lines = [f"# Issues: {f.get('graph')} ({f.get('document')})", "",
              f"Hypothesis: {(f.get('hypothesis') or {}).get('text')}", "",
-             " · ".join(f"{c.get(s, 0)} {s.replace('_', ' ')}" for s in f["statuses"])]
+             " · ".join(f"{c.get(s, 0)} {status_label(s)}" for s in f["statuses"])]
     if f.get("changes"):
         ch = f["changes"]
         lines += ["", "Changes: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in ch.items()
@@ -466,7 +473,7 @@ def render_md(f):
         mine = [i for i in f["issues"] if i["status"] == s]
         if not mine:
             continue
-        lines += ["", f"## {s.replace('_', ' ').capitalize()} — {len(mine)}", "", what, ""]
+        lines += ["", f"## {status_label(s).capitalize()} — {len(mine)}", "", what, ""]
         mine.sort(key=lambda i: _SEVERITY.index(i.get("impact")
                                                 if i.get("impact") in _SEVERITY else None))
         for i in mine:
@@ -498,7 +505,11 @@ def final_document(document, f):
     """The document as an outsider gets it: each item an issue names carries
     `metadata.issues` (claims on their variable; links, gates, reports and
     parts on their edge), in place of the internal `metadata.unresolved`."""
+    from . import __version__
     doc = json.loads(document) if isinstance(document, str) else json.loads(json.dumps(document))
+    # who wrote the texts, and where its issues are listed
+    doc.setdefault("metadata", {})["decorated_by"] = {
+        "tool": "nl-wrapper", "version": __version__, "issues": FINAL_ISSUES}
     per = item_issues(f)
     gate_edge = {x["id"]: (x["gate"], x["target"]) for i in f["issues"] for x in i["items"]
                  if x["type"] == "gate"}

@@ -690,12 +690,12 @@
  "rule": "How a judged check confirms a flag: one judgment; if it flags, a second; if both flag, it is confirmed; if they split, a third decides. Confirmed means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. The zero-call screens (duplicate claims, band words …) are rule-based: what they find is unresolved.",
  "status": {
   "error": [
-   "judge error",
-   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
+   "not judged",
+   "A judge call failed, so this text carries no verdict."
   ],
   "unconfirmed": [
-   "unconfirmed",
-   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
+   "dismissed",
+   "Flagged by one judgment and not confirmed by the next: not an issue."
   ],
   "unresolved": [
    "unresolved",

@@ -432,6 +432,10 @@
  "format": "probability-flow/causal-graph",
  "hypothesis": "v5",
  "metadata": {
+  "decorated_by": {
+   "issues": "final-issues.json",
+   "tool": "nl-wrapper"
+  },
   "review": {
    "changes": {
     "gates_renumbered": [

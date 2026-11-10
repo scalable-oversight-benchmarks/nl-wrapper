@@ -1,8 +1,12 @@
 # ruff: noqa: E501 — embedded CSS/JS and long table rows
 """The viewer's page: its HTML, CSS and script around the data
-(`build_html`)."""
+(`build_html`). Two modes share it: the internal viewer of a run (the
+document with its QC report: `JS_QC`) and the outsider's (the final graph
+with its issues file and ledger: `outsider.JS_FINAL`)."""
 import html
 import json
+
+from . import outsider
 
 CSS = """
 :root{--bg:#fafaf7;--ink:#1c1c1c;--muted:#666;--panel:#ffffff;--line:#e3e1da;
@@ -17,6 +21,7 @@ header .meta{color:var(--muted);font-size:12.5px}
 header .zoom{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12px}
 header button{border:1px solid var(--line);background:#fff;border-radius:6px;
               padding:2px 9px;cursor:pointer;font-size:13px}
+header select{max-width:220px}
 main{display:flex;height:calc(100vh - 45px)}
 #graph{flex:1;overflow:auto;padding:10px;position:relative}
 #graph .wrap{transform-origin:top left;min-width:320px}
@@ -36,55 +41,21 @@ main{display:flex;height:calc(100vh - 45px)}
 #panel .empty{color:var(--muted);font-style:italic}
 #panel a.ref{color:#8a5a00;text-decoration:none;border-bottom:1px dotted #c9a227;cursor:pointer}
 #panel .hint{color:var(--muted);font-size:13px;margin-top:40px}
-#panel .tabs{display:flex;gap:4px;margin:10px 0 6px;border-bottom:1px solid var(--line)}
-#panel .tab{border:1px solid var(--line);border-bottom:none;background:#f4f2ec;border-radius:6px 6px 0 0;
-            padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
-#panel .tab.on{background:#fff;color:var(--ink);font-weight:600;position:relative;top:1px}
 #panel .num{font-size:14px;line-height:1.5;padding:8px 10px;background:#eef3fb;
             border-left:3px solid #4a6fb5;border-radius:4px}
 #panel .conn{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
-#panel .unres{margin:4px 0 10px;padding:8px 10px;background:#fdf1ec;border-left:3px solid #c0502a;border-radius:4px}
-#panel .unres-h{font-size:12px;font-weight:600;color:#a03c1c;margin-bottom:3px}
-#panel .unres-l{font-size:12.5px;line-height:1.45;color:#5a3022;margin-top:3px}
 header #issuesbtn{margin-right:8px}
-header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
 #panel a.back{display:inline-block;margin-bottom:8px;font-size:12.5px;color:#4a6fb5;cursor:pointer}
-#panel .ilegend{font-size:12px;color:var(--muted);margin:6px 0 12px;line-height:1.6}
-#panel .irule{margin-top:10px;line-height:1.45}
-#panel .ihow{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
-#panel details.kind{margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
-#panel details.kind>summary{padding:7px 10px;cursor:pointer;font-weight:600;font-size:13.5px}
-#panel details.kind>summary .cnt{float:right;font-weight:400}
-#panel .kbody{padding:0 10px 8px}
-#panel .kdesc{font-size:12.5px;color:#555;line-height:1.45;margin:0 0 8px;padding:6px 8px;background:#f7f6f2;border-radius:4px}
 #panel details.iss{margin:6px 0;border-left:3px solid #bbb;padding:4px 8px;background:#fcfcfa;border-radius:3px}
 #panel details.iss>summary{cursor:pointer;font-size:12.5px;line-height:1.45;list-style-position:outside}
 #panel details.iss .ihead{color:#333;margin-top:2px}
 #panel details.iss .irow{font-size:12px;margin:5px 0 0;white-space:pre-wrap;line-height:1.4;color:#444}
 #panel details.iss .irow b{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.05em;display:block}
-#panel .st{display:inline-block;font-size:10.5px;border-radius:9px;padding:0 7px;margin-right:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-#panel .st-unresolved{background:#fbe3da;color:#a03c1c} #panel details.iss.s-unresolved{border-left-color:#c0502a;background:#fdf6f3}
-#panel .st-disputed{background:#e4eaf7;color:#35538f} #panel details.iss.s-disputed{border-left-color:#4a6fb5}
-#panel .st-unconfirmed{background:#eeeeea;color:#666} #panel details.iss.s-unconfirmed{border-left-color:#bbb}
-#panel .st-error{background:#f6ead0;color:#8a5a00} #panel details.iss.s-error{border-left-color:#c9a227}
-#panel .st-known{background:#e4eaf7;color:#35538f} #panel details.iss.s-known{border-left-color:#4a6fb5}
-#panel .st-unchecked{background:#eeeeea;color:#666} #panel details.iss.s-unchecked{border-left-color:#bbb}
-#panel .itag{font-size:11px;color:var(--muted);margin-right:4px}
-#panel .unjudged{font-size:12px;color:#666;margin-top:8px}
-#panel .clean{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
 #panel details.more{margin-top:6px}
 #panel details.more>summary{cursor:pointer;font-size:12px;color:var(--muted)}
-#panel .subtabs{display:flex;gap:6px;margin:12px 0 6px}
-#panel .subtab{border:1px solid var(--line);background:#f4f2ec;border-radius:12px;padding:2px 11px;
-               font-size:12px;cursor:pointer;color:var(--muted)}
-#panel .subtab.on{background:#4a6fb5;border-color:#4a6fb5;color:#fff;font-weight:600}
-#panel .decnote{color:var(--muted);font-size:12px;margin-bottom:6px}
 #panel .dec{white-space:pre-wrap;font-size:14.5px;line-height:1.55;padding:10px 12px;background:#fff;
             border:1px solid var(--line);border-radius:4px}
-#panel .ctx{font-size:13px;line-height:1.5;color:#444;padding:8px 10px;background:#fbf8ef;border-radius:4px}
-#panel .ctx .arrow{color:var(--muted);margin:0 4px}
-#panel .ctxlabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);padding:4px 16px;border-bottom:1px solid var(--line);background:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--muted);padding:4px 16px;border-bottom:1px solid var(--line);background:#fff}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
 .legend .hyp::before{background:#fbf1cc;border:2px solid #b8860b}
 .legend .root::before{background:#eef3fb;border:1px solid #4a6fb5}
@@ -94,6 +65,13 @@ header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
 .legend .gate::before{background:#8a3ab9;border-radius:50%}
 .legend .tree-hyp::before{background:#fff;border:2px solid #1b1f24}
 .legend .tree-def::before{background:#f4f7fb;border:1px solid #9aa5b1}
+#tip{position:fixed;display:none;max-width:360px;padding:6px 9px;background:#1f2328;color:#fff;
+     font-size:12px;line-height:1.4;border-radius:5px;pointer-events:none;z-index:10}
+@media (max-width: 900px){
+  header{flex-wrap:wrap} .legend{flex-wrap:wrap}
+  main{flex-direction:column;height:auto} #graph{max-height:60vh}
+  #panel{width:auto;border-left:none;border-top:1px solid var(--line)}
+}
 [id^="hit:"]{cursor:pointer}
 [id^="hit:node:"] rect,[id^="hit:ev:"] rect{transition:fill .08s}
 [id^="hit:node:"]:hover rect,[id^="hit:ev:"]:hover rect{fill:var(--hover)}
@@ -119,7 +97,50 @@ header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
 """
 
 
-JS = r"""
+#: the internal viewer's own styles (its tabs, status colours and issue list)
+CSS_QC = """
+#panel .tabs{display:flex;gap:4px;margin:10px 0 6px;border-bottom:1px solid var(--line)}
+#panel .tab{border:1px solid var(--line);border-bottom:none;background:#f4f2ec;border-radius:6px 6px 0 0;
+            padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+#panel .tab.on{background:#fff;color:var(--ink);font-weight:600;position:relative;top:1px}
+#panel .unres{margin:4px 0 10px;padding:8px 10px;background:#fdf1ec;border-left:3px solid #c0502a;border-radius:4px}
+#panel .unres-h{font-size:12px;font-weight:600;color:#a03c1c;margin-bottom:3px}
+#panel .unres-l{font-size:12.5px;line-height:1.45;color:#5a3022;margin-top:3px}
+header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
+#panel .ilegend{font-size:12px;color:var(--muted);margin:6px 0 12px;line-height:1.6}
+#panel .irule{margin-top:10px;line-height:1.45}
+#panel .ihow{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
+#panel details.kind{margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+#panel details.kind>summary{padding:7px 10px;cursor:pointer;font-weight:600;font-size:13.5px}
+#panel details.kind>summary .cnt{float:right;font-weight:400}
+#panel .kbody{padding:0 10px 8px}
+#panel .kdesc{font-size:12.5px;color:#555;line-height:1.45;margin:0 0 8px;padding:6px 8px;background:#f7f6f2;border-radius:4px}
+#panel .st{display:inline-block;font-size:10.5px;border-radius:9px;padding:0 7px;margin-right:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#panel .st-unresolved{background:#fbe3da;color:#a03c1c} #panel details.iss.s-unresolved{border-left-color:#c0502a;background:#fdf6f3}
+#panel .st-disputed{background:#e4eaf7;color:#35538f} #panel details.iss.s-disputed{border-left-color:#4a6fb5}
+#panel .st-unconfirmed{background:#eeeeea;color:#666} #panel details.iss.s-unconfirmed{border-left-color:#bbb}
+#panel .st-error{background:#f6ead0;color:#8a5a00} #panel details.iss.s-error{border-left-color:#c9a227}
+#panel .st-known{background:#e4eaf7;color:#35538f} #panel details.iss.s-known{border-left-color:#4a6fb5}
+#panel .st-unchecked{background:#eeeeea;color:#666} #panel details.iss.s-unchecked{border-left-color:#bbb}
+#panel .itag{font-size:11px;color:var(--muted);margin-right:4px}
+#panel .unjudged{font-size:12px;color:#666;margin-top:8px}
+#panel .clean{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+#panel .subtabs{display:flex;gap:6px;margin:12px 0 6px}
+#panel .subtab{border:1px solid var(--line);background:#f4f2ec;border-radius:12px;padding:2px 11px;
+               font-size:12px;cursor:pointer;color:var(--muted)}
+#panel .subtab.on{background:#4a6fb5;border-color:#4a6fb5;color:#fff;font-weight:600}
+#panel .decnote{color:var(--muted);font-size:12px;margin-bottom:6px}
+#panel .ctx{font-size:13px;line-height:1.5;color:#444;padding:8px 10px;background:#fbf8ef;border-radius:4px}
+#panel .ctx .arrow{color:var(--muted);margin:0 4px}
+#panel .ctxlabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+"""
+
+
+#: shared by both modes: helpers, selection, zoom, the tooltip. A mode's
+#: script (JS_QC here, `outsider.JS_FINAL`) defines showNode, showEdge,
+#: showGate, showEvidence, showConj, showIssues, saveOpen and pickLabel;
+#: JS_RUN then wires the page
+JS_CORE = r"""
 const D = DATA;
 const panel = document.getElementById('panel');
 let selected = null, view = 'numbers', decView = 'fuzzy', current = null;
@@ -128,9 +149,17 @@ function ref(id, label){return `<a class="ref" data-ref="${esc(id)}">${esc(label
 function sec(title, body){return `<section><h3>${title}</h3>${body}</section>`;}
 function num(s){return `<div class="num">${s}</div>`;}
 function f3(x){return x==null?'—':Number(x).toFixed(3);}
+const ISS = D.issues;              // the issue list, or null without one
+let fromIssues = false;            // an item opened from the issue list: offer the way back
 function propOf(nid){const n=D.nodes[nid];return n&&n.proposition?esc(n.proposition):'<span class="empty">(no proposition)</span>';}
 function edgeLine(eid){const e=D.edges[eid];if(!e)return esc(eid);
   return `${ref('edge:'+eid, eid)} &nbsp;<span style="color:#666">${esc(e.source)} → ${esc(e.target)}</span>`;}
+"""
+
+
+#: the internal viewer's panels (a run's document with its QC report): the
+#: Numbers / Decorations tabs and the issue list by kind of check
+JS_QC = r"""
 function tabs(){const names={numbers:'Numbers',decorations:'Decorations'};
   return `<div class="tabs">${Object.keys(names).map(v=>`<button class="tab${v===view?' on':''}" data-v="${v}">${names[v]}</button>`).join('')}</div>`;}
 // the item's metadata.decorations, one field at a time (the choice persists
@@ -152,8 +181,6 @@ function unresolvedBox(x){
   return `<div class="unres"><div class="unres-h">⚠ shipped with ${u.length} unresolved QC issue${u.length>1?'s':''}</div>${u.map(l=>`<div class="unres-l">${esc(l)}</div>`).join('')}</div>`;
 }
 // ── QC issues (D.issues, from the run's qc_report.json; null without one) ──
-const ISS = D.issues;
-let fromIssues = false;            // an item opened from the issue list: offer the way back
 const openKinds = new Set();       // the kinds left open in the issue list
 const stBadge = s=>`<span class="st st-${s}" title="${esc(ISS.status[s][1])}">${esc(ISS.status[s][0])}</span>`;
 function issueCard(it){
@@ -308,6 +335,19 @@ function showConj(key){
   current=()=>render(`<span class="kind">constituent</span>${esc(c.source)} ∈ ${esc(c.target)}`, `constitutive link · ${esc(op)}`, views(), '', c);
   current();
 }
+function saveOpen(){
+  panel.querySelectorAll('details.kind').forEach(d=>{if(d.open) openKinds.add(d.dataset.k); else openKinds.delete(d.dataset.k);});
+}
+// the picker's label for one item, by its kind
+function pickLabel(kind, k, x){
+  const warn=(x&&x.unresolved&&x.unresolved.length)?'⚠ ':'';
+  return warn+({node:k, edge:k+'  ('+x.source+' → '+x.target+')', gate:'gate '+k,
+                conj:'constituent '+k, ev:'evidence '+k+' ('+x.claim+')'}[kind]);
+}
+"""
+
+
+JS_RUN = r"""
 function select(id){
   document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));
   const el=document.getElementById(id); if(el) el.classList.add('sel');
@@ -321,8 +361,7 @@ function select(id){
 function wire(){
   panel.querySelectorAll('a.ref').forEach(a=>a.addEventListener('click',ev=>{
     ev.preventDefault(); ev.stopPropagation();
-    if(panel.dataset.view==='issues'){ fromIssues=true;
-      panel.querySelectorAll('details.kind').forEach(d=>{if(d.open) openKinds.add(d.dataset.k); else openKinds.delete(d.dataset.k);}); }
+    if(panel.dataset.view==='issues'){ fromIssues=true; saveOpen(); }
     select('hit:'+a.dataset.ref); panel.scrollTop=0;}));
   panel.querySelectorAll('a.back').forEach(a=>a.addEventListener('click',showIssues));
   panel.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v; if(current) current();}));
@@ -346,14 +385,31 @@ document.getElementById('zfit').onclick=()=>{const pane=document.getElementById(
 setZoom(1);
 const HINT = panel.innerHTML;
 const sel = document.getElementById('picker');
-function opt(v, t, x){const o=document.createElement('option');o.value=v;
-  o.textContent=((x&&x.unresolved&&x.unresolved.length)?'⚠ ':'')+t;sel.appendChild(o);}
-Object.keys(D.nodes).sort().forEach(n=>opt('hit:node:'+n, n, D.nodes[n]));
-Object.keys(D.edges).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1))).forEach(e=>opt('hit:edge:'+e, e+'  ('+D.edges[e].source+' → '+D.edges[e].target+')', D.edges[e]));
-Object.keys(D.gates).sort().forEach(k=>opt('hit:gate:'+k, 'gate '+k, D.gates[k]));
-Object.keys(D.conj).sort().forEach(k=>opt('hit:conj:'+k, 'constituent '+k, D.conj[k]));
-Object.keys(D.evidence).sort().forEach(k=>opt('hit:ev:'+k, 'evidence '+k+' ('+D.evidence[k].claim+')', D.evidence[k]));
+function opt(v, t){const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o);}
+const natural=(a,b)=>a.localeCompare(b, undefined, {numeric:true});
+Object.keys(D.nodes).sort(natural).forEach(n=>opt('hit:node:'+n, pickLabel('node', n, D.nodes[n])));
+Object.keys(D.edges).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1))).forEach(e=>opt('hit:edge:'+e, pickLabel('edge', e, D.edges[e])));
+Object.keys(D.gates).sort(natural).forEach(k=>opt('hit:gate:'+k, pickLabel('gate', k, D.gates[k])));
+Object.keys(D.conj).sort(natural).forEach(k=>opt('hit:conj:'+k, pickLabel('conj', k, D.conj[k])));
+Object.keys(D.evidence).sort(natural).forEach(k=>opt('hit:ev:'+k, pickLabel('ev', k, D.evidence[k])));
 sel.onchange=()=>{if(sel.value){fromIssues=false;select(sel.value);}};
+// what an item is, on hover: the graph shows ids only
+const tip=document.createElement('div'); tip.id='tip'; document.body.appendChild(tip);
+function tipText(id){
+  const [kind, k]=[id.split(':')[1], id.split(':').slice(2).join(':')];
+  const cut=s=>{s=String(s||''); return s.length>220?s.slice(0,217)+'…':s;};
+  if(kind==='node'&&D.nodes[k]) return k+': '+cut(D.nodes[k].proposition);
+  if(kind==='ev'&&D.evidence[k]) return 'report on '+D.evidence[k].claim+': '+cut(D.evidence[k].observation);
+  if(kind==='edge'&&D.edges[k]) return D.edges[k].source+' → '+D.edges[k].target+': '+cut((D.edges[k].decorations||{}).fuzzy);
+  if(kind==='gate'&&D.gates[k]) return 'gate '+D.gates[k].node+' on '+D.gates[k].source+' → '+D.gates[k].target;
+  if(kind==='conj'&&D.conj[k]) return 'part '+D.conj[k].source+' of '+D.conj[k].target;
+  return '';
+}
+document.querySelectorAll('[id^="hit:"]').forEach(el=>{
+  el.addEventListener('mousemove',ev=>{const t=tipText(el.id); if(!t){tip.style.display='none';return;}
+    tip.textContent=t; tip.style.display='block';
+    tip.style.left=Math.min(ev.clientX+14, window.innerWidth-380)+'px'; tip.style.top=(ev.clientY+16)+'px';});
+  el.addEventListener('mouseleave',()=>{tip.style.display='none';});});
 """
 
 
@@ -382,25 +438,44 @@ _HINT_LAYERED = ("Click a node, an edge (its line or its <b>eNN</b> badge), a ga
                  "its text here.")
 
 
-def build_html(svg, data, title, subtitle, wrap_class=""):
+_HINT_QC = """
+<b>Numbers</b> shows the proposition with the numbers the text must land —
+starting credence, the two odds factors, the gated pair, the observation's
+likelihoods — and pf's posteriors; <b>Decorations</b> shows the item's
+<code>metadata.decorations</code>: <b>Numeric</b> (exact numbers, for checking),
+<b>Template</b> (band words) and <b>Fuzzy</b> (the generated text). Links jump to
+neighbours; Esc clears; ±/100%/fit zoom; the picker lists every id. Semantics: <b>{semantics}</b>."""
+
+
+def build_html(svg, data, title, subtitle, wrap_class="", final=False):
+    """The page around the picture. `final`: the outsider's viewer (the
+    final graph, its issues file and ledger: `outsider`), which says nothing
+    of the pipeline; else the internal one, with the run's QC report."""
     data_js = json.dumps(data).replace("</", "<\\/")
     tree = wrap_class == "mpl"
-    legend = _LEGEND_TREE if tree else _LEGEND_LAYERED
-    hint = _HINT_TREE if tree else _HINT_LAYERED
     iss = data.get("issues")
-    button = ""
-    if iss:
-        c = iss["counts"]
-        notes = sum(n for s, n in c.items() if s != "unresolved")
-        button = (f'<button id="issuesbtn" class="{"bad" if c["unresolved"] else ""}">'
-                  f'{iss.get("title", "QC issues")}: '
-                  f'{c["unresolved"]} unresolved · {notes} note{"s" if notes != 1 else ""}</button>')
-        hint += (" <b>QC issues</b> (top right) lists every finding and advisory "
-                 "note of the run's checks by kind.")
+    if final:
+        legend = outsider.LEGEND if tree else _LEGEND_LAYERED
+        hint, css, js = outsider.HINT, CSS + outsider.CSS_FINAL, outsider.JS_FINAL
+        button = outsider.button(iss) if iss else ""
+    else:
+        legend = _LEGEND_TREE if tree else _LEGEND_LAYERED
+        hint, css, js = _HINT_TREE if tree else _HINT_LAYERED, CSS + CSS_QC, JS_QC
+        button = ""
+        if iss:
+            c = iss["counts"]
+            notes = sum(n for s, n in c.items() if s != "unresolved")
+            button = (f'<button id="issuesbtn" class="{"bad" if c["unresolved"] else ""}">'
+                      f'{iss.get("title", "QC issues")}: '
+                      f'{c["unresolved"]} unresolved · {notes} other</button>')
+            hint += (" <b>QC issues</b> (top right) lists every finding and advisory "
+                     "note of the run's checks by kind.")
+        hint += _HINT_QC.format(semantics=html.escape(str(data.get("semantics"))))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>{CSS}</style></head>
+<style>{css}</style></head>
 <body>
 <header><h1>{html.escape(title)}</h1><span class="meta">{html.escape(subtitle)}</span>
 <span class="zoom">{button}<select id="picker"><option value="">jump to…</option></select>
@@ -409,14 +484,8 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
 {legend}
 <main>
 <div id="graph"><div class="wrap {wrap_class}">{svg}</div></div>
-<aside id="panel"><div class="hint">{hint}
-<b>Numbers</b> shows the proposition with the numbers the text must land —
-starting credence, the two odds factors, the gated pair, the observation's
-likelihoods — and pf's posteriors; <b>Decorations</b> shows the item's
-<code>metadata.decorations</code>: <b>Numeric</b> (exact numbers, for checking),
-<b>Template</b> (band words) and <b>Fuzzy</b> (the generated text). Links jump to
-neighbours; Esc clears; ±/100%/fit zoom; the picker lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</div></aside>
+<aside id="panel"><div class="hint">{hint}</div></aside>
 </main>
 <script>const DATA = {data_js};</script>
-<script>{JS}</script>
+<script>{JS_CORE}{js}{JS_RUN}</script>
 </body></html>"""

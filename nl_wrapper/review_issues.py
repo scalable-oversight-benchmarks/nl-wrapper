@@ -16,6 +16,7 @@ import json
 import re
 
 from . import issues
+from .layout import LEDGER_FILE
 
 #: review category -> kind, where the kind does not depend on the items
 CATEGORY_KIND = {
@@ -389,14 +390,18 @@ def final_files(document, review):
 
 def write_final_pictures(out, *, title=None, log=print):
     """final-graph.png and final-viewer.html beside final-graph.json and
-    final-issues.json in `out` (written first); the viewer's issue list is
-    final-issues.json alone. Returns the names written."""
+    final-issues.json in `out` (written first); the viewer reads those two
+    and the ledger beside them (each issue's history), nothing else.
+    Returns the names written."""
     from pathlib import Path
     out = Path(out)
     gpath, ipath = out / issues.FINAL_GRAPH, out / issues.FINAL_ISSUES
     if not (gpath.exists() and ipath.exists()):
         return []
     from . import viewer
+    lpath = out / LEDGER_FILE
     return viewer.write_pictures(out, gpath.read_text(), png=issues.FINAL_PNG,
                                     viewer=issues.FINAL_VIEWER, title=title, log=log,
-                                    issues_file=json.loads(ipath.read_text()))
+                                    issues_file=json.loads(ipath.read_text()),
+                                    ledger=json.loads(lpath.read_text())
+                                    if lpath.exists() else None)

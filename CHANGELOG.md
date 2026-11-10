@@ -62,6 +62,31 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Outputs (run files, viewer): the outsider's viewer and its files are
+  cleaned up for a reader who knows nothing of the pipeline (D-191).
+  - `final-viewer.html` is its own mode of the viewer (`viewer/outsider.py`),
+    built from the final graph, the issues file and the ledger alone. It
+    speaks only their words (unresolved, disputed, not re-checked, not
+    judged; critical, major, minor): no check names, "QC", pf or
+    decoration field names. Each item shows its text as written, the same
+    in numbers, what it connects to, what the review changed about it and
+    the issues on it.
+  - Its issue list shows first the issues the judgments call a defect, or
+    split on, that are graded critical or major (or never graded); the
+    rest sit in a fold, then what the review settled (fixed, dismissed),
+    then what the words mean. Every issue carries its id (I1 …) and, from
+    the ledger, who judged it and what was tried. The header button is a
+    count, not an alarm.
+  - Both viewers: hovering an item says what its id stands for; the page
+    holds at narrow widths; the picker no longer pushes the panel away.
+  - The internal viewer's status words follow the issues file and the
+    ledger: "dismissed" (was "unconfirmed"), "not judged" (was "judge
+    error").
+  - "not re-checked" is spelled so in every `.md` (was "not rechecked").
+  - `final-graph.json` gains `metadata.decorated_by`: the tool, its
+    version and the name of its issues file.
+  - `viewer.issues_from_file` is gone (`viewer.final_issues` replaces it).
+
 - Review (minor, contract): rubric A6.7 says when two links are in an
   order at all: only when the stronger multiplier is at least 1.37 times
   the weaker (D-190). The reviewers and their confirmers read it.

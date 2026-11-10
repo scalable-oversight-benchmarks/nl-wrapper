@@ -666,13 +666,14 @@ def render_md(ledger, title=None):
     c = ledger["counts"]
     lines = [f"# {title or 'Findings ledger: ' + str(ledger.get('graph'))}", "",
              f"The case of round {ledger['shipped_round']} of {ledger['rounds']} shipped.", "",
-             " · ".join(f"{c.get(s, 0)} {s.replace('_', ' ')}" for s in ledger["statuses"]), ""]
+             " · ".join(f"{c.get(s, 0)} {issues.status_label(s)}"
+                        for s in ledger["statuses"]), ""]
     short = {k: v.split(":")[0] for k, v in issues.IMPACTS.items()}
     for s, what in ledger["statuses"].items():
         mine = [r for r in recs if r["status"] == s]
         if not mine:
             continue
-        lines += [f"## {s.replace('_', ' ').capitalize()} — {len(mine)}", "", what, ""]
+        lines += [f"## {issues.status_label(s).capitalize()} — {len(mine)}", "", what, ""]
         for r in mine:
             ref = f"{r['id']}" + (f" (issue {r['issue']})" if r.get("issue") else "")
             lines.append(f"- **{ref}** · {short.get(r['impact'], 'Not graded')} · "

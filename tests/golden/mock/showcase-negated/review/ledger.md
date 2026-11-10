@@ -2,7 +2,7 @@
 
 The case of round 2 of 2 shipped.
 
-2 unresolved · 5 disputed · 0 not rechecked · 0 not judged · 1 fixed · 0 dismissed
+2 unresolved · 5 disputed · 0 not re-checked · 0 not judged · 1 fixed · 0 dismissed
 
 ## Unresolved — 2
 

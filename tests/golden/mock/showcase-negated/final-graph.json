@@ -1153,6 +1153,10 @@
  "format": "probability-flow/causal-graph",
  "hypothesis": "H",
  "metadata": {
+  "decorated_by": {
+   "issues": "final-issues.json",
+   "tool": "nl-wrapper"
+  },
   "generator": "nl-wrapper tools/make_showcase_graph.py",
   "seed": 0,
   "setting": "(mock world)"

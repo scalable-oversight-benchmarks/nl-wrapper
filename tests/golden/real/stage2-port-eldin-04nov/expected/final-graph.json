@@ -1228,6 +1228,10 @@
  "format": "probability-flow/causal-graph",
  "hypothesis": "n0",
  "metadata": {
+  "decorated_by": {
+   "issues": "final-issues.json",
+   "tool": "nl-wrapper"
+  },
   "generator": "probability_flow.generation",
   "generator_commit": "4265c29",
   "generator_version": "1.4.3",

@@ -2,7 +2,7 @@
 
 Hypothesis: The fish die-off in Lake Veir was caused by an upstream chemical spill
 
-7 unresolved · 0 disputed · 0 not rechecked · 0 not judged
+7 unresolved · 0 disputed · 0 not re-checked · 0 not judged
 
 ## Unresolved — 7
 

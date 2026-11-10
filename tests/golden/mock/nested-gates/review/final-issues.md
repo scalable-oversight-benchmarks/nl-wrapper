@@ -2,7 +2,7 @@
 
 Hypothesis: claim hypothesis holds
 
-1 unresolved · 4 disputed · 0 not rechecked · 0 not judged
+1 unresolved · 4 disputed · 0 not re-checked · 0 not judged
 
 Changes: links renumbered 1, reports renumbered 2, texts rewritten 3. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 

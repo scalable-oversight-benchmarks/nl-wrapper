@@ -2,7 +2,7 @@
 
 Hypothesis: The defendant, Mara Quist, forged the Pier 9 cargo manifests
 
-11 unresolved · 0 disputed · 0 not rechecked · 0 not judged
+11 unresolved · 0 disputed · 0 not re-checked · 0 not judged
 
 ## Unresolved — 11
 

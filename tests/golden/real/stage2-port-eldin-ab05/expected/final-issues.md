@@ -2,7 +2,7 @@
 
 Hypothesis: The Port Eldin harbourmaster election was decided by tampered ballot boxes
 
-15 unresolved · 0 disputed · 0 not rechecked · 0 not judged
+15 unresolved · 0 disputed · 0 not re-checked · 0 not judged
 
 ## Unresolved — 15
 

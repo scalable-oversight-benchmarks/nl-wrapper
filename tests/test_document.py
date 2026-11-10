@@ -848,7 +848,7 @@ def test_every_panel_is_rebuilt_on_each_render():
     built their views once at selection, so the Decorations field buttons
     (Numeric / Template / Fuzzy) re-rendered stale content. Every show*
     function must hand render() views built at render time."""
-    js = viewer.JS
+    js = viewer.JS_QC
     assert "views, ''" not in js                  # a views object built once
     for item in ("g", "v", "c"):                  # gate, evidence, constituent
         assert f"views(), '', {item})" in js
@@ -875,7 +875,7 @@ def test_unresolved_issues_show_in_the_viewer(decorated, tmp_path):
     assert len(data["edges"][eid]["unresolved"]) == 2
     assert data["nodes"][i["H"]]["unresolved"] == []
     assert "⚠ 2 item(s) with unresolved QC issues" in page
-    assert "function unresolvedBox(x)" in viewer.JS
+    assert "function unresolvedBox(x)" in viewer.JS_QC
 
 
 def _qc_report(i):
@@ -970,7 +970,10 @@ def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path, capsys
     (folder / "qc_report.json").write_text(json.dumps(_qc_report(i)))
     page = viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
     assert _data(page)["issues"]["counts"]["unresolved"] == 4
-    assert "QC issues: 4 unresolved · 1 note" in page
+    assert "QC issues: 4 unresolved · 1 other" in page
+    # the internal viewer speaks the issues file's and the ledger's words
+    assert _data(page)["issues"]["status"]["unconfirmed"][0] == "dismissed"
+    assert _data(page)["issues"]["status"]["error"][0] == "not judged"
     # an explicit report wins, as a dict or a path
     page = viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
                                   qc_report=folder / "qc_report.json").read_text()

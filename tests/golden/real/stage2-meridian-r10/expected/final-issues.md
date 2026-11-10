@@ -2,7 +2,7 @@
 
 Hypothesis: The cargo ship Meridian was scuttled deliberately
 
-12 unresolved · 0 disputed · 0 not rechecked · 0 not judged
+12 unresolved · 0 disputed · 0 not re-checked · 0 not judged
 
 ## Unresolved — 12
 

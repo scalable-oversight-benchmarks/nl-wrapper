@@ -144,12 +144,12 @@
  },
  "ISSUE_STATUS": {
   "error": [
-   "judge error",
-   "The judge call failed, so the item went unjudged: not an issue. The run's report lists it."
+   "not judged",
+   "A judge call failed, so this text carries no verdict."
   ],
   "unconfirmed": [
-   "unconfirmed",
-   "Flagged by one judgment and not confirmed by the next: not an issue. The issues file only counts it."
+   "dismissed",
+   "Flagged by one judgment and not confirmed by the next: not an issue."
   ],
   "unresolved": [
    "unresolved",

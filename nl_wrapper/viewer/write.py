@@ -7,8 +7,9 @@ from pathlib import Path
 from .. import contracts, errors
 from .. import layout as L
 from .layout import layout, prepare
+from .outsider import final_issues
 from .page import build_html
-from .qc_issues import issues, issues_from_file
+from .qc_issues import issues
 from .svg import render_svg
 
 
@@ -56,7 +57,7 @@ def _report_beside(source):
 
 
 def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,
-                 issues_file=None):
+                 issues_file=None, ledger=None):
     """Render a decorated causal-graph document (see `_load_source`) to a
     self-contained viewer.html at `out`. `layout_name` is "tree" (default —
     probability-flow's own picture, `viz.render`: causes above effects,
@@ -65,14 +66,21 @@ def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,
     (nl-wrapper's plain SVG, causes above effects, no numbers).
     `qc_report` (a dict or a path; default: the qc_report.json beside the
     document) adds the Issues list (`issues`); `issues_file` (an outsider
-    issues file, `nl_wrapper.issues`, as a dict or a path) builds it from
-    that file alone instead (final-viewer.html). Returns the output path."""
+    issues file, `nl_wrapper.issues`, as a dict or a path) makes it the
+    OUTSIDER's viewer instead (final-viewer.html: `outsider`), read from
+    the document, that file and the `ledger` (a dict or a path) alone, and
+    worded for a reader who knows nothing of the pipeline. Returns the
+    output path."""
     document, stem = _load_source(source)
     data = prepare(document)
-    if issues_file is not None:
+    final = issues_file is not None
+    if final:
         if isinstance(issues_file, (str, Path)):
             issues_file = json.loads(Path(issues_file).read_text())
-        data["issues"] = issues_from_file(issues_file, data)
+        if isinstance(ledger, (str, Path)):
+            ledger = json.loads(Path(ledger).read_text())
+        listed = ((json.loads(document).get("metadata") or {}).get("review") or {}).get("changes")
+        data["issues"] = final_issues(issues_file, data, ledger=ledger, changes=listed)
     else:
         if isinstance(qc_report, (str, Path)):
             qc_report = json.loads(Path(qc_report).read_text())
@@ -84,8 +92,9 @@ def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,
     if layout_name == "tree":
         try:
             from .. import cg_tree
-            svg = cg_tree.render_svg(data, document,
-                                     title=f"{n_nodes} nodes, {n_edges} edges")
+            svg = cg_tree.render_svg(
+                data, document, title=(f"{n_nodes} claims, {n_edges} links" if final
+                                       else f"{n_nodes} nodes, {n_edges} edges"))
             wrap_class = "mpl"
         except ImportError:            # no matplotlib
             svg = None
@@ -102,18 +111,27 @@ def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,
     n_unres = sum(bool(x.get("unresolved")) for k in ("nodes", "edges", "gates",
                                                       "evidence", "conj")
                   for x in data[k].values())
-    subtitle = (f"{n_nodes} nodes · {n_edges} edges · "
-                f"{len(data['gates'])} gate(s) · {len(data['evidence'])} evidence chip(s)"
-                + (f" · hypothesis {data['hypothesis']}" if data.get("hypothesis") else "")
-                + (f" · ⚠ {n_unres} item(s) with unresolved QC issues"
-                   if n_unres and not data["issues"] else "")
-                + (" · SKELETON (undecorated: placeholder names, template text)"
-                   if data.get("skeleton_only") else ""))
+    if final:
+        def count(n, one, many):
+            return f"{n} {one if n == 1 else many}"
+        subtitle = " · ".join([count(n_nodes, "claim", "claims"), count(n_edges, "link", "links"),
+                               count(len(data["gates"]), "gate", "gates"),
+                               count(len(data["evidence"]), "report", "reports")]
+                              + ([f"hypothesis {data['hypothesis']}"]
+                                 if data.get("hypothesis") else []))
+    else:
+        subtitle = (f"{n_nodes} nodes · {n_edges} edges · "
+                    f"{len(data['gates'])} gate(s) · {len(data['evidence'])} evidence chip(s)"
+                    + (f" · hypothesis {data['hypothesis']}" if data.get("hypothesis") else "")
+                    + (f" · ⚠ {n_unres} item(s) with unresolved QC issues"
+                       if n_unres and not data["issues"] else "")
+                    + (" · SKELETON (undecorated: placeholder names, template text)"
+                       if data.get("skeleton_only") else ""))
     title = title or (f"{stem or data.get('name') or 'graph'} — "
                       + ("causal-graph skeleton" if data.get("skeleton_only")
                          else "decorated causal graph"))
     out = Path(out)
-    out.write_text(build_html(svg, data, title, subtitle, wrap_class=wrap_class))
+    out.write_text(build_html(svg, data, title, subtitle, wrap_class=wrap_class, final=final))
     return out
 
 

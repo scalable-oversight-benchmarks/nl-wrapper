@@ -118,6 +118,7 @@ def test_the_issues_file_speaks_to_outsiders(decorated):
     assert issues.identity(cl) == ("cross_strand_coupling", tuple(sorted((A, C))))
     md = issues.render_md(f)
     assert md.startswith("# Issues: g") and "4 unresolved · 0 disputed" in md
+    assert "0 not re-checked · 1 not judged" in md and "rechecked" not in md
     assert "Note: Stage 2 measures this check" in md
     assert "## Unresolved — 4" in md and "- **I1** · Not graded · Link strength" in md
 
@@ -125,8 +126,10 @@ def test_the_issues_file_speaks_to_outsiders(decorated):
 @needs_pf
 def test_the_outsider_files(decorated, tmp_path):
     """final-graph.json carries metadata.issues where it carried the
-    internal metadata.unresolved; final-viewer.html's issue list comes from
-    final-issues.json alone."""
+    internal metadata.unresolved, and says what decorated it;
+    final-viewer.html is the outsider's viewer: read from the final graph
+    and its issues file alone, in their words, the issues to look at first
+    on top and the rest folded, with nothing of the pipeline's own terms."""
     i, text = decorated
     A, B, H = i["A"], i["B"], i["H"]
     doc = json.loads(text)
@@ -140,17 +143,32 @@ def test_the_outsider_files(decorated, tmp_path):
     assert {x["kind"] for x in V[A]["metadata"]["issues"]} >= {"cross_strand_coupling"}
     E = {(e["source"], e["target"]): e for e in g["edges"]}
     assert {x["kind"] for x in E[(B, H)]["metadata"]["issues"]} == {"link_strength", "restatement"}
+    import nl_wrapper
+    assert g["metadata"]["decorated_by"] == {"tool": "nl-wrapper", "issues": "final-issues.json",
+                                             "version": nl_wrapper.__version__}
     f = json.loads((tmp_path / "final-issues.json").read_text())
     assert f["document"] == "final-graph.json"
     if "final-viewer.html" in written:
         page = (tmp_path / "final-viewer.html").read_text()
         data = json.loads(page.split("const DATA = ", 1)[1].split(";</script>", 1)[0])
-        assert data["issues"]["title"] == "Issues"
-        assert data["issues"]["counts"] == {"unresolved": 4, "disputed": 0,
-                                            "not_rechecked": 0, "not_judged": 1}
-        refs = [r[0] for k in data["issues"]["kinds"] for c in k["items"] for r in c["refs"]]
+        iss = data["issues"]
+        assert iss["mode"] == "final" and iss["title"] == "Issues"
+        assert iss["counts"] == {"unresolved": 4, "disputed": 0,
+                                 "not_rechecked": 0, "not_judged": 1}
+        assert iss["status"]["not_rechecked"][0] == "not re-checked"
+        refs = [r[0] for c in iss["items"] for r in c["refs"]]
         assert any(r.startswith("edge:") for r in refs) and f"node:{A}" in refs
-        assert "Issues: 4 unresolved" in page
+        # every issue by its id; the unresolved ones first (no review graded
+        # them), the one a judge never answered folded with the rest
+        assert [c["id"] for c in iss["items"]] == [x["id"] for x in f["issues"]]
+        assert [c["salient"] for c in iss["items"]] == [x["status"] == "unresolved"
+                                                       for x in f["issues"]]
+        assert "Issues · 4 to look at first · 1 more" in page
+        # nothing of the pipeline's own vocabulary, and no alarm
+        shown = page.split("<script>const DATA", 1)[0] + viewer.JS_FINAL
+        for word in ("QC", "qc_report", "pf's", "metadata.", "Fuzzy", "Decorations",
+                     "unconfirmed", "judge error", "advisory", "stage 2", "⚠"):
+            assert word not in shown, word
 
 
 def test_the_review_merges_under_one_identity():
@@ -169,7 +187,7 @@ def test_the_review_merges_under_one_identity():
     # an issue no review graded is in no impact count
     assert f["counts"]["by_impact"] == {"major": 1}
     assert "Changes: links renumbered 1. n" in issues.render_md(f)
-    assert viewer.issues_from_file(f, {"edges": {}})["counts"]["unresolved"] == 2
+    assert viewer.final_issues(f, {"edges": {}})["counts"]["unresolved"] == 2
 
 
 def test_the_catalogue_names_every_check_stage2_runs_and_each_places_its_findings():

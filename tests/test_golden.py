@@ -42,6 +42,14 @@ STAGE2_FAMILIES = ["stage2-port-eldin-score27", "stage2-port-eldin-score12",
                    "stage2-pier9-27oct", "stage2-junction-16oct"]
 
 
+def _unversioned(graph):
+    """A final graph without the version of the package that decorated it
+    (`metadata.decorated_by`): it moves at every release, the graph does
+    not."""
+    assert graph["metadata"]["decorated_by"].pop("version") == nl_wrapper.__version__
+    return graph
+
+
 def _every_case(cases, check):
     """`check(case)` on every case; {case: what failed} (a golden that moved
     or a failed assert), so one test reports every case that changed. In
@@ -69,7 +77,7 @@ def _stage2_case(case, tmp_path):
     check_text(f"{exp}/final-issues.md", (tmp_path / issues.FINAL_ISSUES_MD).read_text())
     if case in STAGE2:
         check_json(f"{exp}/final-graph.json",
-                   json.loads((tmp_path / issues.FINAL_GRAPH).read_text()))
+                   _unversioned(json.loads((tmp_path / issues.FINAL_GRAPH).read_text())))
     # the internal QC viewer's issue list, from the same report
     check_json(f"{exp}/viewer-issues.json", viewer.issues(qc, viewer.prepare(doc)))
     # the decorated document's metadata.unresolved, per item
@@ -215,6 +223,8 @@ def _mock_case(case, tmp_path):
         if f == "summary.json":
             # the package version moves at every release, the run does not
             assert data.pop("nl_wrapper_version") == nl_wrapper.__version__
+        if f.endswith("final-graph.json"):
+            data = _unversioned(data)
         check_json(f"{exp}/{f}", data, subs)
     for f in MOCK_TEXT:
         text = (out / f).read_text()

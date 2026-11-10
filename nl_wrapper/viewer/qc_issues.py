@@ -1,6 +1,6 @@
 # ruff: noqa: E501 — embedded CSS/JS and long table rows
-"""The QC issues the viewer lists, from a run's qc_report.json (`issues`)
-or an outsider's issues file (`issues_from_file`), and the beliefs panel."""
+"""The QC issues the internal viewer lists, from a run's qc_report.json
+(`issues`). The outsider's viewer reads the issues file: `outsider`."""
 import json
 import re
 
@@ -20,10 +20,12 @@ ISSUE_KINDS = catalogue.viewer_kinds()
 #: other two are this viewer's alone: the issues file lists neither.
 ISSUE_STATUS = {
     "unresolved": ("unresolved", issues_file.STATUSES["unresolved"]),
-    "unconfirmed": ("unconfirmed", "Flagged by one judgment and not confirmed by the next: "
-                                   "not an issue. The issues file only counts it."),
-    "error": ("judge error", "The judge call failed, so the item went unjudged: not an "
-                             "issue. The run's report lists it."),
+    # (the keys are the QC report's; the words are the issues file's and
+    # the ledger's: one judgment of three is dismissed, a failed call is
+    # not judged)
+    "unconfirmed": ("dismissed", "Flagged by one judgment and not confirmed by the next: "
+                                 "not an issue."),
+    "error": (issues_file.status_label("not_judged"), issues_file.STATUSES["not_judged"]),
 }
 
 
@@ -297,42 +299,3 @@ def _unjudged(key, coverage, cards, refs):
         if not any({r[0] for r in rs} <= fl for fl in failing):
             unjudged.append({"key": str(u), "refs": rs})
     return unjudged
-
-
-def issues_from_file(f, data):
-    """The viewer's issue list from an outsider issues file (`nl_wrapper.
-    issues`, final-issues.json) instead of the QC report: its kinds,
-    statuses and issues as they stand, each item mapped to the viewer's
-    click target."""
-    edge_of = {(e["source"], e["target"]): k for k, e in data["edges"].items()}
-
-    def ref(x):
-        t, i = x.get("type"), x.get("id")
-        if t == "claim":
-            return [f"node:{i}", i]
-        if t == "link":
-            k = edge_of.get((x.get("source"), x.get("target")))
-            return k and [f"edge:{k}", f"{x['source']} → {x['target']}"]
-        if t == "gate":
-            return [f"gate:{i}", f"gate {x.get('gate')} on {x.get('source')} → {x.get('target')}"]
-        if t == "report":
-            return [f"ev:{i}", f"report on {x.get('claim')}"]
-        if t == "part":
-            return [f"conj:{i}", f"part {x.get('part')} of {x.get('whole')}"]
-        return None
-    kinds = []
-    # an issue's impact, by what it means (`issues.IMPACTS`)
-    impact = {k: v.split(":")[0].lower() for k, v in (f.get("impacts") or {}).items()}
-    for k, kd in f["kinds"].items():
-        cards = [{"status": i["status"], "refs": [r for r in map(ref, i["items"]) if r],
-                  "head": i["summary"], "tag": impact.get(i.get("impact")),
-                  "rows": [[d["label"], d["text"]] for d in i.get("details") or []]
-                  + ([["note", i["note"]]] if i.get("note") else [])}
-                 for i in f["issues"] if i["kind"] == k]
-        kinds.append({"key": k, "title": kd["title"], "desc": kd["description"],
-                      "never_repaired": not kd.get("repaired", True), "items": cards,
-                      "unjudged": []})
-    return {"kinds": kinds,
-            "counts": {s: f["counts"].get(s, 0) for s in f["statuses"]},
-            "status": {s: (s.replace("_", " "), t) for s, t in f["statuses"].items()},
-            "rule": "", "title": "Issues"}
