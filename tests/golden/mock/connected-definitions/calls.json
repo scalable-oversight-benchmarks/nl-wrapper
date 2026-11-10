@@ -2555,14 +2555,6 @@
   "qc_hyp_tie",
   "claims:1",
   "",
-  "5150ae24d8d6",
-  "0fe6ef929ced",
-  "689bef530b99"
- ],
- [
-  "qc_hyp_tie",
-  "claims:1",
-  "",
   "65b2c3f7b83b",
   "963fa6749ee4",
   "689bef530b99"
@@ -2701,6 +2693,14 @@
   "",
   "f1abaf222974",
   "88957599b31f",
+  "689bef530b99"
+ ],
+ [
+  "qc_hyp_tie",
+  "review:edits",
+  "",
+  "5150ae24d8d6",
+  "0fe6ef929ced",
   "689bef530b99"
  ],
  [

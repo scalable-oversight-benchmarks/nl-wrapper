@@ -46,20 +46,29 @@ def recheck_item(st, gate_name, key):
     return lines, found, errored
 
 
+#: the checks that say what a claim informs outside the case's links, and
+#: where the QC report keeps their findings
+INFORMS_CHECKS = {"isolation": "isolation_gate", "hyp_tie": "hyp_tie_gate"}
+
+
 def informed_by(st, x):
-    """The claims the isolation check confirms `x` informs outside the
-    case's links, as its texts now stand: ({claim: its row}, errored). Its
-    own run, not `recheck_item`: the check only measures in stage 2, so
-    every row of it is advisory there."""
+    """The claims `x` informs outside the case's links, as its texts now
+    stand: ({claim: its row}, errored). Two checks, as stage 2 splits the
+    question (D-168): the isolation check, x against every claim it must
+    stay independent of, and the hypothesis-tie check, x against the
+    question in dispute. Confirmed rows only. Its own run, not
+    `recheck_item`: the isolation check only measures in stage 2, so every
+    row of it is advisory there."""
     d = st.d
-    g = _gate_by_name("isolation")
-    if not g.enabled(d):
-        return {}, False
-    _ks, fails = g.run(d, st.client, d.glossary, {x}, False)
     rows, errored = {}, False
-    for f in fails:
-        if errors.no_verdict(f):
-            errored = True
-        elif f.get("confirmed"):
-            rows.update({r["other"]: r for r in f.get("links") or []})
+    for name in INFORMS_CHECKS:
+        g = _gate_by_name(name)
+        if not g.enabled(d):
+            continue
+        _ks, fails = g.run(d, st.client, d.glossary, {x}, False)
+        for f in fails:
+            if errors.no_verdict(f):
+                errored = True
+            elif f.get("confirmed"):
+                rows.update({r["other"]: r for r in f.get("links") or []})
     return rows, errored

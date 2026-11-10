@@ -62,6 +62,11 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): a claim rewrite is also held to the hypothesis-tie
+  check, so a rewrite that newly ties its claim to the question in
+  dispute fails as it did under the ties judgment. Stage 2 keeps that
+  question out of the isolation check (D-168), so D-193's first build
+  left it to the round's sweep.
 - Outputs (viewer): in `final-viewer.html` an item's description is one
   box with a switch, Numeric / Template / Fuzzy: the same statement with
   exact numbers, with the scale's standard words, and as the case tells

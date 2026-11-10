@@ -1035,7 +1035,8 @@ def _informing(others):
 
 def _claim_edit_verdict(st, verdict, informs=()):
     """Mocks for a claim rewrite: the claim-edit judge answers `verdict`, and
-    the isolation check finds the claim informing `informs`."""
+    the isolation check finds the claim informing `informs` (the hypothesis
+    among them is the hypothesis-tie check's to find)."""
     real = st.d.client._mock
     seen = []
 
@@ -1044,7 +1045,9 @@ def _claim_edit_verdict(st, verdict, informs=()):
             seen.append(user)
             return verdict
         if kind == "qc_isolation":
-            return _informing(informs)
+            return _informing([o for o in informs if o != st.d.hyp_id])
+        if kind == "qc_hyp_tie":
+            return _informing([o for o in informs if o == st.d.hyp_id])
         return real(kind=kind, schema=schema, system=system, user=user)
     st.d.client._mock = mock
     return seen
@@ -1063,6 +1066,10 @@ CLAIM_EDIT_VERDICTS = [
     # ... one the round began with does not, whichever claim it was found on
     (dict(kind="additive", new_content="a second ferry"), ["D"], [("K", "D")], None),
     (dict(kind="substitutive"), ["D"], [("D", "K")], None),
+    # the question in dispute is asked by the hypothesis-tie check: a new
+    # tie to it fails the rewrite as the ties judgment did, an old one not
+    (dict(kind="substitutive"), ["H"], [], "now informs H"),
+    (dict(kind="substitutive"), ["H"], [("K", "H")], None),
 ]
 
 
@@ -1082,8 +1089,8 @@ def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_wor
         st = _row_state(plain_run, tmp_path, i)
         gl0 = dict(st.d.glossary)
         seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict), informs)
-        st.pre_final = {"isolation_gate": {"advisory": [
-            {"node": a, "links": [{"other": b}]} for a, b in before]}}
+        st.pre_final = {("hyp_tie_gate" if "H" in (a, b) else "isolation_gate"): {
+            "advisory": [{"node": a, "links": [{"other": b}]}]} for a, b in before}
         rechecked = []
 
         def recheck(st_, g, k):

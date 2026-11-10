@@ -10,7 +10,7 @@ from ..schemas import (
 )
 from ..util import trunc as _trunc
 from .prompts import CLAIM_EDIT_SYSTEM
-from .recheck import informed_by, run_recheck, said
+from .recheck import INFORMS_CHECKS, informed_by, run_recheck, said
 from .stage import note_for, write_once
 from .state import UnitFailed, links_at, whole_of
 from .writers import (
@@ -86,25 +86,28 @@ def new_words(before, after):
 
 
 def informed_before(st, x):
-    """The claims an isolation finding joined to `x` when the round began,
-    in either direction, confirmed or not: a flag the edit did not make."""
-    rows = (st.pre_final or {}).get("isolation_gate") or {}
+    """The claims an isolation or hypothesis-tie finding joined to `x` when
+    the round began, in either direction, confirmed or not: a flag the edit
+    did not make."""
     out = set()
-    for f in [*(rows.get("remaining") or []), *(rows.get("advisory") or [])]:
-        for r in f.get("links") or []:
-            if f.get("node") == x:
-                out.add(r.get("other"))
-            elif r.get("other") == x:
-                out.add(f.get("node"))
+    for key in INFORMS_CHECKS.values():
+        rows = (st.pre_final or {}).get(key) or {}
+        for f in [*(rows.get("remaining") or []), *(rows.get("advisory") or [])]:
+            for r in f.get("links") or []:
+                if f.get("node") == x:
+                    out.add(r.get("other"))
+                elif r.get("other") == x:
+                    out.add(f.get("node"))
     return out
 
 
 def check_claim_edit(st, x, before, *, replacing=False):
     """A claim rewrite reaches every claim it is held against, so its NEW
     words are judged (D-65). One that only removed words passes. One that
-    brought words in is held to stage 2's isolation check on the rewritten
-    claim (its causes held known, what the case shares by design no link),
-    and fails the unit only on a claim it informs NOW and did not when the
+    brought words in is held to stage 2's isolation and hypothesis-tie
+    checks on the rewritten claim (its causes held known, what the case
+    shares by design no link; the second asks it against the question in
+    dispute), and fails the unit only on a claim it informs NOW and did not when the
     round began (`informed_before`, D-193); no verdict is a failure. The
     edit's kind is judged for the record and for the strength check that
     follows the cascade (`check_strength_after_rewrite`): new content alone
