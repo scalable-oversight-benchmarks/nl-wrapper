@@ -115,16 +115,9 @@ def check_claim_edit(st, x, before, *, replacing=False):
     new = new_words(before, after)
     if not new:
         return {"kind": "subtractive", "new_words": []}
-    linked = {k[0] if k[1] == x else k[1] for k in links_at(d, x)}
-    linked |= {m for k in d.gate_keys if x in k for m in k}
-    linked |= {m for s, w in d.conj_pairs if x in (s, w) for m in (s, w)}
-    linked.discard(x)
-    chain = qc_checks.chain_marks(d.graph, x)
     user = "\n".join([
         f'THE CLAIM ({x}) BEFORE: "{before}"', f'AFTER: "{after}"',
-        f"NEW WORDS: {', '.join(new)}", "", "THE CASE'S OTHER CLAIMS:",
-        *(f"  - {n}{' (linked to it directly)' if n in linked else chain.get(n, '')}: "
-          f"\"{t}\"" for n, t in d.glossary.items() if n != x)])
+        f"NEW WORDS: {', '.join(new)}"])
 
     def judge(_i):
         return st.client.structured(kind="review_claim_edit", schema=ClaimEditCheck,

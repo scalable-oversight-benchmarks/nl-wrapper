@@ -123,13 +123,11 @@ class PermissionVerdict(BaseModel):
 
 
 class ClaimEditCheck(BaseModel):
-    """One claim edit that brought in new words: what kind of edit it is,
-    and which claims the new words tie it to beyond the case's links."""
+    """One claim edit that brought in new words: what kind of edit it is."""
     # `kind` REQUIRED: a missing answer must never read as a harmless edit
     # (D-65)
     kind: _choice("subtractive", "substitutive", "additive")
     new_content: str = ""              # additive: what the new words add
-    ties: List[str] = []               # claim ids
     reason: str = ""
 
 

@@ -224,14 +224,9 @@ def grade_system(doc):
 
 CLAIM_EDIT_SYSTEM = """\
 You check ONE EDIT to a claim of a fictional case file. Claims are yes/no
-statements about an invented world; they bear on each other ONLY through
-the links the case draws. Every other claim is read against this claim's
-wording, so new words in it can tie it to claims it has no link to.
+statements about an invented world.
 
-You get the claim before and after the edit, the new words, and every
-other claim of the case. The claims the case's links connect to it are
-marked: linked to it directly, linked through a chain of other claims
-(named), or another effect of one of its causes.
+You get the claim before and after the edit, and the new words.
 
 kind:
 - "subtractive": the edit only removed words; its new words only re-spell
@@ -243,13 +238,4 @@ kind:
 - "additive": the new words state anything the old claim did not: a fact,
   detail, object, person, place, time, record or condition.
 new_content: for "additive", what the new words add.
-ties: the ids of claims the NEW words bear on beyond what the case's links
-carry: they name or share an object, person, place, record or event with
-that claim, presuppose what it states, or make it likelier or less likely
-by a route no drawn link gives. A marked claim bearing on this one along
-the path its mark names, the way those links say, is not a tie: the case
-already carries that route. The case's setting (the
-hypothesis's own people, places and period) is shared ground, never a
-tie. Judge only what the edit changed: a tie the old wording already had
-is not this edit's.
-Give a one-paragraph reason."""
+Give the reason in one sentence."""

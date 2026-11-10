@@ -62,6 +62,10 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): the claim-edit judge is asked only what kind
+  of edit a rewrite is (removal, substitution, addition) and no longer
+  for the claims its new words tie it to; it is no longer shown the
+  case's other claims. `ClaimEditCheck.ties` is gone (D-193).
 - Review (minor): a claim rewrite that brought in words is judged by stage
   2's isolation check on the rewritten claim, and fails only on a claim it
   informs now and did not when the round began (D-193). The claim-edit
