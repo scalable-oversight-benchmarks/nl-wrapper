@@ -322,3 +322,8 @@ def test_a_judgment_counts_only_while_the_findings_whole_purview_stands(decorate
     rep = next(v for v in j["variables"] if v.get("evidence_for") == A)
     rep["name"] += " Rewritten."
     assert status(json.dumps(j)) == "not_rechecked"
+    # a number edit changes the case as a rewrite does: the other cause's weight
+    j = json.loads(d0)
+    cpd = next(c["cpd"] for c in j["cpds"] if c["variable"] == H)
+    cpd["weights"][B] *= 0.5
+    assert status(json.dumps(j)) == "not_rechecked"

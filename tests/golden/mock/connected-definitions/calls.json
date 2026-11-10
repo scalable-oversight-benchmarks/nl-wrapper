@@ -260,14 +260,6 @@
   "review:edits",
   "",
   "ab88d13c2b19",
-  "8fba301f1592",
-  "ae70dd8431c2"
- ],
- [
-  "edge_reasons",
-  "review:edits",
-  "",
-  "ab88d13c2b19",
   "bfa920b94c1b",
   "9191bfd555f8"
  ],
@@ -5332,7 +5324,7 @@
   "review:1",
   "",
   "a7bf7c87be32",
-  "95261a42bfea",
+  "2f01c73b7216",
   "6003d9d35f3b"
  ],
  [
@@ -5668,6 +5660,22 @@
   "review:recheck",
   "",
   "25b74e14298d",
+  "05ca86a1668d",
+  "1305c91409b6"
+ ],
+ [
+  "review_confirm",
+  "review:recheck",
+  "",
+  "25b74e14298d",
+  "05ca86a1668d",
+  "1305c91409b6"
+ ],
+ [
+  "review_confirm",
+  "review:recheck",
+  "",
+  "25b74e14298d",
   "14046bb8226c",
   "d5545408671f"
  ],
@@ -5684,7 +5692,7 @@
   "review:recheck",
   "",
   "25b74e14298d",
-  "1a4f72909042",
+  "26814a317319",
   "1305c91409b6"
  ],
  [
@@ -5692,72 +5700,8 @@
   "review:recheck",
   "",
   "25b74e14298d",
-  "1a4f72909042",
+  "26814a317319",
   "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "2c0c945e9601",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "2c0c945e9601",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "76724ec3e98c",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "76724ec3e98c",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "d2a36df54d14",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "d2a36df54d14",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "de71ecf6e99b",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "25b74e14298d",
-  "de71ecf6e99b",
-  "d5545408671f"
  ],
  [
   "review_confirm",
@@ -6029,22 +5973,6 @@
   "",
   "7cda88143157",
   "828d31a0230d",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "7cda88143157",
-  "902b00fa93b6",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "7cda88143157",
-  "902b00fa93b6",
   "9de4090412b8"
  ],
  [

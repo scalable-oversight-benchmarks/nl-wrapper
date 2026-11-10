@@ -11,7 +11,7 @@ Shipped: round 1's case (the least left open by the ledger)
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 7 | 0 | 7 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 40 | $0.00 |
-| 2 | 7 | 0 | 7 | 3 | ready | 0 (0) | 0 | 0 | 0.69 | 29 | $0.00 |
+| 2 | 7 | 0 | 7 | 2 | ready | 0 (0) | 0 | 0 | 0.69 | 26 | $0.00 |
 
 ## The cold review of the shipped graph (rubric Part A, no pipeline findings): 0 critical/major and 0 minor finding(s)
 
@@ -29,9 +29,15 @@ Shipped: round 1's case (the least left open by the ledger)
 
 - none
 
-## Findings of the last round not fixed: 2 critical/major and 0 minor finding(s)
+## Findings of the last round not fixed: 8 critical/major and 0 minor finding(s)
 
+- **F1** (critical, sign) [v0->v5] — flip_sign: persisting
+- **F5** (critical, report_direction) [v1] — flip_report: persisting
+- **F2** (major, relative_strength) [v3->v5] — shift_weight: persisting
+- **F3** (major, non_parent_mechanism) [v5->v6] — regen_relation: persisting
+- **F4** (major, relative_strength) [v0] — shift_report: persisting
 - **F6** (major, gate_alone) [v4] — delete_gate: proposal — legal proposal
+- **F6** (major, gate_alone) [v4] — regen_gate_text: persisting
 - **F7** (major, prose) [] — record: record
 
 ## Structure proposals (never carried out)

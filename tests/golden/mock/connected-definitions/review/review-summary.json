@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 3,
+   "critical_major": 11,
    "minor": 0
   }
  },
@@ -58,9 +58,9 @@
    "total_shift_bits": 0.4149270647308804
   },
   {
-   "calls": 209,
+   "calls": 206,
    "cold_verdict": "ready",
-   "committed": 5,
+   "committed": 4,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -96,6 +96,91 @@
    "status": "carry_over"
   },
   {
+   "action": "shift_weight",
+   "amendment": "",
+   "category": "relative_strength",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F2",
+   "items": [
+    "n15->n0"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "swap_weights",
+   "amendment": "",
+   "category": "relative_strength",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F3",
+   "items": [
+    "n1->n2",
+    "n3->n2"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "regen_relation",
+   "amendment": "",
+   "category": "non_parent_mechanism",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F4",
+   "items": [
+    "n4->n1"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "shift_report",
+   "amendment": "",
+   "category": "relative_strength",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F5",
+   "items": [
+    "n1"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "flip_report",
+   "amendment": "",
+   "category": "report_direction",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F6",
+   "items": [
+    "n2"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "critical",
+   "status": "committed"
+  },
+  {
+   "action": "rewrite_claim",
+   "amendment": "",
+   "category": "claim_meaning",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F7",
+   "items": [
+    "n6"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
    "action": "delete_gate",
    "amendment": "",
    "category": "gate_alone",
@@ -110,6 +195,20 @@
    "status": "proposal"
   },
   {
+   "action": "regen_gate_text",
+   "amendment": "",
+   "category": "gate_alone",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F8",
+   "items": [
+    "n12"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
    "action": "record",
    "amendment": "",
    "category": "prose",
@@ -120,6 +219,20 @@
    "reason": "",
    "severity": "major",
    "status": "record"
+  },
+  {
+   "action": "regen_relation",
+   "amendment": "",
+   "category": "sign",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F1",
+   "items": [
+    "n11->n0"
+   ],
+   "outcome": "persisting",
+   "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
+   "severity": "critical",
+   "status": "committed"
   }
  ],
  "stopped": "the round cap (2)",

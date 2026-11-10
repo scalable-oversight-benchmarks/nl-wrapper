@@ -948,29 +948,6 @@
      "actions": [
       {
        "items": [
-        "n4",
-        "n1"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F4"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
         "n12",
         "n4"
        ],
@@ -1137,7 +1114,7 @@
       "items": [
        "n11->n0"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "critical",
       "status": "committed"
@@ -1151,7 +1128,7 @@
       "items": [
        "n15->n0"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1172,7 +1149,7 @@
       "status": "record"
      },
      {
-      "action": "regen_relation",
+      "action": null,
       "amendment": "",
       "category": "non_parent_mechanism",
       "confirmation": "confirmed 2 of 2",
@@ -1180,10 +1157,10 @@
       "items": [
        "n4->n1"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "record",
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
       "severity": "major",
-      "status": "committed"
+      "status": "record"
      },
      {
       "action": "shift_report",
@@ -1222,7 +1199,7 @@
       "items": [
        "n6"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1250,7 +1227,7 @@
       "items": [
        "n12"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1933,42 +1910,14 @@
       "status": "record"
      },
      {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "n4",
-        "n1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_relation"
-      },
+      "action": null,
       "failure_log": null,
       "fallback_used": false,
       "id": "F4",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 1,
-      "status": "committed"
+      "permission": null,
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
+      "size": 0,
+      "status": "record"
      },
      {
       "action": {
@@ -3299,7 +3248,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 209,
+    "calls": 206,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -4316,7 +4265,7 @@
     "items": [
      "n15->n0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4331,7 +4280,7 @@
      "n1->n2",
      "n3->n2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4345,7 +4294,7 @@
     "items": [
      "n4->n1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4359,7 +4308,7 @@
     "items": [
      "n1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4373,7 +4322,7 @@
     "items": [
      "n2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -4387,7 +4336,7 @@
     "items": [
      "n6"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4415,7 +4364,7 @@
     "items": [
      "n12"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4441,7 +4390,7 @@
     "items": [
      "n11->n0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
     "severity": "critical",
     "status": "committed"
@@ -4472,9 +4421,9 @@
    "total_shift_bits": 0.4149270647308804
   },
   {
-   "calls": 209,
+   "calls": 206,
    "cold_verdict": "ready",
-   "committed": 5,
+   "committed": 4,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -6618,7 +6567,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 453,
+  "calls": 444,
   "cost": 0.0,
   "in": 0,
   "out": 0

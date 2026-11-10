@@ -1,6 +1,7 @@
 """The review's rounds: one round (`review_decoration`), the loop over them
-to the round cap (`review_rounds`, no early stop: D-173), and the last cold
-read."""
+to the round cap (`review_rounds`, no early stop: D-173), each round's cold
+read confirmed and its own edits re-checked and labelled, and the close:
+the round that ships and its case's re-check (D-180, D-182)."""
 import copy
 import hashlib
 from pathlib import Path
@@ -336,20 +337,23 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             if progress:
                 progress.put_state("round_done", {"res": res, "history": history,
                                                   "snap": d.snapshot(), "judged": d.judged})
-            if out is not None:
-                for name, text in output_files(res["document"], res["review"],
-                                               res["qc_report"], res.get("markdown"),
-                                               round_no=k).items():
-                    (Path(out) / f"round-{k}" / name).write_text(text)
         results.append(res)
         # the cold read's critical and major findings, confirmed (Q34): the
         # rounds table's count; the last round's are the outsider file's
         u0 = d.client.usage_total()
         cold_conf = confirm_last_cold(d, res, progress, log=log)
         confs.append(cold_conf)
+        # whether the round's own edits worked (D-182): what its report
+        # says of them, and what the next round's reviewer is told
         rechecks.append(recheck_edited(d, document, qc_report, results, confs, rechecks,
                                        progress, log))
+        label_edits(res, history, k,
+                    _ledger(document, qc_report, results, k, confs, rechecks))
         conf_usage.append(_usage_delta(u0, d.client.usage_total()))
+        if out is not None:
+            for name, text in output_files(res["document"], res["review"], res["qc_report"],
+                                           res.get("markdown"), round_no=k).items():
+                (Path(out) / f"round-{k}" / name).write_text(text)
         histories.append(copy.deepcopy(history))     # as round k left it
         table.append({**round_row(k, res, history, d.hyp_id),
                       "confirmed_open": len(confirmed_open(res, cold_conf))})
@@ -371,16 +375,19 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
 
 def open_counts(ledger):
     """What a round's case still carries, by its ledger (D-180), gravest
-    first: (unresolved critical, unresolved major, critical or major that
-    are disputed, not re-checked or not judged, unresolved with no impact
-    given, unresolved minor)."""
+    first: (open critical, open major, critical or major that are disputed
+    or not judged, open with no impact given, open minor). Open: unresolved,
+    or not re-checked: only the shipped round's are re-checked (D-182), and
+    a finding nobody edited, with a text near it changed, is most likely
+    still there."""
     recs = ledger["records"]
+    open_ = ("unresolved", "not_rechecked")
 
     def n(statuses, *impacts):
         return sum(r["status"] in statuses and r["impact"] in impacts for r in recs)
-    return (n(("unresolved",), "critical"), n(("unresolved",), "major"),
-            n(("disputed", "not_rechecked", "not_judged"), "critical", "major"),
-            n(("unresolved",), None), n(("unresolved",), "minor"))
+    return (n(open_, "critical"), n(open_, "major"),
+            n(("disputed", "not_judged"), "critical", "major"),
+            n(open_, None), n(open_, "minor"))
 
 
 def best_round(results, ledgers):
@@ -420,23 +427,21 @@ def _grader(d, doc, progress, log):
 
 def _close_review(d, document, qc_report, results, table, histories, stopped, confs,
                   conf_usage, log, progress=None, rechecks=None):
-    """After the last round (each round's cold read confirmed and its
-    edited findings re-checked in the loop): the BEST round's case ships
+    """After the last round (each round's cold read confirmed and its own
+    edits re-checked in the loop): the BEST round's case ships
     (`best_round`: by each round's ledger, D-180), with that round's edits,
-    report and cold read; every round's record is joined into one, and the
-    ledger and the outsider issues file built, the findings no judgment
-    graded graded (D-143). `histories`: the review's history as each round
-    left it; `confs`: each round's cold-read confirmation; `rechecks`: each
-    round's re-checks; `conf_usage`: what every confirmation cost."""
+    report and cold read; its other findings an edit left unjudged are
+    re-checked (`recheck_shipped`, D-182); every round's record is joined
+    into one, and the ledger and the outsider issues file built, the
+    findings no judgment graded graded (D-143). `histories`: the review's
+    history as each round left it; `confs`: each round's cold-read
+    confirmation; `rechecks`: each round's re-checks; `conf_usage`: what
+    every confirmation cost before this."""
+    rechecks = [list(x) for x in rechecks or [[] for _ in results]]
+
     def ledger_of(k, **more):
-        """Round k's ledger: every finding that applies to the case it left."""
-        return review_ledger.build(
-            [document, *[r["next_document"] for r in results]],
-            [r["review"] for r in results], k, confs,
-            sweep_final=(results[k - 1]["review"].get("sweep") or {}).get("final"),
-            pre_final=(qc_report or {}).get("final"),
-            edited={item_label(kind, ref) for kind, ref in histories[k - 1].edited},
-            rechecks=rechecks, **more)
+        return _ledger(document, qc_report, results, k, confs, rechecks, edited={
+            item_label(kind, ref) for kind, ref in histories[k - 1].edited}, **more)
     ledgers = [ledger_of(k) for k in range(1, len(results) + 1)]
     for row, led in zip(table, ledgers):
         c = open_counts(led)
@@ -448,6 +453,9 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
         log(f"review: shipping round {b + 1}'s case — the least left open by the ledger "
             f"({mine['critical']} critical and {mine['major']} major unresolved, against "
             f"{final['critical']} and {final['major']} after round {len(results)})")
+    u0 = d.client.usage_total()
+    rechecks[b] += recheck_shipped(d, last["next_document"], ledgers[b], progress, log)
+    conf_usage = sum_usage([conf_usage, _usage_delta(u0, d.client.usage_total())])
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
               "plan_entries": history.plan_edits, "shipped_round": b + 1,
               "earlier_rounds": [r["review"] for r in results[:b]],
@@ -493,45 +501,113 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
             "qc_report": qc_out, "markdown": "\n".join(md)}
 
 
+def _ledger(document, qc_report, results, k, confs, rechecks, edited=(), **more):
+    """Round k's ledger: every finding that applies to the case it left."""
+    return review_ledger.build(
+        [document, *[r["next_document"] for r in results]], [r["review"] for r in results],
+        k, confs, sweep_final=(results[k - 1]["review"].get("sweep") or {}).get("final"),
+        pre_final=(qc_report or {}).get("final"), edited=edited, rechecks=rechecks, **more)
+
+
+def _recheck(d, doc, recs, log, what):
+    """Ledger records put to the confirmers on `doc`, the WHOLE case as it
+    now stands (the system prompt): one finding a call, in parallel
+    (`confirm_findings`), never a whole reading. A finding no reading made
+    on this text is told so, with its items as they now stand (the message;
+    D-181). Judged gone, a finding is fixed; judged real, it stays open.
+    Returns [{"finding", "conf"}]; `what` names them in the log."""
+    todo = [r["finding"] for r in recs]
+    if not todo:
+        return []
+
+    def read_here(r):
+        return any(j["kind"] == "reading" and j["on_shipped_text"] for j in r["judgments"])
+    d.ctx("review:recheck")
+    fs = [ColdReviewFinding(id=f"R{n}", severity=f.get("severity") or "major",
+                            category=f.get("category") or "other",
+                            items=list(f.get("items") or []), quote=f.get("quote") or "",
+                            why_it_misleads=f.get("why_it_misleads") or "")
+          for n, f in enumerate(todo, 1)]
+    got = confirm_findings(ReviewState(d=d, doc=doc, log=log), strip_for_cold(doc), fs,
+                           workers=d.workers, only=True,
+                           note={x.id: recheck_note(r["items"]) for x, r in zip(fs, recs)
+                                 if not read_here(r)})
+    out = [{"finding": f, "conf": got[x.id]} for f, x in zip(todo, fs)]
+    lost = sum(not x["conf"]["verdicts"] for x in out)
+    log(f"review: re-checked {what}: {len(out)} finding(s), "
+        f"{sum(bool(x['conf']['real']) for x in out)} still found"
+        + (f", {lost} with no verdict (the calls failed)" if lost else ""))
+    return out
+
+
 def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=None,
                    log=print):
-    """The last round's re-check (D-178): every finding still open with
-    anything in its purview changed by the round's edits (`review_ledger`:
-    its items, the texts around them, the setting, D-181), and that no
-    reading or check has judged since, is put to the confirmers on the
-    whole case as it now stands.
-    One finding a call, in parallel (`confirm_findings`), never a whole
-    reading. Judged gone, it is fixed; judged real, it stays open. Returns
-    [{"finding", "conf"}]; saved in the round's progress."""
+    """The last round's re-check of its OWN edits (D-178, D-182): each
+    finding the round edited that neither its cold reading nor a check has
+    judged since is put to the confirmers on the case as the round left it
+    (`_recheck`). The verdict labels the edit (`label_edits`). A finding
+    nobody edited, with a text in its purview changed, waits for the
+    shipped case's re-check (`recheck_shipped`). Returns [{"finding",
+    "conf"}]; saved in the round's progress."""
     if progress is not None and "rechecked" in progress.state:
         log("review: the re-check reused from saved progress")
         return progress.state["rechecked"]
-    k, res = len(results), results[-1]
-    led = review_ledger.build(
-        [document, *[r["next_document"] for r in results]], [r["review"] for r in results],
-        k, confs, sweep_final=(res["review"].get("sweep") or {}).get("final"),
-        pre_final=(qc_report or {}).get("final"), rechecks=rechecks)
-    recs = [r for r in led["records"] if r["status"] == "not_rechecked"]
-    todo = [r["finding"] for r in recs]
-    out = []
-    if todo:
-        d.ctx("review:recheck")
-        fs = [ColdReviewFinding(id=f"R{n}", severity=f.get("severity") or "major",
-                                category=f.get("category") or "other",
-                                items=list(f.get("items") or []), quote=f.get("quote") or "",
-                                why_it_misleads=f.get("why_it_misleads") or "")
-              for n, f in enumerate(todo, 1)]
-        ctx = ReviewState(d=d, doc=res["next_document"], log=log)
-        # the judges read the WHOLE case as this round left it (the system
-        # prompt), and the finding's items as they now stand (the message)
-        got = confirm_findings(ctx, strip_for_cold(res["next_document"]), fs,
-                               workers=d.workers, only=True,
-                               note={x.id: recheck_note(r["items"]) for x, r in zip(fs, recs)})
-        out = [{"finding": f, "conf": got[x.id]} for f, x in zip(todo, fs)]
-        log(f"review: re-checked {len(out)} finding(s) on the edited text: "
-            f"{sum(bool(x['conf']['real']) for x in out)} still found")
+    k = len(results)
+    led = _ledger(document, qc_report, results, k, confs, rechecks)
+    out = _recheck(d, results[-1]["next_document"], [
+        r for r in led["records"] if r["status"] == "not_rechecked"
+        and any(a["round"] == k and a["fix"] == "edited" for a in r["attempts"])], log,
+        f"round {k}'s own edits")
     if progress is not None:
         progress.put_state("rechecked", out)
+    return out
+
+
+def label_edits(res, history, k, ledger):
+    """Whether each of round k's committed edits worked, by the round's
+    ledger after its re-check (D-182): "fixed" when the finding is closed
+    there (the re-check, or the confirmers on the cold reading, judged it
+    gone), "persisting" when it stands (the re-check, the cold reading or a
+    check still finds it), "committed" when nothing judged it on the new
+    text (a judge call failed twice). Set in place on the round's report
+    rows and on what the next round's reviewer is told (`history.rounds`);
+    the round's markdown is written again."""
+    said = {}
+    for r in ledger["records"]:
+        for a in r["attempts"]:
+            if a["round"] == k and a["fix"] == "edited":
+                said[a["finding"]] = ("fixed" if r["status"] in review_ledger.CLOSED else
+                                      "persisting" if r["status"] in ("unresolved", "disputed")
+                                      else "committed")
+    report, told = res["review"]["report"], history.rounds[-1]
+    assert told["round"] == k, (told["round"], k)
+    for row, f in zip(report["step1"], told["findings"], strict=True):
+        if row["status"] == "committed":
+            row["outcome"] = f["outcome"] = said.get(row["id"], "committed")
+    res["qc_report"]["round_report"] = report
+    res["markdown"] = render_md(res["review"], report)
+
+
+def recheck_shipped(d, doc, ledger, progress=None, log=print):
+    """The shipped case's re-check (D-182), once, after the round is
+    chosen: every finding of its ledger still not re-checked (anything in
+    its purview changed by an edit, D-181, and no reading, check or
+    re-check has judged it since) is put to the confirmers on `doc`, the
+    shipped case (`_recheck`); so is a reading's finding left not judged
+    (its confirmation or re-check gave no verdict twice): one more try,
+    some rounds later. A check's own failed judge call is not theirs to
+    judge. Returns [{"finding", "conf"}]; saved in `progress` (the last
+    round's) with the round it was made for."""
+    k = ledger["shipped_round"]
+    saved = progress.state.get("rechecked_shipped") if progress is not None else None
+    if saved and saved["round"] == k:
+        log("review: the shipped case's re-check reused from saved progress")
+        return saved["found"]
+    out = _recheck(d, doc, [r for r in ledger["records"] if r.get("finding")
+                            and r["status"] in ("not_rechecked", "not_judged")], log,
+                   f"round {k}'s case, the one that ships")
+    if progress is not None:
+        progress.put_state("rechecked_shipped", {"round": k, "found": out})
     return out
 
 

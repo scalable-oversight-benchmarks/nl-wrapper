@@ -108,14 +108,19 @@ class _Version:
         return self.reader.item_list(its, (f.get("category") or "").lower())
 
     def purview(self, f):
-        """{text id: the text here}: every text a finding on these items
-        could rest on (D-181). The claims it names or whose links, gates,
-        reports or parts it names; for each, its wording, starting-credence
-        text and report; every link, gate and part text at any of them (a
-        co-cause's account, the gate on a link); and the setting, which
-        every text draws on. A judgment made when any of these read
-        otherwise was made on another case."""
+        """{text id: the text and numbers here}: everything a finding on
+        these items could rest on (D-181). The claims it names or whose
+        links, gates, reports or parts it names; for each, its wording,
+        starting-credence text and report; every link, gate and part text
+        at any of them (a co-cause's account, the gate on a link); each
+        one's numbers (a number edit changes the case as a rewrite does);
+        and the setting, which every text draws on. A judgment made when
+        any of these read otherwise was made on another case."""
         d = self.reader.data
+
+        def nums(x, *keys):
+            return "\n" + " ".join(f"{k}={round(v, 6) if isinstance(v, float) else v}"
+                                    for k in keys if (v := x.get(k)) is not None)
         claims = set()
         for x in self.items(f):
             claims |= {x[k] for k in ("source", "target", "claim", "gate", "part", "whole")
@@ -124,21 +129,26 @@ class _Version:
                 claims.add(x["id"])
         out = {"setting": self.setting}
         for c in claims:
-            out[c] = ((d["nodes"].get(c) or {}).get("proposition") or "") + "\n" \
-                + self.credence.get(c, "")
+            node = d["nodes"].get(c) or {}
+            out[c] = (node.get("proposition") or "") + "\n" + self.credence.get(c, "") \
+                + nums(node, "credence")
             rep = self.reader.items.report(c)
             if rep:
-                out[rep["id"]] = rep.get("text") or ""
+                out[rep["id"]] = (rep.get("text") or "") + nums(
+                    d["evidence"][rep["id"]], "p_if", "p_if_not", "observed")
         for e in d["edges"].values():
             if e["source"] in claims or e["target"] in claims:
                 out[f"{e['source']}->{e['target']}"] = "\n".join(
-                    str(e.get(k) or "") for k in ("description", "relation"))
+                    str(e.get(k) or "") for k in ("description", "relation")) \
+                    + nums(e, "up", "down")
         for k, g in d["gates"].items():
             if {g.get("node"), g.get("source"), g.get("target")} & claims:
-                out[k] = "\n".join(str(g.get(x) or "") for x in ("description", "reason"))
+                out[k] = "\n".join(str(g.get(x) or "") for x in ("description", "reason")) \
+                    + nums(g, "up", "down")
         for k, c in d["conj"].items():
             if set(k.split("->", 1)) & claims:
-                out[k] = "\n".join(str(c.get(x) or "") for x in ("description", "reason"))
+                out[k] = "\n".join(str(c.get(x) or "") for x in ("description", "reason")) \
+                    + nums(c, "operator", "leak")
         return out
 
 

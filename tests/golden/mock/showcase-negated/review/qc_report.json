@@ -733,7 +733,7 @@
     "items": [
      "A0->A1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -747,7 +747,7 @@
     "items": [
      "A1->A2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -762,7 +762,7 @@
      "B2->C2",
      "C1->C2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -776,7 +776,7 @@
     "items": [
      "C3->C2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -790,7 +790,7 @@
     "items": [
      "A0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -804,7 +804,7 @@
     "items": [
      "A1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -818,7 +818,7 @@
     "items": [
      "K"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -846,7 +846,7 @@
     "items": [
      "G1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1145,7 +1145,7 @@
  },
  "review": {
   "carried_over": 0,
-  "committed": 12,
+  "committed": 11,
   "findings": {
    "critical_major": 9,
    "minor": 0
@@ -1157,7 +1157,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 350,
+   "calls": 347,
    "cost": 0.0,
    "in": 0,
    "out": 0

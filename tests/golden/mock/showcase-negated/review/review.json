@@ -919,29 +919,6 @@
      "actions": [
       {
        "items": [
-        "C3",
-        "C2"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F4"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
         "G1",
         "H"
        ],
@@ -1120,7 +1097,7 @@
       "items": [
        "A1->A2"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1141,7 +1118,7 @@
       "status": "record"
      },
      {
-      "action": "regen_relation",
+      "action": null,
       "amendment": "",
       "category": "non_parent_mechanism",
       "confirmation": "confirmed 2 of 2",
@@ -1149,10 +1126,10 @@
       "items": [
        "C3->C2"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "record",
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
       "severity": "major",
-      "status": "committed"
+      "status": "record"
      },
      {
       "action": "shift_report",
@@ -1191,7 +1168,7 @@
       "items": [
        "K"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1219,7 +1196,7 @@
       "items": [
        "G1"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1874,42 +1851,14 @@
       "status": "record"
      },
      {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "C3",
-        "C2"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_relation"
-      },
+      "action": null,
       "failure_log": null,
       "fallback_used": false,
       "id": "F4",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 1,
-      "status": "committed"
+      "permission": null,
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
+      "size": 0,
+      "status": "record"
      },
      {
       "action": {
@@ -3093,7 +3042,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 161,
+    "calls": 158,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -3570,7 +3519,7 @@
       "by": "round 1's editing reading F3",
       "kind": "reading",
       "of": 1,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
@@ -3581,10 +3530,20 @@
       "by": "the confirmers on round 1's editing reading F3: 2 of 2",
       "kind": "confirmation",
       "of": 2,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "says": true,
       "severity": "major",
       "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the re-check after round 1's edits: 2 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "major",
+      "version": 1,
       "yes": 2
      },
      {
@@ -3610,7 +3569,7 @@
      }
     ],
     "kind": "cause_order",
-    "readings_without_it": 3,
+    "readings_without_it": 2,
     "status": "unresolved",
     "summary": "(mock)",
     "verified": true
@@ -3674,7 +3633,7 @@
       "by": "round 1's editing reading F4",
       "kind": "reading",
       "of": 1,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
@@ -3685,10 +3644,20 @@
       "by": "the confirmers on round 1's editing reading F4: 2 of 2",
       "kind": "confirmation",
       "of": 2,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "says": true,
       "severity": "major",
       "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the re-check after round 1's edits: 2 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "major",
+      "version": 1,
       "yes": 2
      },
      {
@@ -3714,7 +3683,7 @@
      }
     ],
     "kind": "missing_mechanism",
-    "readings_without_it": 3,
+    "readings_without_it": 2,
     "status": "unresolved",
     "summary": "(mock)",
     "verified": true
@@ -4076,7 +4045,7 @@
     "items": [
      "A0->A1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -4090,7 +4059,7 @@
     "items": [
      "A1->A2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4105,7 +4074,7 @@
      "B2->C2",
      "C1->C2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4119,7 +4088,7 @@
     "items": [
      "C3->C2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4133,7 +4102,7 @@
     "items": [
      "A0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4147,7 +4116,7 @@
     "items": [
      "A1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -4161,7 +4130,7 @@
     "items": [
      "K"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4189,7 +4158,7 @@
     "items": [
      "G1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4232,9 +4201,9 @@
    "total_shift_bits": 0.022190610118667742
   },
   {
-   "calls": 161,
+   "calls": 158,
    "cold_verdict": "ready",
-   "committed": 4,
+   "committed": 3,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -6131,7 +6100,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 350,
+  "calls": 347,
   "cost": 0.0,
   "in": 0,
   "out": 0

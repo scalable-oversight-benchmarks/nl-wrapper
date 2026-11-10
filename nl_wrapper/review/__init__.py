@@ -178,7 +178,10 @@ from .report import (  # noqa: F401  (the package's API)
 from .rounds import (  # noqa: F401  (the package's API)
     best_round,
     confirm_last_cold,
+    label_edits,
     open_counts,
+    recheck_edited,
+    recheck_shipped,
     review_decoration,
     review_rounds,
 )

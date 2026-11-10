@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 2,
+   "critical_major": 8,
    "minor": 0
   }
  },
@@ -52,9 +52,9 @@
    "total_shift_bits": 0.775483791106848
   },
   {
-   "calls": 29,
+   "calls": 26,
    "cold_verdict": "ready",
-   "committed": 3,
+   "committed": 2,
    "confirmed": 7,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -76,6 +76,76 @@
  "shipped_round": 1,
  "step1_not_fixed": [
   {
+   "action": "flip_sign",
+   "amendment": "",
+   "category": "sign",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F1",
+   "items": [
+    "v0->v5"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "critical",
+   "status": "committed"
+  },
+  {
+   "action": "shift_weight",
+   "amendment": "",
+   "category": "relative_strength",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F2",
+   "items": [
+    "v3->v5"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "regen_relation",
+   "amendment": "",
+   "category": "non_parent_mechanism",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F3",
+   "items": [
+    "v5->v6"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "shift_report",
+   "amendment": "",
+   "category": "relative_strength",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F4",
+   "items": [
+    "v0"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
+  },
+  {
+   "action": "flip_report",
+   "amendment": "",
+   "category": "report_direction",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F5",
+   "items": [
+    "v1"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "critical",
+   "status": "committed"
+  },
+  {
    "action": "delete_gate",
    "amendment": "",
    "category": "gate_alone",
@@ -88,6 +158,20 @@
    "reason": "legal proposal",
    "severity": "major",
    "status": "proposal"
+  },
+  {
+   "action": "regen_gate_text",
+   "amendment": "",
+   "category": "gate_alone",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F6",
+   "items": [
+    "v4"
+   ],
+   "outcome": "persisting",
+   "reason": "",
+   "severity": "major",
+   "status": "committed"
   },
   {
    "action": "record",

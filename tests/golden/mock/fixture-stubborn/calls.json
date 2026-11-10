@@ -156,14 +156,6 @@
   "review:edits",
   "",
   "197ffe7190ce",
-  "ede59af29c86",
-  "e16787853b04"
- ],
- [
-  "edge_reasons",
-  "review:edits",
-  "",
-  "197ffe7190ce",
   "eee288b4430d",
   "e16787853b04"
  ],
@@ -1020,7 +1012,7 @@
   "review:1",
   "",
   "a7bf7c87be32",
-  "4e4f173673a7",
+  "375d402fb531",
   "65768891a961"
  ],
  [
@@ -1360,22 +1352,6 @@
   "1305c91409b6"
  ],
  [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "abfe39ce7c67",
-  "b0a8bdb29b49",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "abfe39ce7c67",
-  "b0a8bdb29b49",
-  "1305c91409b6"
- ],
- [
   "review_edit",
   "review:edits",
   "",
@@ -1517,22 +1493,6 @@
   "",
   "70d9fb6626ad",
   "f181251f8811",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "741d85a424e1",
-  "388512777c90",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "741d85a424e1",
-  "388512777c90",
   "9de4090412b8"
  ],
  [

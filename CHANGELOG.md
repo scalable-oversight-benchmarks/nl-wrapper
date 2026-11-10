@@ -62,6 +62,26 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): the re-check is split in two, and its verdict labels
+  the edits (D-182).
+  - After each round, only the findings that round edited are re-checked
+    (it was every open finding near an edit). The verdict is the edit's
+    outcome in the round's report and in what the next round's reviewer
+    reads: `fixed` (judged gone), `persisting` (still found), or
+    `committed` (no verdict). Before, `fixed` meant only that the cold
+    reading after the edits did not raise the finding again. The rule
+    against rewriting a link text a second time for a problem that
+    persisted (D-161) reads the same label, so it now follows the re-check.
+  - The other findings an edit left unjudged are re-checked once, on the
+    shipped round's case, after the round is chosen. A reading's finding
+    whose judges gave no verdict is asked once more there too.
+  - The round is chosen counting a finding not yet re-checked as open
+    (it was "unsettled"); a round's `open` row counts the same way.
+  - A number edit now unsettles the findings around it as a rewrite does:
+    a finding's purview holds each item's numbers (D-181). A weight swap or
+    a report shift left its finding "unresolved" on the old judgment before.
+  - A round's files are written after its re-check (and again on a resume).
+
 - Ledger (run files): each entry of a record's `attempts` gains `finding`,
   the finding's id in that round's report.
 

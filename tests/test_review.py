@@ -2087,8 +2087,14 @@ def test_the_round_that_ships_is_the_one_its_ledger_leaves_least_open():
     assert R.best_round([ok, ok], [two_major, one_major]) == 1
     assert R.best_round([ok, ok], [one_major, one_critical]) == 0    # a critical outweighs
     assert R.best_round([ok, ok], [one_major, one_major]) == 0       # a tie: the earlier
-    # an unsettled major (disputed, not re-checked, not judged) breaks a tie
-    unsettled = led(("unresolved", "major"), ("not_rechecked", "major"))
+    # a finding not re-checked counts as open (D-182: only the shipped
+    # round's are re-checked, after it is chosen)
+    waiting = led(("unresolved", "major"), ("not_rechecked", "major"))
+    assert R.open_counts(waiting) == (0, 2, 0, 0, 0)
+    assert R.best_round([ok, ok], [waiting, one_major]) == 1
+    # an unsettled major (disputed, not judged) breaks a tie
+    unsettled = led(("unresolved", "major"), ("disputed", "major"))
+    assert R.open_counts(unsettled) == (0, 1, 1, 0, 0)
     assert R.best_round([ok, ok], [unsettled, one_major]) == 1
     assert R.best_round([ok, failed], [two_major, led()]) == 0
     assert R.best_round([failed, failed], [two_major, led()]) == 1
@@ -2131,6 +2137,109 @@ def test_edited_findings_are_re_checked_one_call_each_never_by_a_reading(plain_r
     again = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
                             rounds=1, resume=True)
     assert len(calls) == n and again["review"]["ledger"]["counts"] == led["counts"]
+
+
+@needs_pf
+@pytest.mark.parametrize("verdict, label, told", [
+    ("gone", "fixed", "edited"),
+    ("real", "persisting", "edited, but the problem persists"),
+    ("down", "committed", "committed")])
+def test_a_rounds_own_edits_are_labelled_by_their_re_check(plain_run, tmp_path, verdict,
+                                                           label, told):
+    """D-182: after each round only the findings that round EDITED are
+    re-checked, and the verdict labels the edit: fixed (judged gone),
+    persisting (still found), or committed (no verdict: the calls failed).
+    The round's report, its files and what the next round's reviewer reads
+    all say the same; never one reading's silence. A resume makes no call."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ConfirmVerdict
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base, calls = oracle_mock(json.loads(doc)), []
+
+    def mock(kind, schema, system, user):
+        calls.append((kind, user))
+        if kind == "review_confirm" and "raised on an earlier text of the case" in user:
+            if verdict == "down":
+                raise RuntimeError("timed out")
+            return (ConfirmVerdict(real=True, severity="major", reason="still there")
+                    if verdict == "real" else ConfirmVerdict(real=False, reason="gone"))
+        return base(kind=kind, schema=schema, system=system, user=user)
+    out, lines = tmp_path / "rv", []
+    res = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lines.append, rounds=2)
+    rv = res["review"]
+    r1 = [*rv["earlier_rounds"], rv][0]
+    rows = [r for r in r1["report"]["step1"] if r["status"] == "committed"]
+    asked = int(re.search(r"re-checked round 1's own edits: (\d+) finding", "\n".join(
+        str(x) for x in lines)).group(1))
+    # the re-checked edits take the verdict's label; an edit whose text came
+    # out the same keeps its confirmed reading: persisting
+    assert rows and {r["outcome"] for r in rows} <= {label, "persisting"}
+    assert sum(r["outcome"] == label for r in rows) >= asked > 0
+    # only round 1's own edits were asked before round 2 began
+    edits = [n for n, (k, _u) in enumerate(calls) if k == "review"]
+    before = [u for k, u in calls[:edits[1]] if k == "review_confirm"
+              and "raised on an earlier text" in u]
+    # (two judgments each; a failed call is one call, tried twice)
+    assert len(before) == 2 * asked <= 2 * len(rows)
+    # the round's files and the next round's reviewer read the same labels
+    saved = json.loads((out / "round-1" / "review.json").read_text())
+    assert [r["outcome"] for r in saved["report"]["step1"]] == \
+        [r["outcome"] for r in r1["report"]["step1"]]
+    earlier = calls[edits[1]][1].split("EARLIER ROUNDS")[1].split("AUTOMATED FINDINGS")[0]
+    by_row = dict(zip([r["action"] for r in rows], [r["outcome"] for r in rows]))
+    for action, outcome in by_row.items():
+        words = told if outcome == label else "edited, but the problem persists"
+        assert re.search(rf"— {action}: {re.escape(words)}$", earlier, flags=re.M), action
+    n = len(calls)
+    again = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
+                            rounds=2, resume=True)
+    assert len(calls) == n
+    assert [*again["review"]["earlier_rounds"], again["review"]][0]["report"] == r1["report"]
+
+
+@needs_pf
+def test_the_shipped_case_alone_gets_the_wide_re_check(plain_run, tmp_path):
+    """D-182: once the round is chosen, every finding of its ledger that an
+    edit left unjudged goes to the confirmers on the shipped case, told its
+    text changed; a reading's finding whose judges gave no verdict gets one
+    more try, with no such note; a check's own failed call, and anything
+    already settled, is not asked. Saved for the round it was made for."""
+    from nl_wrapper.schemas import ConfirmVerdict
+    st = _state(plain_run, tmp_path)
+    asked = []
+
+    def mock(kind, schema, system, user):
+        asked.append(user)
+        return ConfirmVerdict(real=False, reason="gone")
+    st.d.client = st.client.__class__(mock=mock)
+
+    def rec(status, items, judgments, finding=True):
+        f = {"severity": "major", "category": "prose", "items": items, "quote": "",
+             "why_it_misleads": f"{status} {items[0]} misleads"}
+        return {"status": status, "items": [{"id": i, "type": "claim"} for i in items],
+                "judgments": judgments, **({"finding": f} if finding else {})}
+    reading = {"kind": "reading", "says": True, "on_shipped_text": True}
+    ledger = {"shipped_round": 2, "records": [
+        rec("not_rechecked", ["A0"], [{**reading, "on_shipped_text": False}]),
+        rec("not_judged", ["A1"], [reading, {"kind": "confirmation", "says": None,
+                                             "on_shipped_text": True}]),
+        rec("not_judged", ["A2"], [{"kind": "check", "says": None, "on_shipped_text": True}],
+            finding=False),
+        rec("unresolved", ["K"], [reading]), rec("fixed", ["H"], [reading])]}
+    (tmp_path / "p").mkdir()
+    progress, lines = R.Progress(tmp_path / "p", "key"), []
+    got = R.recheck_shipped(st.d, st.doc, ledger, progress, lines.append)
+    assert [x["finding"]["items"] for x in got] == [["A0"], ["A1"]]
+    assert all(x["conf"]["real"] is False for x in got)
+    assert len(asked) == 4                                    # two judgments each
+    edited = [u for u in asked if "raised on an earlier text of the case" in u]
+    assert len(edited) == 2 and all("not_rechecked A0 misleads" in u for u in edited)
+    assert any("round 2's case, the one that ships: 2 finding(s)" in str(x) for x in lines)
+    # saved: asked once for this round, again for another
+    assert R.recheck_shipped(st.d, st.doc, ledger, progress, lines.append) == got
+    assert len(asked) == 4
+    R.recheck_shipped(st.d, st.doc, {**ledger, "shipped_round": 1}, progress, lines.append)
+    assert len(asked) == 8
 
 
 @needs_pf

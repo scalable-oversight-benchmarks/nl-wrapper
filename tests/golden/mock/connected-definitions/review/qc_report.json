@@ -954,7 +954,7 @@
     "items": [
      "n15->n0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -969,7 +969,7 @@
      "n1->n2",
      "n3->n2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -983,7 +983,7 @@
     "items": [
      "n4->n1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -997,7 +997,7 @@
     "items": [
      "n1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1011,7 +1011,7 @@
     "items": [
      "n2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -1025,7 +1025,7 @@
     "items": [
      "n6"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1053,7 +1053,7 @@
     "items": [
      "n12"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1079,7 +1079,7 @@
     "items": [
      "n11->n0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
     "severity": "critical",
     "status": "committed"
@@ -1366,7 +1366,7 @@
  },
  "review": {
   "carried_over": 1,
-  "committed": 13,
+  "committed": 12,
   "findings": {
    "critical_major": 9,
    "minor": 0
@@ -1378,7 +1378,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 453,
+   "calls": 444,
    "cost": 0.0,
    "in": 0,
    "out": 0

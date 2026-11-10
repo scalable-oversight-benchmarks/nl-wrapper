@@ -6,7 +6,7 @@ from .. import causal_graph, contracts, review_issues
 from .. import layout as L
 from ..util import natural_key
 from .catalogue import RECORD_ONLY_CATEGORIES
-from .hybrid import COLD_FAILED, confirmation_note
+from .hybrid import confirmation_note
 from .ledger import counts_text, item_label, severity_counts, split_md
 from .legality import norm_item
 
@@ -18,7 +18,10 @@ def _items_of_unresolved(final):
 
 def round_report(st, planned, pre_final, swept, cold):
     """The round's report: the sweep and the cold review after the edits,
-    against the state the round started from."""
+    against the state the round started from. A committed edit's outcome is
+    "committed" here: whether it worked is the round's re-check's to say
+    (`rounds.label_edits`: "fixed" or "persisting", D-182), never one
+    reading's silence."""
     pre = _items_of_unresolved(pre_final)
     post = _items_of_unresolved(swept.get("final"))
     by_design, regress, spill, persist = {}, {}, {}, {}
@@ -43,16 +46,9 @@ def round_report(st, planned, pre_final, swept, cold):
     r1 = []
     for p in planned:
         f = p.finding
-        # the cold read spells links "n5→n3" (D-161)
-        persists = any(f.category in cold_items.get(norm_item(i), ()) for i in f.items)
-        # a failed cold read can't say whether a committed edit fixed it
-        state = (p.status if cold.verdict == COLD_FAILED else
-                 "fixed" if p.status == "committed" and not persists else
-                 "persisting" if p.status == "committed" else
-                 p.status)
         r1.append({"id": f.id, "severity": f.severity, "category": f.category,
                    "items": list(f.items), "action": p.action.type if p.action else None,
-                   "status": p.status, "outcome": state, "reason": p.reason,
+                   "status": p.status, "outcome": p.status, "reason": p.reason,
                    # a refusal's suggested change, for the next round (D-163)
                    "amendment": p.amendment if p.status == "refused" else "",
                    "confirmation": confirmation_note(st, f.id)})

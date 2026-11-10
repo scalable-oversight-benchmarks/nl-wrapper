@@ -809,6 +809,29 @@
      "actions": [
       {
        "items": [
+        "n3",
+        "n1"
+       ],
+       "to_band": "",
+       "type": "regen_gate_text"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F8"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {},
+     "round": 2,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
         "n9",
         "n0"
        ],
@@ -862,38 +885,6 @@
      "actions": [
       {
        "items": [
-        "n2",
-        "n1"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      },
-      {
-       "items": [
-        "n3",
-        "n1"
-       ],
-       "to_band": "",
-       "type": "regen_gate_text"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F4",
-      "F8"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
         "n4"
        ],
        "to_band": "",
@@ -936,29 +927,6 @@
        }
       }
      }
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n1",
-        "n0"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F1"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
     }
    ],
    "report": {
@@ -1019,7 +987,7 @@
       "items": [
        "n9->n0"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1040,7 +1008,7 @@
       "status": "carry_over"
      },
      {
-      "action": "regen_relation",
+      "action": null,
       "amendment": "",
       "category": "non_parent_mechanism",
       "confirmation": "confirmed 2 of 2",
@@ -1048,10 +1016,10 @@
       "items": [
        "n2->n1"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "record",
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
       "severity": "major",
-      "status": "committed"
+      "status": "record"
      },
      {
       "action": "shift_report",
@@ -1090,7 +1058,7 @@
       "items": [
        "n4"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1118,7 +1086,7 @@
       "items": [
        "n3"
       ],
-      "outcome": "fixed",
+      "outcome": "persisting",
       "reason": "",
       "severity": "major",
       "status": "committed"
@@ -1134,20 +1102,6 @@
       "reason": "",
       "severity": "major",
       "status": "record"
-     },
-     {
-      "action": "regen_relation",
-      "amendment": "",
-      "category": "sign",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F1",
-      "items": [
-       "n1->n0"
-      ],
-      "outcome": "fixed",
-      "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
-      "severity": "critical",
-      "status": "committed"
      }
     ],
     "verdict": "ready"
@@ -1848,42 +1802,14 @@
       "status": "carry_over"
      },
      {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "n2",
-        "n1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_relation"
-      },
+      "action": null,
       "failure_log": null,
       "fallback_used": false,
       "id": "F4",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 1,
-      "status": "committed"
+      "permission": null,
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
+      "size": 0,
+      "status": "record"
      },
      {
       "action": {
@@ -2046,44 +1972,6 @@
       "reason": "",
       "size": 0,
       "status": "record"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "n1",
-        "n0"
-       ],
-       "rationale": "the number edit was refused (it moved the hypothesis too far once every item is revealed): KEEP the number and write the text so it conveys the number's direction and strength.",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_relation"
-      },
-      "failure_log": null,
-      "fallback_used": true,
-      "id": "F1",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
-      "size": 1,
-      "status": "committed"
      }
     ],
     "stances_missing": [],
@@ -3108,7 +2996,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 176,
+    "calls": 170,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -3603,16 +3491,6 @@
       "yes": 2
      },
      {
-      "by": "the re-check after round 1's edits: 2 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
-     },
-     {
       "by": "round 2's editing reading F3",
       "kind": "reading",
       "of": 1,
@@ -3801,7 +3679,7 @@
       "by": "round 1's editing reading F5",
       "kind": "reading",
       "of": 1,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
@@ -3812,10 +3690,20 @@
       "by": "the confirmers on round 1's editing reading F5: 2 of 2",
       "kind": "confirmation",
       "of": 2,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "says": true,
       "severity": "major",
       "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the re-check after round 1's edits: 2 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "major",
+      "version": 1,
       "yes": 2
      },
      {
@@ -3841,7 +3729,7 @@
      }
     ],
     "kind": "starting_credence",
-    "readings_without_it": 3,
+    "readings_without_it": 2,
     "status": "unresolved",
     "summary": "(mock)",
     "verified": true
@@ -4125,7 +4013,7 @@
     "items": [
      "n9->n0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4154,7 +4042,7 @@
     "items": [
      "n2->n1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4168,7 +4056,7 @@
     "items": [
      "n1"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4182,7 +4070,7 @@
     "items": [
      "n2"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "critical",
     "status": "committed"
@@ -4196,7 +4084,7 @@
     "items": [
      "n4"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4224,7 +4112,7 @@
     "items": [
      "n3"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -4250,7 +4138,7 @@
     "items": [
      "n1->n0"
     ],
-    "outcome": "fixed",
+    "outcome": "persisting",
     "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
     "severity": "critical",
     "status": "committed"
@@ -4281,9 +4169,9 @@
    "total_shift_bits": 0.4343043795418915
   },
   {
-   "calls": 176,
+   "calls": 170,
    "cold_verdict": "ready",
-   "committed": 4,
+   "committed": 3,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -6225,7 +6113,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 378,
+  "calls": 368,
   "cost": 0.0,
   "in": 0,
   "out": 0
