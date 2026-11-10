@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 11,
+   "critical_major": 8,
    "minor": 0
   }
  },
@@ -44,20 +44,6 @@
    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
    "severity": "critical",
    "status": "carry_over"
-  },
-  {
-   "action": "shift_weight",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F2",
-   "items": [
-    "n15->n0"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
   },
   {
    "action": "swap_weights",
@@ -117,20 +103,6 @@
    "status": "committed"
   },
   {
-   "action": "rewrite_claim",
-   "amendment": "",
-   "category": "claim_meaning",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F7",
-   "items": [
-    "n6"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
    "action": "delete_gate",
    "amendment": "",
    "category": "gate_alone",
@@ -169,20 +141,6 @@
    "reason": "",
    "severity": "major",
    "status": "record"
-  },
-  {
-   "action": "regen_relation",
-   "amendment": "",
-   "category": "sign",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F1",
-   "items": [
-    "n11->n0"
-   ],
-   "outcome": "persisting",
-   "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
-   "severity": "critical",
-   "status": "committed"
   }
  ],
  "stopped": null,

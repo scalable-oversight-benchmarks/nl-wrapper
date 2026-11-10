@@ -10,7 +10,7 @@ from ..schemas import (
 )
 from ..util import trunc as _trunc
 from .prompts import CLAIM_EDIT_SYSTEM
-from .recheck import run_recheck
+from .recheck import run_recheck, said
 from .stage import note_for, write_once
 from .state import UnitFailed, links_at, whole_of
 from .writers import (
@@ -132,12 +132,19 @@ def check_claim_edit(st, x, before, *, replacing=False):
         kind = "replacing"
     if ties:
         raise UnitFailed(f"the rewrite of {x} ties it to {', '.join(ties)} beyond the "
-                         "case's links: " + _trunc(verdicts[0].reason, 200))
+                         "case's links: " + _trunc(verdicts[0].reason, 200),
+                         feedback=f"the new wording of {x} tied it to {', '.join(ties)} by a "
+                                  f"route the case's links do not carry: {verdicts[0].reason}")
     out = {"kind": kind, "new_words": new}
     if kind in ("additive", "replacing"):
         out["new_content"] = (next((v.new_content for v in verdicts if v.new_content), "")
                               or "")
     return out
+
+
+#: a minor finding's claim edit that brought in words, told to its second
+#: attempt (D-184)
+ONLY_REMOVE = "this edit may only remove words, and it brought in new ones: {words}"
 
 
 def check_strength_after_rewrite(st, x):
@@ -152,14 +159,16 @@ def check_strength_after_rewrite(st, x):
     for k in links_at(d, x):
         if k not in d.relations:
             continue
-        _l, found, err = run_recheck(st, "edge", k)
+        lines, found, err = run_recheck(st, "edge", k)
         if err:
             raise UnitFailed(f"the strength re-check of {k[0]}->{k[1]} gave no verdict")
         bad = [f for f in found if f.get("kind") in ("direction", "magnitude")]
         if bad:
             raise UnitFailed(f"after the new content in {x}, {k[0]}->{k[1]} no longer reads "
                              f"at its number ({bad[0].get('kind')}): "
-                             + _trunc(bad[0].get("note", ""), 200))
+                             + _trunc(bad[0].get("note", ""), 200),
+                             feedback=f"with the new wording of {x}, {k[0]}->{k[1]} no longer "
+                                      f"reads at its strength: {said(lines, bad)}")
     if x in d.evidence_texts:
         _l, found, err = run_recheck(st, "evidence", x)
         if err:
@@ -168,7 +177,9 @@ def check_strength_after_rewrite(st, x):
         if miss is not None:
             raise UnitFailed(f"after the new content in {x}, its report reads at "
                              f"{miss.get('graded_factor')}x, not its number "
-                             f"{miss.get('gold_factor')}x")
+                             f"{miss.get('gold_factor')}x",
+                             feedback=f"with the new wording of {x}, its report no longer "
+                                      f"reads at its strength: {said([], [miss])}")
 
 
 def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
@@ -298,7 +309,9 @@ def check_gates_at(st, x):
         if err or found:
             raise UnitFailed(f"after the edit of {x}, gate {g} fails the {name} check"
                              + (": no verdict" if err else ": " + _trunc(
-                                 " ".join(lines) or found[0].get("note", ""), 300)))
+                                 " ".join(lines) or found[0].get("note", ""), 300)),
+                             feedback=None if err else f"with the new wording of {x}, the "
+                             f"gate {g} no longer holds up: {said(lines, found)}")
     # the gate-alone judge is stage 1's (`qc.check_gate_alone`, one judge for
     # both stages): a working gate has to be about the people and things
     # through which its cause acts # D-67
@@ -314,7 +327,9 @@ def check_gates_at(st, x):
             words = (hit.get("links") or [{}])[0].get("carrier") or ""
             raise UnitFailed(f"after the edit of {x}, gate {g} acts on {t} by itself"
                              + (f" ({words!r})" if words else "") + ": "
-                             + _trunc(hit.get("note") or "", 300))
+                             + _trunc(hit.get("note") or "", 300),
+                             feedback=f"with the new wording of {x}, the gate {g} moves {t} "
+                                      f"by itself: {' '.join(str(hit.get('note') or '').split())}")
 
 
 #: the claim edits (a claim's statement changes; its cascade follows)
@@ -379,7 +394,9 @@ def rewrite_definition(st, target, note, notes, *, remove=False):
         if remove and new_words(before, d.glossary.get(target)):
             raise UnitFailed(f"the edit of {target} for a minor finding brought in new words "
                              f"({', '.join(new_words(before, d.glossary.get(target)))}): "
-                             "a minor finding's claim edit only removes words")
+                             "a minor finding's claim edit only removes words",
+                             feedback=ONLY_REMOVE.format(
+                                 words=", ".join(new_words(before, d.glossary.get(target)))))
         st.claim_checks[target] = check_claim_edit(st, target, before)
     # a passage edit with the new-words check, like a claim rewrite # D-65
     rewrite(note)

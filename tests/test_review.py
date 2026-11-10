@@ -335,12 +335,13 @@ def test_review_folder_end_to_end(plain_run, full_review):
     assert all(set(x) <= {"id", "kind", "status", "impact", "items", "summary", "details",
                           "note"} for x in fi["issues"])
     led = json.loads((out / "ledger.json").read_text())
-    assert led["format"] == "nl-wrapper/ledger" and led["shipped_round"] == 1
+    assert led["format"] == "nl-wrapper/ledger"
+    assert led["shipped_round"] == res["review"]["shipped_round"]
     by_issue = {r["issue"]: r for r in led["records"] if r.get("issue")}
     assert set(by_issue) == {x["id"] for x in fi["issues"]}
     assert all(r["judgments"] and r["fix"] in ("not_attempted", "blocked", "failed", "edited")
                for r in led["records"])
-    assert {r["status"] for r in led["records"]} <= {*fi["statuses"], "dismissed"}
+    assert {r["status"] for r in led["records"]} <= {*fi["statuses"], "dismissed", "fixed"}
     assert "# Findings ledger" in (out / "ledger.md").read_text()
     fg = json.loads((out / "final-graph.json").read_text())
     assert set(fg["metadata"]["review"]) == {"changes"}      # no internal record
@@ -2100,96 +2101,169 @@ def test_the_round_that_ships_is_the_one_its_ledger_leaves_least_open():
     assert R.best_round([failed, failed], [two_major, led()]) == 1
 
 
-@needs_pf
-def test_edited_findings_are_re_checked_one_call_each_never_by_a_reading(plain_run,
-                                                                         tmp_path):
-    """D-178: after a round's edits, each finding whose text changed and
-    that nothing judged on the new text goes to the confirmers on its own,
-    told the text was edited. Judged gone, it is fixed and leaves the
-    issues file; nothing is left "not re-checked"; no extra reading is
-    made; a resume makes no call."""
+def _gated(plain_run, tmp_path, answer):
+    """A review state whose edit-gate judges answer `answer(n)` to the n-th
+    gate question (None: the oracle's "fixed"), and every call made."""
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.schemas import ConfirmVerdict
-    doc = (plain_run / DOCUMENT_FILE).read_text()
-    base, calls = oracle_mock(json.loads(doc)), []
+    st = _state(plain_run, tmp_path)
+    base, calls, asked = oracle_mock(json.loads(st.doc)), [], []
 
     def mock(kind, schema, system, user):
         calls.append((kind, user))
-        if kind == "review_confirm" and "raised on an earlier text of the case" in user:
-            return ConfirmVerdict(real=False, reason="gone")
+        if kind == "review_confirm" and R.GATE_NOTE in user:
+            asked.append(user)
+            got = answer(len(asked))
+            if got is not None:
+                return got
         return base(kind=kind, schema=schema, system=system, user=user)
-    out = tmp_path / "rv"
-    res = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
-                          rounds=1)
-    asked = [u for k, u in calls if k == "review_confirm" and "raised on an earlier text" in u]
-    # each is shown the items it names as the case now has them
-    assert all("The items it names, as they now stand:\n- " in u for u in asked)
-    led = res["review"]["ledger"]
-    fixed = [r for r in led["records"] if r["status"] == "fixed"]
-    assert fixed and len(asked) == 2 * len(fixed)             # two judgments each
-    assert all(r["judgments"][-1]["kind"] == "recheck" for r in fixed)
-    assert led["counts"]["not_rechecked"] == 0
-    assert not {r["id"] for r in fixed} & {
-        r["id"] for r in led["records"] if r.get("issue")}
-    # one editing reading, the cold one beside it and the cold one after: no more
-    assert sum(k in ("review", R.COLD_KIND, R.COLD_KIND_LAST) for k, _u in calls) == 3
-    n = len(calls)
-    again = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
-                            rounds=1, resume=True)
-    assert len(calls) == n and again["review"]["ledger"]["counts"] == led["counts"]
+    st.d.client = LLMClient(mock=mock)
+    return st, calls, asked
 
 
 @needs_pf
-@pytest.mark.parametrize("verdict, label, told", [
-    ("gone", "fixed", "edited, and judged fixed"),
-    ("real", "persisting", "edited, but the problem persists"),
-    ("down", "committed", "edited; not judged since")])
-def test_a_rounds_own_edits_are_labelled_by_their_re_check(plain_run, tmp_path, verdict,
-                                                           label, told):
-    """D-182: after each round only the findings that round EDITED are
-    re-checked, and the verdict labels the edit: fixed (judged gone),
-    persisting (still found), or committed (no verdict: the calls failed).
-    The round's report, its files and what the next round's reviewer reads
-    all say the same; never one reading's silence. A resume makes no call."""
-    from nl_wrapper.client import LLMClient
+def test_an_edit_that_leaves_its_finding_standing_is_made_once_more_then_undone(plain_run,
+                                                                               tmp_path):
+    """D-184, the edit gate: after a unit's texts pass their checks, the
+    confirmers judge its finding on the case as the unit leaves it. Still
+    real at its severity: the unit is undone and made once more, its writer
+    told what the first attempt wrote and why it failed; still real again,
+    it is undone for good with the judges' reason. A number edit has no
+    text to write again: one verdict, then undone."""
     from nl_wrapper.schemas import ConfirmVerdict
+    still = ConfirmVerdict(real=True, severity="major", reason="the route is still there")
+    st, calls, asked = _gated(plain_run, tmp_path, lambda n: still)
+    k = next(iter(st.d.relations))
+    before = dict(st.d.relations)
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_relation", items=list(k)))]))
+    assert R.execute_unit(st, units[0]) is False
+    assert len(asked) == 4                                  # two judges, two attempts
+    # the judges read the round's starting case, and what changed in the message
+    assert "Everything changed in this round so far:" in asked[0]
+    p = units[0][0]
+    assert p.status == "carry_over"
+    assert "left its finding standing: the route is still there" in p.reason
+    assert st.d.relations == before and not st.gate_checks and not st.edits
+    # the second attempt's writer read the first one's failure
+    writes = [u for kind, u in calls if kind != "review_confirm"
+              and "an earlier attempt at this edit was made and undone" in u]
+    assert writes and all("the route is still there" in u for u in writes)
+    assert st.retry_note == ""
+
+    st, calls, asked = _gated(plain_run, tmp_path, lambda n: still)
+    up = R.BAND_NAMES[min(R.link_band(st.d.emap[("A1", "A2")]) + 1, 6)]
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="shift_weight", items=["A1", "A2"],
+                                          to_band=up))]))
+    doc0 = st.doc
+    assert R.execute_unit(st, units[0]) is False and st.doc == doc0
+    assert len(asked) == 2                                  # no text: no second attempt
+
+
+@needs_pf
+def test_the_gate_keeps_a_fix_a_partial_fix_and_a_second_attempt_that_works(plain_run,
+                                                                           tmp_path):
+    """D-184: an edit judged to have fixed its finding is kept, its verdict
+    on record; so is one that left the defect at a LOWER severity (a partial
+    fix); and a second attempt the judges accept is kept as attempt 2. No
+    verdict (the calls fail) does not undo a clean edit."""
+    from nl_wrapper.schemas import ConfirmVerdict
+    still = ConfirmVerdict(real=True, severity="major", reason="half fixed")
+
+    def run(severity, answer):
+        st, _calls, asked = _gated(plain_run, tmp_path, answer)
+        k = next(iter(st.d.relations))
+        units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+            _finding(1, severity, ReviewAction(type="regen_relation", items=list(k)))]))
+        return R.execute_unit(st, units[0]), st, asked
+    ok, st, asked = run("major", lambda n: None)            # the oracle: fixed
+    assert ok and len(asked) == 2
+    (g,) = st.gate_checks
+    assert g["finding"] == "F1" and g["conf"]["real"] is False and g["attempt"] == 1
+    assert len(g["purview"]) == 16
+    ok, st, asked = run("critical", lambda n: still)        # critical -> major
+    assert ok and st.gate_checks[0]["conf"]["real"] is True and len(asked) == 2
+    ok, st, asked = run("major", lambda n: still if n <= 2 else None)
+    assert ok and st.gate_checks[0]["attempt"] == 2 and len(asked) == 4
+
+    def down(n):
+        raise RuntimeError("timed out")
+    ok, st, asked = run("major", down)
+    assert ok and st.gate_checks[0]["conf"]["verdicts"] == []
+
+
+@needs_pf
+def test_a_text_check_that_fails_gets_one_more_attempt_told_why(plain_run, tmp_path):
+    """D-184: every judged check on a unit's new text gives the unit one
+    more attempt, its writers told what the check found; here a claim
+    rewrite that turns a link around, then does not."""
+    st, calls, _asked = _gated(plain_run, tmp_path, lambda n: None)
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="rewrite_claim", items=["K"]))]))
+    real, turned = R.recheck_item, []
+
+    def once(st_, g, k):
+        if g == "edge" and not turned:
+            turned.append(k)
+            return (["- it reads the other way"],
+                    [{"kind": "direction", "note": "reads the other way"}], False)
+        return real(st_, g, k)
+    st.recheck = once
+    assert R.execute_unit(st, units[0]) is True
+    assert st.gate_checks[0]["attempt"] == 2
+    told = [u for _k, u in calls if "an earlier attempt at this edit was made and undone" in u]
+    assert told and all("it reads the other way" in u for u in told)
+
+
+@needs_pf
+@pytest.mark.parametrize("verdict, labels, told", [
+    ("fixed", {"fixed", "persisting"}, "edited, and judged fixed"),
+    ("down", {"committed", "persisting"}, "edited; not judged since")])
+def test_a_rounds_edits_are_labelled_by_their_verdicts(plain_run, tmp_path, verdict, labels,
+                                                      told):
+    """D-182, D-184: an edit's label is its verdict: the edit gate's when
+    nothing the finding rests on changed later in the round (no further
+    call), else the round's re-check on the round's final case. Fixed,
+    persisting, or committed when no judge answered. The round's report,
+    its files and the next round's reviewer read the same label; never one
+    reading's silence. A resume makes no call."""
+    from nl_wrapper.client import LLMClient
     doc = (plain_run / DOCUMENT_FILE).read_text()
     base, calls = oracle_mock(json.loads(doc)), []
 
     def mock(kind, schema, system, user):
         calls.append((kind, user))
-        if kind == "review_confirm" and "raised on an earlier text of the case" in user:
-            if verdict == "down":
-                raise RuntimeError("timed out")
-            return (ConfirmVerdict(real=True, severity="major", reason="still there")
-                    if verdict == "real" else ConfirmVerdict(real=False, reason="gone"))
+        judged = kind == "review_confirm" and (R.GATE_NOTE in user
+                                               or "raised on an earlier text" in user)
+        if judged and verdict == "down":
+            raise RuntimeError("timed out")
         return base(kind=kind, schema=schema, system=system, user=user)
     out, lines = tmp_path / "rv", []
     res = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lines.append, rounds=2)
     rv = res["review"]
     r1 = [*rv["earlier_rounds"], rv][0]
     rows = [r for r in r1["report"]["step1"] if r["status"] == "committed"]
-    asked = int(re.search(r"re-checked round 1's own edits: (\d+) finding", "\n".join(
-        str(x) for x in lines)).group(1))
-    # the re-checked edits take the verdict's label; an edit whose text came
-    # out the same keeps its confirmed reading: persisting
-    assert rows and {r["outcome"] for r in rows} <= {label, "persisting"}
-    assert sum(r["outcome"] == label for r in rows) >= asked > 0
-    # only round 1's own edits were asked before round 2 began
-    edits = [n for n, (k, _u) in enumerate(calls) if k == "review"]
-    before = [u for k, u in calls[:edits[1]] if k == "review_confirm"
-              and "raised on an earlier text" in u]
-    # (two judgments each; a failed call is one call, tried twice)
-    assert len(before) == 2 * asked <= 2 * len(rows)
-    # the round's files and the next round's reviewer read the same labels
+    assert rows and {r["outcome"] for r in rows} <= labels
+    assert any(r["outcome"] == sorted(labels)[0] for r in rows)
+    log = "\n".join(str(x) for x in lines)
+    if verdict == "fixed":
+        # every kept edit has its gate verdict; some are the round's, with no call
+        assert {g["finding"] for g in r1["gate_checks"]} == {r["id"] for r in rows}
+        assert re.search(r"round 1's own edits: \d+ verdict\(s\) taken from the edit gate", log)
+        assert rv["ledger"]["counts"]["not_rechecked"] == 0
+    # one editing reading a round, the cold one beside round 1's, one after each
+    assert sum(k in ("review", R.COLD_KIND, R.COLD_KIND_LAST) for k, _u in calls) == 5
     saved = json.loads((out / "round-1" / "review.json").read_text())
     assert [r["outcome"] for r in saved["report"]["step1"]] == \
         [r["outcome"] for r in r1["report"]["step1"]]
+    edits = [n for n, (k, _u) in enumerate(calls) if k == "review"]
     earlier = calls[edits[1]][1].split("EARLIER ROUNDS")[1].split("AUTOMATED FINDINGS")[0]
-    by_row = dict(zip([r["action"] for r in rows], [r["outcome"] for r in rows]))
-    for action, outcome in by_row.items():
-        words = told if outcome == label else "edited, but the problem persists"
-        assert re.search(rf"— {action}: {re.escape(words)}$", earlier, flags=re.M), action
+    words = {"fixed": "edited, and judged fixed", "persisting": "edited, but the problem persists",
+             "committed": "edited; not judged since"}
+    assert told in earlier
+    for r in rows:
+        assert re.search(rf"— {r['action']}: {re.escape(words[r['outcome']])}$", earlier,
+                         flags=re.M), r
     n = len(calls)
     again = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
                             rounds=2, resume=True)

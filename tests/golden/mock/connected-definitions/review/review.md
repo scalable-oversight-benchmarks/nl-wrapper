@@ -6,8 +6,8 @@ Shipped: round 1's case
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.41 | 218 | $0.00 |
-| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 0 | 0.94 | 206 | $0.00 |
+| 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.41 | 234 | $0.00 |
+| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 0 | 0.94 | 214 | $0.00 |
 
 # Round 1
 
@@ -18,16 +18,16 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 ## Findings (11 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
-- **F2** (major, relative_strength) [n15->n0] {confirmed 2 of 2} — shift_weight: persisting
+- **F2** (major, relative_strength) [n15->n0] {confirmed 2 of 2} — shift_weight: fixed
 - **F3** (major, relative_strength) [n1->n2, n3->n2] {confirmed 2 of 2} — swap_weights: persisting
 - **F4** (major, non_parent_mechanism) [n4->n1] {confirmed 2 of 2} — regen_relation: persisting
 - **F5** (major, relative_strength) [n1] {confirmed 2 of 2} — shift_report: persisting
 - **F6** (critical, report_direction) [n2] {confirmed 2 of 2} — flip_report: persisting
-- **F7** (major, claim_meaning) [n6] {confirmed 2 of 2} — rewrite_claim: persisting
+- **F7** (major, claim_meaning) [n6] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — regen_gate_text: persisting
 - **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
-- **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — regen_relation: persisting — after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
+- **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — regen_relation: fixed — after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
 
 ## Regressions (edited items, newly flagged)
 
@@ -74,12 +74,12 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 ## Findings (10 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — flip_sign: persisting
-- **F2** (major, relative_strength) [n15->n0] {confirmed 2 of 2} — shift_weight: persisting
+- **F2** (major, relative_strength) [n15->n0] {confirmed 2 of 2} — shift_weight: fixed
 - **F3** (major, relative_strength) [n1->n2, n3->n2] {confirmed 2 of 2} — record: record — swap_weights refused: round 1 already swapped these two links; a second swap would undo that
 - **F4** (major, non_parent_mechanism) [n4->n1] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)
 - **F5** (major, relative_strength) [n1] {confirmed 2 of 2} — shift_report: carry_over — unit failed: UnitFailed: the report of n1 reads at 3.682x, not its number 9.4441x: its number must move to the step it reads at
 - **F6** (critical, report_direction) [n2] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
-- **F7** (major, claim_meaning) [n6] {confirmed 2 of 2} — rewrite_claim: persisting
+- **F7** (major, claim_meaning) [n6] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — regen_gate_text: persisting
 - **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record

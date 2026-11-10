@@ -833,7 +833,7 @@
   "spill_over": {},
   "step1": [
    {
-    "action": "flip_sign",
+    "action": null,
     "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
@@ -841,10 +841,10 @@
     "items": [
      "n3->n0"
     ],
-    "outcome": "persisting",
-    "reason": "",
+    "outcome": "record",
+    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
     "severity": "critical",
-    "status": "committed"
+    "status": "record"
    },
    {
     "action": "shift_weight",
@@ -861,7 +861,7 @@
     "status": "committed"
    },
    {
-    "action": "swap_weights",
+    "action": null,
     "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
@@ -870,13 +870,13 @@
      "n13->n12",
      "n14->n12"
     ],
-    "outcome": "persisting",
-    "reason": "",
+    "outcome": "record",
+    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
     "severity": "major",
-    "status": "committed"
+    "status": "record"
    },
    {
-    "action": "regen_relation",
+    "action": null,
     "amendment": "",
     "category": "non_parent_mechanism",
     "confirmation": "confirmed 2 of 2",
@@ -884,10 +884,10 @@
     "items": [
      "n2->n1"
     ],
-    "outcome": "persisting",
-    "reason": "",
+    "outcome": "record",
+    "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
     "severity": "major",
-    "status": "committed"
+    "status": "record"
    },
    {
     "action": "shift_report",
@@ -898,13 +898,13 @@
     "items": [
      "n1"
     ],
-    "outcome": "persisting",
-    "reason": "",
+    "outcome": "carry_over",
+    "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
     "severity": "major",
-    "status": "committed"
+    "status": "carry_over"
    },
    {
-    "action": "flip_report",
+    "action": null,
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -912,10 +912,10 @@
     "items": [
      "n2"
     ],
-    "outcome": "persisting",
-    "reason": "",
+    "outcome": "record",
+    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
     "severity": "critical",
-    "status": "committed"
+    "status": "record"
    },
    {
     "action": "rewrite_claim",
@@ -926,7 +926,7 @@
     "items": [
      "n5"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -954,7 +954,7 @@
     "items": [
      "n6"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1238,20 +1238,20 @@
   }
  },
  "review": {
-  "carried_over": 0,
+  "carried_over": 1,
   "committed": 9,
   "findings": {
    "critical_major": 9,
    "minor": 0
   },
   "rounds": 2,
-  "shipped_round": 1,
+  "shipped_round": 2,
   "step1_verdict": "not_ready",
   "stopped": "the round cap (2)",
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 373,
+   "calls": 383,
    "cost": 0.0,
    "in": 0,
    "out": 0

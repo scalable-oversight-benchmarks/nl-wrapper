@@ -68,7 +68,7 @@ class Progress:
 #: the bookkeeping of ReviewState that the edits change (saved with the
 #: post-edit state)
 ST_SAVED = ("doc", "edits", "edited", "fitted", "written", "claim_modes", "claim_checks",
-             "h_start", "h_now", "notes", "history")
+             "h_start", "h_now", "notes", "history", "gate_checks")
 
 
 def _apply_plan_edits(d, plan_edits):

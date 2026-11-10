@@ -17,11 +17,11 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 8,
+   "critical_major": 7,
    "minor": 0
   }
  },
- "edits_committed": 5,
+ "edits_committed": 7,
  "issues": 0,
  "pipeline_checks": {
   "persisting": {},
@@ -31,7 +31,7 @@
  "plan_entries": {},
  "rounds": [
   {
-   "calls": 40,
+   "calls": 52,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 7,
@@ -42,9 +42,9 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
-    "major": 4,
-    "unsettled": 0
+    "critical": 1,
+    "major": 2,
+    "unsettled": 3
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -52,7 +52,7 @@
    "total_shift_bits": 0.775483791106848
   },
   {
-   "calls": 26,
+   "calls": 30,
    "cold_verdict": "ready",
    "committed": 2,
    "confirmed": 7,
@@ -63,9 +63,9 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
-    "major": 4,
-    "unsettled": 0
+    "critical": 1,
+    "major": 2,
+    "unsettled": 2
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -73,10 +73,10 @@
    "total_shift_bits": 0.6892675770375732
   }
  ],
- "shipped_round": 1,
+ "shipped_round": 2,
  "step1_not_fixed": [
   {
-   "action": "flip_sign",
+   "action": null,
    "amendment": "",
    "category": "sign",
    "confirmation": "confirmed 2 of 2",
@@ -84,27 +84,13 @@
    "items": [
     "v0->v5"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
    "severity": "critical",
-   "status": "committed"
+   "status": "record"
   },
   {
-   "action": "shift_weight",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F2",
-   "items": [
-    "v3->v5"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "regen_relation",
+   "action": null,
    "amendment": "",
    "category": "non_parent_mechanism",
    "confirmation": "confirmed 2 of 2",
@@ -112,10 +98,10 @@
    "items": [
     "v5->v6"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
    "severity": "major",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "shift_report",
@@ -126,13 +112,13 @@
    "items": [
     "v0"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "carry_over",
+   "reason": "unit failed: UnitFailed: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at",
    "severity": "major",
-   "status": "committed"
+   "status": "carry_over"
   },
   {
-   "action": "flip_report",
+   "action": null,
    "amendment": "",
    "category": "report_direction",
    "confirmation": "confirmed 2 of 2",
@@ -140,10 +126,10 @@
    "items": [
     "v1"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
    "severity": "critical",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "delete_gate",

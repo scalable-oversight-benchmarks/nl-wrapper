@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 11,
+   "critical_major": 6,
    "minor": 0
   }
  },
@@ -46,20 +46,6 @@
    "status": "carry_over"
   },
   {
-   "action": "shift_weight",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F2",
-   "items": [
-    "n9->n0"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
    "action": "swap_weights",
    "amendment": "",
    "category": "relative_strength",
@@ -82,48 +68,6 @@
    "id": "F4",
    "items": [
     "n2->n1"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "n1"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "flip_report",
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F6",
-   "items": [
-    "n2"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "critical",
-   "status": "committed"
-  },
-  {
-   "action": "rewrite_claim",
-   "amendment": "",
-   "category": "claim_meaning",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F7",
-   "items": [
-    "n4"
    ],
    "outcome": "persisting",
    "reason": "",
@@ -169,20 +113,6 @@
    "reason": "",
    "severity": "major",
    "status": "record"
-  },
-  {
-   "action": "regen_relation",
-   "amendment": "",
-   "category": "sign",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F1",
-   "items": [
-    "n1->n0"
-   ],
-   "outcome": "persisting",
-   "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
-   "severity": "critical",
-   "status": "committed"
   }
  ],
  "stopped": null,

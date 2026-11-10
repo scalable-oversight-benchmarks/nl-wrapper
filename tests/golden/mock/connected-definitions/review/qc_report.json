@@ -954,7 +954,7 @@
     "items": [
      "n15->n0"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1025,7 +1025,7 @@
     "items": [
      "n6"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1079,7 +1079,7 @@
     "items": [
      "n11->n0"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
     "severity": "critical",
     "status": "committed"
@@ -1378,7 +1378,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 444,
+   "calls": 458,
    "cost": 0.0,
    "in": 0,
    "out": 0

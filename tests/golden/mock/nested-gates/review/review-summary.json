@@ -17,27 +17,31 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 11,
+   "critical_major": 9,
    "minor": 0
   }
  },
- "edits_committed": 6,
- "issues": 0,
+ "edits_committed": 10,
+ "issues": 1,
  "pipeline_checks": {
   "persisting": {},
-  "regressions": {},
+  "regressions": {
+   "n9->n0": [
+    "edge_gate (magnitude): judge landed 2 bands from gold (weak vs substantial); judge landed 2 bands from gold (weak vs substantial); CONFIRMED (2 of 2 judgments)"
+   ]
+  },
   "spill_over": {}
  },
  "plan_entries": {
   "n4": {
-   "after": "claim n4 holds, as revised",
+   "after": "claim n4 holds, as revised, as revised",
    "before": "sub n4 as planned",
-   "round": 1
+   "round": 2
   }
  },
  "rounds": [
   {
-   "calls": 180,
+   "calls": 194,
    "cold_verdict": "ready",
    "committed": 6,
    "confirmed": 9,
@@ -48,9 +52,9 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
-    "major": 6,
-    "unsettled": 0
+    "critical": 0,
+    "major": 3,
+    "unsettled": 5
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -58,9 +62,9 @@
    "total_shift_bits": 0.4343043795418915
   },
   {
-   "calls": 170,
+   "calls": 181,
    "cold_verdict": "ready",
-   "committed": 3,
+   "committed": 4,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -69,9 +73,9 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
-    "major": 6,
-    "unsettled": 0
+    "critical": 0,
+    "major": 3,
+    "unsettled": 3
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -79,7 +83,7 @@
    "total_shift_bits": 0.674589946907231
   }
  ],
- "shipped_round": 1,
+ "shipped_round": 2,
  "step1_not_fixed": [
   {
    "action": "flip_sign",
@@ -91,7 +95,7 @@
     "n1->n0"
    ],
    "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
+   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
    "severity": "critical",
    "status": "carry_over"
   },
@@ -120,12 +124,12 @@
     "n15->n16"
    ],
    "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)",
+   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)",
    "severity": "major",
    "status": "carry_over"
   },
   {
-   "action": "regen_relation",
+   "action": null,
    "amendment": "",
    "category": "non_parent_mechanism",
    "confirmation": "confirmed 2 of 2",
@@ -133,10 +137,10 @@
    "items": [
     "n2->n1"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
    "severity": "major",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "shift_report",
@@ -147,13 +151,13 @@
    "items": [
     "n1"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "carry_over",
+   "reason": "unit failed: UnitFailed: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at",
    "severity": "major",
-   "status": "committed"
+   "status": "carry_over"
   },
   {
-   "action": "flip_report",
+   "action": null,
    "amendment": "",
    "category": "report_direction",
    "confirmation": "confirmed 2 of 2",
@@ -161,24 +165,10 @@
    "items": [
     "n2"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
    "severity": "critical",
-   "status": "committed"
-  },
-  {
-   "action": "rewrite_claim",
-   "amendment": "",
-   "category": "claim_meaning",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F7",
-   "items": [
-    "n4"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "delete_gate",
@@ -219,20 +209,6 @@
    "reason": "",
    "severity": "major",
    "status": "record"
-  },
-  {
-   "action": "regen_relation",
-   "amendment": "",
-   "category": "sign",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F1",
-   "items": [
-    "n1->n0"
-   ],
-   "outcome": "persisting",
-   "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
-   "severity": "critical",
-   "status": "committed"
   }
  ],
  "stopped": "the round cap (2)",

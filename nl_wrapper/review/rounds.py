@@ -74,6 +74,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
     st.q = {nid: n.q for nid, n in causal_graph.load(document, hypothesis=d.hyp_id).nodes.items()}
     pre_final = (qc_report or {}).get("final") or {}
     st.pre_final = pre_final                       # the sweep keeps what it does not re-judge
+    st.case0 = strip_for_cold(document)            # the edit gate's judges read this case
     u0 = d.client.usage_total()
     d.ctx("review:setup")
     leg = legality(d)
@@ -244,6 +245,7 @@ def _review_record(st, result, plist, planned, swept, cold_after, report, u0):
                              "failure_log": p.failure_log}
                             for p in planned]},
         "edits": st.edits,
+        "gate_checks": st.gate_checks,
         "sweep": swept,
         "cold_review": cold_after.model_dump(),
         "report": report,
@@ -552,12 +554,29 @@ def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=No
     if progress is not None and "rechecked" in progress.state:
         log("review: the re-check reused from saved progress")
         return progress.state["rechecked"]
-    k = len(results)
+    k, res = len(results), results[-1]
     led = _ledger(document, qc_report, results, k, confs, rechecks)
-    out = _recheck(d, results[-1]["next_document"], [
-        r for r in led["records"] if r["status"] == "not_rechecked"
-        and any(a["round"] == k and a["fix"] == "edited" for a in r["attempts"])], log,
-        f"round {k}'s own edits")
+    # an edit's verdict at the gate (D-184) is the round's when nothing in
+    # the finding's purview changed after it; the rest are asked now
+    final = review_ledger.Version(res["next_document"])
+    found = {f["id"]: f for f in res["review"]["step1"]["findings"]}
+    gate = {g["finding"]: g for g in res["review"].get("gate_checks") or []
+            if g["conf"]["verdicts"] and g["finding"] in found
+            and g["purview"] == final.purview_key(found[g["finding"]])}
+    out, ask = [], []
+    for r in led["records"]:
+        mine = [a["finding"] for a in r["attempts"] if a["round"] == k and a["fix"] == "edited"]
+        if r["status"] != "not_rechecked" or not mine:
+            continue
+        at_gate = next((gate[i] for i in mine if i in gate), None)
+        if at_gate is None:
+            ask.append(r)
+        else:
+            out.append({"finding": r["finding"], "conf": at_gate["conf"], "at": "the edit"})
+    if out:
+        log(f"review: round {k}'s own edits: {len(out)} verdict(s) taken from the edit gate, "
+            f"{sum(bool(x['conf']['real']) for x in out)} still found")
+    out += _recheck(d, res["next_document"], ask, log, f"round {k}'s own edits")
     if progress is not None:
         progress.put_state("rechecked", out)
     return out

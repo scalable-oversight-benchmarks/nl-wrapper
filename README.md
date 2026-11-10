@@ -311,17 +311,22 @@ A **round**:
   dismissed: never edited, and left out of the issues file;
 - a pre-screen refuses illegal edits and admits the rest within the limits;
   a permission check (two judgments, a third on a split) passes each edit;
-- each edit is staged with the texts it needs and committed only when all of
-  it succeeds;
+- each edit is staged with the texts it needs. Its new texts are checked,
+  and then two judges say whether the finding it was made for is gone (the
+  edit gate). An edit that fails either is undone and made once more, its
+  writer told what was wrong; failing again, it is undone for good. An
+  edit that leaves the defect at a lower severity is kept;
 - every pipeline check re-judges what the edits changed, and a cold review
-  reads the result.
+  reads the result, each of its findings confirmed as above.
 
 The review runs `stage3.rounds` rounds (default 2), every one of them: it
 never stops early. Only a round whose review call fails or is skipped ends
 it. The case that ships is the best round's, not the last's: the round
-whose cold read after its edits left the fewest confirmed critical or
-major findings (ties to the earlier round), with that round's edits; the
-later rounds stay on record (`later_rounds` in `review.json`). A third
+whose ledger leaves the least open (fewest unresolved critical findings,
+then major; ties to the earlier round), with that round's edits; the
+later rounds stay on record (`later_rounds` in `review.json`). Findings of
+the shipped case that an edit left unjudged are re-checked once before
+the issues file is written. A third
 round measured no better than a second on five reviews (D-174), so keep 3
 for experiments.
 

@@ -87,6 +87,14 @@ class ReviewState:
     history: History = field(default_factory=History)
     #: tests only: replaces the one-item re-check (`run_recheck`)
     recheck: object = None
+    #: the edit gate (D-184): the round's starting case as its judges read
+    #: it and its texts ({label: text}); each kept unit's verdicts
+    #: ([{"finding", "conf", "purview"}]); what a unit's second attempt is
+    #: told of its first (`stage.note_for` adds it to every note)
+    case0: str = ""
+    texts0: dict = None
+    gate_checks: list = field(default_factory=list)
+    retry_note: str = ""
     #: each claim's q, read from the round's document (`review_decoration`)
     q: dict = field(default_factory=dict)
     #: ledger entries the reviewer gave no stance (`complete_stances`)
@@ -174,7 +182,14 @@ class Planned:
 
 
 class UnitFailed(Exception):
-    pass
+    """A unit's edits cannot be kept. `feedback`: what was wrong with the
+    text it wrote, in the writer's words, when one more attempt told so
+    might pass (a judged check on the new text, or the edit gate: D-184);
+    None for a failure no rewrite answers (a limit, a lost call, a number)."""
+
+    def __init__(self, message, feedback=None):
+        super().__init__(message)
+        self.feedback = feedback
 
 
 class RewrittenThisRound(UnitFailed):

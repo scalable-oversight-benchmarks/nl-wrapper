@@ -61,7 +61,7 @@
   },
   {
    "cpd": {
-    "baseline": 0.1727720284798872,
+    "baseline": 0.13542248592290093,
     "gates": [
      {
       "modulates": "v0",
@@ -77,7 +77,7 @@
     "type": "independent_evidence",
     "weights": {
      "v0": -3.0,
-     "v3": 3.1789806026825325,
+     "v3": 4.009206011634578,
      "v4": 0.0
     }
    },
@@ -260,22 +260,14 @@
    "target": "v5"
   },
   {
-   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 3.0094; should it turn out false, they would fall, multiplied by 0.3323.",
-     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    },
-    "issues": [
-     {
-      "id": "I3",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 4.0128; should it turn out false, they would fall, multiplied by 0.2492.",
+     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    }
    },
    "source": "v3",
    "target": "v5"
@@ -304,7 +296,7 @@
     },
     "issues": [
      {
-      "id": "I6",
+      "id": "I3",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -338,9 +330,9 @@
     },
     "issues": [
      {
-      "id": "I2",
+      "id": "I4",
       "kind": "report_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -450,9 +442,9 @@
       "summary": "(mock)"
      },
      {
-      "id": "I4",
+      "id": "I5",
       "kind": "starting_credence",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -471,9 +463,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I2",
+      "id": "I4",
       "kind": "report_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -503,15 +495,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.25 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I3",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim v3 holds"
   },
@@ -527,7 +511,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I5",
+      "id": "I2",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -555,12 +539,6 @@
      },
      {
       "id": "I3",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I6",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -581,7 +559,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I6",
+      "id": "I3",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"

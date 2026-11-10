@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 8,
+   "critical_major": 5,
    "minor": 0
   }
  },
@@ -46,20 +46,6 @@
    "status": "committed"
   },
   {
-   "action": "shift_weight",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F2",
-   "items": [
-    "v3->v5"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
    "action": "regen_relation",
    "amendment": "",
    "category": "non_parent_mechanism",
@@ -71,34 +57,6 @@
    "outcome": "persisting",
    "reason": "",
    "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F4",
-   "items": [
-    "v0"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "flip_report",
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "v1"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "critical",
    "status": "committed"
   },
   {

@@ -25,7 +25,8 @@ The modules, in import order: `catalogue` (actions, limits, the rubric),
 `bands`, `state` (`ReviewState`, `History`, `Planned`), `ledger`,
 `legality`, `prompts`, `sweep`, `permission`, `hybrid` (step 1), `plan`
 (step 2, the pre-screen), `stage` (steps 4-6), `recheck`, `writers`,
-`claims`, `commit` (`execute_unit`), `report`, `progress`, `rounds`. This
+`claims`, `gate` (the edit gate), `commit` (`execute_unit`), `report`,
+`progress`, `rounds`. This
 package's names are its modules' public names, imported here.
 """
 from __future__ import annotations
@@ -145,6 +146,7 @@ from .prompts import (  # noqa: F401  (the package's API)
     CLAIM_EDIT_SYSTEM,
     CONFIRM_TASK,
     EDIT_SYSTEM,
+    GATE_NOTE,
     GRADE_TASK,
     MERGE_TASK,
     PERMISSION_TASK,

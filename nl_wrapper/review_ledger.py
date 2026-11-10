@@ -20,7 +20,7 @@ record per defect, tied to the texts it was read on:
   on the new text judged it gone, D-178).
 
 A judgment applies to the shipped case when every text the finding could
-rest on is the same there (`_Version.purview`, D-181): the items it names,
+rest on is the same there (`Version.purview`, D-181): the items it names,
 and around them each claim's wording, starting-credence text and report,
 every link, gate and part text at those claims, and the setting. Whichever
 round made it: a later round's reading of an unchanged purview counts, and
@@ -31,6 +31,7 @@ sweep).
 
 `build` makes the ledger (no call but the grading of stage 2's findings
 the reviewer gave no severity); `issues_file` the outsider file from it."""
+import hashlib
 import json
 import re
 
@@ -90,7 +91,7 @@ def _norm_items(reader, items):
     return out
 
 
-class _Version:
+class Version:
     """One state of the case: the document before the review (0) or after
     round k's edits (k), read as the issues file names its items."""
 
@@ -106,6 +107,37 @@ class _Version:
     def items(self, f):
         its = _norm_items(self.reader, f.get("items"))
         return self.reader.item_list(its, (f.get("category") or "").lower())
+
+    def purview_key(self, f):
+        """A short hash of `purview(f)`: equal on two versions when a
+        judgment of the finding on one stands for the other."""
+        return hashlib.sha256(json.dumps(self.purview(f), sort_keys=True).encode()
+                              ).hexdigest()[:16]
+
+    def texts(self):
+        """{label: text}: every text of the case as a judge reads it, each
+        with its number in words (the document's own numeric sentence): the
+        setting, each claim, starting-credence text and report, each link,
+        gate and part text. Two versions' differences are what an edit
+        changed (the edit gate's message, D-184)."""
+        d = self.reader.data
+
+        def said(x, *keys):
+            prose = " ".join(str(x.get(k) or "").strip() for k in keys).strip()
+            return f'"{prose}"' + (f" [{x['numeric']}]" if x.get("numeric") else "")
+        out = {"the setting": f'"{self.setting}"'}
+        for c, n in d["nodes"].items():
+            out[f"claim {c}"] = f'"{n.get("proposition") or ""}"'
+            out[f"starting credence of {c}"] = said(n, "blurb")
+        for ev, v in d["evidence"].items():
+            out[f"report {ev} (of {v.get('claim')})"] = said(v, "observation", "reason")
+        for e in d["edges"].values():
+            out[f"link {e['source']}->{e['target']}"] = said(e, "relation")
+        for k, g in d["gates"].items():
+            out[f"gate {k}"] = said(g, "reason")
+        for k, c in d["conj"].items():
+            out[f"part {k}"] = said(c, "reason")
+        return out
 
     def purview(self, f):
         """{text id: the text and numbers here}: everything a finding on
@@ -326,7 +358,7 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
     review); `rounds[k-1]`: round k's review record; `cold_confs[k-1]`:
     its cold reading's confirmation ({finding id: record}) or None;
     `rechecks[k-1]`: round k's re-checks ([{"finding", "conf"}]) or None."""
-    versions = [_Version(d) for d in documents]
+    versions = [Version(d) for d in documents]
     final, readings = versions[shipped], _readings(rounds)
     out = []
     for f, v, reader, ref, c, attempt in _sightings(rounds, cold_confs, rechecks):

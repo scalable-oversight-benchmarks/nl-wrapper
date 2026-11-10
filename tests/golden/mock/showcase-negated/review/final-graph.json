@@ -26,13 +26,13 @@
   },
   {
    "cpd": {
-    "baseline": 0.12951353125052853,
+    "baseline": 0.0850455168840279,
     "parents": [
      "A1"
     ],
     "type": "independent_evidence",
     "weights": {
-     "A1": 4.082400575036365
+     "A1": 5.4397482648992135
     }
    },
    "variable": "A2"
@@ -664,19 +664,19 @@
    "target": "A1"
   },
   {
-   "description": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
+   "description": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
-     "numeric": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise, multiplied by 4.1159; should it turn out false, they would fall, multiplied by 0.243.",
-     "template": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+     "numeric": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise, multiplied by 6.5882; should it turn out false, they would fall, multiplied by 0.1518.",
+     "template": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
     },
     "issues": [
      {
-      "id": "I4",
+      "id": "I6",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -721,9 +721,9 @@
     },
     "issues": [
      {
-      "id": "I3",
+      "id": "I5",
       "kind": "cause_order",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -742,9 +742,9 @@
     },
     "issues": [
      {
-      "id": "I3",
+      "id": "I5",
       "kind": "cause_order",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -763,7 +763,7 @@
     },
     "issues": [
      {
-      "id": "I8",
+      "id": "I4",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -891,13 +891,13 @@
    "target": "E1"
   },
   {
-   "description": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
+   "description": "Taking “claim K holds, as revised, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
-     "numeric": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise, multiplied by 1.7321; should it turn out false, they would fall, multiplied by 0.5774.",
-     "template": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+     "numeric": "Taking “claim K holds, as revised, as revised”: should it turn out true, the odds of “claim E1 holds” would rise, multiplied by 1.7321; should it turn out false, they would fall, multiplied by 0.5774.",
+     "template": "Taking “claim K holds, as revised, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
     }
    },
    "source": "K",
@@ -1133,13 +1133,13 @@
    "target": "v33"
   },
   {
-   "description": "Given the report on file, the odds of “claim K holds, as revised” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.000 given this report.",
+   "description": "Given the report on file, the odds of “claim K holds, as revised, as revised” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.000 given this report.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Given this, the odds of the claim move by a factor 4.000 given this report.",
-     "numeric": "Given the report on file, the odds of “claim K holds, as revised” rise, multiplied by 4.",
-     "template": "Given the report on file, the odds of “claim K holds, as revised” rise by a substantial factor."
+     "numeric": "Given the report on file, the odds of “claim K holds, as revised, as revised” rise, multiplied by 4.",
+     "template": "Given the report on file, the odds of “claim K holds, as revised, as revised” rise by a substantial factor."
     }
    },
    "source": "K",
@@ -1259,9 +1259,9 @@
       "summary": "(mock)"
      },
      {
-      "id": "I5",
+      "id": "I7",
       "kind": "starting_credence",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1293,9 +1293,9 @@
       "summary": "(mock)"
      },
      {
-      "id": "I4",
+      "id": "I6",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1315,9 +1315,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
+      "id": "I6",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1337,7 +1337,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I6",
+      "id": "I3",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1373,9 +1373,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I3",
+      "id": "I5",
       "kind": "cause_order",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1410,9 +1410,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I3",
+      "id": "I5",
       "kind": "cause_order",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1432,7 +1432,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I8",
+      "id": "I4",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1454,15 +1454,15 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I3",
-      "kind": "cause_order",
+      "id": "I4",
+      "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
      },
      {
-      "id": "I8",
-      "kind": "missing_mechanism",
-      "status": "unresolved",
+      "id": "I5",
+      "kind": "cause_order",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1550,17 +1550,9 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.35 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I7",
-      "kind": "claim_meaning",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
-   "name": "claim K holds, as revised"
+   "name": "claim K holds, as revised, as revised"
   },
   {
    "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. E1 ledger sets E1 this at E1 near 38% E1.",

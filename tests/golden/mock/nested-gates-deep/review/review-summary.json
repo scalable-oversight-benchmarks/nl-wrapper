@@ -17,11 +17,11 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 10,
+   "critical_major": 8,
    "minor": 0
   }
  },
- "edits_committed": 7,
+ "edits_committed": 9,
  "issues": 0,
  "pipeline_checks": {
   "persisting": {},
@@ -30,14 +30,14 @@
  },
  "plan_entries": {
   "n5": {
-   "after": "claim n5 holds, as revised",
+   "after": "claim n5 holds, as revised, as revised",
    "before": "sub n5 as planned",
-   "round": 1
+   "round": 2
   }
  },
  "rounds": [
   {
-   "calls": 184,
+   "calls": 200,
    "cold_verdict": "ready",
    "committed": 7,
    "confirmed": 9,
@@ -48,9 +48,9 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
-    "major": 6,
-    "unsettled": 0
+    "critical": 1,
+    "major": 2,
+    "unsettled": 5
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -58,7 +58,7 @@
    "total_shift_bits": 0.2204429174310834
   },
   {
-   "calls": 167,
+   "calls": 173,
    "cold_verdict": "ready",
    "committed": 2,
    "confirmed": 9,
@@ -69,9 +69,9 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
-    "major": 6,
-    "unsettled": 0
+    "critical": 1,
+    "major": 2,
+    "unsettled": 3
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -79,10 +79,10 @@
    "total_shift_bits": 0.34456819084815105
   }
  ],
- "shipped_round": 1,
+ "shipped_round": 2,
  "step1_not_fixed": [
   {
-   "action": "flip_sign",
+   "action": null,
    "amendment": "",
    "category": "sign",
    "confirmation": "confirmed 2 of 2",
@@ -90,10 +90,10 @@
    "items": [
     "n3->n0"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
    "severity": "critical",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "shift_weight",
@@ -110,7 +110,7 @@
    "status": "committed"
   },
   {
-   "action": "swap_weights",
+   "action": null,
    "amendment": "",
    "category": "relative_strength",
    "confirmation": "confirmed 2 of 2",
@@ -119,13 +119,13 @@
     "n13->n12",
     "n14->n12"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
    "severity": "major",
-   "status": "committed"
+   "status": "record"
   },
   {
-   "action": "regen_relation",
+   "action": null,
    "amendment": "",
    "category": "non_parent_mechanism",
    "confirmation": "confirmed 2 of 2",
@@ -133,10 +133,10 @@
    "items": [
     "n2->n1"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
    "severity": "major",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "shift_report",
@@ -147,13 +147,13 @@
    "items": [
     "n1"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "carry_over",
+   "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
    "severity": "major",
-   "status": "committed"
+   "status": "carry_over"
   },
   {
-   "action": "flip_report",
+   "action": null,
    "amendment": "",
    "category": "report_direction",
    "confirmation": "confirmed 2 of 2",
@@ -161,24 +161,10 @@
    "items": [
     "n2"
    ],
-   "outcome": "persisting",
-   "reason": "",
+   "outcome": "record",
+   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
    "severity": "critical",
-   "status": "committed"
-  },
-  {
-   "action": "rewrite_claim",
-   "amendment": "",
-   "category": "claim_meaning",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F7",
-   "items": [
-    "n5"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
+   "status": "record"
   },
   {
    "action": "delete_gate",
@@ -193,20 +179,6 @@
    "reason": "illegal proposal: the gate's cluster has other claims",
    "severity": "major",
    "status": "proposal"
-  },
-  {
-   "action": "regen_gate_text",
-   "amendment": "",
-   "category": "gate_alone",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F8",
-   "items": [
-    "n6"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
   },
   {
    "action": "record",

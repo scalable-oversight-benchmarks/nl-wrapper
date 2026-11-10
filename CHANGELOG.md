@@ -62,6 +62,26 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): the edit gate (D-184). An edit is judged before it is
+  kept, and gets one more attempt before it is undone.
+  - After a unit's new texts pass their checks, the confirmers judge each
+    finding the unit was made for, on the case as the unit leaves it. Gone,
+    or real at a lower severity (a partial fix): kept. Still real at its
+    severity or above: the unit is undone.
+  - Before it is undone for good, a unit with a text edit is made once
+    more, its writers told what the first attempt wrote and what was wrong
+    with it: the judges' reasons, or the lines of the check its new text
+    failed. This now holds for every judged check on a unit's new text (a
+    claim rewrite that ties claims together, a link or report that no
+    longer reads at its number or direction, a gate that fails, an aligned
+    pair that clashes, a setting edit that breaks an item); it was only the
+    mechanism and observation checks. A number edit gets its verdict and no
+    second attempt.
+  - The round's re-check takes the gate's verdict when nothing the finding
+    rests on changed later in the round, and asks again only for the rest.
+  - A failed edit's reason in the round report can now read "the edit left
+    its finding standing: …".
+
 - Review (contract): a new line for the confirmation's message, used when
   an edit's result is judged right after it is made (the edit gate, D-184):
   it says the case shown is the round's starting one and lists the

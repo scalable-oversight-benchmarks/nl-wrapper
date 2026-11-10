@@ -13,7 +13,7 @@ most one setting edit a round (`write_once`), and at most `REWRITE_CAP`
 over the review."""
 from ..stage2 import ADVISORY_ONLY_CHECKS, CHECK_ROWS, MEASURE_ONLY_CHECKS
 from ..util import ThreadPool
-from .recheck import run_recheck
+from .recheck import run_recheck, said
 from .stage import write_once
 from .state import UnitFailed
 
@@ -53,7 +53,9 @@ def check_setting(st, before, workers=8):
             raise UnitFailed(f"after the setting edit, the {g.title} of {k} gave no verdict")
         if found and passed:
             raise UnitFailed(f"after the setting edit, {k} fails the {g.title}: "
-                             + " ".join(" ".join(lines).split())[:240])
+                             + " ".join(" ".join(lines).split())[:240],
+                             feedback=f"with the new sentence in the setting, {k} no longer "
+                                      f"holds up: {said(lines, found)}")
     st.say(f"review: setting edit, {len(todo)} item(s) judged again on the new setting")
     return len(todo)
 

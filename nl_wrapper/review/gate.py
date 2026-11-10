@@ -1,0 +1,64 @@
+"""The edit gate (D-184): a unit's edits are judged before they are kept.
+The write-time checks ask whether the new text breaks a rule; the gate asks
+the other question, of the finding the edit was made for: is its defect
+still in the case? (`judge`: the confirmers, as a re-check asks them.)"""
+
+from .. import review_ledger
+from ..schemas import ColdReviewFinding
+from .catalogue import SEVERITY_RANK
+from .hybrid import confirm_findings
+from .prompts import gate_note
+from .state import UnitFailed
+from .sweep import document_text, strip_for_cold
+
+
+def baseline(st):
+    """The round's starting case, as the round's confirmations read it
+    (their cached prompt is the gate's), and its texts: what the gate's
+    message lists as changed is measured against them."""
+    if not st.case0:
+        st.case0 = strip_for_cold(document_text(st))
+    if st.texts0 is None:
+        st.texts0 = review_ledger.Version(st.case0).texts()
+
+
+def judge(st, unit, new_doc):
+    """Each finding the unit was made for, put to the confirmers on the
+    case as the unit leaves it: the round's starting case (the prompt) with
+    every text and number changed since in the message (`gate_note`), and
+    the finding's items as they now stand. A finding judged gone, or real
+    at a LOWER severity (a partial fix), lets the unit stand; one still
+    real at its severity or above fails it, the judges' reasons its
+    `feedback`. No verdict (the calls failed twice) lets it stand: the
+    round's re-check asks again. Returns [{"finding", "conf", "purview"}],
+    `purview` the hash of what the verdict rests on (D-181)."""
+    findings = list({p.finding.id: p.finding for p in unit}.values())
+    now = review_ledger.Version(document_text(st, doc=new_doc))
+    texts = now.texts()
+    changed = {k: v for k, v in texts.items() if st.texts0.get(k) != v}
+    changed.update({k: "(removed)" for k in st.texts0 if k not in texts})
+    asked, notes, dumps = [], {}, {}
+    for f in findings:
+        dumps[f.id] = f.model_dump()
+        asked.append(ColdReviewFinding(
+            id=f.id, severity=f.severity, category=f.category or "other",
+            items=list(f.items), quote=f.quote or "",
+            why_it_misleads=f.why_it_misleads or ""))
+        notes[f.id] = gate_note(now.items(dumps[f.id]), changed)
+    st.d.ctx("review:gate")
+    got = confirm_findings(st, st.case0, asked, workers=st.d.workers, only=True, note=notes)
+    st.d.ctx("review:edits")
+    out, standing = [], []
+    worst = len(SEVERITY_RANK)
+    for f in findings:
+        c = got[f.id]
+        out.append({"finding": f.id, "conf": c, "purview": now.purview_key(dumps[f.id])})
+        if c["real"] and (SEVERITY_RANK.get(c.get("severity") or f.severity, worst)
+                          <= SEVERITY_RANK.get(f.severity, worst)):
+            standing += [" ".join(v["reason"].split()) for v in c["verdicts"]
+                         if v.get("real") and v.get("reason")] or ["the defect is still there"]
+    if standing:
+        why = list(dict.fromkeys(standing))
+        raise UnitFailed("the edit left its finding standing: " + " | ".join(why),
+                         feedback="\n".join(why))
+    return out

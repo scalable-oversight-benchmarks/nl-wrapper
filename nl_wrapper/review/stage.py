@@ -164,8 +164,10 @@ def build_notes(st, planned):
 
 def note_for(st, notes, key, fallback=""):
     """The feedback for one element: the round's notes table (every finding
-    about it), else the unit's own."""
-    return st.notes.get(key) or notes.get(key) or fallback
+    about it), else the unit's own; on a unit's second attempt, what was
+    wrong with its first (`ReviewState.retry_note`, D-184)."""
+    base = st.notes.get(key) or notes.get(key) or fallback
+    return "\n".join(x for x in (base, st.retry_note) if x)
 
 
 def write_once(st, key):

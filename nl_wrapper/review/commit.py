@@ -3,9 +3,11 @@ commit or undo, with the plan following the edited claims."""
 
 from .. import causal_graph, errors
 from ..util import trunc as _trunc
+from . import gate
 from .claims import (
     CLAIM_EDITS,
     CLAIM_RULES,
+    ONLY_REMOVE,
     check_claim_edit,
     check_gates_at,
     check_replaced_gate,
@@ -17,7 +19,7 @@ from .claims import (
     subtract_only,
 )
 from .legality import action_direction, action_kind, move_sign, record_round_moves, touch_keys
-from .recheck import run_recheck
+from .recheck import run_recheck, said
 from .setting import apply_setting, check_setting
 from .stage import (
     apply_structure,
@@ -49,13 +51,15 @@ from .writers import (
 
 
 def execute_unit(st, unit):
-    """Stage, write and commit one unit; nothing of a failed unit is kept."""
+    """Stage, write, check and judge one unit; nothing of a failed unit is
+    kept. The edit gate (D-184): a unit whose new text fails a judged check,
+    or leaves its finding standing (`gate.judge`), is undone and made ONCE
+    more, its writers told what was wrong; failing again, it is undone for
+    good."""
     d = st.d
     snap = d.snapshot()
     edited0, fitted0 = set(st.edited), set(st.fitted)
-    st._unit_written, st._unit_links = set(), set()
-    graph = causal_graph.graph_from_document(st.doc)
-    numbers, structure, impact, log = [], [], None, []
+    gate.baseline(st)
     notes = {}
     for p in unit:
         for k in touch_keys(st, p.action)[0]:
@@ -67,44 +71,26 @@ def execute_unit(st, unit):
             p.moved = {q: (st.history.round, t, move_sign(st, p.action, q),
                            tuple(sorted(p.action.items[1:])) if t == "swap_weights" else ())
                        for q, t in touch_keys(st, p.action)[1].items()}
-    try:
-        # structure first: the number edits then act on the new links
-        for p in unit:
-            if action_kind(p.action) == "structure":
-                structure.append(stage_structure(st, graph, p))
-        for p in unit:
-            if action_kind(p.action) == "number":
-                numbers.append(stage_numbers(st, graph, p))
-        new_doc = causal_graph.check_document(graph) if numbers or structure else st.doc
-        if numbers or structure:
-            impact = model_impact(st, new_doc)
-        if structure:
-            apply_structure(st, new_doc, structure)
-        elif numbers:
-            refresh_numbers(st, new_doc)
-        _write_unit_texts(st, unit, notes)
-        errs = d.gen_errors[snap["gen_errors"]:]
-        if errs:
-            raise UnitFailed("writer errors: " + "; ".join(e["error"] for e in errs)[:600])
-    except Exception as exc:  # noqa: BLE001 — nothing half-done is committed
-        # a programming error raises in a strict run; in a real one it is
-        # recorded and the unit reads "internal error", never a failed edit
-        bug = (errors.internal(exc, f"review unit {unit[0].finding.id}")
-               or any(e.get("internal") for e in d.gen_errors[snap["gen_errors"]:]))
-        # an impact-limit failure reads as any failed unit; it is flagged
-        name = "UnitFailed" if isinstance(exc, UnitFailed) else type(exc).__name__
-        log = [f"{name}: {exc}",
-               *(f"writer error: {e['stage']}: {e['error']}"
-                 for e in d.gen_errors[snap["gen_errors"]:])]
-        restore(st, snap)
-        st.edited, st.fitted = edited0, fitted0
-        for p in unit:
-            p.status = "carry_over"
-            p.reason = ("internal error: " if bug else "unit failed: ") + _trunc(log[0], 300)
-            p.failure_log = log
-            p.over_impact = isinstance(exc, OverImpact)
-            p.deferred = isinstance(exc, RewrittenThisRound)
-        return False
+    st.retry_note = ""
+    for attempt in (1, 2):
+        st._unit_written, st._unit_links = set(), set()
+        try:
+            new_doc, numbers, structure, impact = _stage_and_write(st, unit, notes)
+            checks = gate.judge(st, unit, new_doc)
+            break
+        except Exception as exc:  # noqa: BLE001 — nothing half-done is committed
+            again = _retry_note(st, unit, exc, snap) if attempt == 1 else ""
+            if not again:
+                _fail_unit(st, unit, exc, snap)
+            restore(st, snap)
+            st.edited, st.fitted = edited0, fitted0
+            st.retry_note = again
+            if not again:
+                return False
+            st.say(f"review unit [{', '.join(p.finding.id for p in unit)}]: undone, made once "
+                   f"more — {_trunc(str(exc), 200)}")
+    st.retry_note = ""
+    st.gate_checks += [{**c, "attempt": attempt} for c in checks]
     st.doc = new_doc
     if impact is not None:
         st.h_now = impact["hypothesis_full_reveal"][1]
@@ -126,6 +112,73 @@ def execute_unit(st, unit):
     for p in unit:
         p.status = "committed"
     return True
+
+
+def _stage_and_write(st, unit, notes):
+    """One attempt at a unit: its structure and number edits staged on the
+    pf graph (structure first: the number edits then act on the new links),
+    the model's movement measured, its texts written and checked. Returns
+    (the document with its numbers, the number records, the structure
+    records, the impact); raises on anything that fails."""
+    d = st.d
+    errors0 = len(d.gen_errors)
+    graph = causal_graph.graph_from_document(st.doc)
+    numbers, structure, impact = [], [], None
+    for p in unit:
+        if action_kind(p.action) == "structure":
+            structure.append(stage_structure(st, graph, p))
+    for p in unit:
+        if action_kind(p.action) == "number":
+            numbers.append(stage_numbers(st, graph, p))
+    new_doc = causal_graph.check_document(graph) if numbers or structure else st.doc
+    if numbers or structure:
+        impact = model_impact(st, new_doc)
+    if structure:
+        apply_structure(st, new_doc, structure)
+    elif numbers:
+        refresh_numbers(st, new_doc)
+    _write_unit_texts(st, unit, notes)
+    errs = d.gen_errors[errors0:]
+    if errs:
+        raise UnitFailed("writer errors: " + "; ".join(e["error"] for e in errs)[:600])
+    return new_doc, numbers, structure, impact
+
+
+def _retry_note(st, unit, exc, snap):
+    """What a unit's second attempt is told of its first, or "" when it gets
+    none: only a failure a rewrite may answer (`UnitFailed.feedback`), in a
+    unit with a text edit (a number edit's words follow its number: written
+    again, they read the same). The note: what the first attempt wrote, and
+    what was wrong with it (a block, as `unique_blocks` reads them)."""
+    feedback = getattr(exc, "feedback", None) if isinstance(exc, UnitFailed) else None
+    if not feedback or all(action_kind(p.action) in ("number", "structure") for p in unit):
+        return ""
+    wrote = [f'  {k}: "{v["after"]}"' for fam in _text_diff(st.d, snap).values()
+             for k, v in fam.items() if isinstance(v["after"], str) and v["after"]]
+    return "\n".join(["- an earlier attempt at this edit was made and undone. It wrote:",
+                      *wrote, "  What was still wrong with it:",
+                      *(f"  {line.strip()}" for line in feedback.splitlines() if line.strip())])
+
+
+def _fail_unit(st, unit, exc, snap):
+    """Record a unit's failure on its edits (before the state is put back:
+    the log reads the writers' errors)."""
+    d = st.d
+    # a programming error raises in a strict run; in a real one it is
+    # recorded and the unit reads "internal error", never a failed edit
+    bug = (errors.internal(exc, f"review unit {unit[0].finding.id}")
+           or any(e.get("internal") for e in d.gen_errors[snap["gen_errors"]:]))
+    # an impact-limit failure reads as any failed unit; it is flagged
+    name = "UnitFailed" if isinstance(exc, UnitFailed) else type(exc).__name__
+    log = [f"{name}: {exc}",
+           *(f"writer error: {e['stage']}: {e['error']}"
+             for e in d.gen_errors[snap["gen_errors"]:])]
+    for p in unit:
+        p.status = "carry_over"
+        p.reason = ("internal error: " if bug else "unit failed: ") + _trunc(log[0], 300)
+        p.failure_log = log
+        p.over_impact = isinstance(exc, OverImpact)
+        p.deferred = isinstance(exc, RewrittenThisRound)
 
 
 def _plan_follows(st, snap):
@@ -272,7 +325,9 @@ class _UnitTexts:
                 if mode == "remove" and new_words(before, d.glossary.get(x)):
                     raise UnitFailed(f"the edit of {x} for a minor finding brought in new words "
                                      f"({', '.join(new_words(before, d.glossary.get(x)))}): "
-                                     "a minor finding's claim edit only removes words")
+                                     "a minor finding's claim edit only removes words",
+                                     feedback=ONLY_REMOVE.format(words=", ".join(
+                                         new_words(before, d.glossary.get(x)))))
                 st.claim_checks[x] = check_claim_edit(st, x, before,
                                                        replacing=(mode == "replace"))
                 done |= claim_cascade(st, x, notes, done=done, before=before,
@@ -483,28 +538,34 @@ class _UnitTexts:
             if clash is not None:
                 p, q = sorted(clash.get("pair") or (x1, x2))
                 still = "still " if {p, q} == {x1, x2} else "now "
+                about = _trunc(repr(clash.get("fact") or ""), 160)
                 raise UnitFailed(f"{p}->{y} and {q}->{y} {still}assume opposite things about "
-                                 + _trunc(repr(clash.get("fact") or ""), 160))
+                                 + about, feedback=f"the accounts {p}->{y} and {q}->{y} "
+                                 f"{still}assume opposite things about {about}")
             for k in ((x1, y), (x2, y)):
-                _l, found, err = run_recheck(st, "edge", k)
+                lines, found, err = run_recheck(st, "edge", k)
                 if err:
                     raise UnitFailed(f"the strength check of {k[0]}->{k[1]} gave no verdict")
                 bad = [f for f in found if f.get("kind") in ("direction", "magnitude")]
                 if bad:
                     raise UnitFailed(f"aligned, {k[0]}->{k[1]} no longer reads at its number "
                                      f"({bad[0].get('kind')}): "
-                                     + _trunc(bad[0].get("note", ""), 200))
+                                     + _trunc(bad[0].get("note", ""), 200),
+                                     feedback=f"{k[0]}->{k[1]} no longer reads at its "
+                                              f"strength: {said(lines, bad)}")
 
     def check_new_links(self):
         for k in self.added:
-            _l, found, err = run_recheck(self.st, "edge", k)
+            lines, found, err = run_recheck(self.st, "edge", k)
             if err:
                 raise UnitFailed(f"the direction check of the new link {k[0]}->{k[1]} "
                                  f"gave no verdict")
             bad = [f for f in found if f.get("kind") == "direction"]
             if bad:
                 raise UnitFailed(f"the new link {k[0]}->{k[1]} reads the other way from its "
-                                 "number: " + _trunc(bad[0].get("note", ""), 200))
+                                 "number: " + _trunc(bad[0].get("note", ""), 200),
+                                 feedback=f"{k[0]}->{k[1]} reads the other way from its "
+                                          f"direction: {said(lines, bad)}")
 
     def check_rewritten(self):
         """Every link at a rewritten claim is judged again by the edge check;
@@ -515,13 +576,16 @@ class _UnitTexts:
             for k in links_at(d, x):
                 if k not in d.relations:
                     continue
-                _l, found, err = run_recheck(st, "edge", k)
+                lines, found, err = run_recheck(st, "edge", k)
                 if err:
                     raise UnitFailed(f"the direction re-check of {k[0]}->{k[1]} gave no verdict")
                 bad = [f for f in found if f.get("kind") == "direction"]
                 if bad:
                     raise UnitFailed(f"after the rewrite of {x}, {k[0]}->{k[1]} reads the "
                                      f"other way from its number: "
-                                     + _trunc(bad[0].get("note", ""), 200))
+                                     + _trunc(bad[0].get("note", ""), 200),
+                                     feedback=f"with the new wording of {x}, {k[0]}->{k[1]} "
+                                     f"reads the other way from its direction: "
+                                     f"{said(lines, bad)}")
             if (st.claim_checks.get(x) or {}).get("kind") in ("additive", "substitutive"):
                 check_strength_after_rewrite(st, x)

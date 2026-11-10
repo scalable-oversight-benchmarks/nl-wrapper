@@ -19,6 +19,13 @@ def run_recheck(st, gate_name, key):
     return (st.recheck or recheck_item)(st, gate_name, key)
 
 
+def said(lines, found):
+    """What a check found wrong with a new text, for the writer's second
+    attempt (`UnitFailed.feedback`, D-184): its own repair lines, else its
+    first finding's note."""
+    return "\n".join(lines) or " ".join(str((found or [{}])[0].get("note") or "").split())
+
+
 def recheck_item(st, gate_name, key):
     """`run_recheck`'s judgment itself: the gate run on the one item."""
     d = st.d

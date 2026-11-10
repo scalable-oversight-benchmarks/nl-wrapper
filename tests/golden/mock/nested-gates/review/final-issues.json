@@ -10,13 +10,13 @@
  },
  "counts": {
   "by_impact": {
-   "critical": 2,
-   "major": 6
+   "critical": 1,
+   "major": 5
   },
-  "disputed": 0,
+  "disputed": 3,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 8
+  "unresolved": 3
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -61,72 +61,6 @@
     }
    ],
    "id": "I1",
-   "impact": "critical",
-   "items": [
-    {
-     "id": "n1->n0",
-     "source": "n1",
-     "target": "n0",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4154 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.414 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n0",
-     "text": "claim hypothesis holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I2",
-   "impact": "critical",
-   "items": [
-    {
-     "claim": "n2",
-     "id": "n2-ve",
-     "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.42625745950554134 given this report.",
-     "type": "report"
-    },
-    {
-     "id": "n2",
-     "text": "claim n2 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "report_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I3",
    "impact": "major",
    "items": [
     {
@@ -174,67 +108,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I4",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n9->n0",
-     "source": "n9",
-     "target": "n0",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.937 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5163 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n9",
-     "text": "claim n9 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n0",
-     "text": "claim hypothesis holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I5",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "starting_credence",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I6",
+   "id": "I2",
    "impact": "major",
    "items": [
     {
@@ -258,31 +132,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I7",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n4",
-     "text": "claim n4 holds, as revised",
-     "type": "claim"
-    }
-   ],
-   "kind": "claim_meaning",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I8",
+   "id": "I3",
    "impact": "major",
    "items": [
     {
@@ -306,6 +156,111 @@
    "kind": "missing_mechanism",
    "status": "unresolved",
    "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I4",
+   "impact": "critical",
+   "items": [
+    {
+     "claim": "n2",
+     "id": "n2-ve",
+     "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.42625745950554134 given this report.",
+     "type": "report"
+    },
+    {
+     "id": "n2",
+     "text": "claim n2 holds",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_strength",
+   "note": "3 judgments call it a defect, 2 do not.",
+   "status": "disputed",
+   "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Automated check",
+     "text": "The link account reads as weak; the number behind it is substantial."
+    },
+    {
+     "label": "Number",
+     "text": "substantial"
+    },
+    {
+     "label": "Read as",
+     "text": "weak"
+    },
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I5",
+   "impact": "major",
+   "items": [
+    {
+     "id": "n9->n0",
+     "source": "n9",
+     "target": "n0",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.937 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5163 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n9",
+     "text": "claim n9 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n0",
+     "text": "claim hypothesis holds",
+     "type": "claim"
+    }
+   ],
+   "kind": "link_strength",
+   "note": "8 judgments call it a defect, 2 do not.",
+   "status": "disputed",
+   "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I6",
+   "impact": "major",
+   "items": [
+    {
+     "id": "n1",
+     "text": "claim n1 holds",
+     "type": "claim"
+    }
+   ],
+   "kind": "starting_credence",
+   "note": "3 judgments call it a defect, 2 do not.",
+   "status": "disputed",
+   "summary": "(mock)"
   }
  ],
  "kinds": {
@@ -322,13 +277,6 @@
    "group": "numbers",
    "repaired": false,
    "title": "Cause order"
-  },
-  "claim_meaning": {
-   "description": "A claim whose wording misleads about what it asserts.",
-   "found": 1,
-   "group": "soundness",
-   "repaired": false,
-   "title": "Claim meaning"
   },
   "claims_inform_each_other": {
    "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
@@ -430,7 +378,7 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 2,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"

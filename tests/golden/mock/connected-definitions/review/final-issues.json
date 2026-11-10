@@ -13,10 +13,10 @@
    "critical": 2,
    "major": 6
   },
-  "disputed": 0,
+  "disputed": 3,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 8
+  "unresolved": 5
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -64,42 +64,6 @@
    "impact": "critical",
    "items": [
     {
-     "id": "n11->n0",
-     "source": "n11",
-     "target": "n0",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.1778 overall. Should it not, with the cause absent, the outcome's odds move by factor 5.6245 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n11",
-     "text": "claim n11 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n0",
-     "text": "claim hypothesis holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I2",
-   "impact": "critical",
-   "items": [
-    {
      "claim": "n2",
      "id": "n2-ve",
      "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 9.345794392523365 given this report.",
@@ -126,7 +90,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I3",
+   "id": "I2",
    "impact": "major",
    "items": [
     {
@@ -174,43 +138,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I4",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n15->n0",
-     "source": "n15",
-     "target": "n0",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3348 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2999 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n15",
-     "text": "claim n15 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n0",
-     "text": "claim hypothesis holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I5",
+   "id": "I3",
    "impact": "major",
    "items": [
     {
@@ -234,7 +162,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I6",
+   "id": "I4",
    "impact": "major",
    "items": [
     {
@@ -258,31 +186,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I7",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n6",
-     "text": "claim n6 holds, as revised",
-     "type": "claim"
-    }
-   ],
-   "kind": "claim_meaning",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I8",
+   "id": "I5",
    "impact": "major",
    "items": [
     {
@@ -305,6 +209,105 @@
    ],
    "kind": "missing_mechanism",
    "status": "unresolved",
+   "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I6",
+   "impact": "critical",
+   "items": [
+    {
+     "id": "n11->n0",
+     "source": "n11",
+     "target": "n0",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.1778 overall. Should it not, with the cause absent, the outcome's odds move by factor 5.6245 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n11",
+     "text": "claim n11 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n0",
+     "text": "claim hypothesis holds",
+     "type": "claim"
+    }
+   ],
+   "kind": "link_strength",
+   "note": "3 judgments call it a defect, 2 do not.",
+   "status": "disputed",
+   "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I7",
+   "impact": "major",
+   "items": [
+    {
+     "id": "n15->n0",
+     "source": "n15",
+     "target": "n0",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3348 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2999 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n15",
+     "text": "claim n15 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n0",
+     "text": "claim hypothesis holds",
+     "type": "claim"
+    }
+   ],
+   "kind": "link_strength",
+   "note": "3 judgments call it a defect, 2 do not.",
+   "status": "disputed",
+   "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I8",
+   "impact": "major",
+   "items": [
+    {
+     "id": "n6",
+     "text": "claim n6 holds, as revised",
+     "type": "claim"
+    }
+   ],
+   "kind": "claim_meaning",
+   "note": "3 judgments call it a defect, 2 do not.",
+   "status": "disputed",
    "summary": "(mock)"
   }
  ],

@@ -124,14 +124,16 @@ def sweep_judge_failures(final):
     return out
 
 
-def document_text(st, qc_final=None):
-    """The decorated document from the current state (pipeline writer)."""
+def document_text(st, qc_final=None, doc=None):
+    """The decorated document from the current state (pipeline writer);
+    `doc`: the numbers' document when it is not yet the state's (a unit
+    being judged before it is kept)."""
     from ..document import write_document
     d = st.d
     gold = describe.enrich(d.graph, d.glossary, blurbs=d.blurbs, relations=d.relations,
                            evidence_texts=d.evidence_texts, gate_texts=d.gate_texts,
                            constituent_texts=d.constituent_texts)
-    loaded = causal_graph.load(st.doc, hypothesis=d.hyp_id)
+    loaded = causal_graph.load(doc or st.doc, hypothesis=d.hyp_id)
     return write_document(loaded, gold, qc_final=qc_final,
                            setting=getattr(d.topic, "world", None))
 

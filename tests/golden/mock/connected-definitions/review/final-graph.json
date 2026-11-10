@@ -678,9 +678,9 @@
     },
     "issues": [
      {
-      "id": "I1",
+      "id": "I6",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -699,9 +699,9 @@
     },
     "issues": [
      {
-      "id": "I4",
+      "id": "I7",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -720,7 +720,7 @@
     },
     "issues": [
      {
-      "id": "I8",
+      "id": "I5",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -741,7 +741,7 @@
     },
     "issues": [
      {
-      "id": "I3",
+      "id": "I2",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -762,7 +762,7 @@
     },
     "issues": [
      {
-      "id": "I3",
+      "id": "I2",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1160,7 +1160,7 @@
     },
     "issues": [
      {
-      "id": "I2",
+      "id": "I1",
       "kind": "report_strength",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1507,15 +1507,15 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I1",
+      "id": "I6",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      },
      {
-      "id": "I4",
+      "id": "I7",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1535,19 +1535,19 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I3",
+      "id": "I2",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
      },
      {
-      "id": "I5",
+      "id": "I3",
       "kind": "starting_credence",
       "status": "unresolved",
       "summary": "(mock)"
      },
      {
-      "id": "I8",
+      "id": "I5",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1569,13 +1569,13 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I2",
+      "id": "I1",
       "kind": "report_strength",
       "status": "unresolved",
       "summary": "(mock)"
      },
      {
-      "id": "I3",
+      "id": "I2",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1597,7 +1597,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I3",
+      "id": "I2",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1619,7 +1619,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I8",
+      "id": "I5",
       "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1655,9 +1655,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I7",
+      "id": "I8",
       "kind": "claim_meaning",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1734,9 +1734,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I1",
+      "id": "I6",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1756,7 +1756,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I6",
+      "id": "I4",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1806,9 +1806,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
+      "id": "I7",
       "kind": "link_strength",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
