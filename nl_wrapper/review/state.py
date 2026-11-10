@@ -28,6 +28,10 @@ class History:
     #: (type, items, to_band) -> [(round, why)]: edits refused by the
     #: permission check or failed
     dead_ends: dict = field(default_factory=dict)
+    #: edit signature -> {"round", "note"}: what a failed edit's last attempt
+    #: wrote and what was wrong with it, for the writer of the same edit in
+    #: a later round (D-194)
+    failed_writes: dict = field(default_factory=dict)
     #: claim -> {"round", "before", "after"}: the stage-1 plan entries the
     #: review replaced (the plan follows the review)
     plan_edits: dict = field(default_factory=dict)
@@ -191,11 +195,15 @@ class UnitFailed(Exception):
     """A unit's edits cannot be kept. `feedback`: what was wrong with the
     text it wrote, in the writer's words, when one more attempt told so
     might pass (a judged check on the new text, or the edit gate: D-184);
-    None for a failure no rewrite answers (a limit, a lost call, a number)."""
+    None for a failure no rewrite answers (a limit, a lost call, a number).
+    `again` False: the feedback is for a LATER round's writer only, and
+    this round makes no second attempt (the edit gate, when the edit
+    changed no text its finding names: D-194)."""
 
-    def __init__(self, message, feedback=None):
+    def __init__(self, message, feedback=None, again=True):
         super().__init__(message)
         self.feedback = feedback
+        self.again = again
 
 
 class RewrittenThisRound(UnitFailed):

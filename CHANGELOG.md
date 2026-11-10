@@ -62,6 +62,14 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): two changes to an edit's second chances (D-194).
+  - What a failed edit's last attempt wrote, and what was wrong with it,
+    is kept (`History.failed_writes`) and told to the writer of the same
+    edit in a later round, on its first attempt there.
+  - No second attempt in the round when the edit gate finds the finding
+    still standing and the edit changed none of the texts the finding
+    names: the same edit cannot reach the defect. The failure's reason
+    says so; the finding's fallback edit runs as before.
 - Review (minor, a fix): a unit undone after its SECOND attempt is fully
   undone. Restoring a snapshot handed the snapshot's own tables to the
   live case, so the second attempt wrote into the snapshot and the second

@@ -137,9 +137,15 @@ def _state(folder, tmp_path):
     return st
 
 
-def _finding(i, sev, action, fallback=None):
-    return ReviewFinding(id=f"F{i}", severity=sev, items=list(action.items),
+def _finding(i, sev, action, fallback=None, items=None):
+    return ReviewFinding(id=f"F{i}", severity=sev, items=items or list(action.items),
                          action=action, fallback=fallback or ReviewAction())
+
+
+def _link_finding(i, sev, k):
+    """A finding ON the link `k`, for a rewrite of the link's text."""
+    return _finding(i, sev, ReviewAction(type="regen_relation", items=list(k)),
+                    items=[f"{k[0]}->{k[1]}"])
 
 
 def _failing_rows(rows, check):
@@ -2157,7 +2163,8 @@ def test_the_round_that_ships_is_the_one_its_ledger_leaves_least_open():
 
 def _gated(plain_run, tmp_path, answer):
     """A review state whose edit-gate judges answer `answer(n)` to the n-th
-    gate question (None: the oracle's "fixed"), and every call made."""
+    gate question (None: the oracle's "fixed"), and every call made. Each
+    writing of a link's text reads differently from the last."""
     from nl_wrapper.client import LLMClient
     st = _state(plain_run, tmp_path)
     base, calls, asked = oracle_mock(json.loads(st.doc)), [], []
@@ -2169,7 +2176,12 @@ def _gated(plain_run, tmp_path, answer):
             got = answer(len(asked))
             if got is not None:
                 return got
-        return base(kind=kind, schema=schema, system=system, user=user)
+        got = base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "edge_reasons":       # a link written again reads differently
+            n = sum(1 for k, _u in calls if k == "edge_reasons")
+            for r in got.reasons:
+                r.if_true = f"{r.if_true.rstrip('.')}, by the tally of week {n}."
+        return got
     st.d.client = LLMClient(mock=mock)
     return st, calls, asked
 
@@ -2189,7 +2201,7 @@ def test_an_edit_that_leaves_its_finding_standing_is_made_once_more_then_undone(
     k = next(iter(st.d.relations))
     before = dict(st.d.relations)
     units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
-        _finding(1, "major", ReviewAction(type="regen_relation", items=list(k)))]))
+        _link_finding(1, "major", k)]))
     assert R.execute_unit(st, units[0]) is False
     assert len(asked) == 4                                  # two judges, two attempts
     # the judges read the round's starting case, and what changed in the message
@@ -2215,6 +2227,54 @@ def test_an_edit_that_leaves_its_finding_standing_is_made_once_more_then_undone(
 
 
 @needs_pf
+def test_an_edit_that_missed_its_findings_text_is_not_made_again_this_round(plain_run,
+                                                                           tmp_path):
+    """D-194: an edit the gate judges to have left its finding standing,
+    having changed NONE of the texts the finding names (here a finding on
+    two claims, answered by a rewrite of the link between them), gets no
+    second attempt: written again, the same edit cannot reach the defect.
+    The reason says so, for the next round's reviewer."""
+    from nl_wrapper.schemas import ConfirmVerdict
+    still = ConfirmVerdict(real=True, severity="major", reason="the claim is unchanged")
+    st, calls, asked = _gated(plain_run, tmp_path, lambda n: still)
+    k = next(iter(st.d.relations))
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_relation", items=list(k)))]))
+    assert R.execute_unit(st, units[0]) is False
+    assert len(asked) == 2                                  # two judges, ONE attempt
+    assert R.GATE_MISSED in units[0][0].reason
+    assert not [u for _k, u in calls if "an earlier attempt at this edit" in u]
+
+
+@needs_pf
+def test_a_failed_edits_writer_in_the_next_round_reads_what_went_wrong(plain_run, tmp_path):
+    """D-194: what a failed edit's last attempt wrote, and what was wrong
+    with it, is kept for the same edit's writer in a LATER round: its first
+    attempt there reads it. The round the edit failed in does not."""
+    from nl_wrapper.schemas import ConfirmVerdict
+    still = ConfirmVerdict(real=True, severity="major", reason="the route is still there")
+    st, calls, asked = _gated(plain_run, tmp_path, lambda n: still if n <= 4 else None)
+    k = next(iter(st.d.relations))
+
+    def unit():
+        units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+            _link_finding(1, "major", k)]))
+        return units[0]
+    assert R.execute_unit(st, unit()) is False              # both attempts fail
+    (kept,) = st.history.failed_writes.values()
+    assert kept["round"] == 1 and "the route is still there" in kept["note"]
+    # the same round: an edit of the same signature starts clean
+    st.written.clear()
+    n0 = len(calls)
+    st.history.round = 2
+    assert R.execute_unit(st, unit()) is True
+    first = [u for kind, u in calls[n0:] if kind != "review_confirm"
+             and "an earlier attempt at this edit was made and undone" in u]
+    assert first and all("the route is still there" in u for u in first)
+    assert st.gate_checks[-1]["attempt"] == 1
+
+
+@needs_pf
 def test_the_gate_keeps_a_fix_a_partial_fix_and_a_second_attempt_that_works(plain_run,
                                                                            tmp_path):
     """D-184: an edit judged to have fixed its finding is kept, its verdict
@@ -2228,7 +2288,7 @@ def test_the_gate_keeps_a_fix_a_partial_fix_and_a_second_attempt_that_works(plai
         st, _calls, asked = _gated(plain_run, tmp_path, answer)
         k = next(iter(st.d.relations))
         units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
-            _finding(1, severity, ReviewAction(type="regen_relation", items=list(k)))]))
+            _link_finding(1, severity, k)]))
         return R.execute_unit(st, units[0]), st, asked
     ok, st, asked = run("major", lambda n: None)            # the oracle: fixed
     assert ok and len(asked) == 2

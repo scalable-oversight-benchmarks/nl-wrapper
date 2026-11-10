@@ -19,7 +19,14 @@ from .claims import (
     rewrite_definition,
     subtract_only,
 )
-from .legality import action_direction, action_kind, move_sign, record_round_moves, touch_keys
+from .legality import (
+    action_direction,
+    action_kind,
+    edit_sig,
+    move_sign,
+    record_round_moves,
+    touch_keys,
+)
 from .recheck import run_recheck, said
 from .setting import apply_setting, check_setting
 from .stage import (
@@ -72,21 +79,29 @@ def execute_unit(st, unit):
             p.moved = {q: (st.history.round, t, move_sign(st, p.action, q),
                            tuple(sorted(p.action.items[1:])) if t == "swap_weights" else ())
                        for q, t in touch_keys(st, p.action)[1].items()}
-    st.retry_note = ""
+    # what an earlier round's attempt at the same edit wrote, and why it
+    # failed (D-194)
+    earlier = "\n".join(dict.fromkeys(
+        w["note"] for w in (st.history.failed_writes.get(edit_sig(p.action)) for p in unit)
+        if w and w["round"] < st.history.round))
+    st.retry_note = earlier
+    before = gate.texts_now(st)
     for attempt in (1, 2):
         st._unit_written, st._unit_links = set(), set()
         try:
             new_doc, numbers, structure, impact = _stage_and_write(st, unit, notes)
-            checks = gate.judge(st, unit, new_doc)
+            checks = gate.judge(st, unit, new_doc, before)
             break
         except Exception as exc:  # noqa: BLE001 — nothing half-done is committed
-            again = _retry_note(st, unit, exc, snap) if attempt == 1 else ""
+            note = _attempt_note(st, unit, exc, snap)
+            again = note if attempt == 1 and getattr(exc, "again", True) else ""
             if not again:
-                _fail_unit(st, unit, exc, snap)
+                _fail_unit(st, unit, exc, snap, note)
             restore(st, snap)
             st.edited, st.fitted = edited0, fitted0
-            st.retry_note = again
+            st.retry_note = "\n".join(x for x in (earlier, again) if x)
             if not again:
+                st.retry_note = ""
                 return False
             st.say(f"review unit [{', '.join(p.finding.id for p in unit)}]: undone, made once "
                    f"more — {_trunc(str(exc), 200)}")
@@ -145,12 +160,14 @@ def _stage_and_write(st, unit, notes):
     return new_doc, numbers, structure, impact
 
 
-def _retry_note(st, unit, exc, snap):
-    """What a unit's second attempt is told of its first, or "" when it gets
-    none: only a failure a rewrite may answer (`UnitFailed.feedback`), in a
-    unit with a text edit (a number edit's words follow its number: written
-    again, they read the same). The note: what the first attempt wrote, and
-    what was wrong with it (a block, as `unique_blocks` reads them)."""
+def _attempt_note(st, unit, exc, snap):
+    """What a later attempt at a unit is told of this one (the second
+    attempt, D-184; the same edit's writer in a later round, D-194), or ""
+    when it gets none: only a failure a rewrite may answer
+    (`UnitFailed.feedback`), in a unit with a text edit (a number edit's
+    words follow its number: written again, they read the same). The note:
+    what this attempt wrote, and what was wrong with it (a block, as
+    `unique_blocks` reads them)."""
     feedback = getattr(exc, "feedback", None) if isinstance(exc, UnitFailed) else None
     if not feedback or all(action_kind(p.action) in ("number", "structure") for p in unit):
         return ""
@@ -161,10 +178,14 @@ def _retry_note(st, unit, exc, snap):
                       *(f"  {line.strip()}" for line in feedback.splitlines() if line.strip())])
 
 
-def _fail_unit(st, unit, exc, snap):
+def _fail_unit(st, unit, exc, snap, note=""):
     """Record a unit's failure on its edits (before the state is put back:
-    the log reads the writers' errors)."""
+    the log reads the writers' errors). `note` (`_attempt_note`) is kept
+    for the same edit's writer in a later round (D-194)."""
     d = st.d
+    for p in unit if note else ():
+        st.history.failed_writes[edit_sig(p.action)] = {"round": st.history.round,
+                                                         "note": note}
     # a programming error raises in a strict run; in a real one it is
     # recorded and the unit reads "internal error", never a failed edit
     bug = (errors.internal(exc, f"review unit {unit[0].finding.id}")
