@@ -305,9 +305,10 @@ resolves the finding.
 
 A **round**:
 - an editing review (with the pipeline's findings) and a cold review (without
-  them) read the case; their findings are merged, and every critical or major
-  finding that proposes an edit is confirmed by two further judgments (a third
-  on a split) before anything is edited;
+  them) read the case; their findings are merged, and every finding, minor
+  ones included, is confirmed by two further judgments (a third on a split)
+  before anything is edited. One the confirmers do not find real is
+  dismissed: never edited, and left out of the issues file;
 - a pre-screen refuses illegal edits and admits the rest within the limits;
   a permission check (two judgments, a third on a split) passes each edit;
 - each edit is staged with the texts it needs and committed only when all of

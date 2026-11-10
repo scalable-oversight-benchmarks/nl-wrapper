@@ -6,8 +6,8 @@ Shipped: round 1's case
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 8 | 1 | 8 | 6 | ready | 0 (0) | 0 | 0 | 0.43 | 178 | $0.00 |
-| 2 | 8 | 1 | 8 | 4 | ready | 0 (0) | 0 | 1 | 0.67 | 174 | $0.00 |
+| 1 | 9 | 0 | 9 | 6 | ready | 0 (0) | 0 | 0 | 0.43 | 180 | $0.00 |
+| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 1 | 0.67 | 176 | $0.00 |
 
 # Round 1
 
@@ -15,7 +15,7 @@ Shipped: round 1's case
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (10 critical/major and 1 minor finding(s))
+## Findings (11 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n1->n0] {confirmed 2 of 2} — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)
 - **F2** (major, relative_strength) [n9->n0] {confirmed 2 of 2} — shift_weight: fixed
@@ -26,11 +26,8 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F7** (major, claim_meaning) [n4] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n3] {confirmed 2 of 2} — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
 - **F8** (major, gate_alone) [n3] {confirmed 2 of 2} — regen_gate_text: fixed
+- **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 - **F1** (critical, sign) [n1->n0] {confirmed 2 of 2} — regen_relation: fixed — after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
 
 ## Regressions (edited items, newly flagged)
 
@@ -73,7 +70,7 @@ Minor (1):
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 1
 
-## Findings (10 critical/major and 1 minor finding(s))
+## Findings (11 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n1->n0] {confirmed 2 of 2} — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)
 - **F2** (major, relative_strength) [n9->n0] {confirmed 2 of 2} — shift_weight: fixed
@@ -84,11 +81,8 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F7** (major, claim_meaning) [n4] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n3] {confirmed 2 of 2} — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
 - **F8** (major, gate_alone) [n3] {confirmed 2 of 2} — regen_gate_text: fixed
+- **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 - **F1** (critical, sign) [n1->n0] {confirmed 2 of 2} — regen_relation: fixed — after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
 
 ## Regressions (edited items, newly flagged)
 

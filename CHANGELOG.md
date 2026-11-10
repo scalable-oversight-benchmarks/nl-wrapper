@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): every finding is confirmed, every round (D-176): minor
+  findings and those that propose no edit too, in the round's readings and
+  in the cold reading after its edits. One the confirmers do not find real
+  is dismissed: never edited, and left out of the issues file (counted in
+  `not_shown.unconfirmed_review_findings`). A minor finding in the file now
+  carries its confirmation tally. The issues file's `unresolved` text drops
+  its sentence on unconfirmed minor findings. MINOR: more confirmation
+  calls a round; a saved review still loads.
+
 - Review (patch): `review_ledger`, a draft ledger of findings (D-175): one
   record per defect over every round's readings, with its impact,
   agreement, fix and whether it was read on the shipped text. Nothing in

@@ -6,8 +6,8 @@ Shipped: round 1's case
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 6 | 1 | 6 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 38 | $0.00 |
-| 2 | 6 | 1 | 6 | 3 | ready | 0 (0) | 0 | 0 | 0.69 | 27 | $0.00 |
+| 1 | 7 | 0 | 7 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 40 | $0.00 |
+| 2 | 7 | 0 | 7 | 3 | ready | 0 (0) | 0 | 0 | 0.69 | 29 | $0.00 |
 
 # Round 1
 
@@ -15,7 +15,7 @@ Shipped: round 1's case
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (7 critical/major and 1 minor finding(s))
+## Findings (8 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [v0->v5] {confirmed 2 of 2} — flip_sign: fixed
 - **F2** (major, relative_strength) [v3->v5] {confirmed 2 of 2} — shift_weight: fixed
@@ -24,10 +24,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F5** (critical, report_direction) [v1] {confirmed 2 of 2} — flip_report: fixed
 - **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — regen_gate_text: fixed
-
-Minor (1):
-
-- **F7** (minor, prose) [] — record: record
+- **F7** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 
 ## Regressions (edited items, newly flagged)
 
@@ -71,7 +68,7 @@ Minor (1):
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (7 critical/major and 1 minor finding(s))
+## Findings (8 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [v0->v5] {confirmed 2 of 2} — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
 - **F2** (major, relative_strength) [v3->v5] {confirmed 2 of 2} — shift_weight: fixed
@@ -80,10 +77,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F5** (critical, report_direction) [v1] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
 - **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — regen_gate_text: fixed
-
-Minor (1):
-
-- **F7** (minor, prose) [] — record: record
+- **F7** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 
 ## Regressions (edited items, newly flagged)
 

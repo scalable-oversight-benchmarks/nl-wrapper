@@ -11,10 +11,10 @@
  "counts": {
   "by_severity": {
    "major": 3,
-   "minor": 19
+   "minor": 18
   },
   "disputed": 6,
-  "unresolved": 25
+  "unresolved": 24
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -1469,57 +1469,6 @@
    "status": "unresolved",
    "summary": "Branch 0 runs on unexplained Scots burgh-finance and legal vocabulary, so a lay judge cannot tell how far the report moves the claim about the common good fund.",
    "why_open": "Recorded as minor in round 2: no edit was made for it."
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "Each is one unexplained word carrying no mechanism, and the surrounding text gives enough context (a junior harbour man, a fixed term day, a grant paid per head, the burgh's own fund) for a lay judge to follow the steps and still recover the strengths."
-    },
-    {
-     "label": "Words at fault",
-     "text": "a tidewaiter taken on at half the collector's salary"
-    }
-   ],
-   "id": "I31",
-   "items": [
-    {
-     "id": "n16",
-     "text": "Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary.",
-     "type": "claim"
-    },
-    {
-     "id": "n2",
-     "text": "Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term.",
-     "type": "claim"
-    },
-    {
-     "id": "n11",
-     "text": "The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year.",
-     "type": "claim"
-    },
-    {
-     "id": "n1",
-     "text": "Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund.",
-     "type": "claim"
-    }
-   ],
-   "judgments": "confirmed 0 of 2",
-   "kind": "terms_of_art",
-   "origin": {
-    "check": "readability",
-    "ref": "round 2 F13",
-    "stage": "review"
-   },
-   "review": {
-    "history": "not_fixed",
-    "reason": "Recorded as minor in round 2: no edit was made for it.",
-    "round": 1
-   },
-   "severity": "minor",
-   "status": "unresolved",
-   "summary": "A few period words — tidewaiter, Whitsunday and Martinmas terms, capitation grant, common good fund — are never explained.",
-   "why_open": "Recorded as minor in round 2: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -1736,7 +1685,7 @@
   },
   "terms_of_art": {
    "description": "Unexplained technical terms a lay judge cannot weigh.",
-   "found": 2,
+   "found": 1,
    "group": "wording",
    "repaired": false,
    "title": "Terms of art"
@@ -1762,12 +1711,12 @@
    "prose warnings"
   ],
   "unconfirmed_flags": 6,
-  "unconfirmed_review_findings": 7
+  "unconfirmed_review_findings": 8
  },
  "produced_by": "review",
  "statuses": {
   "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
+  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
  },
  "version": 1
 }

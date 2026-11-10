@@ -280,13 +280,13 @@ def _round_record(st, planned, report):
 
 
 def confirmed_open(res, cold_conf):
-    """The cold review's critical and major findings after round k that its
-    confirmation (`confirm_last_cold`) found real and still critical or
-    major."""
+    """The cold review's findings after round k that its confirmation
+    (`confirm_last_cold`) found real and critical or major (the confirmers'
+    severity: they rate every finding afresh, D-176)."""
     cold = cold_of(res["review"])
     cm = ("critical", "major")
-    return [f for f in (cold.findings if cold else []) if f.severity in cm
-            and (cold_conf.get(f.id) or {}).get("real")
+    return [f for f in (cold.findings if cold else [])
+            if (cold_conf.get(f.id) or {}).get("real")
             and (cold_conf[f.id].get("severity") or f.severity) in cm]
 
 
@@ -459,23 +459,24 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
 
 
 def confirm_last_cold(d, res, progress=None, log=print):
-    """A round's cold review's critical and major findings, confirmed as the
-    review's step 1 confirms (`confirm_findings`: two judgments, a third on
-    a split, the majority's severity): before the stop decision (Q34), and
-    the last round's before the outsider issues file is written (D-74).
-    Returns {cold id: record}; saved in the round's progress."""
+    """A round's cold review's findings, every one (D-176), confirmed as
+    the review's step 1 confirms (`confirm_findings`: two judgments, a third
+    on a split, the majority's severity): the rounds table counts the
+    confirmed critical and major ones (Q34), and the shipped round's feed
+    the outsider issues file (D-74). Returns {cold id: record}; saved in
+    the round's progress."""
     if progress is not None and "cold_confirmed" in progress.state:
         log("review: the cold review's confirmation reused from saved progress")
         return progress.state["cold_confirmed"]
     cold = cold_of(res["review"])
-    todo = [f for f in (cold.findings if cold else []) if f.severity in ("critical", "major")]
+    todo = list(cold.findings) if cold else []
     out = {}
     if todo:
         d.ctx("review:confirm-cold")
         ctx = ReviewState(d=d, doc=res["next_document"], log=log)
         out = confirm_findings(ctx, strip_for_cold(res["next_document"]), todo,
                                workers=d.workers, only=True)
-        log(f"review: the cold review's {len(todo)} critical/major finding(s): "
+        log(f"review: the cold review's {len(todo)} finding(s): "
             f"{sum(c['real'] for c in out.values())} confirmed")
     if progress is not None:
         progress.put_state("cold_confirmed", out)

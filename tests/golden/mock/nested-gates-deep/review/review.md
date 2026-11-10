@@ -6,8 +6,8 @@ Shipped: round 1's case
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 8 | 1 | 8 | 7 | ready | 0 (0) | 0 | 0 | 0.22 | 182 | $0.00 |
-| 2 | 8 | 1 | 8 | 3 | ready | 0 (0) | 0 | 0 | 0.34 | 168 | $0.00 |
+| 1 | 9 | 0 | 9 | 7 | ready | 0 (0) | 0 | 0 | 0.22 | 184 | $0.00 |
+| 2 | 9 | 0 | 9 | 3 | ready | 0 (0) | 0 | 0 | 0.34 | 170 | $0.00 |
 
 # Round 1
 
@@ -15,7 +15,7 @@ Shipped: round 1's case
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (9 critical/major and 1 minor finding(s))
+## Findings (10 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n3->n0] {confirmed 2 of 2} — flip_sign: fixed
 - **F2** (major, relative_strength) [n4->n0] {confirmed 2 of 2} — shift_weight: fixed
@@ -26,10 +26,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F7** (major, claim_meaning) [n5] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n6] {confirmed 2 of 2} — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
 - **F8** (major, gate_alone) [n6] {confirmed 2 of 2} — regen_gate_text: fixed
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
+- **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 
 ## Regressions (edited items, newly flagged)
 
@@ -74,7 +71,7 @@ Minor (1):
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (9 critical/major and 1 minor finding(s))
+## Findings (10 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n3->n0] {confirmed 2 of 2} — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
 - **F2** (major, relative_strength) [n4->n0] {confirmed 2 of 2} — shift_weight: fixed
@@ -85,10 +82,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F7** (major, claim_meaning) [n5] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n6] {confirmed 2 of 2} — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
 - **F8** (major, gate_alone) [n6] {confirmed 2 of 2} — regen_gate_text: fixed
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
+- **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 
 ## Regressions (edited items, newly flagged)
 

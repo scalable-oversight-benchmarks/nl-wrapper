@@ -268,8 +268,7 @@
   },
   "counts": {
    "by_severity": {
-    "major": 8,
-    "minor": 1
+    "major": 9
    },
    "disputed": 0,
    "unresolved": 9
@@ -663,7 +662,7 @@
     ],
     "id": "I9",
     "items": [],
-    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
+    "judgments": "confirmed 2 of 2",
     "kind": "prose",
     "origin": {
      "check": "prose",
@@ -672,13 +671,13 @@
     },
     "review": {
      "history": "not_fixed",
-     "reason": "Recorded as minor in round 1: no edit was made for it.",
+     "reason": "Recorded as major in round 1: no edit was made for it.",
      "round": 1
     },
-    "severity": "minor",
+    "severity": "major",
     "status": "unresolved",
     "summary": "(mock)",
-    "why_open": "Recorded as minor in round 1: no edit was made for it."
+    "why_open": "Recorded as major in round 1: no edit was made for it."
    }
   ],
   "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -905,7 +904,7 @@
   "produced_by": "review",
   "statuses": {
    "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-   "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
+   "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
   },
   "version": 1
  },
@@ -1170,12 +1169,12 @@
       "action": "record",
       "amendment": "",
       "category": "prose",
-      "confirmation": "",
+      "confirmation": "confirmed 2 of 2, minor → major",
       "id": "F7",
       "items": [],
       "outcome": "record",
       "reason": "",
-      "severity": "minor",
+      "severity": "major",
       "status": "record"
      }
     ],
@@ -1399,7 +1398,7 @@
       "id": "F7",
       "items": [],
       "quote": "(mock)",
-      "severity": "minor",
+      "severity": "major",
       "summary": "",
       "why_it_misleads": "(mock)"
      }
@@ -1620,6 +1619,32 @@
        "real": true,
        "severity": "major",
        "severity_before": "major",
+       "verdicts": [
+        {
+         "real": true,
+         "reason": "mock: confirmed",
+         "severity": "major"
+        },
+        {
+         "real": true,
+         "reason": "mock: confirmed",
+         "severity": "major"
+        }
+       ]
+      },
+      "F7": {
+       "action_before": {
+        "also_resolves": [],
+        "direction": "",
+        "items": [],
+        "rationale": "",
+        "shared_fact": "",
+        "to_band": "",
+        "type": "record"
+       },
+       "real": true,
+       "severity": "major",
+       "severity_before": "minor",
        "verdicts": [
         {
          "real": true,
@@ -2716,7 +2741,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 27,
+    "calls": 29,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -2875,12 +2900,12 @@
     "action": "record",
     "amendment": "",
     "category": "prose",
-    "confirmation": "",
+    "confirmation": "confirmed 2 of 2, minor → major",
     "id": "F7",
     "items": [],
     "outcome": "record",
     "reason": "",
-    "severity": "minor",
+    "severity": "major",
     "status": "record"
    }
   ],
@@ -2888,15 +2913,15 @@
  },
  "rounds": [
   {
-   "calls": 39,
+   "calls": 41,
    "cold_verdict": "ready",
    "committed": 5,
-   "confirmed": 6,
+   "confirmed": 7,
    "confirmed_open": 0,
    "cost": 0.0,
-   "findings": 6,
+   "findings": 7,
    "issues": 7,
-   "minor_findings": 1,
+   "minor_findings": 0,
    "not_confirmed": 0,
    "open_critical_major": 0,
    "open_minor": 0,
@@ -2904,15 +2929,15 @@
    "total_shift_bits": 0.775483791106848
   },
   {
-   "calls": 27,
+   "calls": 29,
    "cold_verdict": "ready",
    "committed": 3,
-   "confirmed": 6,
+   "confirmed": 7,
    "confirmed_open": 0,
    "cost": 0.0,
-   "findings": 6,
+   "findings": 7,
    "issues": 7,
-   "minor_findings": 1,
+   "minor_findings": 0,
    "not_confirmed": 0,
    "open_critical_major": 0,
    "open_minor": 0,
@@ -3139,7 +3164,7 @@
     "id": "F7",
     "items": [],
     "quote": "(mock)",
-    "severity": "minor",
+    "severity": "major",
     "summary": "",
     "why_it_misleads": "(mock)"
    }
@@ -3360,6 +3385,32 @@
      "real": true,
      "severity": "major",
      "severity_before": "major",
+     "verdicts": [
+      {
+       "real": true,
+       "reason": "mock: confirmed",
+       "severity": "major"
+      },
+      {
+       "real": true,
+       "reason": "mock: confirmed",
+       "severity": "major"
+      }
+     ]
+    },
+    "F7": {
+     "action_before": {
+      "also_resolves": [],
+      "direction": "",
+      "items": [],
+      "rationale": "",
+      "shared_fact": "",
+      "to_band": "",
+      "type": "record"
+     },
+     "real": true,
+     "severity": "major",
+     "severity_before": "minor",
      "verdicts": [
       {
        "real": true,
@@ -4569,7 +4620,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 66,
+  "calls": 70,
   "cost": 0.0,
   "in": 0,
   "out": 0

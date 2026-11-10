@@ -563,12 +563,12 @@
     "action": "record",
     "amendment": "",
     "category": "prose",
-    "confirmation": "",
+    "confirmation": "confirmed 2 of 2, minor → major",
     "id": "F7",
     "items": [],
     "outcome": "record",
     "reason": "",
-    "severity": "minor",
+    "severity": "major",
     "status": "record"
    }
   ],
@@ -855,8 +855,8 @@
   "carried_over": 0,
   "committed": 8,
   "findings": {
-   "critical_major": 6,
-   "minor": 1
+   "critical_major": 7,
+   "minor": 0
   },
   "rounds": 2,
   "shipped_round": 1,
@@ -865,7 +865,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 65,
+   "calls": 69,
    "cost": 0.0,
    "in": 0,
    "out": 0

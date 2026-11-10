@@ -10,8 +10,8 @@ Shipped: round 1's case (the fewest confirmed critical/major findings)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 8 | 1 | 8 | 7 | ready | 0 (0) | 0 | 0 | 0.22 | 182 | $0.00 |
-| 2 | 8 | 1 | 8 | 3 | ready | 0 (0) | 0 | 0 | 0.34 | 168 | $0.00 |
+| 1 | 9 | 0 | 9 | 7 | ready | 0 (0) | 0 | 0 | 0.22 | 184 | $0.00 |
+| 2 | 9 | 0 | 9 | 3 | ready | 0 (0) | 0 | 0 | 0.34 | 170 | $0.00 |
 
 Plan entries replaced by the review: n5
 
@@ -31,13 +31,10 @@ Plan entries replaced by the review: n5
 
 - none
 
-## Findings of the last round not fixed: 1 critical/major and 1 minor finding(s)
+## Findings of the last round not fixed: 2 critical/major and 0 minor finding(s)
 
 - **F8** (major, gate_alone) [n6] — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
+- **F9** (major, prose) [] — record: record
 
 ## Structure proposals (never carried out)
 

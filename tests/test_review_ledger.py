@@ -86,19 +86,28 @@ def test_one_record_per_defect_tied_to_the_text_it_was_read_on(decorated):
     # one record for the arrow and the "->" spelling
     split = by[("missing_mechanism", (other,))]
     assert (split["agreement"], split["verified"], L.section(split)) == (
-        "contested", True, "contested")
+        "disputed", True, "disputed")
     assert [j_["confirmation"] for j_ in split["judgments"]] == ["0 of 2", "2 of 2"]
     assert split["impact"] == "major" and "confirmers judged it no defect" in split["fix_note"]
     # a minor finding nobody judged again
     once = by[("prose", (C,))]
     assert (once["agreement"], once["fix"], L.section(once)) == (
-        "seen_once", "not_attempted", "seen_once")
+        "single", "not_attempted", "single")
     # found and confirmed after the last edits
     new = by[("contradiction", tuple(sorted((B, C))))]
-    assert (new["agreement"], new["impact"], L.section(new)) == ("agreed", "critical", "open")
+    assert (new["agreement"], new["impact"], L.section(new)) == (
+        "agreed", "critical", "unresolved")
     assert "no round was left" in new["fix_note"]
     md = L.render_md(recs)
-    assert "## Open defects — 1" in md and "## Edited since, not re-checked — 1" in md
+    assert "## Unresolved — 1" in md and "## Edited since, not re-checked — 1" in md
+    # one reading against both confirmers, nothing else: dismissed, in no part
+    alone = {"step1": {"hybrid": {"cold_reused": False,
+                                  "confirmation": {"F1": _conf(False, 0, 2)}},
+                       "findings": [_f("F1", "minor", "prose", [C])]},
+             "report": {"step1": []}, "cold_review": {"verdict": "ready", "findings": []}}
+    gone = L.review_records([d0, d0], [alone], 1, [{}])
+    assert [(r["agreement"], L.section(r)) for r in gone] == [("dismissed", "dismissed")]
+    assert "1 dismissed" in L.render_md(gone) and "L1" not in L.render_md(gone)
     assert L.IMPACT["critical"] in md
 
 
@@ -126,5 +135,5 @@ def test_a_later_rounds_reading_of_an_unchanged_text_counts_for_the_shipped_case
     kinds = sorted((r["kind"], r["items"][-1]["id"]) for r in recs)
     assert kinds == [("prose", A), ("prose", C)]          # the rewritten link's is left out
     c = next(r for r in recs if r["items"][-1]["id"] == C)
-    assert c["agreement"] == "seen_once" and len(c["judgments"]) == 2
+    assert c["agreement"] == "single" and len(c["judgments"]) == 2
     assert next(r for r in recs if r["items"][-1]["id"] == A)["verified"]

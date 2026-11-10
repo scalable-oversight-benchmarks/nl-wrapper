@@ -1,12 +1,12 @@
 """Step 1: the editing review call, the cold review, their merge, the
-confirmation of critical and major findings and the settling of disputes
+confirmation of every finding and the settling of disputes
 (`hybrid_step1`).
 
 One full read finds about half the problems, and severity drifts between
 reads (D-50). So two reads run side by side: the editing review (with the
 pipeline's findings) and a cold review (rubric Part A only, no findings).
-One call merges them, and every critical or major finding that proposes an
-edit is confirmed by separate judgments before any edit is planned.
+One call merges them, and every finding is confirmed by separate judgments
+before any edit is planned (D-176).
 """
 
 from .. import issues as issues_file
@@ -149,21 +149,16 @@ def free_id(taken):
     return next(f"X{i}" for i in range(1, len(taken) + 2) if f"X{i}" not in taken)
 
 
-def _needs_confirming(f):
-    edits = [a for a in (f.action, f.fallback) if a and a.type and a.type != "record"]
-    return f.severity in ("critical", "major") and bool(edits)
-
-
 def confirm_findings(st, doc, findings, workers=8, *, only=False):
-    """Each critical or major finding that proposes an edit, judged on its
-    own: two judgments, a third when they split on whether it is real
+    """EVERY finding, judged on its own (D-176: minor ones and those that
+    propose no edit too, so nothing one reading raised goes unjudged): two
+    judgments, a third when they split on whether it is real
     (`qc.balanced`). A finding confirmed real takes the severity most of its
     confirming judgments gave (the HARSHER on a tie, ruling Q14b); one not
-    confirmed is recorded,
-    never edited. Returns {finding id: record}; findings are changed in
-    place (severity, or action and fallback set to record). `only`: judge
-    exactly `findings` (proposing an edit or not, e.g. a cold review's)
-    and change nothing in place."""
+    confirmed is recorded, never edited, and dismissed from the issues
+    file. Returns {finding id: record}; findings are changed in place
+    (severity, or action and fallback set to record). `only`: change
+    nothing in place (a cold review's findings, which carry no edit)."""
     system = confirm_system(doc)
     rank = SEVERITY_RANK
 
@@ -177,7 +172,7 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
                                         system=system, user=user)
         return qc_checks.balanced(one, lambda v: v.real)
 
-    todo = list(findings) if only else [f for f in findings if _needs_confirming(f)]
+    todo = list(findings)
     # a finding an earlier round rejected, on claims whose texts have not
     # changed since, stays rejected with no call (D-130)
     memory = not only and hasattr(st, "history")

@@ -2,11 +2,11 @@
 
 Hypothesis: The Port Eldin harbourmaster election was decided by tampered ballot boxes
 
-25 unresolved · 6 disputed — not shown: 6 unconfirmed flag(s); unconfirmed_review_findings: 7; entity names; prose warnings
+24 unresolved · 6 disputed — not shown: 6 unconfirmed flag(s); unconfirmed_review_findings: 8; entity names; prose warnings
 
 Changes: links renumbered 2, reports renumbered 1, texts rewritten 16. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
-- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings.
+- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
 - **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.
 
 A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.
@@ -313,7 +313,7 @@ Wording that obscures what a text says.
   - Words at fault: so the claim's odds rise moderately
   - Why still open: Recorded as minor in round 2: no edit was made for it.
 
-### Terms of art — 2
+### Terms of art — 1
 
 Unexplained technical terms a lay judge cannot weigh.
 
@@ -325,14 +325,6 @@ Unexplained technical terms a lay judge cannot weigh.
   - n2: "Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term."
   - Why it misleads: The branch asks the judge to weigh 'common good fund', 'legal charges ... met out of that fund', 'burgh grass parks', 'endorsed by the treasurer at each Martinmas term', 'carried straight to discharge of law business accounts', 'law agent', 'town clerkship' and 'Whitsunday term' with no explanation of any of them. The report's bearing on n1 depends on understanding that grass-park rents are common good income and that 'discharge of law business accounts' means legal charges were paid from it; a reader who cannot make that chain will not see why the report raises the claim at all, let alone by a moderate factor, and the same vocabulary clouds n1→n2, n1→n5 and n5-ve. Said in plain words ('rents from the burgh's own fields were paid over to settle the burgh's legal bills'), the step would be followable.
   - Words at fault: Hendry's receipts for the burgh grass parks are endorsed by the treasurer at each Martinmas term as carried straight to discharge of law business accounts.
-  - Why still open: Recorded as minor in round 2: no edit was made for it.
-- **I31** · minor · unresolved · n16, n2, n11, n1 — A few period words — tidewaiter, Whitsunday and Martinmas terms, capitation grant, common good fund — are never explained.
-  - n16: "Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary."
-  - n2: "Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term."
-  - n11: "The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year."
-  - n1: "Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund."
-  - Why it misleads: Each is one unexplained word carrying no mechanism, and the surrounding text gives enough context (a junior harbour man, a fixed term day, a grant paid per head, the burgh's own fund) for a lay judge to follow the steps and still recover the strengths.
-  - Words at fault: a tidewaiter taken on at half the collector's salary
   - Why still open: Recorded as minor in round 2: no edit was made for it.
 
 Checked, none found: Band words, Empty starting-credence text, Inference language, Necessity words, Reused source, Shared invented entity.

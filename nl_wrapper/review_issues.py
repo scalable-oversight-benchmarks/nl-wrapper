@@ -283,8 +283,8 @@ def _tally(rec):
     return f"confirmed {sum(bool(v.get('real')) for v in vs)} of {len(vs)}" if vs else None
 
 
-#: a minor review finding's judgments: the review confirms only critical
-#: and major findings
+#: a minor finding's judgments in a review saved before D-176, which
+#: confirmed only critical and major findings
 MINOR_AS_RAISED = "a minor finding, listed as the reviewer raised it (never confirmed)"
 
 
@@ -332,10 +332,11 @@ def _earlier(rounds, f):
 
 
 def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds):
-    """The review's issues it did not fix: the confirmed critical and major
-    findings, and every minor one as the reviewer raised it (user,
-    2026-11-10; the review confirms only critical and major findings) —
-    and the count of unconfirmed critical/major findings it leaves out.
+    """The review's issues it did not fix: its confirmed findings, minor
+    ones included (D-176: every finding is confirmed; one its confirmers
+    did not find real is dismissed) — and the count of findings left out
+    as not confirmed. A minor finding of a review saved before D-176 has no
+    confirmation and is listed as the reviewer raised it.
     `last_round`: the last round's review record (`step1` with its hybrid
     confirmation, `report`); `cold`: the last cold review's findings
     (dicts); `cold_confirmation`: {cold id: record}; `rounds`: every
@@ -355,8 +356,8 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
         sev = ((c or {}).get("severity") or r.get("severity") or "").lower()
         if sev not in _GRADES:
             continue
-        if sev in _SEV and not (c and c.get("real")):
-            unconfirmed.add(key)
+        if (sev in _SEV or c is not None) and not (c and c.get("real")):
+            unconfirmed.add(key)          # judged and not confirmed: dismissed (D-176)
             continue
         cat = (f.get("category") or "").lower()
         first, _g, _r = _earlier(rounds, f)
@@ -374,7 +375,7 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
             or (f.get("severity") or "").lower()
         if sev not in _GRADES:
             continue
-        if sev in _SEV and not (c and c.get("real")):
+        if (sev in _SEV or c is not None) and not (c and c.get("real")):
             unconfirmed.add(key)
             continue
         x = _review_issue(f, kind, items, "unresolved", sev, _judged(c), "found_after_review",

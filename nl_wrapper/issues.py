@@ -28,9 +28,7 @@ FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD = L.FINAL_GRAPH, L.FINAL_ISSUES, L.FI
 STATUSES = {
     "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed "
                   "(or the review's did), and no later judge disputed it. Why it is still "
-                  "open is given with it. A minor finding of the review is listed as the "
-                  "reviewer raised it: the review confirms only critical and major "
-                  "findings.",
+                  "open is given with it.",
     "disputed": "The two stages disagree: stage 2's check confirmed it and the "
                 "whole-graph review judged it no defect, or the review found a defect in "
                 "a flag stage 2's judges did not confirm. Both readings are given.",

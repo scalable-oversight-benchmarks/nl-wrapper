@@ -10,8 +10,7 @@
  },
  "counts": {
   "by_severity": {
-   "major": 8,
-   "minor": 1
+   "major": 9
   },
   "disputed": 0,
   "unresolved": 9
@@ -405,7 +404,7 @@
    ],
    "id": "I9",
    "items": [],
-   "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
+   "judgments": "confirmed 2 of 2",
    "kind": "prose",
    "origin": {
     "check": "prose",
@@ -414,13 +413,13 @@
    },
    "review": {
     "history": "not_fixed",
-    "reason": "Recorded as minor in round 1: no edit was made for it.",
+    "reason": "Recorded as major in round 1: no edit was made for it.",
     "round": 1
    },
-   "severity": "minor",
+   "severity": "major",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "Recorded as minor in round 1: no edit was made for it."
+   "why_open": "Recorded as major in round 1: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -647,7 +646,7 @@
  "produced_by": "review",
  "statuses": {
   "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
+  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
  },
  "version": 1
 }

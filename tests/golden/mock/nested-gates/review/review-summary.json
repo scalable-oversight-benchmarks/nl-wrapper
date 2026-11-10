@@ -17,8 +17,8 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 3,
-   "minor": 1
+   "critical_major": 4,
+   "minor": 0
   }
  },
  "edits_committed": 6,
@@ -37,15 +37,15 @@
  },
  "rounds": [
   {
-   "calls": 178,
+   "calls": 180,
    "cold_verdict": "ready",
    "committed": 6,
-   "confirmed": 8,
+   "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
-   "findings": 8,
+   "findings": 9,
    "issues": 0,
-   "minor_findings": 1,
+   "minor_findings": 0,
    "not_confirmed": 0,
    "open_critical_major": 0,
    "open_minor": 0,
@@ -53,15 +53,15 @@
    "total_shift_bits": 0.4343043795418915
   },
   {
-   "calls": 174,
+   "calls": 176,
    "cold_verdict": "ready",
    "committed": 4,
-   "confirmed": 8,
+   "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
-   "findings": 8,
+   "findings": 9,
    "issues": 1,
-   "minor_findings": 1,
+   "minor_findings": 0,
    "not_confirmed": 0,
    "open_critical_major": 0,
    "open_minor": 0,
@@ -118,12 +118,12 @@
    "action": "record",
    "amendment": "",
    "category": "prose",
-   "confirmation": "",
+   "confirmation": "confirmed 2 of 2, minor → major",
    "id": "F9",
    "items": [],
    "outcome": "record",
    "reason": "",
-   "severity": "minor",
+   "severity": "major",
    "status": "record"
   }
  ],

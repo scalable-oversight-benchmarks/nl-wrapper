@@ -9,8 +9,8 @@ only counted, and "fixed" means only that the next reading did not mention
 it. The ledger keeps every record and says of each, in four closed fields:
 
 - `impact`: how far it misleads (`IMPACT`);
-- `agreement`: how the judgments on it stand (`AGREEMENT`), with every
-  judgment listed in `judgments`;
+- `agreement`: how the judgments on it stand (`AGREEMENT`: agreed,
+  disputed, dismissed, …), with every judgment listed in `judgments`;
 - `fix`: what the review did about it (`FIX`), with `fix_note`;
 - `verified`: whether any reading or judgment of it was made on the SHIPPED
   text. A record whose texts an edit changed after its last reading is not
@@ -35,8 +35,11 @@ IMPACT = {"critical": "Wrong direction or contradiction",
 AGREEMENT = {
     "agreed": "Independent judgments agree it is a defect: a check's judgments, the "
               "review's confirmation, or two separate readings.",
-    "contested": "The judgments disagree; each side's is listed.",
-    "seen_once": "One reading raised it and nothing judged it again.",
+    "disputed": "The judgments disagree; each side's is listed.",
+    "single": "One reading raised it and nothing judged it again (a review saved "
+              "before every finding was confirmed, D-176).",
+    "dismissed": "One reading raised it and both confirmers judged it no defect: one "
+                 "judgment of three. Kept in the ledger, in no part of the report.",
     "rule": "Found by a rule-based screen, which needs no judgment.",
     "not_judged": "A judge call failed: the text was not judged.",
 }
@@ -50,11 +53,11 @@ FIX = {
 
 #: the report's parts, in order: (key, title, what it holds)
 SECTIONS = [
-    ("open", "Open defects",
+    ("unresolved", "Unresolved",
      "Judged a defect on the shipped text, and the judgments agree."),
-    ("contested", "Contested",
+    ("disputed", "Disputed",
      "Read on the shipped text; the judgments disagree."),
-    ("seen_once", "Seen once",
+    ("single", "Single reading",
      "Raised by one reading of the shipped text and never judged again."),
     ("unverified", "Edited since, not re-checked",
      "Raised on an earlier text. An edit changed that text and nothing has "
@@ -64,12 +67,13 @@ SECTIONS = [
 
 
 def section(rec):
-    """The report part a record belongs to (`SECTIONS`)."""
-    if rec["agreement"] == "not_judged":
-        return "not_judged"
+    """The report part a record belongs to (`SECTIONS`); "dismissed" for a
+    record in none."""
+    if rec["agreement"] in ("not_judged", "dismissed"):
+        return rec["agreement"]
     if not rec["verified"]:
         return "unverified"
-    return {"contested": "contested", "seen_once": "seen_once"}.get(rec["agreement"], "open")
+    return {"disputed": "disputed", "single": "single"}.get(rec["agreement"], "unresolved")
 
 
 def _norm_items(reader, items):
@@ -241,16 +245,21 @@ def _judgment(reader, ref, f, c, current):
 
 
 def _agreement(judgments):
-    """How the judgments made on the shipped text stand."""
+    """How the judgments made on the shipped text stand. A finding only one
+    judgment of three raises (its one reading, against both confirmers) is
+    dismissed (D-176); a confirmation that split, or a second reading
+    raising what the confirmers rejected, is a dispute."""
     js = [j for j in judgments if j["on_shipped_text"]]
     yes = any(j.get("confirmed") for j in js)
-    no = any(j.get("confirmed") is False for j in js)
+    no = [j for j in js if j.get("confirmed") is False]
+    readers = {j["reader"] for j in js}
+    if no and not yes:
+        flat = all(j["confirmation"].startswith(("0 of", "rejected")) for j in no)
+        return "dismissed" if flat and len(readers) == 1 else "disputed"
     if no:
-        return "contested"
-    if yes:
-        return "agreed"
-    # two separate readings of the same text raising it agree
-    return "agreed" if len({j["reader"] for j in js}) >= 2 else "seen_once"
+        return "disputed"
+    # confirmed, or two separate readings of the same text raising it
+    return "agreed" if yes or len(readers) >= 2 else "single"
 
 
 def _severity(judgments):
@@ -334,7 +343,9 @@ def render_md(records, title="Findings"):
     with its four fields and every judgment on it."""
     lines = [f"# {title}", ""]
     counts = {k: sum(section(r) == k for r in records) for k, _t, _d in SECTIONS}
-    lines += [" · ".join(f"{counts[k]} {t.lower()}" for k, t, _d in SECTIONS), ""]
+    gone = sum(section(r) == "dismissed" for r in records)
+    lines += [" · ".join(f"{counts[k]} {t.lower()}" for k, t, _d in SECTIONS)
+              + (f" — {gone} dismissed (one judgment of three)" if gone else ""), ""]
     n = 0
     for key, name, what in SECTIONS:
         mine = [r for r in records if section(r) == key]

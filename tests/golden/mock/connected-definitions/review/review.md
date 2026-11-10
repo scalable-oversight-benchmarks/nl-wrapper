@@ -6,8 +6,8 @@ Shipped: round 1's case
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 8 | 1 | 8 | 8 | ready | 0 (0) | 0 | 0 | 0.41 | 216 | $0.00 |
-| 2 | 8 | 1 | 8 | 5 | ready | 0 (0) | 0 | 0 | 0.94 | 207 | $0.00 |
+| 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.41 | 218 | $0.00 |
+| 2 | 9 | 0 | 9 | 5 | ready | 0 (0) | 0 | 0 | 0.94 | 209 | $0.00 |
 
 # Round 1
 
@@ -15,7 +15,7 @@ Shipped: round 1's case
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (10 critical/major and 1 minor finding(s))
+## Findings (11 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
 - **F2** (major, relative_strength) [n15->n0] {confirmed 2 of 2} — shift_weight: fixed
@@ -26,11 +26,8 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F7** (major, claim_meaning) [n6] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — regen_gate_text: fixed
+- **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 - **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — regen_relation: fixed — after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
 
 ## Regressions (edited items, newly flagged)
 
@@ -74,7 +71,7 @@ Minor (1):
 
 Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
 
-## Findings (9 critical/major and 1 minor finding(s))
+## Findings (10 critical/major and 0 minor finding(s))
 
 - **F1** (critical, sign) [n11->n0] {confirmed 2 of 2} — flip_sign: fixed
 - **F2** (major, relative_strength) [n15->n0] {confirmed 2 of 2} — shift_weight: fixed
@@ -85,10 +82,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F7** (major, claim_meaning) [n6] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F8** (major, gate_alone) [n12] {confirmed 2 of 2} — regen_gate_text: fixed
-
-Minor (1):
-
-- **F9** (minor, prose) [] — record: record
+- **F9** (major, prose) [] {confirmed 2 of 2, minor → major} — record: record
 
 ## Regressions (edited items, newly flagged)
 

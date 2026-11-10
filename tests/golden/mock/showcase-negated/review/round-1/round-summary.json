@@ -17,8 +17,8 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 1,
-   "minor": 1
+   "critical_major": 2,
+   "minor": 0
   }
  },
  "edits_committed": 8,
@@ -49,12 +49,12 @@
    "action": "record",
    "amendment": "",
    "category": "prose",
-   "confirmation": "",
+   "confirmation": "confirmed 2 of 2, minor → major",
    "id": "F9",
    "items": [],
    "outcome": "record",
    "reason": "",
-   "severity": "minor",
+   "severity": "major",
    "status": "record"
   }
  ],
