@@ -2079,7 +2079,7 @@ def test_the_gate_alone_check_repairs_the_gate():
     assert not left.get("measure_only")
     found = issues.pipeline_issues(res["document"], q)["issues"]
     (gi,) = [i for i in found if i["kind"] == "gate_alone"]
-    assert gi["status"] == "unresolved" and gi["why_open"] == "Stage 2's repairs ran out."
+    assert gi["status"] == "unresolved" and gi["note"] == "Stage 2's repairs ran out."
 
 
 # ── one tie-break order for stage 2 repairs (cleanup E11, ruling Q12) ──────

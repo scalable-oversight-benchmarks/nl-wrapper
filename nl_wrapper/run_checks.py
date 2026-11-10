@@ -26,7 +26,8 @@ def unjudged_final(qc_final):
 
 def confirmed_flags_once(qc_final, issues):
     """Per judged check: its findings the issues file must show, against the
-    issues that came of it (`issues.build`)."""
+    findings that came of it (`issues.pipeline_findings`: the outsider file
+    itself no longer names the check, D-177)."""
     want = Counter()
     for rk in JUDGED_CHECKS:
         v = qc_final.get(rk) or {}
@@ -55,9 +56,11 @@ def issue_items_exist(document, issues):
 
 def stage2_checks(document, qc_report, issues):
     """The three checks of a finished stage 2."""
+    from .issues import pipeline_findings
     final = (qc_report or {}).get("final") or {}
     return {"unjudged_final_empty": unjudged_final(final),
-            "confirmed_flags_once": confirmed_flags_once(final, issues),
+            "confirmed_flags_once": confirmed_flags_once(
+                final, pipeline_findings(document, qc_report)),
             "issue_items_exist": issue_items_exist(document, issues)}
 
 

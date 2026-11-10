@@ -5,7 +5,7 @@ import copy
 import hashlib
 from pathlib import Path
 
-from .. import causal_graph, errors, issues, review_issues
+from .. import causal_graph, errors, issues, review_issues, review_ledger
 from ..schemas import (
     ReviewResult,
     StanceList,
@@ -437,14 +437,21 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
             + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
                         for k, v in qc_out["judge_failures"].items()))
     try:
-        review["final_issues"] = review_issues.build(
-            last["document"], sweep_final=(last["review"].get("sweep") or {}).get("final"),
-            pre_review=(document, (qc_report or {}).get("final")),
+        # every finding of every round, one record per defect (D-175); the
+        # outsider issues file is built from it (D-177)
+        ledger = review_ledger.build(
+            [document, *[r["next_document"] for r in results]],
+            [r["review"] for r in results], b + 1, confs,
+            sweep_final=(last["review"].get("sweep") or {}).get("final"),
+            pre_final=(qc_report or {}).get("final"),
             edited={item_label(kind, ref) for kind, ref in history.edited},
-            edits=history.edits, last_round=last["review"], rnd=b + 1,
-            cold=last["review"]["cold_review"]["findings"], cold_confirmation=cold_conf,
-            rounds=history.rounds,
-            grade=_grader(d, last["document"], progress, log))
+            grade=_grader(d, last["document"], progress, log),
+            plan_notes=getattr(d.topic, "slot_notes", None))
+        counts, _listed = review_issues.changes(
+            history.edits, review_issues.Reader(last["document"]).items.ev_of)
+        review["final_issues"] = review_ledger.issues_file(
+            ledger, changes={**counts, "note": review_issues.CHANGES_NOTE})
+        review["ledger"] = ledger
     except Exception as e:  # noqa: BLE001 — the outsider file never fails a review
         errors.internal(e, "the outsider issues file")   # a bug raises when strict
         log(f"review: the outsider issues file failed: {e!r}")

@@ -2,54 +2,46 @@
 
 Hypothesis: claim hypothesis holds
 
-2 unresolved · 0 disputed — not shown: entity names; prose warnings
+6 unresolved · 0 disputed · 0 not rechecked · 0 not judged
 
 Changes: links renumbered 2, reports renumbered 2, gates renumbered 1, texts rewritten 2. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
-- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
-- **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.
+Each issue's history (who raised it, the judgments, what was tried): ledger.json.
 
-A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.
+## Unresolved — 6
 
-## Text and numbers
+A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen).
 
-The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.
-
-Checked, none found: Cause order, Gate text, Link strength, Report strength, Starting credence.
-
-## Independence
-
-The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.
-
-### Gate acts alone — 1
-
-A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.
-
-- **I1** · major · unresolved · v4 — (mock)
+- **I1** · Wrong direction or contradiction · Link strength · v0->v5, v0, v5 — (mock)
+  - v0->v5: "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall."
+  - v0: "claim v0 holds"
+  - v5: "claim hypothesis holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I2** · Wrong direction or contradiction · Report strength · v8, v1 — (mock)
+  - v8: "V1 archive logs v1 report v1 filed. Given this, the odds of the claim move by a factor 0.3333333333333333 given this report."
+  - v1: "claim v1 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I3** · Wrong strength or false connection · Link strength · v3->v5, v3, v5 — (mock)
+  - v3->v5: "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall."
+  - v3: "claim v3 holds"
+  - v5: "claim hypothesis holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I4** · Wrong strength or false connection · Starting credence · v0 — (mock)
+  - v0: "claim v0 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I5** · Wrong strength or false connection · Gate acts alone · v4 — (mock)
   - v4: "claim v4 holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Proposed as a change to the graph's structure, which the review never carries out.
-
-Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate family, Gate strand acts on the link, Insinuation, Link consistency, Part texts.
-
-## Claim soundness
-
-A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.
-
-Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Report restates its claim, Restatement, Unstated premise, Verdict wording.
-
-## Wording
-
-Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.
-
-### Prose — 1
-
-Wording that obscures what a text says.
-
-- **I2** · major · unresolved ·  — (mock)
+- **I6** · Wrong strength or false connection · Link mechanism · v5->v6, v5, v6 — (mock)
+  - v5->v6: "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall."
+  - v5: "claim hypothesis holds"
+  - v6: "claim v6 holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Recorded as major in round 1: no edit was made for it.
 
-Checked, none found: Band words, Empty starting-credence text, Inference language, Necessity words, Reused source, Shared invented entity.
+Checked, none found: Band words, Cause order, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Duplicate claims, Empty starting-credence text, Gate family, Gate strand acts on the link, Gate text, Inference in a claim, Inference language, Insinuation, Necessity words, Link consistency, Part texts, Report restates its claim, Restatement, Reused source, Shared invented entity, Unstated premise, Verdict wording.

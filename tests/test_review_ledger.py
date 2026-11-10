@@ -1,13 +1,14 @@
-"""The review's ledger of findings (nl_wrapper.review_ledger, D-175): one
-record per defect over every round's readings, tied to the texts it was
-read on, each with its impact, agreement, fix and whether it was read on
-the shipped text."""
+"""The review's ledger of findings (nl_wrapper.review_ledger, D-175, D-177):
+one record per defect over every round's readings and stage 2's checks,
+tied to the texts it was read on, each with its impact, agreement, fix and
+status; and the two files built from it, the short outsider issues file
+and the ledger file."""
 import json
 
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import pipeline
+from nl_wrapper import issues, pipeline, review_issues
 from nl_wrapper import review_ledger as L
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
@@ -50,65 +51,66 @@ def _row(fid, sev, cat, items, status, outcome, action="regen_relation", reason=
             "outcome": outcome, "action": action, "reason": reason}
 
 
+def _round(findings=(), conf=None, rows=(), cold=(), reused=False, ledger=(), stances=()):
+    return {"step1": {"hybrid": {"cold_reused": reused, "confirmation": dict(conf or {})},
+                      "findings": list(findings), "ledger": list(ledger),
+                      "findings_list": list(stances)},
+            "report": {"step1": list(rows)},
+            "cold_review": {"verdict": "not_ready", "findings": list(cold)}}
+
+
+def _by_item(recs):
+    return {tuple(sorted(x["id"] for x in r["items"] if x["type"] != "claim"))
+            or tuple(sorted(x["id"] for x in r["items"])): r for r in recs}
+
+
 @needs_pf
 def test_one_record_per_defect_tied_to_the_text_it_was_read_on(decorated):
     i, d0 = decorated
     A, B, C, H = (i[k] for k in "ABCH")
-    # round 1 rewrites the link A -> H: the document after it differs there
-    d1 = _rewritten(d0, A, H)
+    d1 = _rewritten(d0, A, H)         # round 1 rewrites the link A -> H
     link, other = f"{A}->{H}", f"{B}->{H}"
-    round1 = {
-        "step1": {
-            "hybrid": {"cold_reused": False, "confirmation": {
-                "F1": _conf(True, 2, 2, "major"), "F2": _conf(False, 0, 2)}},
-            "findings": [_f("F1", "major", "mechanism", [link]),
-                         _f("F2", "major", "mechanism", [other]),
-                         _f("F3", "minor", "prose", [C])]},
-        "report": {"step1": [
-            _row("F1", "major", "mechanism", [link], "committed", "fixed"),
-            _row("F2", "major", "mechanism", [other], "record", "record", "record",
-                 "not confirmed: 0 of 2 judgments found it real"),
-            _row("F3", "minor", "prose", [C], "record", "record", "record")]},
+    round1 = _round(
+        [_f("F1", "major", "mechanism", [link]), _f("F2", "major", "mechanism", [other]),
+         _f("F3", "minor", "prose", [C])],
+        {"F1": _conf(True, 2, 2, "major"), "F2": _conf(False, 0, 2),
+         "F3": _conf(False, 1, 3)},
+        [_row("F1", "major", "mechanism", [link], "committed", "fixed"),
+         _row("F2", "major", "mechanism", [other], "record", "record", "record",
+              "not confirmed: 0 of 2 judgments found it real"),
+         _row("F3", "minor", "prose", [C], "record", "record", "record",
+              "not confirmed: 1 of 3 judgments found it real")],
         # the reading after the edits: F2's defect again, and a new one
-        "cold_review": {"verdict": "not_ready", "findings": [
-            _f("F1", "major", "mechanism", [f"{B} → {H}"]),
-            _f("F2", "critical", "contradiction", [B, C])]}}
+        cold=[_f("F1", "major", "mechanism", [f"{B} → {H}"]),
+              _f("F2", "critical", "contradiction", [B, C])])
     after = {"F1": _conf(True, 2, 2, "major"), "F2": _conf(True, 2, 3, "critical")}
     recs = L.review_records([d0, d1], [round1], 1, [after])
-    by = {(r["kind"], tuple(sorted(x["id"] for x in r["items"] if x["type"] != "claim")) or
-           tuple(sorted(x["id"] for x in r["items"]))): r for r in recs}
+    by = _by_item(recs)
     assert len(recs) == 4
     # edited, and nothing read the new text for it: not verified
-    fixed = by[("missing_mechanism", (link,))]
-    assert (fixed["fix"], fixed["verified"], L.section(fixed)) == ("edited", False, "unverified")
+    fixed = by[(link,)]
+    assert (fixed["fix"], fixed["verified"]) == ("edited", False)
     assert fixed["readings_without_it"] == 1 and "nothing has judged it" in fixed["fix_note"]
-    # rejected before the edits, confirmed after, on the same text: contested,
-    # one record for the arrow and the "->" spelling
-    split = by[("missing_mechanism", (other,))]
-    assert (split["agreement"], split["verified"], L.section(split)) == (
-        "disputed", True, "disputed")
-    assert [j_["confirmation"] for j_ in split["judgments"]] == ["0 of 2", "2 of 2"]
-    assert split["impact"] == "major" and "confirmers judged it no defect" in split["fix_note"]
-    # a minor finding nobody judged again
-    once = by[("prose", (C,))]
-    assert (once["agreement"], once["fix"], L.section(once)) == (
-        "single", "not_attempted", "single")
+    # rejected before the edits and confirmed after, on the same text: one
+    # record for the arrow and the "->" spelling, with every judgment
+    split = by[(other,)]
+    assert split["verified"] and "confirmers judged it no defect" in split["fix_note"]
+    assert [(j["kind"], j["says"]) for j in split["judgments"]] == [
+        ("reading", True), ("confirmation", False), ("reading", True), ("confirmation", True)]
+    assert L.agreement(split["judgments"]) == "disputed"
+    # one reading against a split confirmation (one of three): two judgments
+    # of four call it a defect, a dispute; against both confirmers, dismissed
+    assert L.agreement(by[(C,)]["judgments"]) == "disputed"
+    alone = L.review_records([d0, d0], [_round([_f("F1", "minor", "prose", [C])],
+                                                 {"F1": _conf(False, 0, 2)})], 1, [{}])
+    assert L.agreement(alone[0]["judgments"]) == "dismissed"
     # found and confirmed after the last edits
-    new = by[("contradiction", tuple(sorted((B, C))))]
-    assert (new["agreement"], new["impact"], L.section(new)) == (
-        "agreed", "critical", "unresolved")
-    assert "no round was left" in new["fix_note"]
-    md = L.render_md(recs)
-    assert "## Unresolved — 1" in md and "## Edited since, not re-checked — 1" in md
-    # one reading against both confirmers, nothing else: dismissed, in no part
-    alone = {"step1": {"hybrid": {"cold_reused": False,
-                                  "confirmation": {"F1": _conf(False, 0, 2)}},
-                       "findings": [_f("F1", "minor", "prose", [C])]},
-             "report": {"step1": []}, "cold_review": {"verdict": "ready", "findings": []}}
-    gone = L.review_records([d0, d0], [alone], 1, [{}])
-    assert [(r["agreement"], L.section(r)) for r in gone] == [("dismissed", "dismissed")]
-    assert "1 dismissed" in L.render_md(gone) and "L1" not in L.render_md(gone)
-    assert L.IMPACT["critical"] in md
+    new = by[tuple(sorted((B, C)))]
+    assert L.agreement(new["judgments"]) == "agreed" and "no round was left" in new["fix_note"]
+    # a confirmation that gave no verdict judged nothing
+    none = L.review_records([d0, d0], [_round([_f("F1", "minor", "prose", [C])], {
+        "F1": {"real": False, "severity": None, "verdicts": []}})], 1, [{}])
+    assert L.agreement(none[0]["judgments"]) == "not_judged"
 
 
 @needs_pf
@@ -120,20 +122,130 @@ def test_a_later_rounds_reading_of_an_unchanged_text_counts_for_the_shipped_case
     i, d0 = decorated
     A, B, C, H = (i[k] for k in "ABCH")
     d2 = _rewritten(d0, B, H)
-    empty = {"hybrid": {"cold_reused": False, "confirmation": {}}, "findings": []}
-    round1 = {"step1": empty, "report": {"step1": []},
-              "cold_review": {"verdict": "not_ready",
-                              "findings": [_f("F1", "minor", "prose", [C])]}}
-    round2 = {
-        "step1": {"hybrid": {"cold_reused": True, "confirmation": {}},
-                  "findings": [_f("X1", "minor", "prose", [C]),          # round 1's F1 again
-                               _f("F2", "minor", "prose", [A])]},
-        "report": {"step1": []},
-        "cold_review": {"verdict": "not_ready", "findings": [
-            _f("F1", "major", "mechanism", [f"{B}->{H}"])]}}
+    round1 = _round(cold=[_f("F1", "minor", "prose", [C])])
+    round2 = _round([_f("X1", "minor", "prose", [C]),          # round 1's F1 again
+                     _f("F2", "minor", "prose", [A])], reused=True,
+                    cold=[_f("F1", "major", "mechanism", [f"{B}->{H}"])])
     recs = L.review_records([d0, d0, d2], [round1, round2], 1, [None, None])
-    kinds = sorted((r["kind"], r["items"][-1]["id"]) for r in recs)
-    assert kinds == [("prose", A), ("prose", C)]          # the rewritten link's is left out
-    c = next(r for r in recs if r["items"][-1]["id"] == C)
-    assert c["agreement"] == "single" and len(c["judgments"]) == 2
-    assert next(r for r in recs if r["items"][-1]["id"] == A)["verified"]
+    assert sorted(_by_item(recs)) == sorted([(A,), (C,)])   # the rewritten link's is left out
+    c = _by_item(recs)[(C,)]
+    assert len({j["reader"] for j in c["judgments"]}) == 1 and len(c["judgments"]) == 2
+    assert _by_item(recs)[(A,)]["verified"]
+
+
+@needs_pf
+def test_stage_twos_findings_and_the_reviewers_rulings_are_records_too(decorated):
+    """`build`: stage 2's findings on the shipped text with the reviewer's
+    ruling on each, joined with the review's own record of the same defect;
+    a flag one judgment raised is dismissed unless the reviewer endorsed
+    it; a failed judge call leaves a record that nothing was judged."""
+    i, text = decorated
+    A, B, C, H = (i[k] for k in "ABCH")
+    edge = {"check": "edge_gate", "source": B, "target": H, "kind": "magnitude",
+            "note": "judge landed 2 bands from gold (powerful vs moderate); "
+                    "CONFIRMED (2 of 3 judgments)"}
+    one_vote = {"check": "isolation_gate", "node": C, "held": [], "advisory": True,
+                "links": [{"other": A, "inference": "x"}]}
+    before = {"verdict": [A], "edge_gate": {"remaining": [], "advisory": [], "gate_errors": []}}
+    after = {"verdict": [A],
+             "edge_gate": {"remaining": [edge], "advisory": [], "gate_errors": []},
+             "isolation_gate": {"remaining": [], "advisory": [one_vote], "gate_errors": []},
+             "judge_failures": {"credence_gate": [{"item": B, "error": "timed out"}]},
+             "warnings": {"blurb_variety": [{"nodes": [A, C], "note": "share a phrase"}]}}
+    graded = []
+
+    def grade(todo):                      # the review's grading call (D-143)
+        graded.extend(x["kind"] for x in todo)
+        for x in todo:
+            x["severity"] = "minor"
+
+    def build(stance=None, findings=(), conf=None):
+        rnd = _round(findings, conf, ledger=[
+            {"ref": "P1", "check": "edge_gate", "items": [f"{B}->{H}"], "note": ""},
+            {"ref": "P2", "check": "isolation_gate", "items": [C, A], "note": ""}],
+            stances=[s for s in (stance,) if s])
+        return L.build([text, text], [rnd], 1, [{}], sweep_final=after, pre_final=before,
+                       edited={f"{B}->{H}"}, grade=grade, plan_notes={A: ["a plan note"]})
+    led = build()
+    by = {r["kind"]: r for r in led["records"]}
+    assert led["format"] == "nl-wrapper/ledger" and led["shipped_round"] == 1
+    # a check's confirmed flag, new since the review's edits, on an edited text
+    e = by["link_strength"]
+    assert (e["status"], e["agreement"], e["verified"]) == ("unresolved", "agreed", True)
+    assert e["judgments"][0]["by"].endswith("check: 2 of 3")
+    assert e["fix_note"] == ("Flagged when the checks ran again after the review's edits, "
+                             "on a text the review rewrote.")
+    # a rule-based screen needs no judgment; flagged before the review too
+    v = by["verdict_claim"]
+    assert (v["status"], v["agreement"]) == ("unresolved", "rule")
+    assert v["fix_note"] == issues.WHY_OPEN["repairs"] and v["fix"] == "edited"
+    # one judgment of three: dismissed, in the ledger and no issues file
+    assert by["claims_inform_each_other"]["status"] == "dismissed"
+    # the failed judge call
+    assert by["starting_credence"]["status"] == "not_judged"
+    assert sorted(graded) == ["link_strength", "starting_credence", "verdict_claim"]
+    assert led["warnings"] == [{"check": "blurb_variety", "items": [A, C],
+                                "note": "share a phrase"}]
+    assert led["plan_notes"] == {A: ["a plan note"]}
+    f = L.issues_file(led, changes={"texts_rewritten": 1, "note": "n"})
+    assert (f["version"], f["produced_by"], f["ledger"]) == (2, "review", "ledger.json")
+    assert f["counts"] == {"unresolved": 2, "disputed": 0, "not_rechecked": 0, "not_judged": 1,
+                           "by_impact": {"minor": 3}}
+    assert {x["kind"] for x in f["issues"]} == {"link_strength", "verdict_claim",
+                                                "starting_credence"}
+    assert all(set(x) <= {"id", "kind", "status", "impact", "items", "summary", "details",
+                          "note"} for x in f["issues"])
+    assert {r["issue"] for r in led["records"] if r["status"] != "dismissed"} == {
+        x["id"] for x in f["issues"]}
+    md = L.render_md(led)
+    assert "## Dismissed — 1" in md and "## Warning-only notes — 1" in md
+    assert "## Stage 1's open plan notes" in md
+    # the reviewer's ruling: a dismissed check flag is a dispute (two
+    # judgments for, two against), an endorsed one-vote flag too
+    d = {r["kind"]: r for r in build({"ref": "P1", "stance": "dismiss", "severity": "minor",
+                                      "reason": "it reads at its number"})["records"]}
+    assert (d["link_strength"]["status"], d["link_strength"]["impact"]) == ("disputed", "minor")
+    issue = next(x for x in L.issues_file(build({
+        "ref": "P1", "stance": "dismiss", "reason": "r"}))["issues"]
+        if x["kind"] == "link_strength")
+    assert issue["note"] == "2 judgments call it a defect, 2 do not."
+    u = {r["kind"]: r for r in build({"ref": "P2", "stance": "endorse", "severity": "major",
+                                      "reason": "a real tie"})["records"]}
+    assert (u["claims_inform_each_other"]["status"],
+            u["claims_inform_each_other"]["impact"]) == ("disputed", "major")
+    # the review's own finding of the check's defect joins its record
+    j = build(findings=[_f("F1", "major", "relative_strength", [f"{B}->{H}"])],
+              conf={"F1": _conf(True, 2, 2, "major")})
+    (joined,) = [r for r in j["records"] if r["kind"] == "link_strength"]
+    assert len(joined["judgments"]) == 3 and joined["summary"] == "F1 summary."
+    assert joined["details"][0]["label"] == "Automated check" and joined["impact"] == "major"
+
+
+@needs_pf
+def test_the_reviews_files(decorated):
+    """`final_files`: the outsider's graph and issues file, and the ledger
+    behind them; the graph keeps no review bookkeeping."""
+    i, text = decorated
+    A, B, H = (i[k] for k in "ABH")
+    j = json.loads(text)
+    j.setdefault("metadata", {})["review"] = {"plan_entries": {"x": 1}, "edits": []}
+    j["variables"][0].setdefault("metadata", {})["review_edited"] = True
+    reviewed = json.dumps(j)
+    edits = [{"actions": [], "numbers": [], "texts": {"relations": {f"{B}|{H}": {}}}}]
+    led = L.build([text, reviewed], [_round()], 1, [{}], sweep_final={"verdict": [A]},
+                  pre_final={"verdict": [A]})
+    counts, _listed = review_issues.changes(edits, {})
+    f = L.issues_file(led, changes={**counts, "note": review_issues.CHANGES_NOTE})
+    assert f["changes"]["texts_rewritten"] == 1 and "answer key" in f["changes"]["note"]
+    assert "Changes: texts rewritten 1." in issues.render_md(f)
+    files = review_issues.final_files(reviewed, {"final_issues": f, "ledger": led,
+                                                 "edits": edits})
+    assert set(files) == {"final-graph.json", "final-issues.json", "final-issues.md",
+                          "ledger.json", "ledger.md"}
+    g = json.loads(files["final-graph.json"])
+    assert g["metadata"]["review"] == {"changes": {"texts_rewritten": {"links": [f"{B}->{H}"]}}}
+    assert not any("review_edited" in (v.get("metadata") or {}) for v in g["variables"])
+    V = {v["id"]: v for v in g["variables"]}
+    assert [x["status"] for x in V[A]["metadata"]["issues"]] == ["unresolved"]
+    assert json.loads(files["ledger.json"])["records"][0]["issue"] == "I1"
+    assert review_issues.final_files(reviewed, {}) == {}

@@ -28,6 +28,12 @@ def sweep(st):
     "final", with `sweep`: per check, how many items were re-judged and
     how many carried over); the pipeline's own report is left as it was."""
     out, unwritten, live, universe, rejudge = st.d.rejudge(full=SWEEP_FULL_CHECKS)
+    # a pass's usage is a difference of the client's totals, and the cold
+    # reading runs beside the sweep: its calls would count as the sweep's
+    for ph in ("claims", "texts"):
+        for r in (out.get(ph) or {}).get("rounds") or []:
+            r.pop("usage", None)
+            (r.get("end_of_phase") or {}).pop("usage", None)
     final = out.setdefault("final", {})
     final["unwritten"] = unwritten
     # the pipeline's verdicts on what was not re-judged stand

@@ -22,7 +22,7 @@ from _golden import check_json, check_text, load_input, sha, shape
 from _support import needs_pf
 
 import nl_wrapper
-from nl_wrapper import issues, review_issues, runner, viewer
+from nl_wrapper import issues, runner, viewer
 from nl_wrapper import settings as S
 from nl_wrapper.document import unresolved_items
 
@@ -84,55 +84,6 @@ def test_every_stage2_outsider_file_from_a_real_run(tmp_path):
         (tmp_path / case).mkdir()
         _stage2_case(case, tmp_path / case)
     wrong = _every_case(STAGE2 + STAGE2_FAMILIES, check)
-    assert not wrong, _report(wrong)
-
-
-# ── real runs: stage 3 ──────────────────────────────────────────────────────
-STAGE3 = ["stage3-port-eldin", "stage3-junction9"]
-
-
-def _edited(edits):
-    """The item labels the review's edits touched (`review.item_label` of
-    `History.edited`), from the recorded edits."""
-    out = set()
-    for e in edits:
-        for a in e.get("actions") or []:
-            it = a.get("items") or []
-            out |= ({f"{it[0]}->{it[1]}"} if len(it) == 2
-                    else {f"report of {it[0]}", it[0]} if it else set())
-    return out
-
-
-def rebuild_review_issues(case):
-    """`review_issues.build` as `review.review` calls it, on the recorded run."""
-    r = load_input(f"real/{case}/review.json.gz")
-    doc = json.dumps(load_input(f"real/{case}/reviewed_graph.json.gz"))
-    pre = (json.dumps(load_input(f"real/{case}/pre_document.json.gz")),
-           load_input(f"real/{case}/pre_qc_final.json.gz"))
-    rounds = [*(r.get("earlier_rounds") or []), r]
-    f = review_issues.build(
-        doc, sweep_final=(r.get("sweep") or {}).get("final"), pre_review=pre,
-        edited=_edited(r["edits"]), edits=r["edits"], last_round=r, rnd=len(rounds),
-        cold=r["cold_review"]["findings"],
-        cold_confirmation=r.get("last_cold_confirmation") or {},
-        rounds=[{"round": k, "findings": rr["report"]["step1"]}
-                for k, rr in enumerate(rounds, 1)],
-        graph=case)
-    return doc, r, f
-
-
-def _stage3_case(case):
-    doc, r, f = rebuild_review_issues(case)
-    files = review_issues.final_files(doc, {"final_issues": f, "edits": r["edits"]})
-    exp = f"real/{case}/expected"
-    check_json(f"{exp}/final-issues.json", json.loads(files[issues.FINAL_ISSUES]))
-    check_text(f"{exp}/final-issues.md", files[issues.FINAL_ISSUES_MD])
-    check_json(f"{exp}/final-graph.json", json.loads(files[issues.FINAL_GRAPH]))
-
-
-@needs_pf
-def test_every_stage3_outsider_file_from_a_real_run():
-    wrong = _every_case(STAGE3, _stage3_case)
     assert not wrong, _report(wrong)
 
 
@@ -215,9 +166,10 @@ MOCK = {
 MOCK_JSON = ["summary.json", "stage1_state.json", "qc_report.json", "decorated-causal-graph.json",
              "final-issues.json", "final-graph.json",
              "review/review.json", "review/qc_report.json", "review/reviewed-graph.json",
-             "review/final-issues.json", "review/final-graph.json", "review/review-summary.json",
+             "review/final-issues.json", "review/final-graph.json", "review/ledger.json",
+             "review/review-summary.json",
              "review/round-1/round-summary.json"]
-MOCK_TEXT = ["final-issues.md", "review/final-issues.md", "review/review.md",
+MOCK_TEXT = ["final-issues.md", "review/final-issues.md", "review/ledger.md", "review/review.md",
              "review/review-summary.md"]
 MOCK_SHAPE = ["decoration_checkpoint.json", "review/review_checkpoint.json",
               "checkpoints/stage1.end.json", "checkpoints/stage2.end.json"]
@@ -365,7 +317,7 @@ def test_the_check_and_call_catalogues():
     checks = [*stage2.QC_DET, *stage2.QC_CHECKS, "unwritten", "unreasoned_edges",
               "stale_blurb_frames", "entity_names", "prose_warnings"]
     check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
-        "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "WHY_OPEN", "JUDGMENT_RULE",
+        "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "IMPACTS", "WHY_OPEN",
         "EXCLUDED")} | {"kind_of": {c: issues.kind_of(c) for c in checks}})
     # "_BARE": the bare-id notes, one table since §H3 (`catalogue.bare_note`)
     check_json("catalogue/viewer.json", {n: _plain(getattr(viewer.qc_issues, n)) for n in (

@@ -674,7 +674,7 @@
     },
     "issues": [
      {
-      "id": "I2",
+      "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
       "summary": "(mock)"
@@ -692,7 +692,15 @@
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.937 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5163 overall.",
      "numeric": "Taking “claim n9 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 2.8192; should it turn out false, they would fall, multiplied by 0.3547.",
      "template": "Taking “claim n9 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I4",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "source": "n9",
    "target": "n0"
@@ -705,7 +713,15 @@
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4369 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2888 overall.",
      "numeric": "Taking “claim n2 holds”: should it turn out true, the odds of “claim n1 holds” would fall, multiplied by 0.4369; should it turn out false, they would rise, multiplied by 2.2888.",
      "template": "Taking “claim n2 holds”: should it turn out true, the odds of “claim n1 holds” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I8",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "source": "n2",
    "target": "n1"
@@ -877,7 +893,7 @@
     },
     "issues": [
      {
-      "id": "I1",
+      "id": "I3",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -898,7 +914,7 @@
     },
     "issues": [
      {
-      "id": "I1",
+      "id": "I3",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -955,7 +971,15 @@
      "fuzzy": "Given this, the odds of the claim move by a factor 0.42625745950554134 given this report.",
      "numeric": "Given the report on file, the odds of “claim n2 holds” fall, multiplied by 0.4263.",
      "template": "Given the report on file, the odds of “claim n2 holds” fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "report_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "source": "n2",
    "target": "n2-ve"
@@ -1303,12 +1327,18 @@
     "issues": [
      {
       "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     },
+     {
+      "id": "I3",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
      },
      {
-      "id": "I2",
+      "id": "I4",
       "kind": "link_strength",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1330,8 +1360,20 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I2",
+      "id": "I1",
       "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     },
+     {
+      "id": "I5",
+      "kind": "starting_credence",
+      "status": "unresolved",
+      "summary": "(mock)"
+     },
+     {
+      "id": "I8",
+      "kind": "missing_mechanism",
       "status": "unresolved",
       "summary": "(mock)"
      }
@@ -1349,7 +1391,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3124 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "report_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     },
+     {
+      "id": "I8",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "name": "claim n2 holds"
   },
@@ -1366,7 +1422,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I3",
+      "id": "I6",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1385,7 +1441,15 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.079 of being true.",
      "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I7",
+      "kind": "claim_meaning",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "name": "claim n4 holds, as revised"
   },
@@ -1455,7 +1519,15 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3894 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I4",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "name": "claim n9 holds"
   },
@@ -1542,7 +1614,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I1",
+      "id": "I3",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1564,7 +1636,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I1",
+      "id": "I3",
       "kind": "cause_order",
       "status": "unresolved",
       "summary": "(mock)"

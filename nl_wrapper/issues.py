@@ -20,18 +20,33 @@ from . import catalogue
 from . import layout as L
 from .catalogue import EXCLUDED, GROUPS, KINDS, kind_of
 
-FORMAT, VERSION = "nl-wrapper/issues", 1
+FORMAT, VERSION = "nl-wrapper/issues", 2
 
 #: the outsider file names (`write_final`; nl_wrapper.layout)
 FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD = L.FINAL_GRAPH, L.FINAL_ISSUES, L.FINAL_ISSUES_MD
 
+#: an issue's status (version 2, D-177): how the judgments on it stand.
+#: The last two are meant to be empty when a review ends
 STATUSES = {
-    "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed "
-                  "(or the review's did), and no later judge disputed it. Why it is still "
-                  "open is given with it.",
-    "disputed": "The two stages disagree: stage 2's check confirmed it and the "
-                "whole-graph review judged it no defect, or the review found a defect in "
-                "a flag stage 2's judges did not confirm. Both readings are given.",
+    "unresolved": "A defect in the shipped text: the judgments on it agree (a check's "
+                  "judgments, the review's confirmation, or a rule-based screen).",
+    "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+    "not_rechecked": "Found on an earlier text. An edit changed that text since, and "
+                     "nothing has judged the finding on the new one: it may be fixed or not.",
+    "not_judged": "A judge call failed, so this text carries no verdict.",
+}
+
+#: an outsider's one line on a text a failed judge call left unjudged
+NOT_JUDGED_NOTE = "A judge call failed; this text carries no verdict."
+
+#: how far an issue misleads (the review's severity, by what it means);
+#: none (`null`) when no review graded it
+IMPACTS = {
+    "critical": "Wrong direction or contradiction: a judge would move the wrong way, or "
+                "the case contradicts itself.",
+    "major": "Wrong strength or false connection: a judge would get a strength badly "
+             "wrong, or use a connection the model does not have.",
+    "minor": "Clarity only: a careful judge can work around it.",
 }
 
 #: why a pipeline issue is still open (`why_open`), by how the check treats
@@ -49,17 +64,17 @@ WHY_OPEN = {
     "unwritten": "No text was written.",
 }
 
-JUDGMENT_RULE = ("A judged check confirms a flag when two judgments agree (2 of 2) or a "
-                 "third breaks a split (2 of 3); a flag only one judgment raised is not "
-                 "an issue. Rule-based screens need no judgment: what they find is "
-                 "confirmed.")
-
 # what each kind and check is: nl_wrapper.catalogue (these names stay)
 _CHECK_KIND = catalogue.CHECK_KIND
 _OBSERVATION_OTHERS = catalogue.OBSERVATION_OTHERS
 
 _SEVERITY = ("critical", "major", "minor", None)
 _STATUS_ORDER = tuple(STATUSES)
+
+
+def _impact(issue):
+    """An issue's impact: the outsider form's, or a finding's severity."""
+    return issue.get("impact", issue.get("severity"))
 
 
 def identity(issue):
@@ -69,15 +84,16 @@ def identity(issue):
 
 
 def order(issues):
-    """By group, then kind, then severity (graded first), then status;
-    numbered I1, I2, … in that order."""
+    """By status, then impact (the gravest first, the ungraded last), then
+    group and kind; numbered I1, I2, … in that order, the order the file's
+    rendering lists them in."""
     groups = list(GROUPS)
 
     def key(i):
         k = KINDS.get(i["kind"], ("", "soundness", "", True))
-        return (groups.index(k[1]) if k[1] in groups else len(groups), i["kind"],
-                _SEVERITY.index(i.get("severity")) if i.get("severity") in _SEVERITY else 3,
-                _STATUS_ORDER.index(i["status"]) if i["status"] in _STATUS_ORDER else 9,
+        return (_STATUS_ORDER.index(i["status"]) if i["status"] in _STATUS_ORDER else 9,
+                _SEVERITY.index(_impact(i)) if _impact(i) in _SEVERITY else 3,
+                groups.index(k[1]) if k[1] in groups else len(groups), i["kind"],
                 identity(i)[1])
     out = sorted(issues, key=key)
     for n, i in enumerate(out, 1):
@@ -292,17 +308,15 @@ def describe(check, f, items):
     return its, summary, details
 
 
-def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
-    """The issues file (a dict) for a decorated document from its QC
-    report's `final` section: confirmed findings left on the shipped text
-    (`unresolved`, each with `why_open`: the repairs ran out, stage 2's
-    final judgment found it after the last repair, or the check only
-    measures); exclusions and unconfirmed flags counted in `not_shown`.
-    Failed judge calls are not issues: the run's report lists them
-    (`final.judge_failures`).
-    `with_unconfirmed` (the whole-graph review's issues file, which rules
-    on them): the unconfirmed flags are also listed, status "unconfirmed",
-    for the caller to settle; never written as they are."""
+def pipeline_findings(document, qc_report, graph=None, *, with_unconfirmed=False):
+    """Stage 2's findings on a decorated document, from its QC report's
+    `final` section, as the ledger and the issues file take them: {"issues":
+    [finding], "graph", "hypothesis", "checked" (the kinds checked),
+    "unconfirmed" (flags only one judgment raised)}. A finding: `kind`,
+    `status` ("unresolved": confirmed and still in the text; "not_judged":
+    its judge call failed; "unconfirmed", only `with_unconfirmed`: one
+    judgment raised it), `items`, `summary`, `details`, `origin`,
+    `judgments` (the tally) and `why_open`."""
     from .viewer import prepare
     data = prepare(document)
     items = Items(data)
@@ -358,35 +372,59 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
                     unconfirmed += 1
                     if with_unconfirmed:
                         issue(check, f, "unconfirmed")
-            # `gate_errors`: failed judge calls are the run's report's
-            # (`judge_failures`), never issues
     for group, ids in (final.get("unwritten") or {}).items():
         checked.add("missing_text")
         for ident in ids:
             issue("unwritten", ident if group != "evidence" else {"node": ident,
                   "note": "No report was ever written."}, "unresolved", "unwritten")
-    # no "unchecked" (user, 2026-11-05): stage 2's final judgment leaves
-    # `coverage.unjudged_final` empty, and a judge call that still failed is
-    # in the run's report (`final.judge_failures`), not an issue
+    # a judge call that still failed: the text carries no verdict (D-177)
+    for check, rows in (final.get("judge_failures") or {}).items():
+        for r in rows:
+            n = len(out)
+            issue(check, str(r.get("item") or ""), "not_judged")
+            for x in out[n:]:
+                x["summary"] = (f"The {KINDS.get(x['kind'], (x['kind'],))[0].lower()} check "
+                                f"gave no verdict here.")
+                x["why_open"] = NOT_JUDGED_NOTE
     checked.discard(None)
-    return file_dict(out, document=None, produced_by="pipeline",
-                     graph=graph or data.get("name"),
-                     hypothesis={"id": data.get("hypothesis"),
-                                 "text": (data["nodes"].get(data.get("hypothesis"))
-                                          or {}).get("proposition")},
-                     checked=checked,
-                     not_shown={"unconfirmed_flags": unconfirmed,
-                                "kinds": sorted(EXCLUDED.values())})
+    return {"issues": out, "graph": graph or data.get("name"), "checked": checked,
+            "unconfirmed": unconfirmed,
+            "hypothesis": {"id": data.get("hypothesis"),
+                           "text": (data["nodes"].get(data.get("hypothesis"))
+                                    or {}).get("proposition")}}
+
+
+def pipeline_issues(document, qc_report, graph=None):
+    """The issues file (a dict) for a decorated document no review read:
+    stage 2's confirmed findings left on the shipped text, and the texts a
+    failed judge call left without a verdict. No impact is given: only the
+    review grades."""
+    p = pipeline_findings(document, qc_report, graph)
+    return file_dict(p["issues"], document=None, produced_by="pipeline", graph=p["graph"],
+                     hypothesis=p["hypothesis"], checked=p["checked"])
+
+
+def _outsider(i):
+    """A finding as the issues file gives it: what is wrong, where, how far
+    it misleads and how the judgments stand; `note`, one plain line, where
+    the status needs it. The rounds, tallies and fix history are the
+    ledger's."""
+    x = {"kind": i["kind"], "status": i["status"], "impact": _impact(i), "items": i["items"],
+         "summary": i["summary"], "details": i.get("details") or []}
+    note = i.get("note", i.get("why_open"))
+    if note:
+        x["note"] = note
+    return x
 
 
 def file_dict(issues, *, document, produced_by, graph, hypothesis, checked=(),
-              not_shown=None, changes=None):
-    """An issues file around `issues` (ordered and numbered here): the kinds
-    checked (every kind in `checked` listed, `found` 0 when clean), counts
-    by status and severity, the definitions the file uses."""
-    for i in issues:
-        i.pop("_carried_over", None)      # a build-time marker, never in a file
-    issues = order(issues)
+              changes=None, ledger=None):
+    """An issues file around `issues` (findings or ledger records, given in
+    the outsider form, ordered and numbered here): the kinds checked (every
+    kind in `checked` listed, `found` 0 when clean), counts by status and by
+    impact, and the definitions the file uses. `ledger`: the name of the
+    ledger file holding each issue's history, when a review wrote one."""
+    issues = order([_outsider(i) for i in issues])
     kinds = {}
     for k in sorted(set(checked) | {i["kind"] for i in issues}):
         title, group, desc, repaired = KINDS.get(k, (k.replace("_", " ").capitalize(),
@@ -396,56 +434,52 @@ def file_dict(issues, *, document, produced_by, graph, hypothesis, checked=(),
     out = {"format": FORMAT, "version": VERSION, "document": document,
            "produced_by": produced_by, "graph": graph, "hypothesis": hypothesis,
            "counts": {**{s: sum(i["status"] == s for i in issues) for s in STATUSES},
-                      "by_severity": {s: n for s in _SEVERITY if s
-                                      and (n := sum(i.get("severity") == s for i in issues))}},
-           "statuses": dict(STATUSES), "judgment_rule": JUDGMENT_RULE,
+                      "by_impact": {s: n for s in _SEVERITY if s
+                                    and (n := sum(i.get("impact") == s for i in issues))}},
+           "statuses": dict(STATUSES), "impacts": dict(IMPACTS),
            "groups": {g: {"title": t, "description": d} for g, (t, d) in GROUPS.items()},
-           "kinds": kinds, "issues": issues, "not_shown": not_shown or {}}
+           "kinds": kinds, "issues": issues}
+    if ledger:
+        out["ledger"] = ledger
     if changes:
         out["changes"] = changes
     return out
 
 
 def render_md(f):
-    """The `.md` rendering of an issues file — adds nothing to it."""
-    c, ns = f["counts"], f.get("not_shown") or {}
-    hidden = "; ".join([*([f"{ns['unconfirmed_flags']} unconfirmed flag(s)"]
-                          if ns.get("unconfirmed_flags") else []),
-                        *[f"{k}: {v}" for k, v in ns.items()
-                          if k not in ("unconfirmed_flags", "kinds") and v],
-                        *(ns.get("kinds") or [])])
+    """The `.md` rendering of an issues file — adds nothing to it: one part
+    per status, the gravest impact first."""
+    c = f["counts"]
     lines = [f"# Issues: {f.get('graph')} ({f.get('document')})", "",
              f"Hypothesis: {(f.get('hypothesis') or {}).get('text')}", "",
-             " · ".join(f"{c.get(s, 0)} {s}" for s in f["statuses"])
-             + (f" — not shown: {hidden}" if hidden else "")]
+             " · ".join(f"{c.get(s, 0)} {s.replace('_', ' ')}" for s in f["statuses"])]
     if f.get("changes"):
         ch = f["changes"]
         lines += ["", "Changes: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in ch.items()
                                                if k != "note" and v)
                   + (f". {ch['note']}" if ch.get("note") else "")]
-    lines += ["", *[f"- **{s}**: {t}" for s, t in f["statuses"].items()], "",
-              f.get("judgment_rule", "")]
-    for g, gd in f["groups"].items():
-        ks = {k: v for k, v in f["kinds"].items() if v["group"] == g}
-        if not ks:
+    if f.get("ledger"):
+        lines += ["", f"Each issue's history (who raised it, the judgments, what was tried): "
+                      f"{f['ledger']}."]
+    short = {k: v.split(":")[0] for k, v in f["impacts"].items()}
+    for s, what in f["statuses"].items():
+        mine = [i for i in f["issues"] if i["status"] == s]
+        if not mine:
             continue
-        lines += ["", f"## {gd['title']}", "", gd["description"]]
-        for k, kd in ks.items():
-            mine = [i for i in f["issues"] if i["kind"] == k]
-            if not mine:
-                continue
-            lines += ["", f"### {kd['title']} — {kd['found']}", "", kd["description"], ""]
-            for i in mine:
-                sev = f"{i['severity']} · " if i.get("severity") else ""
-                lines.append(f"- **{i['id']}** · {sev}{i['status']} · "
-                             f"{', '.join(x['id'] for x in i['items'])} — {i['summary']}")
-                lines += [f"  - {x['id']}: \"{x.get('text', '')}\"" for x in i["items"]]
-                lines += [f"  - {d['label']}: {d['text']}" for d in i.get("details") or []]
-                if i.get("why_open"):
-                    lines.append(f"  - Why still open: {i['why_open']}")
-        clean = [v["title"] for k, v in ks.items() if not v["found"]]
-        if clean:
-            lines += ["", f"Checked, none found: {', '.join(clean)}."]
+        lines += ["", f"## {s.replace('_', ' ').capitalize()} — {len(mine)}", "", what, ""]
+        mine.sort(key=lambda i: _SEVERITY.index(i.get("impact")
+                                                if i.get("impact") in _SEVERITY else None))
+        for i in mine:
+            lines.append(f"- **{i['id']}** · {short.get(i.get('impact'), 'Not graded')} · "
+                         f"{f['kinds'][i['kind']]['title']} · "
+                         f"{', '.join(x['id'] for x in i['items'])} — {i['summary']}")
+            lines += [f"  - {x['id']}: \"{x.get('text', '')}\"" for x in i["items"]]
+            lines += [f"  - {d['label']}: {d['text']}" for d in i.get("details") or []]
+            if i.get("note"):
+                lines.append(f"  - Note: {i['note']}")
+    clean = [v["title"] for v in f["kinds"].values() if not v["found"]]
+    if clean:
+        lines += ["", f"Checked, none found: {', '.join(clean)}."]
     return "\n".join(lines) + "\n"
 
 

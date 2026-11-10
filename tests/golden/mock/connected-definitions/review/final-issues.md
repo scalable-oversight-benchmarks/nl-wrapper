@@ -2,66 +2,58 @@
 
 Hypothesis: claim hypothesis holds
 
-3 unresolved · 0 disputed — not shown: entity names; prose warnings
+8 unresolved · 0 disputed · 0 not rechecked · 0 not judged
 
 Changes: links renumbered 3, reports renumbered 2, texts rewritten 4. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
-- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
-- **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.
+Each issue's history (who raised it, the judgments, what was tried): ledger.json.
 
-A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.
+## Unresolved — 8
 
-## Text and numbers
+A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen).
 
-The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.
-
-### Link strength — 1
-
-A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.
-
-- **I1** · critical · unresolved · n11->n0, n11, n0 — (mock)
+- **I1** · Wrong direction or contradiction · Link strength · n11->n0, n11, n0 — (mock)
   - n11->n0: "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.1778 overall. Should it not, with the cause absent, the outcome's odds move by factor 5.6245 overall."
   - n11: "claim n11 holds"
   - n0: "claim hypothesis holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
-
-Checked, none found: Cause order, Gate text, Report strength, Starting credence.
-
-## Independence
-
-The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.
-
-### Gate acts alone — 1
-
-A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.
-
-- **I2** · major · unresolved · n12 — (mock)
+- **I2** · Wrong direction or contradiction · Report strength · n2-ve, n2 — (mock)
+  - n2-ve: "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 9.345794392523365 given this report."
+  - n2: "claim n2 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I3** · Wrong strength or false connection · Cause order · n1->n2, n3->n2, n1, n2, n3 — (mock)
+  - n1->n2: "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.6675 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3749 overall."
+  - n3->n2: "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.04 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4902 overall."
+  - n1: "claim n1 holds"
+  - n2: "claim n2 holds"
+  - n3: "claim n3 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I4** · Wrong strength or false connection · Link strength · n15->n0, n15, n0 — (mock)
+  - n15->n0: "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3348 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2999 overall."
+  - n15: "claim n15 holds"
+  - n0: "claim hypothesis holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I5** · Wrong strength or false connection · Starting credence · n1 — (mock)
+  - n1: "claim n1 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I6** · Wrong strength or false connection · Gate acts alone · n12 — (mock)
   - n12: "claim n12 holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Proposed as a change to the graph's structure, which the review never carries out.
-
-Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate family, Gate strand acts on the link, Insinuation, Link consistency, Part texts.
-
-## Claim soundness
-
-A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.
-
-Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Report restates its claim, Restatement, Unstated premise, Verdict wording.
-
-## Wording
-
-Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.
-
-### Prose — 1
-
-Wording that obscures what a text says.
-
-- **I3** · major · unresolved ·  — (mock)
+- **I7** · Wrong strength or false connection · Claim meaning · n6 — (mock)
+  - n6: "claim n6 holds, as revised"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Recorded as major in round 1: no edit was made for it.
+- **I8** · Wrong strength or false connection · Link mechanism · n4->n1, n4, n1 — (mock)
+  - n4->n1: "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4922 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.0319 overall."
+  - n4: "claim n4 holds"
+  - n1: "claim n1 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
 
-Checked, none found: Band words, Empty starting-credence text, Inference language, Necessity words, Reused source, Shared invented entity.
+Checked, none found: Band words, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Duplicate claims, Empty starting-credence text, Gate family, Gate strand acts on the link, Gate text, Inference in a claim, Inference language, Insinuation, Necessity words, Link consistency, Part texts, Report restates its claim, Restatement, Reused source, Shared invented entity, Unstated premise, Verdict wording.

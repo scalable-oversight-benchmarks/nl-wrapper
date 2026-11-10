@@ -344,8 +344,12 @@ def test_each_end_of_run_check_names_what_broke_it():
     final = json.loads(json.dumps(qc["final"]))
     final["coverage"]["edge_gate"]["unjudged_final"] = ["v0->v5"]
     assert RC.unjudged_final(final) == {"ok": False, "left": {"edge_gate": ["v0->v5"]}}
-    lost = {**issues, "issues": issues["issues"][1:]}
-    first = issues["issues"][0]["origin"]["check"]
+    from nl_wrapper.issues import pipeline_findings
+    found = pipeline_findings(doc, qc)
+    judged = next(n for n, x in enumerate(found["issues"])
+                  if x["origin"]["check"] in RC.JUDGED_CHECKS)
+    first = found["issues"][judged]["origin"]["check"]
+    lost = {"issues": found["issues"][:judged] + found["issues"][judged + 1:]}
     bad = RC.confirmed_flags_once(qc["final"], lost)
     assert not bad["ok"] and first in bad["mismatch"]
     ghost = {**issues, "issues": [{**issues["issues"][0], "items": [

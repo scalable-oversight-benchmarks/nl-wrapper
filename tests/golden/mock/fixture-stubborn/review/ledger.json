@@ -1,0 +1,939 @@
+{
+ "agreement": {
+  "agreed": "Independent judgments agree it is a defect: a check's judgments, the review's confirmation, or two separate readings.",
+  "dismissed": "Only one judgment of three or more calls it a defect.",
+  "disputed": "The judgments disagree; each side's is listed.",
+  "not_judged": "A judge call failed: nothing judged it.",
+  "rule": "Found by a rule-based screen, which needs no judgment."
+ },
+ "checked": [
+  "band_words",
+  "cause_order",
+  "claims_inform_each_other",
+  "coupled_causes",
+  "cross_strand_coupling",
+  "dangling_reference",
+  "definition_misfit",
+  "duplicate_claim",
+  "empty_starting_credence",
+  "gate_alone",
+  "gate_coupling",
+  "gate_strand",
+  "gate_strength",
+  "inference_in_claim",
+  "inference_language",
+  "insinuation",
+  "link_strength",
+  "missing_mechanism",
+  "necessity_words",
+  "opposed_link_accounts",
+  "part_reveals_parts",
+  "report_restates_claim",
+  "report_strength",
+  "restatement",
+  "reused_source",
+  "shared_invented_entity",
+  "starting_credence",
+  "unstated_premise",
+  "verdict_claim"
+ ],
+ "counts": {
+  "dismissed": 0,
+  "disputed": 0,
+  "not_judged": 0,
+  "not_rechecked": 0,
+  "unresolved": 12
+ },
+ "document": "final-graph.json",
+ "fix": {
+  "blocked": "An edit was proposed and refused or put off before it was made.",
+  "edited": "An edit was made and kept.",
+  "failed": "An edit was made and undone: a check on the new text failed.",
+  "not_attempted": "No edit was tried."
+ },
+ "format": "nl-wrapper/ledger",
+ "graph": "Did the mill burn by design?",
+ "hypothesis": {
+  "id": "v5",
+  "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+ },
+ "plan_notes": {},
+ "records": [
+  {
+   "agreement": "agreed",
+   "attempts": [
+    {
+     "action": "flip_report",
+     "fix": "edited",
+     "note": "Edited in round 1",
+     "round": 1
+    }
+   ],
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Edited in round 1 and still found on the shipped text.",
+   "id": "L1",
+   "impact": "critical",
+   "issue": "I1",
+   "items": [
+    {
+     "claim": "v1",
+     "id": "v8",
+     "text": "V1 archive logs v1 report v1 filed. Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
+     "type": "report"
+    },
+    {
+     "id": "v1",
+     "text": "claim v1 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "round 1's editing reading F5",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": false,
+     "reader": "round 1's editing reading",
+     "says": true,
+     "severity": "critical",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 1's editing reading F5: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": false,
+     "says": true,
+     "severity": "critical",
+     "yes": 2
+    },
+    {
+     "by": "round 2's editing reading F5",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 2's editing reading",
+     "says": true,
+     "severity": "critical",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 2's editing reading F5: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "critical",
+     "yes": 2
+    }
+   ],
+   "kind": "report_strength",
+   "readings_without_it": 2,
+   "status": "unresolved",
+   "summary": "(mock)",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [],
+   "check": "restatement_gate",
+   "details": [],
+   "fix": "edited",
+   "fix_note": "Stage 2's repairs ran out.",
+   "id": "L2",
+   "impact": "major",
+   "issue": "I8",
+   "items": [
+    {
+     "id": "v0->v5",
+     "source": "v0",
+     "target": "v5",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v0",
+     "text": "claim v0 holds",
+     "type": "claim"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's restatement check: 2 of 2",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P2, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    }
+   ],
+   "kind": "restatement",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "Source is the target (or its negation/verdict) in different words",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [],
+   "check": "restatement_gate",
+   "details": [],
+   "fix": "edited",
+   "fix_note": "Stage 2's repairs ran out.",
+   "id": "L3",
+   "impact": "major",
+   "issue": "I11",
+   "items": [
+    {
+     "id": "v3->v5",
+     "source": "v3",
+     "target": "v5",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v3",
+     "text": "claim v3 holds",
+     "type": "claim"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's restatement check: 2 of 2",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P3, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    }
+   ],
+   "kind": "restatement",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "Source is the target (or its negation/verdict) in different words",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [],
+   "check": "restatement_gate",
+   "details": [],
+   "fix": "edited",
+   "fix_note": "Stage 2's repairs ran out.",
+   "id": "L4",
+   "impact": "major",
+   "issue": "I12",
+   "items": [
+    {
+     "id": "v5->v6",
+     "source": "v5",
+     "target": "v6",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    },
+    {
+     "id": "v6",
+     "text": "claim v6 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's restatement check: 2 of 2",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P4, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    }
+   ],
+   "kind": "restatement",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "Source is the target (or its negation/verdict) in different words",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [],
+   "check": "restatement_gate",
+   "details": [],
+   "fix": "edited",
+   "fix_note": "Stage 2's repairs ran out.",
+   "id": "L5",
+   "impact": "major",
+   "issue": "I9",
+   "items": [
+    {
+     "id": "v1->v3",
+     "part": "v1",
+     "text": "The whole v3 cannot hold unless part v1 holds here.",
+     "type": "part",
+     "whole": "v3"
+    },
+    {
+     "id": "v1",
+     "text": "claim v1 holds",
+     "type": "claim"
+    },
+    {
+     "id": "v3",
+     "text": "claim v3 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's restatement check",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P5, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    }
+   ],
+   "kind": "restatement",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [],
+   "check": "restatement_gate",
+   "details": [],
+   "fix": "edited",
+   "fix_note": "Stage 2's repairs ran out.",
+   "id": "L6",
+   "impact": "major",
+   "issue": "I10",
+   "items": [
+    {
+     "id": "v2->v3",
+     "part": "v2",
+     "text": "The whole v3 cannot hold unless part v2 holds here.",
+     "type": "part",
+     "whole": "v3"
+    },
+    {
+     "id": "v2",
+     "text": "claim v2 holds",
+     "type": "claim"
+    },
+    {
+     "id": "v3",
+     "text": "claim v3 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's restatement check",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P6, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    }
+   ],
+   "kind": "restatement",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [
+    {
+     "action": "flip_sign",
+     "fix": "edited",
+     "note": "Edited in round 1",
+     "round": 1
+    }
+   ],
+   "check": "edge_gate",
+   "details": [
+    {
+     "label": "Automated check",
+     "text": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
+    },
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Edited in round 1 and still found on the shipped text.",
+   "id": "L7",
+   "impact": "major",
+   "issue": "I2",
+   "items": [
+    {
+     "id": "v0->v5",
+     "source": "v0",
+     "target": "v5",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v0",
+     "text": "claim v0 holds",
+     "type": "claim"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's link strength check: 2 of 2",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P7, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    },
+    {
+     "by": "round 1's editing reading F1",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 1's editing reading",
+     "says": true,
+     "severity": "critical",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 1's editing reading F1: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "critical",
+     "yes": 2
+    },
+    {
+     "by": "round 2's editing reading F1",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 2's editing reading",
+     "says": true,
+     "severity": "critical",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 2's editing reading F1: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "critical",
+     "yes": 2
+    }
+   ],
+   "kind": "link_strength",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "(mock)",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [],
+   "check": "edge_gate",
+   "details": [
+    {
+     "label": "Number",
+     "text": "substantial"
+    },
+    {
+     "label": "Read as",
+     "text": "faint"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Stage 2's repairs ran out.",
+   "id": "L8",
+   "impact": "major",
+   "issue": "I4",
+   "items": [
+    {
+     "id": "v5->v6",
+     "source": "v5",
+     "target": "v6",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    },
+    {
+     "id": "v6",
+     "text": "claim v6 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "stage 2's link strength check: 2 of 2",
+     "kind": "check",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "yes": 2
+    },
+    {
+     "by": "round 1 P8, the reviewer's ruling: a defect",
+     "kind": "ruling",
+     "of": 1,
+     "on_shipped_text": true,
+     "reason": "mock",
+     "says": true,
+     "yes": 1
+    }
+   ],
+   "kind": "link_strength",
+   "readings_without_it": 0,
+   "status": "unresolved",
+   "summary": "The link account reads as faint; the number behind it is substantial.",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [
+    {
+     "action": "shift_weight",
+     "fix": "edited",
+     "note": "Edited in round 1",
+     "round": 1
+    }
+   ],
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Edited in round 1 and still found on the shipped text.",
+   "id": "L9",
+   "impact": "major",
+   "issue": "I3",
+   "items": [
+    {
+     "id": "v3->v5",
+     "source": "v3",
+     "target": "v5",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v3",
+     "text": "claim v3 holds",
+     "type": "claim"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "round 1's editing reading F2",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 1's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 1's editing reading F2: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    },
+    {
+     "by": "round 2's editing reading F2",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 2's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 2's editing reading F2: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    }
+   ],
+   "kind": "link_strength",
+   "readings_without_it": 3,
+   "status": "unresolved",
+   "summary": "(mock)",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [
+    {
+     "action": "regen_relation",
+     "fix": "edited",
+     "note": "Edited in round 1",
+     "round": 1
+    }
+   ],
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Edited in round 1 and still found on the shipped text.",
+   "id": "L10",
+   "impact": "major",
+   "issue": "I7",
+   "items": [
+    {
+     "id": "v5->v6",
+     "source": "v5",
+     "target": "v6",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    },
+    {
+     "id": "v6",
+     "text": "claim v6 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "round 1's editing reading F3",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 1's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 1's editing reading F3: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    },
+    {
+     "by": "round 2's editing reading F3",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 2's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 2's editing reading F3: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    }
+   ],
+   "kind": "missing_mechanism",
+   "readings_without_it": 3,
+   "status": "unresolved",
+   "summary": "(mock)",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [
+    {
+     "action": "shift_report",
+     "fix": "edited",
+     "note": "Edited in round 1",
+     "round": 1
+    }
+   ],
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Edited in round 1 and still found on the shipped text.",
+   "id": "L11",
+   "impact": "major",
+   "issue": "I5",
+   "items": [
+    {
+     "id": "v0",
+     "text": "claim v0 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "round 1's editing reading F4",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 1's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 1's editing reading F4: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    },
+    {
+     "by": "round 2's editing reading F4",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 2's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 2's editing reading F4: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    }
+   ],
+   "kind": "starting_credence",
+   "readings_without_it": 3,
+   "status": "unresolved",
+   "summary": "(mock)",
+   "verified": true
+  },
+  {
+   "agreement": "agreed",
+   "attempts": [
+    {
+     "action": "regen_gate_text",
+     "fix": "edited",
+     "note": "Edited in round 1",
+     "round": 1
+    }
+   ],
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "fix": "edited",
+   "fix_note": "Edited in round 1 and still found on the shipped text.",
+   "id": "L12",
+   "impact": "major",
+   "issue": "I6",
+   "items": [
+    {
+     "id": "v4",
+     "text": "claim v4 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": [
+    {
+     "by": "round 1's editing reading F6",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 1's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 1's editing reading F6: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    },
+    {
+     "by": "round 2's editing reading F6",
+     "kind": "reading",
+     "of": 1,
+     "on_shipped_text": true,
+     "reader": "round 2's editing reading",
+     "says": true,
+     "severity": "major",
+     "yes": 1
+    },
+    {
+     "by": "the confirmers on round 2's editing reading F6: 2 of 2",
+     "kind": "confirmation",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "yes": 2
+    }
+   ],
+   "kind": "gate_alone",
+   "readings_without_it": 3,
+   "status": "unresolved",
+   "summary": "(mock)",
+   "verified": true
+  }
+ ],
+ "rounds": 2,
+ "shipped_round": 1,
+ "statuses": {
+  "dismissed": "Only one judgment of three or more calls it a defect.",
+  "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+  "not_judged": "A judge call failed, so this text carries no verdict.",
+  "not_rechecked": "Found on an earlier text. An edit changed that text since, and nothing has judged the finding on the new one: it may be fixed or not.",
+  "unresolved": "A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen)."
+ },
+ "version": 1,
+ "warnings": []
+}

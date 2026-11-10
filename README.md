@@ -134,7 +134,7 @@ internal record.
 | File | Contents |
 |---|---|
 | `final-graph.json` | the graph to use: the decorated document, each item an issue names carrying `metadata.issues` (stage 3 writes its own `final-*` in `review/`) |
-| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`, each with why it is still open: the repairs ran out, stage 2's final judgment found it after the last repair, the check only measures or records, or the text was never written), findings the two stages judged differently (`disputed`, after a review), by group and kind, each with the items it names and their text and a plain summary; unconfirmed flags, entity names and style warnings are left out and counted |
+| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`, format version 2). Each issue says what is wrong, where (the items it names, with their text), its impact (wrong direction or contradiction / wrong strength or false connection / clarity only; none when no review graded it) and its status: `unresolved` (the judgments agree it is a defect), `disputed` (they disagree), `not_rechecked` (found on a text an edit changed since, and not judged again) or `not_judged` (a judge call failed). The last two are meant to be empty. A finding only one judgment of three raised is dismissed and listed nowhere here |
 | `final-graph.png`, `final-viewer.html` | pictures of the final graph; the viewer's issue list is final-issues.json |
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | stamped `format` / `version` (`nl-wrapper/qc-report`, 1); `final` (what ships still flagged), `pass-1` (per check: items checked, failed on the first judgment, left at the end — counts; `advanced.pass1_records` keeps the full first-judgment records), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
@@ -354,6 +354,13 @@ end = "stage3.end"               # or "stage3.round1.review": judge, no edits
 **What it writes**, into `<out>/review/`:
 - the outsider files for the reviewed graph (`final-graph.json`,
   `final-issues.json` / `.md`, `final-graph.png`, `final-viewer.html`);
+- the ledger (`ledger.json` / `.md`, `nl_wrapper/review_ledger.py`): every
+  finding any reading or check made in any round, one record per defect,
+  with every judgment on it (each reading, each confirmation, stage 2's
+  check, the reviewer's ruling), what each round did about it, whether
+  anything judged it on the shipped text, and the issue it became. It also
+  lists the dismissed findings, the warning-only screens' notes and stage
+  1's open plan notes. The issues file is built from it;
 - `reviewed-graph.json`;
 - our summary of every finding still standing (`review-summary.json` / `.md`);
 - the full record (`review.json`, `review.md`);

@@ -1,7 +1,9 @@
 {
  "counts": {
-  "by_severity": {},
+  "by_impact": {},
   "disputed": 0,
+  "not_judged": 0,
+  "not_rechecked": 0,
   "unresolved": 6
  },
  "document": "final-graph.json",
@@ -29,6 +31,11 @@
   "id": "n0",
   "text": "The cargo ship Meridian was scuttled deliberately"
  },
+ "impacts": {
+  "critical": "Wrong direction or contradiction: a judge would move the wrong way, or the case contradicts itself.",
+  "major": "Wrong strength or false connection: a judge would get a strength badly wrong, or use a connection the model does not have.",
+  "minor": "Clarity only: a careful judge can work around it."
+ },
  "issues": [
   {
    "details": [
@@ -42,6 +49,7 @@
     }
    ],
    "id": "I1",
+   "impact": null,
    "items": [
     {
      "id": "n10->n9",
@@ -61,16 +69,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "link_strength",
-   "origin": {
-    "check": "edge_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "The link account reads as moderate; the number behind it is faint.",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "The link account reads as moderate; the number behind it is faint."
   },
   {
    "details": [
@@ -84,6 +86,7 @@
     }
    ],
    "id": "I2",
+   "impact": null,
    "items": [
     {
      "claim": "n13",
@@ -97,16 +100,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 3",
    "kind": "report_strength",
-   "origin": {
-    "check": "evidence_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "The report reads as substantial; the number behind it is dramatic.",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "The report reads as substantial; the number behind it is dramatic."
   },
   {
    "details": [
@@ -116,6 +113,7 @@
     }
    ],
    "id": "I3",
+   "impact": null,
    "items": [
     {
      "id": "n12",
@@ -128,16 +126,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 3",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n12 and n11 share an unstated fact: The Sovren pattern design-office specification governing the Meridian's one engine-room sea-suction installation — the same valve/piping arrangement described in both claims",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n12 and n11 share an unstated fact: The Sovren pattern design-office specification governing the Meridian's one engine-room sea-suction installation — the same valve/piping arrangement described in both claims"
   },
   {
    "details": [
@@ -147,6 +139,7 @@
     }
    ],
    "id": "I4",
+   "impact": null,
    "items": [
     {
      "id": "n3",
@@ -159,20 +152,15 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n3 and n7 share an unstated fact: The Valletta registry file for Meridian Shipping SA — the same register that records the dissolution also holds the register of charges that Hallen's quarterly lodgements feed",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n3 and n7 share an unstated fact: The Valletta registry file for Meridian Shipping SA — the same register that records the dissolution also holds the register of charges that Hallen's quarterly lodgements feed"
   },
   {
    "details": [],
    "id": "I5",
+   "impact": null,
    "items": [
     {
      "claim": "n13",
@@ -187,18 +175,14 @@
     }
    ],
    "kind": "report_restates_claim",
-   "origin": {
-    "check": "observation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "Reads as a flat verdict that there was no sheen over the wreck, i.e. the claim negated, not an independent reading.",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "Reads as a flat verdict that there was no sheen over the wreck, i.e. the claim negated, not an independent reading."
   },
   {
    "details": [],
    "id": "I6",
+   "impact": null,
    "items": [
     {
      "id": "n10->n9",
@@ -219,17 +203,11 @@
     }
    ],
    "kind": "inference_language",
-   "origin": {
-    "check": "inference_language",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "Relation argues from the cause to the outcome ('means that') instead of describing how the cause brings the outcome about or holds it off",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "Relation argues from the cause to the outcome ('means that') instead of describing how the cause brings the outcome about or holds it off"
   }
  ],
- "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
  "kinds": {
   "band_words": {
    "description": "A text that uses a word reserved for another strength band.",
@@ -386,17 +364,12 @@
    "title": "Verdict wording"
   }
  },
- "not_shown": {
-  "kinds": [
-   "entity names",
-   "prose warnings"
-  ],
-  "unconfirmed_flags": 4
- },
  "produced_by": "pipeline",
  "statuses": {
-  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+  "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+  "not_judged": "A judge call failed, so this text carries no verdict.",
+  "not_rechecked": "Found on an earlier text. An edit changed that text since, and nothing has judged the finding on the new one: it may be fixed or not.",
+  "unresolved": "A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen)."
  },
- "version": 1
+ "version": 2
 }

@@ -1,7 +1,9 @@
 {
  "counts": {
-  "by_severity": {},
+  "by_impact": {},
   "disputed": 0,
+  "not_judged": 0,
+  "not_rechecked": 0,
   "unresolved": 12
  },
  "document": "final-graph.json",
@@ -29,10 +31,16 @@
   "id": "n0",
   "text": "The cargo ship Meridian was scuttled deliberately"
  },
+ "impacts": {
+  "critical": "Wrong direction or contradiction: a judge would move the wrong way, or the case contradicts itself.",
+  "major": "Wrong strength or false connection: a judge would get a strength badly wrong, or use a connection the model does not have.",
+  "minor": "Clarity only: a careful judge can work around it."
+ },
  "issues": [
   {
    "details": [],
    "id": "I1",
+   "impact": null,
    "items": [
     {
      "id": "n13",
@@ -55,18 +63,14 @@
     }
    ],
    "kind": "cause_order",
-   "origin": {
-    "check": "cause_order_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 records cause order for the whole-graph review and never repairs it.",
    "status": "unresolved",
-   "summary": "n0 (moderate) read as moving n13 more than n19 (substantial): Deliberate scuttling nearly forces abandonment and rescue, while a boat-scale shortfall is one minor contributing condition.",
-   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+   "summary": "n0 (moderate) read as moving n13 more than n19 (substantial): Deliberate scuttling nearly forces abandonment and rescue, while a boat-scale shortfall is one minor contributing condition."
   },
   {
    "details": [],
    "id": "I2",
+   "impact": null,
    "items": [
     {
      "id": "n14",
@@ -89,18 +93,14 @@
     }
    ],
    "kind": "cause_order",
-   "origin": {
-    "check": "cause_order_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 records cause order for the whole-graph review and never repairs it.",
    "status": "unresolved",
-   "summary": "n13 (weak) read as moving n14 more than n15 (moderate): Being landed ashore at a foreign port is the near-prerequisite that sets up consular relief lodging, while Lloyd's internal salary arrangement barely touches the vice-consular daily scale.",
-   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+   "summary": "n13 (weak) read as moving n14 more than n15 (moderate): Being landed ashore at a foreign port is the near-prerequisite that sets up consular relief lodging, while Lloyd's internal salary arrangement barely touches the vice-consular daily scale."
   },
   {
    "details": [],
    "id": "I3",
+   "impact": null,
    "items": [
     {
      "id": "n1->n0",
@@ -120,16 +120,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "link_strength",
-   "origin": {
-    "check": "edge_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "The account's mechanism relies on what claim(s) n2 state",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "The account's mechanism relies on what claim(s) n2 state"
   },
   {
    "details": [
@@ -143,6 +137,7 @@
     }
    ],
    "id": "I4",
+   "impact": null,
    "items": [
     {
      "id": "n0",
@@ -161,14 +156,9 @@
     }
    ],
    "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
    "status": "unresolved",
-   "summary": "With n1, n12, n9 known either way, n0 informs n2: A large cash shortfall against a fixed obligation gives the owners a motive to destroy the ship for insurance money, so n2 holding makes deliberate scuttling likelier, and scuttling makes a desperate shortfall likelier.; n0 informs n8: A cargo prone to spontaneous heating supplies an innocent cause for the loss, so n8 holding makes deliberate scuttling less likely (and vice versa).",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+   "summary": "With n1, n12, n9 known either way, n0 informs n2: A large cash shortfall against a fixed obligation gives the owners a motive to destroy the ship for insurance money, so n2 holding makes deliberate scuttling likelier, and scuttling makes a desperate shortfall likelier.; n0 informs n8: A cargo prone to spontaneous heating supplies an innocent cause for the loss, so n8 holding makes deliberate scuttling less likely (and vice versa)."
   },
   {
    "details": [
@@ -178,6 +168,7 @@
     }
    ],
    "id": "I5",
+   "impact": null,
    "items": [
     {
      "id": "n6",
@@ -191,14 +182,9 @@
     }
    ],
    "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
    "status": "unresolved",
-   "summary": "With n4, n7 known either way, n6 informs n0: A formal naming of the master's family at the Custom House where no such entry was required is a record created for its own sake, hinting at a deliberately prepared appearance of innocence — it shifts the odds on the scuttling claim.",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+   "summary": "With n4, n7 known either way, n6 informs n0: A formal naming of the master's family at the Custom House where no such entry was required is a record created for its own sake, hinting at a deliberately prepared appearance of innocence — it shifts the odds on the scuttling claim."
   },
   {
    "details": [
@@ -208,6 +194,7 @@
     }
    ],
    "id": "I6",
+   "impact": null,
    "items": [
     {
      "id": "n2",
@@ -221,14 +208,9 @@
     }
    ],
    "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
    "status": "unresolved",
-   "summary": "n2 informs n5: If all drawable deposits sat in the one account, a measured deposit balance is the whole of the owners' means, making the claimed eighteen-thousand-pound shortfall against the retiring capital credible; if deposits lay elsewhere too, the shortfall figure is likely understated or wrong.",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+   "summary": "n2 informs n5: If all drawable deposits sat in the one account, a measured deposit balance is the whole of the owners' means, making the claimed eighteen-thousand-pound shortfall against the retiring capital credible; if deposits lay elsewhere too, the shortfall figure is likely understated or wrong."
   },
   {
    "details": [
@@ -238,6 +220,7 @@
     }
    ],
    "id": "I7",
+   "impact": null,
    "items": [
     {
      "id": "n5",
@@ -251,14 +234,9 @@
     }
    ],
    "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
    "status": "unresolved",
-   "summary": "n5 informs n2: If the single Glamorgan Bank account exhausts every drawable deposit, the measured deposits are the whole fund, making the stated eighteen-thousand-pound shortfall against the retiring capital a real and complete deficit rather than an artefact of one account; conversely a stated shortfall in 'money on deposit' is evidence the owners had no other deposits to draw on.",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+   "summary": "n5 informs n2: If the single Glamorgan Bank account exhausts every drawable deposit, the measured deposits are the whole fund, making the stated eighteen-thousand-pound shortfall against the retiring capital a real and complete deficit rather than an artefact of one account; conversely a stated shortfall in 'money on deposit' is evidence the owners had no other deposits to draw on."
   },
   {
    "details": [
@@ -268,6 +246,7 @@
     }
    ],
    "id": "I8",
+   "impact": null,
    "items": [
     {
      "id": "n6",
@@ -280,16 +259,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n6 and n19 share an unstated fact: The Meridian's legal status as a passenger-carrying vessel, evidenced by the outward passenger list filed at Cardiff Custom House — the same status that determines whether the tonnage-alone boat scale or the per-person passenger scale governed her",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n6 and n19 share an unstated fact: The Meridian's legal status as a passenger-carrying vessel, evidenced by the outward passenger list filed at Cardiff Custom House — the same status that determines whether the tonnage-alone boat scale or the per-person passenger scale governed her"
   },
   {
    "details": [
@@ -307,6 +280,7 @@
     }
    ],
    "id": "I9",
+   "impact": null,
    "items": [
     {
      "id": "n1",
@@ -329,18 +303,14 @@
     }
    ],
    "kind": "definition_misfit",
-   "origin": {
-    "check": "definition_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n1's parts do not fit its rule: the parts together: with every part as stated the whole is still open; n2: the whole can hold without it; n5: the whole can hold without it",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n1's parts do not fit its rule: the parts together: with every part as stated the whole is still open; n2: the whole can hold without it; n5: the whole can hold without it"
   },
   {
    "details": [],
    "id": "I10",
+   "impact": null,
    "items": [
     {
      "id": "n0->n4",
@@ -360,20 +330,15 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "restatement",
-   "origin": {
-    "check": "restatement_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "Scuttling the ship cannot make the master's family have occupied the berths for the whole passage; the presence is a prior arrangement one only reasons about, not an effect.",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "Scuttling the ship cannot make the master's family have occupied the berths for the whole passage; the presence is a prior arrangement one only reasons about, not an effect."
   },
   {
    "details": [],
    "id": "I11",
+   "impact": null,
    "items": [
     {
      "id": "n5->n1",
@@ -394,18 +359,14 @@
     }
    ],
    "kind": "restatement",
-   "origin": {
-    "check": "restatement_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "Both assert the same fact that the owning house's retiring-capital funds were concentrated in a single bank account — Y's \"banking at one place only\" conjunct restated with the bank named.",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "Both assert the same fact that the owning house's retiring-capital funds were concentrated in a single bank account — Y's \"banking at one place only\" conjunct restated with the bank named."
   },
   {
    "details": [],
    "id": "I12",
+   "impact": null,
    "items": [
     {
      "id": "n3",
@@ -419,17 +380,11 @@
     }
    ],
    "kind": "reused_source",
-   "origin": {
-    "check": "entity_sources",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "'Cardiff' is the source of the reports on n3, n6",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "'Cardiff' is the source of the reports on n3, n6"
   }
  ],
- "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
  "kinds": {
   "band_words": {
    "description": "A text that uses a word reserved for another strength band.",
@@ -607,17 +562,12 @@
    "title": "Verdict wording"
   }
  },
- "not_shown": {
-  "kinds": [
-   "entity names",
-   "prose warnings"
-  ],
-  "unconfirmed_flags": 5
- },
  "produced_by": "pipeline",
  "statuses": {
-  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+  "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+  "not_judged": "A judge call failed, so this text carries no verdict.",
+  "not_rechecked": "Found on an earlier text. An edit changed that text since, and nothing has judged the finding on the new one: it may be fixed or not.",
+  "unresolved": "A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen)."
  },
- "version": 1
+ "version": 2
 }

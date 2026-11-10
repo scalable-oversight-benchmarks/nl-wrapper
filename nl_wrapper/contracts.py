@@ -110,6 +110,7 @@ class ReviewJson(TypedDict, total=False):
     plan_entries: dict        # the plan entries the review replaced
     last_cold_confirmation: dict
     final_issues: dict        # the outsider issues file
+    ledger: dict              # every finding's history (`review_ledger`, D-175)
     report: dict
     usage: dict
 

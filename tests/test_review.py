@@ -316,7 +316,7 @@ def test_review_folder_end_to_end(plain_run, full_review):
     for f in ("reviewed-graph.json", "review-summary.json", "review-summary.md",
               "review.json", "review.md", "qc_report.json",
               "final-graph.json", "final-issues.json", "final-issues.md",
-              "final-viewer.html"):
+              "ledger.json", "ledger.md", "final-viewer.html"):
         assert (out / f).exists(), f
     # "final" names only the outsider files (user, 2026-11-04)
     assert not list(out.glob("final-review*"))
@@ -329,9 +329,19 @@ def test_review_folder_end_to_end(plain_run, full_review):
     fi = json.loads((out / "final-issues.json").read_text())
     assert fi["produced_by"] == "review" and fi["document"] == "final-graph.json"
     assert fi["changes"]["texts_rewritten"] > 0 and fi["changes"]["links_renumbered"] > 0
-    # minor findings are listed, no longer counted aside (user, 2026-11-10)
-    assert "unconfirmed_review_findings" in fi["not_shown"]
-    assert "minor_review_findings" not in fi["not_shown"]
+    # the short outsider file and the ledger behind it (D-177): an issue
+    # says what, where, impact and status; its history is the ledger's
+    assert fi["version"] == 2 and fi["ledger"] == "ledger.json" and "not_shown" not in fi
+    assert all(set(x) <= {"id", "kind", "status", "impact", "items", "summary", "details",
+                          "note"} for x in fi["issues"])
+    led = json.loads((out / "ledger.json").read_text())
+    assert led["format"] == "nl-wrapper/ledger" and led["shipped_round"] == 1
+    by_issue = {r["issue"]: r for r in led["records"] if r.get("issue")}
+    assert set(by_issue) == {x["id"] for x in fi["issues"]}
+    assert all(r["judgments"] and r["fix"] in ("not_attempted", "blocked", "failed", "edited")
+               for r in led["records"])
+    assert {r["status"] for r in led["records"]} <= {*fi["statuses"], "dismissed"}
+    assert "# Findings ledger" in (out / "ledger.md").read_text()
     fg = json.loads((out / "final-graph.json").read_text())
     assert set(fg["metadata"]["review"]) == {"changes"}      # no internal record
     assert not any("unresolved" in (v.get("metadata") or {}) or "review_edited"
@@ -2392,8 +2402,8 @@ def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
     host = next(n for n, t in tags.items() if t == tags[inner].split(".")[0])
     assert reader.across_branches([inner, host])                  # its own strand
     assert res["review"].get("final_issues") is not None
-    # every issue the file lists carries a severity: none is ungraded (D-143)
-    assert all(x["severity"] for x in res["review"]["final_issues"]["issues"])
+    # every issue the file lists carries an impact: none is ungraded (D-143)
+    assert all(x["impact"] for x in res["review"]["final_issues"]["issues"])
 
 
 @needs_pf

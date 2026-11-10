@@ -56,7 +56,36 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
-## Unreleased
+## Unreleased (to be 1.2.0)
+
+The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
+file's shape changes, and files of earlier versions are not kept loading
+(new runs are generated instead).
+
+- Issues file and ledger (run files; version 2 of `nl-wrapper/issues`, new
+  `nl-wrapper/ledger` 1) (D-177). The review gathers every finding of every
+  round and of stage 2's checks in a ledger, one record per defect
+  (`review/ledger.json`, `ledger.md`), and writes the issues file from it.
+  - An issue now has `id`, `kind`, `items`, `summary`, `details`, `impact`
+    (was `severity`), `status` and, where needed, `note`. Gone from the
+    file: `origin`, `judgments`, `why_open`, `review`, `not_shown`,
+    `judgment_rule`, `counts.by_severity` (now `by_impact`).
+  - Statuses: `unresolved`, `disputed`, `not_rechecked` (found on a text an
+    edit changed since), `not_judged` (a failed judge call, now an issue
+    in a stage-2-only file too). Issues are numbered by status, impact,
+    then kind; the `.md` lists them the same way.
+  - A confirmed finding an earlier round raised stays until its text
+    changes; a later round's finding on an unchanged text counts for the
+    shipped case; a finding its confirmers rejected is `disputed` when
+    more than one judgment calls it a defect, else dismissed (ledger only).
+  - `review.json` gains `ledger`. `review_issues.build`, `review_findings`,
+    `merge` and `ruled` are gone; `issues.pipeline_findings` is new.
+  - Version-1 issues files, and reviews saved before this, are not read.
+  - `review.json`'s sweep no longer records each pass's `usage`: the cold
+    reading runs beside the sweep, and its calls were counted as the
+    sweep's (the count raced).
+  - The end-of-run check `confirmed_flags_once` counts stage 2's findings
+    themselves; the issues file no longer names a finding's check.
 
 - Review (minor): every finding is confirmed, every round (D-176): minor
   findings and those that propose no edit too, in the round's readings and

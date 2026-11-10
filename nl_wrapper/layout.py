@@ -25,6 +25,9 @@ FINAL_ISSUES = "final-issues.json"
 FINAL_ISSUES_MD = "final-issues.md"
 FINAL_PNG = "final-graph.png"
 FINAL_VIEWER = "final-viewer.html"
+#: the review's ledger of findings: every finding's history (`review_ledger`)
+LEDGER_FILE = "ledger.json"
+LEDGER_MD = "ledger.md"
 
 # ── stage 3: <run>/review/ ──────────────────────────────────────────────────
 REVIEW_DIR = "review"

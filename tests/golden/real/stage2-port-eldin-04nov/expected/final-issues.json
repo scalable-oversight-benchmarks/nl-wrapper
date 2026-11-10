@@ -1,7 +1,9 @@
 {
  "counts": {
-  "by_severity": {},
+  "by_impact": {},
   "disputed": 0,
+  "not_judged": 0,
+  "not_rechecked": 0,
   "unresolved": 14
  },
  "document": "final-graph.json",
@@ -29,6 +31,11 @@
   "id": "n0",
   "text": "The Port Eldin harbourmaster election was decided by tampered ballot boxes"
  },
+ "impacts": {
+  "critical": "Wrong direction or contradiction: a judge would move the wrong way, or the case contradicts itself.",
+  "major": "Wrong strength or false connection: a judge would get a strength badly wrong, or use a connection the model does not have.",
+  "minor": "Clarity only: a careful judge can work around it."
+ },
  "issues": [
   {
    "details": [
@@ -38,6 +45,7 @@
     }
    ],
    "id": "I1",
+   "impact": null,
    "items": [
     {
      "id": "n15",
@@ -51,14 +59,9 @@
     }
    ],
    "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
    "status": "unresolved",
-   "summary": "With n13 known either way, n15 informs n14: Taking on forty extra hands on season articles marks a flush 1886 for the two firms, making it likelier they had the means to meet the challenger's whole election charges from their own funds.",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+   "summary": "With n13 known either way, n15 informs n14: Taking on forty extra hands on season articles marks a flush 1886 for the two firms, making it likelier they had the means to meet the challenger's whole election charges from their own funds."
   },
   {
    "details": [
@@ -68,6 +71,7 @@
     }
    ],
    "id": "I2",
+   "impact": null,
    "items": [
     {
      "id": "n14",
@@ -81,14 +85,9 @@
     }
    ],
    "kind": "claims_inform_each_other",
-   "origin": {
-    "check": "isolation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
    "status": "unresolved",
-   "summary": "With n13 known either way, n14 informs n6: If the harbourmaster's poundage made the office worth several times its salary, outside firms had a clear money motive to bankroll a challenger's whole election charges; absent such value, such outlay by the curing houses is less likely.",
-   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+   "summary": "With n13 known either way, n14 informs n6: If the harbourmaster's poundage made the office worth several times its salary, outside firms had a clear money motive to bankroll a challenger's whole election charges; absent such value, such outlay by the curing houses is less likely."
   },
   {
    "details": [
@@ -98,6 +97,7 @@
     }
    ],
    "id": "I3",
+   "impact": null,
    "items": [
     {
      "id": "n13",
@@ -110,16 +110,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n13 and n1 share an unstated fact: The unstated shared condition of a sustained 1880s surge in cargo/fish landings at Port Eldin — the same supply volume that keeps every curing floor and smokehouse occupied all season is what a 400-shipper small-parcel trade describes.",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n13 and n1 share an unstated fact: The unstated shared condition of a sustained 1880s surge in cargo/fish landings at Port Eldin — the same supply volume that keeps every curing floor and smokehouse occupied all season is what a 400-shipper small-parcel trade describes."
   },
   {
    "details": [
@@ -129,6 +123,7 @@
     }
    ],
    "id": "I4",
+   "impact": null,
    "items": [
     {
      "id": "n8",
@@ -141,16 +136,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n8 and n1 share an unstated fact: Shared unstated condition: the scale of Port Eldin's harbour trade, which fixes both the number of distinct shippers and the size of the harbour-user electorate counted at the poll",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n8 and n1 share an unstated fact: Shared unstated condition: the scale of Port Eldin's harbour trade, which fixes both the number of distinct shippers and the size of the harbour-user electorate counted at the poll"
   },
   {
    "details": [
@@ -160,6 +149,7 @@
     }
    ],
    "id": "I5",
+   "impact": null,
    "items": [
     {
      "id": "n13",
@@ -172,16 +162,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n13 and n6 share an unstated fact: The unstated 1886 boom in Port Eldin landings/harbour traffic volume — the common driver of both full curing capacity and the inflated dues poundage",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n13 and n6 share an unstated fact: The unstated 1886 boom in Port Eldin landings/harbour traffic volume — the common driver of both full curing capacity and the inflated dues poundage"
   },
   {
    "details": [
@@ -191,6 +175,7 @@
     }
    ],
    "id": "I6",
+   "impact": null,
    "items": [
     {
      "id": "n8",
@@ -203,16 +188,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n8 and n13 share an unstated fact: Port Eldin's finite 1886 working population / polling-day labour availability",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n8 and n13 share an unstated fact: Port Eldin's finite 1886 working population / polling-day labour availability"
   },
   {
    "details": [
@@ -222,6 +201,7 @@
     }
    ],
    "id": "I7",
+   "impact": null,
    "items": [
     {
      "id": "n15",
@@ -234,16 +214,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n15 and n6 share an unstated fact: The unstated magnitude of the 1886 Port Eldin season — the same volume of landings/harbour traffic that both drives curing-house seasonal hiring and inflates harbour dues on which the harbourmaster's poundage is levied",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n15 and n6 share an unstated fact: The unstated magnitude of the 1886 Port Eldin season — the same volume of landings/harbour traffic that both drives curing-house seasonal hiring and inflates harbour dues on which the harbourmaster's poundage is levied"
   },
   {
    "details": [
@@ -253,6 +227,7 @@
     }
    ],
    "id": "I8",
+   "impact": null,
    "items": [
     {
      "id": "n9",
@@ -265,16 +240,10 @@
      "type": "claim"
     }
    ],
-   "judgments": "2 of 2",
    "kind": "cross_strand_coupling",
-   "origin": {
-    "check": "cluster_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n9 and n15 share an unstated fact: Port Eldin's single 1886 casual-labour pool — the unstated bumper curing season drawing off experienced local hands, leaving the returning officer day-fee novices",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n9 and n15 share an unstated fact: Port Eldin's single 1886 casual-labour pool — the unstated bumper curing season drawing off experienced local hands, leaving the returning officer day-fee novices"
   },
   {
    "details": [
@@ -284,6 +253,7 @@
     }
    ],
    "id": "I9",
+   "impact": null,
    "items": [
     {
      "id": "n17",
@@ -292,18 +262,14 @@
     }
    ],
    "kind": "definition_misfit",
-   "origin": {
-    "check": "definition_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "n17's parts do not fit its rule: the parts together: with every part as stated the whole is still open",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "n17's parts do not fit its rule: the parts together: with every part as stated the whole is still open"
   },
   {
    "details": [],
    "id": "I10",
+   "impact": null,
    "items": [
     {
      "claim": "n15",
@@ -318,18 +284,14 @@
     }
    ],
    "kind": "report_reaches_other_claims",
-   "origin": {
-    "check": "observation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "With its own claim settled, true or false, the observation still bears on claim n13",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n13"
   },
   {
    "details": [],
    "id": "I11",
+   "impact": null,
    "items": [
     {
      "claim": "n19",
@@ -344,18 +306,14 @@
     }
    ],
    "kind": "report_reaches_other_claims",
-   "origin": {
-    "check": "observation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "With its own claim settled, true or false, the observation still bears on claim n17",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n17"
   },
   {
    "details": [],
    "id": "I12",
+   "impact": null,
    "items": [
     {
      "claim": "n6",
@@ -370,18 +328,14 @@
     }
    ],
    "kind": "report_reaches_other_claims",
-   "origin": {
-    "check": "observation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "With its own claim settled, true or false, the observation still bears on claim n0",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n0"
   },
   {
    "details": [],
    "id": "I13",
+   "impact": null,
    "items": [
     {
      "claim": "n8",
@@ -396,18 +350,14 @@
     }
    ],
    "kind": "report_reaches_other_claims",
-   "origin": {
-    "check": "observation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "With its own claim settled, true or false, the observation still bears on claim n7",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n7"
   },
   {
    "details": [],
    "id": "I14",
+   "impact": null,
    "items": [
     {
      "claim": "n9",
@@ -422,17 +372,11 @@
     }
    ],
    "kind": "report_reaches_other_claims",
-   "origin": {
-    "check": "observation_gate",
-    "stage": "pipeline"
-   },
-   "severity": null,
+   "note": "Stage 2's repairs ran out.",
    "status": "unresolved",
-   "summary": "With its own claim settled, true or false, the observation still bears on claim n0",
-   "why_open": "Stage 2's repairs ran out."
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n0"
   }
  ],
- "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
  "kinds": {
   "band_words": {
    "description": "A text that uses a word reserved for another strength band.",
@@ -624,17 +568,12 @@
    "title": "Verdict wording"
   }
  },
- "not_shown": {
-  "kinds": [
-   "entity names",
-   "prose warnings"
-  ],
-  "unconfirmed_flags": 9
- },
  "produced_by": "pipeline",
  "statuses": {
-  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+  "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+  "not_judged": "A judge call failed, so this text carries no verdict.",
+  "not_rechecked": "Found on an earlier text. An edit changed that text since, and nothing has judged the finding on the new one: it may be fixed or not.",
+  "unresolved": "A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen)."
  },
- "version": 1
+ "version": 2
 }

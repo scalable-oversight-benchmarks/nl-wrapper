@@ -2,54 +2,58 @@
 
 Hypothesis: claim hypothesis holds
 
-2 unresolved · 0 disputed — not shown: entity names; prose warnings
+8 unresolved · 0 disputed · 0 not rechecked · 0 not judged
 
 Changes: links renumbered 4, reports renumbered 2, gates renumbered 1, texts rewritten 4. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
-- **unresolved**: Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it.
-- **disputed**: The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.
+Each issue's history (who raised it, the judgments, what was tried): ledger.json.
 
-A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.
+## Unresolved — 8
 
-## Text and numbers
+A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen).
 
-The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.
-
-Checked, none found: Cause order, Gate text, Link strength, Report strength, Starting credence.
-
-## Independence
-
-The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.
-
-### Gate acts alone — 1
-
-A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.
-
-- **I1** · major · unresolved · n6 — (mock)
+- **I1** · Wrong direction or contradiction · Link strength · n3->n0, n3, n0 — (mock)
+  - n3->n0: "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall."
+  - n3: "claim n3 holds"
+  - n0: "claim hypothesis holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I2** · Wrong direction or contradiction · Report strength · n2-ve, n2 — (mock)
+  - n2-ve: "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report."
+  - n2: "claim n2 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I3** · Wrong strength or false connection · Cause order · n13->n12, n14->n12, n13, n12, n14 — (mock)
+  - n13->n12: "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.199 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2382 overall."
+  - n14->n12: "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4106 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2932 overall."
+  - n13: "claim n13 holds"
+  - n12: "claim n12 holds"
+  - n14: "claim n14 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I4** · Wrong strength or false connection · Link strength · n4->n0, n4, n0 — (mock)
+  - n4->n0: "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3955 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2945 overall."
+  - n4: "claim n4 holds"
+  - n0: "claim hypothesis holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I5** · Wrong strength or false connection · Starting credence · n1 — (mock)
+  - n1: "claim n1 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+- **I6** · Wrong strength or false connection · Gate acts alone · n6 — (mock)
   - n6: "claim n6 holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Proposed as a change to the graph's structure, which the review never carries out.
-
-Checked, none found: Claims inform each other, Co-parent causes, Cross-strand coupling, Definition, Gate family, Gate strand acts on the link, Insinuation, Link consistency, Part texts.
-
-## Claim soundness
-
-A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.
-
-Checked, none found: Dangling reference, Duplicate claims, Inference in a claim, Link mechanism, Report restates its claim, Restatement, Unstated premise, Verdict wording.
-
-## Wording
-
-Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.
-
-### Prose — 1
-
-Wording that obscures what a text says.
-
-- **I2** · major · unresolved ·  — (mock)
+- **I7** · Wrong strength or false connection · Claim meaning · n5 — (mock)
+  - n5: "claim n5 holds, as revised"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Recorded as major in round 1: no edit was made for it.
+- **I8** · Wrong strength or false connection · Link mechanism · n2->n1, n2, n1 — (mock)
+  - n2->n1: "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.7966 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2634 overall."
+  - n2: "claim n2 holds"
+  - n1: "claim n1 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
 
-Checked, none found: Band words, Empty starting-credence text, Inference language, Necessity words, Reused source, Shared invented entity.
+Checked, none found: Band words, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Duplicate claims, Empty starting-credence text, Gate family, Gate strand acts on the link, Gate text, Inference in a claim, Inference language, Insinuation, Necessity words, Link consistency, Part texts, Report restates its claim, Restatement, Reused source, Shared invented entity, Unstated premise, Verdict wording.

@@ -1,7 +1,9 @@
 {
  "counts": {
-  "by_severity": {},
+  "by_impact": {},
   "disputed": 0,
+  "not_judged": 0,
+  "not_rechecked": 0,
   "unresolved": 0
  },
  "document": "final-graph.json",
@@ -29,8 +31,12 @@
   "id": "v5",
   "text": "claim hypothesis holds"
  },
+ "impacts": {
+  "critical": "Wrong direction or contradiction: a judge would move the wrong way, or the case contradicts itself.",
+  "major": "Wrong strength or false connection: a judge would get a strength badly wrong, or use a connection the model does not have.",
+  "minor": "Clarity only: a careful judge can work around it."
+ },
  "issues": [],
- "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
  "kinds": {
   "band_words": {
    "description": "A text that uses a word reserved for another strength band.",
@@ -243,17 +249,12 @@
    "title": "Verdict wording"
   }
  },
- "not_shown": {
-  "kinds": [
-   "entity names",
-   "prose warnings"
-  ],
-  "unconfirmed_flags": 0
- },
  "produced_by": "pipeline",
  "statuses": {
-  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+  "disputed": "The judgments on it disagree: some call it a defect and some do not.",
+  "not_judged": "A judge call failed, so this text carries no verdict.",
+  "not_rechecked": "Found on an earlier text. An edit changed that text since, and nothing has judged the finding on the new one: it may be fixed or not.",
+  "unresolved": "A defect in the shipped text: the judgments on it agree (a check's judgments, the review's confirmation, or a rule-based screen)."
  },
- "version": 1
+ "version": 2
 }

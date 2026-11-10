@@ -1,79 +1,63 @@
-"""The review's ledger of findings (D-175, a DRAFT beside `review_issues`:
-not yet the source of the issues file).
+"""The review's ledger of findings (D-175, D-177) and the two files built
+from it: the ledger file, the whole history of every finding, and the
+outsider issues file (`issues`, version 2), which says only what is wrong,
+where, how far it misleads and how the judgments stand.
 
-Every finding any reading of the case made, in any round, as ONE record
-per defect, tied to the texts it was read on. The issues file today is
-built from the shipped round's readings alone, so a confirmed finding a
-later reading did not repeat is lost, a finding its confirmers rejected is
-only counted, and "fixed" means only that the next reading did not mention
-it. The ledger keeps every record and says of each, in four closed fields:
+Every finding any reading or check of the case made, in any round, is ONE
+record per defect, tied to the texts it was read on:
 
-- `impact`: how far it misleads (`IMPACT`);
-- `agreement`: how the judgments on it stand (`AGREEMENT`: agreed,
-  disputed, dismissed, …), with every judgment listed in `judgments`;
-- `fix`: what the review did about it (`FIX`), with `fix_note`;
-- `verified`: whether any reading or judgment of it was made on the SHIPPED
-  text. A record whose texts an edit changed after its last reading is not
-  verified: nothing has read the new text for it.
+- `impact`: how far it misleads (`issues.IMPACTS`);
+- `agreement`: how the judgments on it stand (`AGREEMENT`), every one
+  listed in `judgments`: each reading that raised it, each confirmation,
+  stage 2's check, the reviewer's ruling on a check's flag;
+- `fix`: what was done about it (`FIX`), with `fix_note` and `attempts`;
+- `verified`: whether any judgment of it was made on the SHIPPED text. A
+  record whose texts an edit changed after its last reading is not: nothing
+  has read the new text for it;
+- `status`: its part of the issues file (`issues.STATUSES`), or
+  "dismissed": one judgment of three raised it (D-176), kept in the ledger
+  and in no issues file.
 
 A reading applies to the shipped case when every text of the finding's
-items is the same there (`_texts`), whichever round made it: a later
-round's reading of an unchanged text counts, and an earlier round's
-confirmed finding stays until its text changes.
+items is the same there (`_Version.texts`), whichever round made it: a
+later round's reading of an unchanged text counts, and an earlier round's
+confirmed finding stays until its text changes. Stage 2's checks judge the
+shipped text itself (the shipped round's sweep).
 
-`review_records` builds the review's records from the rounds' own records
-(pure: no call); `section` puts a record in its part of the report."""
+`build` makes the ledger (no call but the grading of stage 2's findings
+the reviewer gave no severity); `issues_file` the outsider file from it."""
 import json
 import re
 
+from . import issues
+from . import layout as L
 from . import review_issues as RI
 
-IMPACT = {"critical": "Wrong direction or contradiction",
-          "major": "Wrong strength or false connection",
-          "minor": "Clarity only"}
+FORMAT, VERSION = "nl-wrapper/ledger", 1
+LEDGER_FILE, LEDGER_MD = L.LEDGER_FILE, L.LEDGER_MD
 
 AGREEMENT = {
     "agreed": "Independent judgments agree it is a defect: a check's judgments, the "
               "review's confirmation, or two separate readings.",
-    "disputed": "The judgments disagree; each side's is listed.",
-    "single": "One reading raised it and nothing judged it again (a review saved "
-              "before every finding was confirmed, D-176).",
-    "dismissed": "One reading raised it and both confirmers judged it no defect: one "
-                 "judgment of three. Kept in the ledger, in no part of the report.",
     "rule": "Found by a rule-based screen, which needs no judgment.",
-    "not_judged": "A judge call failed: the text was not judged.",
+    "disputed": "The judgments disagree; each side's is listed.",
+    "dismissed": "Only one judgment of three or more calls it a defect.",
+    "not_judged": "A judge call failed: nothing judged it.",
 }
 
 FIX = {
     "not_attempted": "No edit was tried.",
-    "blocked": "An edit was proposed and refused before it was made.",
+    "blocked": "An edit was proposed and refused or put off before it was made.",
     "failed": "An edit was made and undone: a check on the new text failed.",
     "edited": "An edit was made and kept.",
 }
 
-#: the report's parts, in order: (key, title, what it holds)
-SECTIONS = [
-    ("unresolved", "Unresolved",
-     "Judged a defect on the shipped text, and the judgments agree."),
-    ("disputed", "Disputed",
-     "Read on the shipped text; the judgments disagree."),
-    ("single", "Single reading",
-     "Raised by one reading of the shipped text and never judged again."),
-    ("unverified", "Edited since, not re-checked",
-     "Raised on an earlier text. An edit changed that text and nothing has "
-     "judged the finding on the new one: it may be fixed or not."),
-    ("not_judged", "Not judged", "A judge call failed, so the text carries no verdict."),
-]
-
-
-def section(rec):
-    """The report part a record belongs to (`SECTIONS`); "dismissed" for a
-    record in none."""
-    if rec["agreement"] in ("not_judged", "dismissed"):
-        return rec["agreement"]
-    if not rec["verified"]:
-        return "unverified"
-    return {"disputed": "disputed", "single": "single"}.get(rec["agreement"], "unresolved")
+#: an outsider's one line on a status that needs one
+NOTES = {
+    "not_rechecked": "An edit changed this text after the finding was made; nothing has "
+                     "judged the finding on the new text.",
+    "not_judged": issues.NOT_JUDGED_NOTE,
+}
 
 
 def _norm_items(reader, items):
@@ -122,7 +106,7 @@ class _Version:
 
 def _plain_reason(why):
     why = " ".join(str(why or "").split())
-    for pat, rep in RI._PLAIN:
+    for pat, rep in RI.PLAIN_WORDS:
         why = re.sub(pat, rep, why)
     return re.sub(r"^(unit failed|internal error):\s*", "", why)
 
@@ -166,7 +150,7 @@ def _attempt(rows, rnd, f):
     return {"round": rnd, "fix": fix, "action": last.get("action"), "note": note}
 
 
-def _sightings(versions, rounds, cold_confs):
+def _sightings(rounds, cold_confs):
     """Every reading's findings, in order: (finding, the version it was
     read on, the reading, its reference, its confirmation or None, what the
     round did about it). A round after the first takes the cold reading
@@ -213,7 +197,7 @@ def _same(a, b):
     in common (a link counts as its two claims). Stricter than
     `review_issues.same_defect`, which a report finding's other claims can
     join to another report's."""
-    if a["kind"] != b["kind"] and frozenset((a["kind"], b["kind"])) not in RI._ONE_DEFECT:
+    if a["kind"] != b["kind"] and frozenset((a["kind"], b["kind"])) not in RI.ONE_DEFECT:
         return False
 
     def split(raw):
@@ -227,51 +211,55 @@ def _same(a, b):
     return 2 * len(ta & tb) > max(len(ta), len(tb))
 
 
-def _judgment(reader, ref, f, c, current):
-    """One reading's record on a finding: who raised it and, when it was
-    put to the confirmers, their tally."""
-    j = {"by": ref, "reader": reader, "on_shipped_text": current,
-         "severity": f.get("severity"), "says": "defect"}
-    if c is not None:
-        vs = c.get("verdicts") or []
-        if c.get("carried_from"):
-            j["confirmation"] = f"rejected in round {c['carried_from']}, carried"
-        else:
-            j["confirmation"] = f"{sum(bool(v.get('real')) for v in vs)} of {len(vs)}"
-        j["confirmed"] = bool(c.get("real"))
+def _voices(reader, ref, f, c, current):
+    """One reading's judgments on a finding: the reading that raised it
+    and, when it was put to the confirmers, their verdict."""
+    out = [{"by": ref, "kind": "reading", "reader": reader, "says": True, "yes": 1, "of": 1,
+            "severity": f.get("severity"), "on_shipped_text": current}]
+    if c is None:
+        return out
+    vs = c.get("verdicts") or []
+    v = {"kind": "confirmation", "on_shipped_text": current}
+    if c.get("carried_from"):
+        v.update(by=f"the confirmers (rejected in round {c['carried_from']}, nothing it reads "
+                    f"changed since)", says=False, yes=0, of=2)
+    elif not vs:
+        v.update(by=f"the confirmers on {ref} (no verdict)", says=None, yes=0, of=0)
+    else:
+        n = sum(bool(x.get("real")) for x in vs)
+        v.update(by=f"the confirmers on {ref}: {n} of {len(vs)}", says=bool(c.get("real")),
+                 yes=n, of=len(vs))
         if c.get("real") and c.get("severity"):
-            j["severity"] = c["severity"]
-    return j
+            v["severity"] = c["severity"]
+    return [*out, v]
 
 
-def _agreement(judgments):
-    """How the judgments made on the shipped text stand. A finding only one
-    judgment of three raises (its one reading, against both confirmers) is
-    dismissed (D-176); a confirmation that split, or a second reading
-    raising what the confirmers rejected, is a dispute."""
-    js = [j for j in judgments if j["on_shipped_text"]]
-    yes = any(j.get("confirmed") for j in js)
-    no = [j for j in js if j.get("confirmed") is False]
-    readers = {j["reader"] for j in js}
-    if no and not yes:
-        flat = all(j["confirmation"].startswith(("0 of", "rejected")) for j in no)
-        return "dismissed" if flat and len(readers) == 1 else "disputed"
-    if no:
-        return "disputed"
-    # confirmed, or two separate readings of the same text raising it
-    return "agreed" if yes or len(readers) >= 2 else "single"
+def agreement(voices):
+    """How a record's judgments stand (`AGREEMENT`). A finding only one
+    judgment calls a defect, against two or more, is dismissed (D-176); a
+    confirmation that split, or a second reading raising what the
+    confirmers rejected, is a dispute."""
+    if voices and all(v["kind"] == "rule" for v in voices):
+        return "rule"
+    no = [v for v in voices if v["says"] is False]
+    yes = [v for v in voices if v["says"]]
+    if not no:
+        judged = any(v["kind"] != "reading" for v in yes)
+        readers = {v.get("reader") for v in yes if v["kind"] == "reading"}
+        return "agreed" if judged or len(readers) >= 2 else "not_judged"
+    return "dismissed" if sum(v["yes"] for v in voices) <= 1 else "disputed"
 
 
-def _severity(judgments):
-    """The latest confirmed severity on the shipped text, else the latest
-    confirmed anywhere, else the harshest any reading gave."""
-    for pool in ([j for j in judgments if j["on_shipped_text"]], judgments):
-        got = [j["severity"] for j in pool if j.get("confirmed") and j.get("severity")]
+def _impact(voices):
+    """The latest judged severity on the shipped text, else the latest
+    judged anywhere, else the harshest any reading gave."""
+    for pool in ([v for v in voices if v["on_shipped_text"]], voices):
+        got = [v["severity"] for v in pool if v["kind"] != "reading" and v.get("severity")]
         if got:
             return got[-1]
     sev = None
-    for j in judgments:
-        sev = RI._harsher(sev, j.get("severity"))
+    for v in voices:
+        sev = RI.harsher(sev, v.get("severity"))
     return sev
 
 
@@ -279,16 +267,11 @@ def review_records(documents, rounds, shipped, cold_confs=None):
     """The review's findings as ledger records for the case round `shipped`
     left. `documents[k]`: the document after round k (0: before the
     review); `rounds[k-1]`: round k's review record; `cold_confs[k-1]`:
-    its cold reading's confirmation ({finding id: record}) or None.
-
-    Each record: `kind`, `items` (as the shipped document has them),
-    `summary`, `details`, `impact`, `agreement`, `judgments` (every
-    reading, with its confirmation), `fix`, `fix_note`, `attempts` (the
-    rounds up to the shipped one) and `verified`."""
+    its cold reading's confirmation ({finding id: record}) or None."""
     versions = [_Version(d) for d in documents]
     final, readings = versions[shipped], _readings(rounds)
     out = []
-    for f, v, reader, ref, c, attempt in _sightings(versions, rounds, cold_confs):
+    for f, v, reader, ref, c, attempt in _sightings(rounds, cold_confs):
         here = versions[v]
         items = here.items(f)
         if not items:
@@ -306,7 +289,7 @@ def review_records(documents, rounds, shipped, cold_confs=None):
         elif current or not rec["_current"]:
             # the latest reading, of the shipped text when there is one
             rec.update(kind=kind, _f=f, _probe=probe, _current=current)
-        rec["judgments"].append(_judgment(reader, ref, f, c, current))
+        rec["judgments"] += _voices(reader, ref, f, c, current)
         if attempt and attempt["round"] <= shipped:
             rec["attempts"].append(attempt)
     for rec in out:
@@ -314,12 +297,9 @@ def review_records(documents, rounds, shipped, cold_confs=None):
         rec.pop("_probe"), rec.pop("_current")
         js = rec["judgments"]
         rec["verified"] = any(j["on_shipped_text"] for j in js)
-        rec["agreement"] = _agreement(js) if rec["verified"] else _agreement(
-            [{**j, "on_shipped_text": True} for j in js])
-        rec["impact"] = _severity(js)
         # the readings of the shipped text that did not raise it
         same = [v for v, x in enumerate(versions) if x.texts(f) == final.texts(f)]
-        raised = {j["reader"] for j in js if j["on_shipped_text"]}
+        raised = {j.get("reader") for j in js if j["on_shipped_text"]}
         rec["readings_without_it"] = len(set().union(*(readings.get(v, set()) for v in same))
                                          - raised)
         last = rec["attempts"][-1] if rec["attempts"] else None
@@ -330,7 +310,7 @@ def review_records(documents, rounds, shipped, cold_confs=None):
                      "; nothing has judged it on the new text.")
         rec["fix_note"] = note
         rec["items"] = final.items(f) or versions[0].items(f)
-        rec["summary"] = f.get("summary") or RI._sentence(f.get("why_it_misleads"))
+        rec["summary"] = f.get("summary") or RI.first_sentence(f.get("why_it_misleads"))
         rec["details"] = [d for d in (
             {"label": "Why it misleads", "text": " ".join(str(f.get("why_it_misleads")
                                                                or "").split())},
@@ -338,35 +318,238 @@ def review_records(documents, rounds, shipped, cold_confs=None):
     return out
 
 
-def render_md(records, title="Findings"):
-    """The ledger as a report: one part per `SECTIONS` entry, each record
-    with its four fields and every judgment on it."""
-    lines = [f"# {title}", ""]
-    counts = {k: sum(section(r) == k for r in records) for k, _t, _d in SECTIONS}
-    gone = sum(section(r) == "dismissed" for r in records)
-    lines += [" · ".join(f"{counts[k]} {t.lower()}" for k, t, _d in SECTIONS)
-              + (f" — {gone} dismissed (one judgment of three)" if gone else ""), ""]
-    n = 0
-    for key, name, what in SECTIONS:
-        mine = [r for r in records if section(r) == key]
+# ── stage 2's findings on the shipped text ──────────────────────────────────
+
+def _ruling(x, stances):
+    """The reviewer's ruling on a check's flag (`review_issues.stance_rows`):
+    the stance on the smallest entry of the same check whose claims hold
+    the issue's, or None."""
+    check = (x.get("origin") or {}).get("check")
+    mine = RI.ids_of_issue(x)
+    hits = [s for s in stances if s[0] == check and mine and mine <= s[1]
+            and s[2] in ("endorse", "dismiss")]
+    return min(hits, key=lambda s: len(s[1])) if hits else None
+
+
+def _check_voice(x):
+    """Stage 2's own judgment on one of its findings."""
+    check = x["origin"]["check"]
+    title = issues.KINDS.get(x["kind"], (x["kind"],))[0].lower()
+    tally = re.match(r"(\d) of (\d)", x.get("judgments") or "")
+    v = {"by": f"stage 2's {title} check", "kind": "check", "on_shipped_text": True}
+    if x["status"] == "not_judged":
+        v.update(says=None, yes=0, of=0, by=v["by"] + " (no verdict)")
+    elif x["status"] == "unconfirmed":
+        y, n = (int(tally.group(1)), int(tally.group(2))) if tally else (1, 3)
+        v.update(says=False, yes=y, of=n, by=f"{v['by']}: {y} of {n}")
+    elif tally:
+        v.update(says=True, yes=int(tally.group(1)), of=int(tally.group(2)),
+                 by=f"{v['by']}: {tally.group(0)}")
+    else:
+        judged = check.endswith("_gate")
+        v.update(says=True, yes=2 if judged else 1, of=2 if judged else 1,
+                 kind="check" if judged else "rule")
+    return v
+
+
+def pipeline_records(document, sweep_final, stances, before, edited):
+    """Stage 2's findings on the shipped document (the shipped round's
+    sweep, `final`) as ledger records, each with the reviewer's ruling on
+    it when it gave one. `before`: the findings before the review; `edited`:
+    the item labels any round edited. Returns (records, the kinds checked,
+    the graph's name, its hypothesis)."""
+    p = issues.pipeline_findings(document, {"final": sweep_final or {}}, with_unconfirmed=True)
+    out = []
+    for x in RI.one_per_defect(p["issues"]):
+        voices, impact = [_check_voice(x)], None
+        hit = _ruling(x, stances)
+        if hit is not None:
+            _c, _ids, stance, reason, ref, sev = hit
+            voices.append({"by": f"{ref}, the reviewer's ruling: "
+                                 f"{'a defect' if stance == 'endorse' else 'no defect'}",
+                           "kind": "ruling", "says": stance == "endorse",
+                           "yes": int(stance == "endorse"), "of": 1, "reason": reason,
+                           "on_shipped_text": True})
+            impact = sev if sev in issues.IMPACTS else None
+        why = x.get("why_open") or ""
+        if x["status"] != "not_judged" and not any(RI.same_defect(x, b) for b in before):
+            why = ("Flagged when the checks ran again after the review's edits"
+                   + (", on a text the review rewrote." if RI.labels(x) & set(edited) else "."))
+        out.append({"kind": x["kind"], "items": x["items"], "summary": x["summary"],
+                    "details": x.get("details") or [], "judgments": voices, "attempts": [],
+                    "verified": True, "impact": impact, "check": x["origin"]["check"],
+                    "fix": "edited" if why == issues.WHY_OPEN["repairs"] else "not_attempted",
+                    "fix_note": why or NOTES["not_judged"], "readings_without_it": 0})
+    return out, p["checked"], p["graph"], p["hypothesis"]
+
+
+def merge(pipeline, review):
+    """One record per defect: a review record on a check's kind and item
+    joins the check's record (every judgment of both, the review's account
+    and its fix history). The check judged the shipped text, so the joined
+    record is verified: a check still flagging what an edit was meant to
+    fix is that finding's re-check."""
+    out = [dict(p) for p in pipeline]
+    for r in review:
+        p = next((x for x in out if RI.same_defect(x, r)), None)
+        if p is None:
+            out.append(r)
+            continue
+        if p["summary"] != r["summary"]:
+            p["details"] = [{"label": "Automated check", "text": p["summary"]}, *p["details"]]
+        p["summary"] = r["summary"]
+        p["details"] = [*p["details"], *r["details"]]
+        p["judgments"] = [*p["judgments"],
+                          *[{**j, "on_shipped_text": True} for j in r["judgments"]]]
+        p["impact"] = r.get("impact") or p.get("impact")
+        if r["attempts"]:
+            p.update(attempts=r["attempts"], fix=r["fix"], fix_note=r["fix_note"])
+        ids = {x["id"] for x in p["items"]}
+        p["items"] = [*p["items"], *[x for x in r["items"] if x["id"] not in ids]]
+    return out
+
+
+def _status(rec):
+    """A record's part of the issues file (`issues.STATUSES`), or
+    "dismissed"."""
+    a = rec["agreement"]
+    if a in ("dismissed", "not_judged"):
+        return a
+    if not rec["verified"]:
+        return "not_rechecked"
+    return "disputed" if a == "disputed" else "unresolved"
+
+
+def _warnings(final):
+    """The warning-only screens' notes (entity names, prose, shared
+    phrases): rule-based hints with too many false alarms to be issues.
+    The ledger lists them; no issues file does."""
+    out = []
+    pools = {**(final.get("warnings") or {}),
+             **{k: final.get(k) or [] for k in ("entity_names", "prose_warnings")}}
+    for check, rows in pools.items():
+        for w in rows if isinstance(rows, list) else []:
+            if isinstance(w, dict):
+                out.append({"check": check, "items": [str(n) for n in w.get("nodes") or []],
+                            "note": " ".join(str(w.get("note") or w.get("phrase") or "").split())})
+    return out
+
+
+def _grade(records, grade):
+    """The records no judgment graded, graded by `grade` (the review's
+    grading call, which reads and sets `severity`), in place."""
+    todo = [r for r in records if r["status"] != "dismissed" and not r["impact"]]
+    if grade is None or not todo:
+        return
+    for r in todo:
+        r["severity"] = None
+    grade(todo)
+    for r in todo:
+        r["impact"] = r.pop("severity", None)
+        r.pop("review", None)
+
+
+def build(documents, rounds, shipped, cold_confs, *, sweep_final, pre_final, edited=(),
+          grade=None, plan_notes=None):
+    """The ledger (a dict) of the case round `shipped` left. `documents`,
+    `rounds`, `cold_confs`: as `review_records` takes them; `sweep_final`:
+    the shipped round's sweep; `pre_final`: stage 2's QC `final` before the
+    review; `edited`: the item labels any round up to it edited; `grade`:
+    sets the severity of the findings no judgment graded (the review's
+    grading call, D-143), in place; `plan_notes`: stage 1's plan findings
+    left open ({slot: [note]}), kept as they are."""
+    document = documents[shipped]
+    stances = [s for k in (shipped, shipped + 1) if k <= len(rounds)
+               for s in RI.stance_rows(rounds[k - 1], k)]
+    before = issues.pipeline_findings(documents[0], {"final": pre_final or {}})["issues"]
+    pipe, checked, graph, hyp = pipeline_records(document, sweep_final, stances, before, edited)
+    records = merge(pipe, review_records(documents, rounds, shipped, cold_confs))
+    for rec in records:
+        js = rec["judgments"]
+        rec["agreement"] = agreement([j for j in js if j["on_shipped_text"]] or js)
+        rec["impact"] = rec.get("impact") or _impact(js)
+        rec["status"] = _status(rec)
+    _grade(records, grade)
+    order = [*issues.STATUSES, "dismissed"]
+    sev = [*issues.IMPACTS, None]
+    records.sort(key=lambda r: (order.index(r["status"]),
+                                sev.index(r["impact"] if r["impact"] in sev else None)))
+    for n, r in enumerate(records, 1):
+        r["id"] = f"L{n}"
+    return {"format": FORMAT, "version": VERSION, "document": issues.FINAL_GRAPH,
+            "graph": graph, "hypothesis": hyp, "shipped_round": shipped,
+            "rounds": len(rounds), "checked": sorted(k for k in checked if k),
+            "statuses": {**issues.STATUSES, "dismissed": AGREEMENT["dismissed"]},
+            "agreement": dict(AGREEMENT), "fix": dict(FIX),
+            "counts": {s: sum(r["status"] == s for r in records) for s in order},
+            "records": records, "warnings": _warnings(sweep_final or {}),
+            "plan_notes": dict(plan_notes or {})}
+
+
+def _note(rec):
+    """The outsider's one line on a record whose status needs one."""
+    if rec["status"] == "disputed":
+        cur = [j for j in rec["judgments"] if j["on_shipped_text"]] or rec["judgments"]
+        yes = sum(j["yes"] for j in cur)
+        no = sum(j["of"] - j["yes"] for j in cur)
+        return (f"{yes} judgment{'s' if yes != 1 else ''} call{'s' if yes == 1 else ''} it a "
+                f"defect, {no} do{'es' if no == 1 else ''} not.")
+    return NOTES.get(rec["status"])
+
+
+def issues_file(ledger, changes=None):
+    """The outsider issues file (`issues.file_dict`) from a ledger: every
+    record but the dismissed ones, each with its issue id written back to
+    the ledger record (`issue`)."""
+    recs = [r for r in ledger["records"] if r["status"] != "dismissed"]
+    f = issues.file_dict(
+        [{**{k: r[k] for k in ("kind", "status", "impact", "items", "summary", "details")},
+          "note": _note(r)} for r in recs],
+        document=ledger["document"], produced_by="review", graph=ledger["graph"],
+        hypothesis=ledger["hypothesis"], checked=ledger["checked"], changes=changes,
+        ledger=LEDGER_FILE)
+    ids = {issues.identity(i): i["id"] for i in f["issues"]}
+    for r in recs:
+        r["issue"] = ids.get(issues.identity(r))
+    return f
+
+
+def render_md(ledger, title=None):
+    """The ledger as a report: one part per status, each record with its
+    issue id, its four fields and every judgment on it; then the dismissed
+    findings, the warning-only notes and stage 1's open plan notes."""
+    recs = ledger["records"]
+    c = ledger["counts"]
+    lines = [f"# {title or 'Findings ledger: ' + str(ledger.get('graph'))}", "",
+             f"The case of round {ledger['shipped_round']} of {ledger['rounds']} shipped.", "",
+             " · ".join(f"{c.get(s, 0)} {s.replace('_', ' ')}" for s in ledger["statuses"]), ""]
+    short = {k: v.split(":")[0] for k, v in issues.IMPACTS.items()}
+    for s, what in ledger["statuses"].items():
+        mine = [r for r in recs if r["status"] == s]
         if not mine:
             continue
-        lines += [f"## {name} — {len(mine)}", "", what, ""]
-        order = list(IMPACT)
-        mine.sort(key=lambda r: order.index(r["impact"]) if r["impact"] in order else 9)
+        lines += [f"## {s.replace('_', ' ').capitalize()} — {len(mine)}", "", what, ""]
         for r in mine:
-            n += 1
-            lines.append(f"- **L{n}** · {IMPACT.get(r['impact'], 'Not graded')} · "
+            ref = f"{r['id']}" + (f" (issue {r['issue']})" if r.get("issue") else "")
+            lines.append(f"- **{ref}** · {short.get(r['impact'], 'Not graded')} · "
                          f"{r['kind'].replace('_', ' ')} · "
                          f"{', '.join(x['id'] for x in r['items'])} — {r['summary']}")
-            lines.append(f"  - Agreement: {r['agreement'].replace('_', ' ')}. "
-                         + "; ".join(
-                             j["by"] + (f" ({j['confirmation']} confirmed)"
-                                        if "confirmation" in j else "")
-                             + ("" if j["on_shipped_text"] else " [earlier text]")
-                             for j in r["judgments"]))
+            lines.append(f"  - Judgments ({r['agreement'].replace('_', ' ')}): " + "; ".join(
+                j["by"] + ("" if j["on_shipped_text"] else " [earlier text]")
+                for j in r["judgments"]))
             lines.append(f"  - Fix: {r['fix'].replace('_', ' ')}. {r['fix_note']}")
             if not r["verified"]:
                 lines.append(f"  - Readings of the new text that did not raise it: "
                              f"{r['readings_without_it']}")
+        lines.append("")
+    if ledger.get("warnings"):
+        lines += [f"## Warning-only notes — {len(ledger['warnings'])}", "",
+                  "Rule-based hints, not issues.", ""]
+        lines += [f"- {w['check']} · {', '.join(w['items'])} — {w['note']}"
+                  for w in ledger["warnings"]]
+        lines.append("")
+    if ledger.get("plan_notes"):
+        lines += ["## Stage 1's open plan notes", ""]
+        lines += [f"- {slot}: {' '.join(str(n).split())}"
+                  for slot, notes in ledger["plan_notes"].items() for n in notes]
     return "\n".join(lines) + "\n"

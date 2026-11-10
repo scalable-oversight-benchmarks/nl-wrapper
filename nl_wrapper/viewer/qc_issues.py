@@ -321,16 +321,18 @@ def issues_from_file(f, data):
             return [f"conj:{i}", f"part {x.get('part')} of {x.get('whole')}"]
         return None
     kinds = []
+    # an issue's impact, by what it means (`issues.IMPACTS`)
+    impact = {k: v.split(":")[0].lower() for k, v in (f.get("impacts") or {}).items()}
     for k, kd in f["kinds"].items():
         cards = [{"status": i["status"], "refs": [r for r in map(ref, i["items"]) if r],
-                  "head": i["summary"], "tag": i.get("severity"),
+                  "head": i["summary"], "tag": impact.get(i.get("impact")),
                   "rows": [[d["label"], d["text"]] for d in i.get("details") or []]
-                  + ([["judgments", i["judgments"]]] if i.get("judgments") else [])}
+                  + ([["note", i["note"]]] if i.get("note") else [])}
                  for i in f["issues"] if i["kind"] == k]
         kinds.append({"key": k, "title": kd["title"], "desc": kd["description"],
                       "never_repaired": not kd.get("repaired", True), "items": cards,
                       "unjudged": []})
     return {"kinds": kinds,
             "counts": {s: f["counts"].get(s, 0) for s in f["statuses"]},
-            "status": {s: (s, t) for s, t in f["statuses"].items()},
-            "rule": f.get("judgment_rule", ""), "title": "Issues"}
+            "status": {s: (s.replace("_", " "), t) for s, t in f["statuses"].items()},
+            "rule": "", "title": "Issues"}
