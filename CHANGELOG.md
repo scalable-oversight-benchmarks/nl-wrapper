@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (patch, fix): a setting edit (`add_setting_fact`, D-162) no
+  longer crashes the round. It marked itself edited with a one-part key,
+  and annotating the round's document unpacked every key as (kind, item).
+  Seen on its first real use, nested-1008's round 2 (2026-11-10).
+
 - Checkpoints (patch): a checkpoint written before D-166 (1.0.0's two
   judgment maps) no longer has its judgments read. It still resumes, and
   every item it judged is judged again. `checkpoint.judged_load` takes no

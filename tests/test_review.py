@@ -1786,6 +1786,13 @@ def test_a_setting_edit_adds_one_sentence_and_every_check_reading_it_runs_again(
     assert st.d.topic.world == f"{world0} {fact}"
     assert judged and any(g == "mechanism" for g, _k in judged)    # reads the setting
     assert '"setting"' in R.document_text(st) and fact in R.document_text(st)
+    # the round's document is annotated with the edit among its edited items
+    # (a one-part key crashed nested-1008's round 2, 2026-11-10)
+    from nl_wrapper.schemas import ColdReviewResult
+    report = {"proposals": []}
+    doc = R.annotate_document(R.document_text(st), st, report,
+                              ColdReviewResult(verdict="ready", findings=[]))
+    assert fact in doc
     # an item that passed on the old setting and fails on the new: undone
     st = _row_state(plain_run, tmp_path, "setting-undone")
     units, _ = _run(st, era)

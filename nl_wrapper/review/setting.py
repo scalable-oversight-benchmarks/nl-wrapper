@@ -29,7 +29,7 @@ def apply_setting(st, fact):
     fact = " ".join(str(fact).split())
     world = str(getattr(d.topic, "world", "") or "").rstrip()
     d.topic.world = f"{world} {fact}".strip()
-    st.edited.add(("setting",))
+    st.edited.add(("setting", "world"))      # (kind, item), as every edited key
     return before
 
 
