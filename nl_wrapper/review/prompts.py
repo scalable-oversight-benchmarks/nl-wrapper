@@ -146,8 +146,16 @@ reading the whole case yourself by Part A of the rubric above. Answer:
 #: added to the confirmation's message when the finding is re-checked
 #: after an edit (D-178): the judges read the case as it now stands
 RECHECK_NOTE = ("This finding was raised on an earlier text of the case, and an edit has "
-                "changed that text since. Judge whether the defect is still in the case as "
-                "it now stands: the words it quotes may be gone.")
+                "changed that text, or a text it rests on, since. Judge whether the defect "
+                "is still in the case as it now stands: the words it quotes may be gone.")
+
+
+def recheck_note(items):
+    """A re-check's addition to the confirmation's message: the note, and
+    the items the finding names as the case now has them, so the judges
+    read the shipped words and not the finding's old quote."""
+    return (RECHECK_NOTE + "\n\nThe items it names, as they now stand:\n"
+            + "\n".join(f"- {x['id']}: \"{x.get('text') or ''}\"" for x in items))
 
 
 GRADE_TASK = """\

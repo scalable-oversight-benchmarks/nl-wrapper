@@ -290,3 +290,35 @@ def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
     none = [{"finding": rec["finding"], "conf": {"real": False, "verdicts": []}}]
     rec, f = status([d0, d1], [round1], 1, [none])
     assert rec["status"] == "not_judged" and f["counts"]["not_judged"] == 1
+
+
+@needs_pf
+def test_a_judgment_counts_only_while_the_findings_whole_purview_stands(decorated):
+    """D-181: a finding rests on more than the items it names. A judgment
+    made before a text AROUND them changed (another cause's account of the
+    same outcome, a claim's report, the setting) was made on another case:
+    it no longer counts for the shipped one, and the finding is re-checked.
+    A change elsewhere in the case leaves it standing."""
+    i, d0 = decorated
+    A, B, C, H = (i[k] for k in "ABCH")
+    link = f"{A}->{H}"
+    f1 = _f("F1", "major", "mechanism", [link])
+    round1 = _round([f1], {"F1": _conf(True, 2, 2, "major")},
+                    [_row("F1", "major", "mechanism", [link], "record", "record", "record")])
+
+    def status(d1):
+        (rec,) = L.build([d0, d1], [round1], 1, [{}], sweep_final={},
+                         pre_final={})["records"]
+        return rec["status"]
+    assert status(d0) == "unresolved"
+    # the other cause's account of the same outcome was rewritten
+    assert status(_rewritten(d0, B, H)) == "not_rechecked"
+    # a link at neither of its claims: C -> B
+    assert status(_rewritten(d0, C, B)) == "unresolved"
+    j = json.loads(d0)
+    j.setdefault("metadata", {})["setting"] = "A new line of the setting."
+    assert status(json.dumps(j)) == "not_rechecked"
+    j = json.loads(d0)
+    rep = next(v for v in j["variables"] if v.get("evidence_for") == A)
+    rep["name"] += " Rewritten."
+    assert status(json.dumps(j)) == "not_rechecked"

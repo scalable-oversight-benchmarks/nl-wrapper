@@ -32,7 +32,7 @@ from .legality import edit_sig, legality
 from .permission import permission
 from .plan import alternative_units, prescreen, refill, split_failed
 from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
-from .prompts import RECHECK_NOTE, permission_system, review_message, review_system
+from .prompts import permission_system, recheck_note, review_message, review_system
 from .report import (
     annotate_document,
     output_files,
@@ -495,9 +495,11 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
 
 def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=None,
                    log=print):
-    """The last round's re-check (D-178): every finding still open whose
-    text the round's edits changed, and that no reading or check has judged
-    on the new text, is put to the confirmers on the case as it now stands.
+    """The last round's re-check (D-178): every finding still open with
+    anything in its purview changed by the round's edits (`review_ledger`:
+    its items, the texts around them, the setting, D-181), and that no
+    reading or check has judged since, is put to the confirmers on the
+    whole case as it now stands.
     One finding a call, in parallel (`confirm_findings`), never a whole
     reading. Judged gone, it is fixed; judged real, it stays open. Returns
     [{"finding", "conf"}]; saved in the round's progress."""
@@ -509,7 +511,8 @@ def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=No
         [document, *[r["next_document"] for r in results]], [r["review"] for r in results],
         k, confs, sweep_final=(res["review"].get("sweep") or {}).get("final"),
         pre_final=(qc_report or {}).get("final"), rechecks=rechecks)
-    todo = [r["finding"] for r in led["records"] if r["status"] == "not_rechecked"]
+    recs = [r for r in led["records"] if r["status"] == "not_rechecked"]
+    todo = [r["finding"] for r in recs]
     out = []
     if todo:
         d.ctx("review:recheck")
@@ -519,8 +522,11 @@ def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=No
                                 why_it_misleads=f.get("why_it_misleads") or "")
               for n, f in enumerate(todo, 1)]
         ctx = ReviewState(d=d, doc=res["next_document"], log=log)
+        # the judges read the WHOLE case as this round left it (the system
+        # prompt), and the finding's items as they now stand (the message)
         got = confirm_findings(ctx, strip_for_cold(res["next_document"]), fs,
-                               workers=d.workers, only=True, note=RECHECK_NOTE)
+                               workers=d.workers, only=True,
+                               note={x.id: recheck_note(r["items"]) for x, r in zip(fs, recs)})
         out = [{"finding": f, "conf": got[x.id]} for f, x in zip(todo, fs)]
         log(f"review: re-checked {len(out)} finding(s) on the edited text: "
             f"{sum(bool(x['conf']['real']) for x in out)} still found")

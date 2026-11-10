@@ -19,11 +19,15 @@ record per defect, tied to the texts it was read on:
   raised it, D-176) or "fixed" (an edit changed its text and the re-check
   on the new text judged it gone, D-178).
 
-A reading applies to the shipped case when every text of the finding's
-items is the same there (`_Version.texts`), whichever round made it: a
-later round's reading of an unchanged text counts, and an earlier round's
-confirmed finding stays until its text changes. Stage 2's checks judge the
-shipped text itself (the shipped round's sweep).
+A judgment applies to the shipped case when every text the finding could
+rest on is the same there (`_Version.purview`, D-181): the items it names,
+and around them each claim's wording, starting-credence text and report,
+every link, gate and part text at those claims, and the setting. Whichever
+round made it: a later round's reading of an unchanged purview counts, and
+an earlier round's confirmed finding stays until something in its purview
+changes. Then it is re-checked on the whole case as it stands (D-178).
+Stage 2's checks judge the shipped text itself (the shipped round's
+sweep).
 
 `build` makes the ledger (no call but the grading of stage 2's findings
 the reviewer gave no severity); `issues_file` the outsider file from it."""
@@ -95,20 +99,46 @@ class _Version:
         j = json.loads(document) if isinstance(document, str) else document
         self.credence = {v["id"]: v.get("description") or "" for v in j.get("variables") or []
                          if not v.get("evidence_for")}
+        hyp = next((v for v in j.get("variables") or [] if v["id"] == j.get("hypothesis")), {})
+        self.setting = "\n".join(str(x or "") for x in (
+            (j.get("metadata") or {}).get("setting"), hyp.get("name")))
 
     def items(self, f):
         its = _norm_items(self.reader, f.get("items"))
         return self.reader.item_list(its, (f.get("category") or "").lower())
 
-    def texts(self, f):
-        """{item id: its text here}: a claim with its starting-credence
-        text, since a finding on a claim may be about either."""
-        out = {}
+    def purview(self, f):
+        """{text id: the text here}: every text a finding on these items
+        could rest on (D-181). The claims it names or whose links, gates,
+        reports or parts it names; for each, its wording, starting-credence
+        text and report; every link, gate and part text at any of them (a
+        co-cause's account, the gate on a link); and the setting, which
+        every text draws on. A judgment made when any of these read
+        otherwise was made on another case."""
+        d = self.reader.data
+        claims = set()
         for x in self.items(f):
-            t = x.get("text") or ""
+            claims |= {x[k] for k in ("source", "target", "claim", "gate", "part", "whole")
+                       if x.get(k)}
             if x["type"] == "claim":
-                t += "\n" + self.credence.get(x["id"], "")
-            out[x["id"]] = t
+                claims.add(x["id"])
+        out = {"setting": self.setting}
+        for c in claims:
+            out[c] = ((d["nodes"].get(c) or {}).get("proposition") or "") + "\n" \
+                + self.credence.get(c, "")
+            rep = self.reader.items.report(c)
+            if rep:
+                out[rep["id"]] = rep.get("text") or ""
+        for e in d["edges"].values():
+            if e["source"] in claims or e["target"] in claims:
+                out[f"{e['source']}->{e['target']}"] = "\n".join(
+                    str(e.get(k) or "") for k in ("description", "relation"))
+        for k, g in d["gates"].items():
+            if {g.get("node"), g.get("source"), g.get("target")} & claims:
+                out[k] = "\n".join(str(g.get(x) or "") for x in ("description", "reason"))
+        for k, c in d["conj"].items():
+            if set(k.split("->", 1)) & claims:
+                out[k] = "\n".join(str(c.get(x) or "") for x in ("description", "reason"))
         return out
 
 
@@ -294,7 +324,7 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
         if not items:
             continue
         kind = RI.kind_for(f.get("category"), items, here.reader, f.get("why_it_misleads"))
-        current = here.texts(f) == final.texts(f)
+        current = here.purview(f) == final.purview(f)
         if v > shipped and not current:
             continue              # a later round's reading of a text that never shipped
         probe = {"kind": kind, "raw": _norm_items(here.reader, f.get("items"))}
@@ -320,7 +350,7 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
         js = rec["judgments"]
         rec["verified"] = any(j["on_shipped_text"] for j in js)
         # the readings of the shipped text that did not raise it
-        same = [v for v, x in enumerate(versions) if x.texts(f) == final.texts(f)]
+        same = [v for v, x in enumerate(versions) if x.purview(f) == final.purview(f)]
         raised = {j.get("reader") for j in js if j["on_shipped_text"]}
         rec["readings_without_it"] = len(set().union(*(readings.get(v, set()) for v in same))
                                          - raised)

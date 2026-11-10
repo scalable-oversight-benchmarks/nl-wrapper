@@ -149,7 +149,7 @@ def free_id(taken):
     return next(f"X{i}" for i in range(1, len(taken) + 2) if f"X{i}" not in taken)
 
 
-def confirm_findings(st, doc, findings, workers=8, *, only=False, note=""):
+def confirm_findings(st, doc, findings, workers=8, *, only=False, note=None):
     """EVERY finding, judged on its own (D-176: minor ones and those that
     propose no edit too, so nothing one reading raised goes unjudged): two
     judgments, a third when they split on whether it is real
@@ -159,8 +159,8 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False, note=""):
     file. Returns {finding id: record}; findings are changed in place
     (severity, or action and fallback set to record). `only`: change
     nothing in place (a cold review's findings, which carry no edit);
-    `note`: a line added to every finding's message (a re-check's,
-    `prompts.RECHECK_NOTE`)."""
+    `note`: {finding id: text added to its message} (a re-check's:
+    `prompts.RECHECK_NOTE` and the items as they now stand)."""
     system = confirm_system(doc)
     rank = SEVERITY_RANK
 
@@ -168,8 +168,8 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False, note=""):
         user = "THE FINDING:\n" + finding_lines([f], severity=False)
         if getattr(f, "action", None) is not None and f.action.type:
             user += f"\n\nThe reviewer proposes: {describe_action(f.action)}."
-        if note:
-            user += f"\n\n{note}"
+        if (note or {}).get(f.id):
+            user += f"\n\n{note[f.id]}"
 
         def one(_i):
             return st.client.structured(kind="review_confirm", schema=ConfirmVerdict,

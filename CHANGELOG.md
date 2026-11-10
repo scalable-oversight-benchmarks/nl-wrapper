@@ -62,6 +62,14 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): a judgment counts for a case only while the
+  finding's whole purview reads the same there (D-181): its items, each of
+  their claims' wording, starting-credence text and report, every link,
+  gate and part text at those claims, and the setting. A change anywhere
+  in it sends the finding to the re-check, whose message now also lists
+  the finding's items as they stand. More re-checks a round than D-178
+  alone.
+
 - Review (minor, run files): the round that ships is the one its ledger
   leaves least open (D-180): fewest unresolved critical, then major, then
   critical or major still unsettled; ties to the earlier round. It was

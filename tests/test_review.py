@@ -1983,7 +1983,9 @@ def test_rounds_run_on_their_own_output_until_the_cap_and_resume_finished(plain_
     # the last cold review's major finding is confirmed before the outsider
     # file is written: two more judgments, the case as the cold review read it
     assert set(rv["last_cold_confirmation"]) == {"F1"}
-    confirms = [c for c in calls if c[0] == "review_confirm"]
+    # (the round's re-checks follow it: they carry their own note)
+    confirms = [c for c in calls if c[0] == "review_confirm"
+                and "raised on an earlier text" not in c[2]]
     assert confirms and "still reads as a verdict" in confirms[-1][2]
     assert "The reviewer proposes" not in confirms[-1][2]
     total = rv["rounds"][-1]["total_shift_bits"]
@@ -2107,13 +2109,15 @@ def test_edited_findings_are_re_checked_one_call_each_never_by_a_reading(plain_r
 
     def mock(kind, schema, system, user):
         calls.append((kind, user))
-        if kind == "review_confirm" and "an edit has changed that text since" in user:
+        if kind == "review_confirm" and "raised on an earlier text of the case" in user:
             return ConfirmVerdict(real=False, reason="gone")
         return base(kind=kind, schema=schema, system=system, user=user)
     out = tmp_path / "rv"
     res = R.review_folder(plain_run, LLMClient(mock=mock), out=out, log=lambda *_: None,
                           rounds=1)
-    asked = [u for k, u in calls if k == "review_confirm" and "an edit has changed" in u]
+    asked = [u for k, u in calls if k == "review_confirm" and "raised on an earlier text" in u]
+    # each is shown the items it names as the case now has them
+    assert all("The items it names, as they now stand:\n- " in u for u in asked)
     led = res["review"]["ledger"]
     fixed = [r for r in led["records"] if r["status"] == "fixed"]
     assert fixed and len(asked) == 2 * len(fixed)             # two judgments each

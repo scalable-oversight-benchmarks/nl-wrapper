@@ -168,7 +168,7 @@
     }
    ],
    "kind": "link_strength",
-   "readings_without_it": 2,
+   "readings_without_it": 1,
    "status": "unresolved",
    "summary": "(mock)",
    "verified": true
@@ -275,7 +275,7 @@
     }
    ],
    "kind": "report_strength",
-   "readings_without_it": 2,
+   "readings_without_it": 1,
    "status": "unresolved",
    "summary": "(mock)",
    "verified": true
@@ -338,7 +338,7 @@
      "by": "round 1's editing reading F2",
      "kind": "reading",
      "of": 1,
-     "on_shipped_text": true,
+     "on_shipped_text": false,
      "reader": "round 1's editing reading",
      "says": true,
      "severity": "major",
@@ -349,10 +349,20 @@
      "by": "the confirmers on round 1's editing reading F2: 2 of 2",
      "kind": "confirmation",
      "of": 2,
-     "on_shipped_text": true,
+     "on_shipped_text": false,
      "says": true,
      "severity": "major",
      "version": 0,
+     "yes": 2
+    },
+    {
+     "by": "the re-check after round 1's edits: 2 of 2",
+     "kind": "recheck",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "version": 1,
      "yes": 2
     },
     {
@@ -378,7 +388,7 @@
     }
    ],
    "kind": "link_strength",
-   "readings_without_it": 3,
+   "readings_without_it": 1,
    "status": "unresolved",
    "summary": "(mock)",
    "verified": true
@@ -648,7 +658,7 @@
      "by": "round 1's editing reading F5",
      "kind": "reading",
      "of": 1,
-     "on_shipped_text": true,
+     "on_shipped_text": false,
      "reader": "round 1's editing reading",
      "says": true,
      "severity": "major",
@@ -659,10 +669,20 @@
      "by": "the confirmers on round 1's editing reading F5: 2 of 2",
      "kind": "confirmation",
      "of": 2,
-     "on_shipped_text": true,
+     "on_shipped_text": false,
      "says": true,
      "severity": "major",
      "version": 0,
+     "yes": 2
+    },
+    {
+     "by": "the re-check after round 1's edits: 2 of 2",
+     "kind": "recheck",
+     "of": 2,
+     "on_shipped_text": true,
+     "says": true,
+     "severity": "major",
+     "version": 1,
      "yes": 2
     },
     {
@@ -688,7 +708,7 @@
     }
    ],
    "kind": "starting_credence",
-   "readings_without_it": 3,
+   "readings_without_it": 2,
    "status": "unresolved",
    "summary": "(mock)",
    "verified": true
