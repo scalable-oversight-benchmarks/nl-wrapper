@@ -121,13 +121,23 @@ LEGEND = """\
 <span>bars: each claim's probability with every report on file</span></div>"""
 
 HINT = ("Click a claim, a link, a gate, a part or a report chip to read it here: "
-        "its text as written, the numbers behind it, what it connects to and any "
-        "issue on it. Hover to see what an id stands for. <b>Issues</b> (top right) "
+        "its description, what it connects to and any issue on it. A description "
+        "is given three ways, <b>Numeric</b>, <b>Template</b> and <b>Fuzzy</b>: "
+        "the same statement with exact numbers, with the scale's standard words, "
+        "and as the case tells it. The switch above the text picks one. Hover to "
+        "see what an id stands for. <b>Issues</b> (top right) "
         "lists what was left open, by status and then by impact. Esc clears; ± and fit "
         "zoom; the picker lists every item.")
 
 CSS_FINAL = """
-#panel .tmpl{color:#555;font-size:13px;line-height:1.5;margin-bottom:6px}
+#panel .views{border:1px solid var(--line);border-radius:6px;background:#faf9f6;padding:8px 10px 10px}
+#panel .views-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+#panel .views-l{font-size:12px;color:#555}
+#panel .subtabs{display:inline-flex;border:1px solid #b9c5dd;border-radius:14px;overflow:hidden;background:#fff}
+#panel .subtab{border:0;border-right:1px solid #b9c5dd;background:#fff;padding:3px 12px;font-size:12.5px;color:#35538f;cursor:pointer}
+#panel .subtab:last-child{border-right:0}
+#panel .subtab.on{background:#4a6fb5;color:#fff;font-weight:600}
+#panel .views-note{font-size:12px;color:var(--muted);margin-bottom:6px}
 #panel .chg{font-size:12px;color:#35538f;margin:-6px 0 10px}
 #panel .ibox{margin:4px 0 12px;padding:8px 10px;background:#f6f5f1;border:1px solid var(--line);border-radius:6px}
 #panel .ibox-h{font-size:12px;font-weight:600;color:#444;margin-bottom:4px}
@@ -242,13 +252,17 @@ function render(kind, name, sub, body, connections){
     +(vid?itemIssues(vid):'')+body+(connections?`<div class="conn">${connections}</div>`:'');
   panel.dataset.view='item'; wire();
 }
-// an item's text as the case gives it (its strength in the scale's words,
-// then the written account) and the same in numbers
+// an item's description: ONE statement, given three ways. The switch picks
+// which is shown, in the one box, and the choice holds from item to item
+const VIEWS = {numeric:['Numeric', 'the exact numbers stand where the scale\u2019s words would'],
+               template:['Template', 'its strength in the scale\u2019s standard words, nothing else added'],
+               fuzzy:['Fuzzy', 'the written account, as the case tells it']};
 function written(x, title){
-  const d=x.decorations||{};
-  return sec(title, (d.template?`<div class="tmpl">${esc(d.template)}</div>`:'')
-      +(d.fuzzy?`<div class="dec">${esc(d.fuzzy)}</div>`:'<div class="empty">(no text)</div>'))
-    +(d.numeric?sec('In numbers', num(esc(d.numeric))):'');
+  const d=x.decorations||{}, text=d[decView];
+  const pick=Object.keys(VIEWS).map(k=>`<button class="subtab${k===decView?' on':''}" data-d="${k}" title="${esc(VIEWS[k][1])}">${VIEWS[k][0]}</button>`).join('');
+  return sec(title, `<div class="views"><div class="views-h"><span class="views-l">One description, shown three ways:</span><span class="subtabs">${pick}</span></div>`
+    +`<div class="views-note"><b>${VIEWS[decView][0]}</b>: ${esc(VIEWS[decView][1])}.</div>`
+    +(text?`<div class="dec">${esc(text)}</div>`:'<div class="empty">(no text in this form)</div>')+'</div>');
 }
 function claimSec(title, nid){return sec(title, `<div>${ref('node:'+nid,nid)}</div><div class="prop">${propOf(nid)}</div>`);}
 function showNode(nid){
@@ -257,7 +271,7 @@ function showNode(nid){
   current=()=>{
     let b=sec(def?'Definition':'Claim', `<div class="prop">${propOf(nid)}</div>`);
     if(def) b+=sec('Holds when', num(`${(n.operator||'and')==='or'?'any one':'every one'} of its parts holds: ${n.constituents.map(c=>ref('node:'+c,c)).join(', ')}`));
-    if(n.credence!=null) b+=written(n, 'Starting credence, as written');
+    if(n.credence!=null) b+=written(n, 'Starting credence');
     const a=(D.beliefs||{})[nid], p0=(D.beliefs_none||{})[nid];
     if(a!=null||p0!=null) b+=sec('Probability', num((a!=null?`with every report on file: <b>${f3(a)}</b>`:'')+(a!=null&&p0!=null?'<br>':'')+(p0!=null?`before any report: <b>${f3(p0)}</b>`:'')));
     let c='';
@@ -275,7 +289,7 @@ function showNode(nid){
 function showEdge(eid){
   const e=D.edges[eid]; if(!e) return;
   current=()=>render('link', `${esc(e.source)} → ${esc(e.target)}`, esc(e.effect||''),
-    claimSec('Cause', e.source)+claimSec('Outcome', e.target)+written(e, 'The link, as written'),
+    claimSec('Cause', e.source)+claimSec('Outcome', e.target)+written(e, 'The link'),
     e.gate?sec('Gated by', `<div>${ref('gate:'+e.gate, D.gates[e.gate]?D.gates[e.gate].node:e.gate)}</div>`):'');
   current();
 }
@@ -283,7 +297,7 @@ function showGate(key){
   const g=D.gates[key]; if(!g) return;
   current=()=>render('gate', `${esc(g.node)} on ${esc(g.source)} → ${esc(g.target)}`, esc(g.phrase||''),
     claimSec('The gate', g.node)+sec('The link it acts on', `<div>${g.edge?linkLine(g.edge):esc(g.source+' → '+g.target)}</div>`)
-    +written(g, 'While the gate holds, as written'), '');
+    +written(g, 'While the gate holds'), '');
   current();
 }
 function showEvidence(evid){
@@ -291,7 +305,7 @@ function showEvidence(evid){
   current=()=>{
     let b=claimSec('The claim it bears on', v.claim)
       +sec('What was observed', v.observation?`<div class="dec">${esc(v.observation)}</div>`:'<div class="empty">(none)</div>')
-      +written(v, 'What it does to the claim, as written');
+      +written(v, 'What it does to the claim');
     if(v.p_if!=null) b+=sec('How likely the report is', num(`if the claim holds: <b>${f3(v.p_if)}</b> · if it does not: <b>${f3(v.p_if_not)}</b>`));
     render('report', `on ${esc(v.claim)}`, v.observed===false?'the report did not come in':'the report is on file', b, '');};
   current();
@@ -301,7 +315,7 @@ function showConj(key){
   const op=(c.operator||'and');
   current=()=>render('part', `${esc(c.source)} of ${esc(c.target)}`,
     op==='or'?'any one part is enough for the whole':'every part is needed for the whole',
-    claimSec('Part', c.source)+claimSec('Whole', c.target)+written(c, 'The part, as written'), '');
+    claimSec('Part', c.source)+claimSec('Whole', c.target)+written(c, 'The part'), '');
   current();
 }
 """

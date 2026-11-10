@@ -170,9 +170,15 @@ def test_the_outsider_files(decorated, tmp_path):
         assert "settled" not in iss and "Settled" not in page
         # nothing of the pipeline's own vocabulary, and no alarm
         shown = page.split("<script>const DATA", 1)[0] + viewer.JS_FINAL
-        for word in ("QC", "qc_report", "pf's", "metadata.", "Fuzzy", "Decorations",
+        for word in ("QC", "qc_report", "pf's", "metadata.", "Decorations",
                      "unconfirmed", "judge error", "advisory", "stage 2", "⚠"):
             assert word not in shown, word
+        # an item's description is ONE text given three ways, picked by a
+        # switch (D-199): never three texts stacked
+        assert "One description, shown three ways:" in viewer.JS_FINAL
+        assert all(f"{k}:['{k.capitalize()}'" in viewer.JS_FINAL
+                   for k in ("numeric", "template", "fuzzy"))
+        assert "In numbers" not in viewer.JS_FINAL and "as written" not in viewer.JS_FINAL
 
 
 def test_the_review_merges_under_one_identity():

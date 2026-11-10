@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Outputs (viewer): in `final-viewer.html` an item's description is one
+  box with a switch, Numeric / Template / Fuzzy: the same statement with
+  exact numbers, with the scale's standard words, and as the case tells
+  it. The choice holds from item to item. The first 1.2.0 build stacked
+  the template and the written text and put the numbers in a section of
+  their own, which read as three different things (D-199).
 - Stage 1 (minor): a strand the shape audit flags as one object is
   rethought by three shape replans made side by side, each audited
   again; the one that leaves the fewest such strands is the plan
