@@ -76,7 +76,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 
 - **F1** (critical, sign) [v0->v5] {confirmed 2 of 2} — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
 - **F2** (major, relative_strength) [v3->v5] {confirmed 2 of 2} — shift_weight: persisting
-- **F3** (major, non_parent_mechanism) [v5->v6] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)
+- **F3** (major, non_parent_mechanism) [v5->v6] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)
 - **F4** (major, relative_strength) [v0] {confirmed 2 of 2} — shift_report: carry_over — unit failed: UnitFailed: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at
 - **F5** (critical, report_direction) [v1] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
 - **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — delete_gate: proposal — legal proposal

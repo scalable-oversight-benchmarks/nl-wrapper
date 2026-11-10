@@ -75,7 +75,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F1** (critical, sign) [n1->n0] {confirmed 2 of 2} — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)
 - **F2** (major, relative_strength) [n9->n0] {confirmed 2 of 2} — shift_weight: persisting
 - **F3** (major, relative_strength) [n0->n16, n15->n16] {confirmed 2 of 2} — swap_weights: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)
-- **F4** (major, non_parent_mechanism) [n2->n1] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)
+- **F4** (major, non_parent_mechanism) [n2->n1] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)
 - **F5** (major, relative_strength) [n1] {confirmed 2 of 2} — shift_report: carry_over — unit failed: UnitFailed: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at
 - **F6** (critical, report_direction) [n2] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
 - **F7** (major, claim_meaning) [n4] {confirmed 2 of 2} — rewrite_claim: persisting

@@ -76,7 +76,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F1** (critical, sign) [A0->A1] {confirmed 2 of 2} — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
 - **F2** (major, relative_strength) [A1->A2] {confirmed 2 of 2} — shift_weight: persisting
 - **F3** (major, relative_strength) [B2->C2, C1->C2] {confirmed 2 of 2} — record: record — swap_weights refused: round 1 already swapped these two links; a second swap would undo that
-- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)
+- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)
 - **F5** (major, relative_strength) [A0] {confirmed 2 of 2} — shift_report: carry_over — unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at
 - **F6** (critical, report_direction) [A1] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
 - **F7** (major, claim_meaning) [K] {confirmed 2 of 2} — rewrite_claim: persisting

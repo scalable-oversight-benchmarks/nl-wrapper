@@ -74,8 +74,10 @@ def earlier_rounds_text(h):
 
 
 #: an earlier round's outcome as the editing review reads it (G9 REV-21:
-#: no internal status codes)
-OUTCOME_WORDS = {"fixed": "edited", "persisting": "edited, but the problem persists",
+#: no internal status codes). An edit's is its re-check's verdict (D-182).
+OUTCOME_WORDS = {"fixed": "edited, and judged fixed",
+                 "persisting": "edited, but the problem persists",
+                 "committed": "edited; not judged since",
                  "refused": "refused", "carry_over": "failed when carried out",
                  "not_applied": "not tried (over the round's limit)",
                  "proposal": "proposed only", "record": "recorded",

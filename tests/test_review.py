@@ -1814,8 +1814,8 @@ def test_a_later_round_never_undoes_an_earlier_edit_nor_retries_a_dead_end(plain
     assert R.check_action(st, a) is None
     st.history.dead_ends[R.edit_sig(a)].append((2, "unit failed: y"))
     assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
-    # a link an earlier round rewrote for a finding the read after the edits
-    # still raised is not rewritten again (D-161; G2's n0->n3)
+    # a link an earlier round rewrote for a finding its re-check judged
+    # still there is not rewritten again (D-161, D-182; G2's n0->n3)
     k2 = next(x for x in st.d.relations if x != k)
     b = ReviewAction(type="regen_relation", items=list(k2))
     assert R.check_action(st, b) is None
@@ -1823,7 +1823,7 @@ def test_a_later_round_never_undoes_an_earlier_edit_nor_retries_a_dead_end(plain
         {"id": "F3", "severity": "major", "category": "mechanism",
          "items": [f"{k2[0]}→{k2[1]}"], "action": "regen_relation",
          "outcome": "persisting", "reason": "", "why": ""}]})
-    assert "found the problem again" in R.check_action(st, b)
+    assert "judged still there after the edit" in R.check_action(st, b)
 
 
 @needs_pf
@@ -2141,9 +2141,9 @@ def test_edited_findings_are_re_checked_one_call_each_never_by_a_reading(plain_r
 
 @needs_pf
 @pytest.mark.parametrize("verdict, label, told", [
-    ("gone", "fixed", "edited"),
+    ("gone", "fixed", "edited, and judged fixed"),
     ("real", "persisting", "edited, but the problem persists"),
-    ("down", "committed", "committed")])
+    ("down", "committed", "edited; not judged since")])
 def test_a_rounds_own_edits_are_labelled_by_their_re_check(plain_run, tmp_path, verdict,
                                                            label, told):
     """D-182: after each round only the findings that round EDITED are

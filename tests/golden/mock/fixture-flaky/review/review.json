@@ -865,7 +865,7 @@
        "v5->v6"
       ],
       "outcome": "record",
-      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
       "severity": "major",
       "status": "record"
      },
@@ -1447,7 +1447,7 @@
       "fallback_used": false,
       "id": "F3",
       "permission": null,
-      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the read after the edits found the problem again: the text is not the fault (edit a claim instead, or record it)",
+      "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
       "size": 0,
       "status": "record"
      },

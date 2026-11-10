@@ -224,9 +224,9 @@ _LINK_REWRITES = ("regen_relation", "align_links", "regen_gate_text", "regen_par
 
 
 def _persisted_rewrite(st, a):
-    """An earlier round rewrote this link's text for a finding, and the cold
-    read after it found the same problem again ("persisting"): the text was
-    not the fault, so the same kind of rewrite is not tried again (D-161;
+    """An earlier round rewrote this link's text for a finding, and its
+    re-check found the same problem still there ("persisting", D-182): the
+    text was not the fault, so the same kind of rewrite is not tried again (D-161;
     G2: n0→n3 rewritten in both rounds, still against the setting). None, or
     the reason."""
     if a.type not in _LINK_REWRITES:
@@ -236,9 +236,9 @@ def _persisted_rewrite(st, a):
         for g in r["findings"]:
             if (g["outcome"] == "persisting" and g.get("action") in _LINK_REWRITES
                     and mine & {norm_item(i) for i in g["items"]}):
-                return (f"round {r['round']} rewrote it for the same problem and the read "
-                        f"after the edits found the problem again: the text is not the "
-                        f"fault (edit a claim instead, or record it)")
+                return (f"round {r['round']} rewrote it for the same problem and the "
+                        f"problem was judged still there after the edit: the text is not "
+                        f"the fault (edit a claim instead, or record it)")
     return None
 
 

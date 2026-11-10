@@ -62,6 +62,13 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): the next round's reviewer reads an earlier
+  edit's re-check verdict in words: "edited, and judged fixed" (was
+  "edited"), "edited, but the problem persists", or "edited; not judged
+  since". The refusal of a second link rewrite says the problem "was
+  judged still there after the edit" (was "the read after the edits found
+  the problem again").
+
 - Review (minor): the re-check is split in two, and its verdict labels
   the edits (D-182).
   - After each round, only the findings that round edited are re-checked
