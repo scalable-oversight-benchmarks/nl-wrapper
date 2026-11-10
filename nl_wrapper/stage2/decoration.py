@@ -317,14 +317,18 @@ class Decoration(Phases, Texts):
     def restore(self, snap, reindex=False):
         """The decoration as `snapshot` left it. The structure tables are
         rebuilt when the graph is another (a structure edit was staged), or
-        always with `reindex`."""
+        always with `reindex`. Every text family is COPIED from the
+        snapshot, which stays as it was taken: a snapshot is restored more
+        than once (a review unit's two attempts), and a write after the
+        first restore must not reach it."""
         if reindex or self.graph is not snap["graph"]:
             self.index_graph(snap["graph"])
         self.annotations.clear()
         self.annotations.update(snap["annotations"])
-        self.relations, self.blurbs = snap["relations"], snap["blurbs"]
-        self.evidence_texts, self.gate_texts = snap["evidence"], snap["gate_texts"]
-        self.constituent_texts = snap["constituents"]
+        self.relations, self.blurbs = dict(snap["relations"]), dict(snap["blurbs"])
+        self.evidence_texts = copy.deepcopy(snap["evidence"])
+        self.gate_texts = copy.deepcopy(snap["gate_texts"])
+        self.constituent_texts = dict(snap["constituents"])
         if snap.get("world") is not None and self.topic is not None:
             self.topic.world = snap["world"]           # a setting edit undone (D-162)
         self.glossary = self.glossary_now()

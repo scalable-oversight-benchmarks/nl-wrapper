@@ -62,6 +62,16 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, a fix): a unit undone after its SECOND attempt is fully
+  undone. Restoring a snapshot handed the snapshot's own tables to the
+  live case, so the second attempt wrote into the snapshot and the second
+  undo put its texts back: a failed second attempt's link, credence,
+  report, gate and part texts stayed in the case, with no edit on record
+  (claim texts were always put back). On the first 1.2.0 runs three
+  shipped texts came from such attempts: nested's report n12-ve;
+  connected's gate text n7|n6->n5 and link n6->n2. A kept second attempt
+  would also have recorded an empty text change. `Decoration.restore`
+  now copies from the snapshot.
 - Internal (patch): `qc.chain_marks` is removed with the ties question it
   served.
 - Review (minor, contract): the claim-edit judge is asked only what kind

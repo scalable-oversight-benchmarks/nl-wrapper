@@ -1,6 +1,7 @@
 """The whole-graph review (stage 3, the graph-review spec): the number
 arithmetic, the pre-screen's rules, stage-then-commit, and the review end to
 end on the oracle mock."""
+import copy
 import hashlib
 import json
 import math
@@ -158,6 +159,30 @@ def _row_state(folder, tmp_path, rid):
     scratch = tmp_path / re.sub(r"\W+", "_", str(rid))
     scratch.mkdir()
     return _state(folder, scratch)
+
+
+@needs_pf
+def test_a_snapshot_restores_the_same_state_every_time(plain_run, tmp_path):
+    """A review unit's two attempts restore ONE snapshot twice. The restore
+    copies from it: a text written after the first restore is undone by the
+    second (it handed the snapshot's own tables to the live state, so a
+    failed second attempt's link, credence, report, gate and part texts
+    stayed in the case; found 2026-11-11)."""
+    st = _state(plain_run, tmp_path)
+    d = st.d
+    snap = d.snapshot()
+    was = {f: copy.deepcopy(getattr(d, f)) for f in (
+        "relations", "blurbs", "evidence_texts", "gate_texts", "constituent_texts")}
+    for attempt in (1, 2):
+        d.relations[next(iter(d.relations))] = f"attempt {attempt}"
+        d.blurbs[next(iter(d.blurbs))] = f"attempt {attempt}"
+        next(iter(d.evidence_texts.values()))["text"] = f"attempt {attempt}"
+        if d.gate_texts:
+            d.gate_texts[next(iter(d.gate_texts))] = f"attempt {attempt}"
+        if d.constituent_texts:
+            d.constituent_texts[next(iter(d.constituent_texts))] = f"attempt {attempt}"
+        R.restore(st, snap)
+        assert {f: getattr(d, f) for f in was} == was, attempt
 
 
 # ── the pre-screen ──────────────────────────────────────────────────────────
