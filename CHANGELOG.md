@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (patch): `review_ledger`, a draft ledger of findings (D-175): one
+  record per defect over every round's readings, with its impact,
+  agreement, fix and whether it was read on the shipped text. Nothing in
+  a run uses it yet: no output changes.
+
 - Review (minor, run files): the best round's case ships (D-174): the
   round whose cold read left the fewest confirmed critical or major
   findings, ties to the earlier round, with that round's edits, report and
