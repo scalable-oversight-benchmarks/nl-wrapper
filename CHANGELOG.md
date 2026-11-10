@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): the confirmation's and the permission check's
+  judges give their reason in one sentence of at most 25 words (was one
+  paragraph) (D-183). The reason travels to the next round's reviewer, cut
+  to 160 characters; measured on 1.1.0 it ran to a median of 776
+  characters (confirmation) and 439 (permission).
+
 - Review (minor, contract): the next round's reviewer reads an earlier
   edit's re-check verdict in words: "edited, and judged fixed" (was
   "edited"), "edited, but the problem persists", or "edited; not judged

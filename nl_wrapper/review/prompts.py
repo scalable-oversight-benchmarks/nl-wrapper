@@ -92,7 +92,8 @@ whole case:
   another, and a change to the edit would answer that (what it keeps, what
   it changes, how strong its suggested evidence is), state that change in
   one sentence the edit's writer can follow; otherwise leave it empty.
-Give a one-paragraph reason."""
+Give the reason in one sentence of at most 25 words: what in the case
+decides it."""
 
 
 def permission_system(doc):
@@ -140,7 +141,8 @@ reading the whole case yourself by Part A of the rubric above. Answer:
   finding says, or does the world contradict itself? Judge the case as
   it stands, not the reviewer's wording of the problem;
 - severity: when real, its severity by A5 (critical / major / minor);
-- reason: one paragraph."""
+- reason: one sentence of at most 25 words: what in the case decides it;
+  when real, what is wrong and where."""
 
 
 #: added to the confirmation's message when the finding is re-checked
