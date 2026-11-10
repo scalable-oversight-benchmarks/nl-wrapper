@@ -68,7 +68,8 @@ def _changed(data, listed):
 def final_issues(f, data, ledger=None, changes=None):
     """The outsider viewer's issue data from an issues file (`nl_wrapper.
     issues`, version 2), the ledger beside it when there is one (each
-    issue's history, and what the review settled) and the final graph's
+    open issue's history; what the review fixed or dismissed is the
+    ledger's own business, not an outsider's) and the final graph's
     list of what the review changed. Issues in the file's own order (status,
     then impact); the page folds them by status, then by impact."""
     from .. import issues as I
@@ -92,19 +93,12 @@ def final_issues(f, data, ledger=None, changes=None):
             "rows": [[d["label"], d["text"]] for d in i.get("details") or []]
             + ([["Note", i["note"]]] if i.get("note") else []),
             "history": history(by_issue.get(i["id"]))})
-    settled = [{"how": r["status"], "kind": (f["kinds"].get(r["kind"]) or {}).get("title")
-                or r["kind"].replace("_", " ").capitalize(),
-                "refs": [x for x in map(ref, r.get("items") or []) if x],
-                "head": r.get("summary") or "", "history": history(r)}
-               for r in (ledger or {}).get("records") or []
-               if r.get("status") in ("fixed", "dismissed")]
     counts = {s: f["counts"].get(s, 0) for s in f["statuses"]}
     ch = {k: v for k, v in (f.get("changes") or {}).items() if k != "note" and v}
     return {"mode": "final", "title": "Issues", "items": items, "counts": counts,
             "shown": [s for s in f["statuses"] if s in ALWAYS_SHOWN or counts.get(s)],
             "status": {s: [I.status_label(s), t] for s, t in f["statuses"].items()},
             "impact": {k: [k.capitalize(), v] for k, v in (f.get("impacts") or {}).items()},
-            "settled": settled,
             "clean": [v["title"] for v in f["kinds"].values() if not v.get("found")],
             "changes": ch, "changed": _changed(data, changes),
             "hypothesis": (f.get("hypothesis") or {}).get("text") or ""}
@@ -185,10 +179,6 @@ function issueCard(it){
     +`<span class="ikind" title="${esc(it.about)}">${esc(it.kind)}</span><div class="ihead">${esc(it.head)}</div>`
     +`<div class="irefs">${it.refs.map(r=>ref(r[0],r[1])).join(' · ')}</div></summary>${rows}${historyRows(it.history)}</details>`;
 }
-function settledCard(it){
-  return `<details class="iss i-none"><summary><span class="pill p-st">${esc(it.how)}</span><span class="ikind">${esc(it.kind)}</span>`
-    +`<div class="ihead">${esc(it.head)}</div><div class="irefs">${it.refs.map(r=>ref(r[0],r[1])).join(' · ')}</div></summary>${historyRows(it.history)}</details>`;
-}
 function countLine(items){
   return Object.keys(ISS.status).map(s=>[s,items.filter(i=>i.status===s).length])
     .filter(([,n])=>n).map(([s,n])=>`${n} ${ISS.status[s][0]}`).join(' · ');
@@ -222,11 +212,6 @@ function issuesHtml(){
     const label=ISS.status[s][0];
     h+=fold(s, `${esc(label[0].toUpperCase()+label.slice(1))}<span class="n">${mine.length}${mine.length?' — '+impactLine(mine):''}</span>`,
       `<div class="mean">${esc(ISS.status[s][1])}</div>`+byImpact(s, mine));
-  }
-  if(ISS.settled.length){
-    const n=how=>ISS.settled.filter(x=>x.how===how).length;
-    h+=fold('settled', `Settled during the review<span class="n">${[['fixed',n('fixed')],['dismissed',n('dismissed')]].filter(x=>x[1]).map(x=>x[1]+' '+x[0]).join(' · ')}</span>`,
-      `<div class="mean">Fixed: an edit was made and the judges found the defect gone. Dismissed: only one judgment of three called it a defect.</div>`+ISS.settled.map(settledCard).join(''));
   }
   h+=fold('words', 'What the words mean',
     Object.keys(ISS.status).map(s=>`<div class="mean">${stPill(s)} ${esc(ISS.status[s][1])}</div>`).join('')

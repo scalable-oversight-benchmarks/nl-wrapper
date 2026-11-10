@@ -87,7 +87,8 @@ file's shape changes, and files of earlier versions are not kept loading
     unresolved and one for disputed (and for not re-checked or not judged
     only when they hold an issue), each with a fold for critical, major
     and minor ("not graded" too when no review graded the file); then what
-    the review settled (fixed, dismissed) and what the words mean. Every
+    the words mean. What the review fixed or dismissed is not shown: it
+    is the ledger's, not an outsider's. Every
     issue carries its id (I1 …) and, from the ledger, who judged it and
     what was tried. The header button gives the counts by status, with no
     alarm.

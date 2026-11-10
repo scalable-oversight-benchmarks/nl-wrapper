@@ -166,6 +166,8 @@ def test_the_outsider_files(decorated, tmp_path):
         assert "Issues · 4 unresolved · 1 not judged" in page
         assert "byImpact(s, mine)" in viewer.JS_FINAL
         assert "look at first" not in page and "salient" not in page
+        # what the review fixed or dismissed is not an outsider's to see
+        assert "settled" not in iss and "Settled" not in page
         # nothing of the pipeline's own vocabulary, and no alarm
         shown = page.split("<script>const DATA", 1)[0] + viewer.JS_FINAL
         for word in ("QC", "qc_report", "pf's", "metadata.", "Fuzzy", "Decorations",
