@@ -545,16 +545,32 @@ def _recheck(d, doc, recs, log, what):
 
 def gate_verdicts(res):
     """A round's edit-gate verdicts as the ledger reads a re-check (D-185):
-    [{"finding", "conf", "at": "gate", "stands"}]. `stands`: the finding's
+    [{"finding", "conf", "at": "gate", "stands"}], and each minor problem a
+    kept edit made (`"made_for"`: the finding the edit fixed, D-187), a
+    finding of its own for the ledger to record. `stands`: the finding's
     purview in the round's final case is the one the gate judged (D-181),
     so the verdict is a judgment of that case; a later edit of the round
     changed something otherwise. No call: the round makes no re-check of
     its own."""
     final = review_ledger.Version(res["next_document"])
     found = {f["id"]: f for f in res["review"]["step1"]["findings"]}
-    return [{"finding": found[g["finding"]], "conf": g["conf"], "at": "gate",
-             "stands": g["purview"] == final.purview_key(found[g["finding"]])}
-            for g in res["review"].get("gate_checks") or [] if g["finding"] in found]
+    out = []
+    for g in res["review"].get("gate_checks") or []:
+        base = found.get(g.get("of") or g["finding"])
+        if base is None or (g.get("of") and not g.get("kept")):
+            continue
+        f = base
+        if g.get("kept"):
+            # a minor problem a kept edit made (D-187): a finding of its own,
+            # on the edit's items, in the confirmers' words
+            why = next((v["reason"] for v in g["conf"]["verdicts"]
+                        if v.get("real") and v.get("reason")), g["feared"])
+            f = {"id": g["finding"], "severity": "minor", "category": "other", "quote": "",
+                 "items": list(base["items"]), "why_it_misleads": why}
+        out.append({"finding": f, "conf": g["conf"], "at": "gate",
+                    "stands": g["purview"] == final.purview_key(base),
+                    **({"made_for": g["of"]} if g.get("kept") else {})})
+    return out
 
 
 def label_edits(res, history, k, ledger):

@@ -306,6 +306,21 @@ def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
     # a partial fix a later edit touched: not re-checked, at the gate's severity
     rec, f = status([d0, d1], [round1], 1, [[{**stale, "conf": _conf(True, 2, 2, "minor")}]])
     assert (rec["status"], rec["impact"]) == ("not_rechecked", "minor")
+    # D-187: a minor problem a kept edit made is a record of its own, never
+    # the finding the edit fixed, and it reaches the issues file
+    made = {"finding": {"id": "F1+", "severity": "minor", "category": "other", "quote": "",
+                        "items": [link], "why_it_misleads": "The new account names the board."},
+            "conf": _conf(True, 2, 2, "minor"), "at": "gate", "stands": True, "made_for": "F1"}
+    led = L.build([d0, d1], [round1], 1, [{}], sweep_final={}, pre_final={},
+                  rechecks=[[{**at_gate, "conf": _conf(False, 0, 2)}, made]])
+    fixed, new = sorted(led["records"], key=lambda r: r["status"])
+    assert fixed["status"] == "fixed"
+    assert (new["status"], new["impact"], new["fix"]) == ("unresolved", "minor", "not_attempted")
+    assert new["fix_note"] == ("Made by round 1's edit for F1, which was kept: it fixed a "
+                               "graver finding.")
+    assert new["summary"] == "The new account names the board."
+    (issue,) = L.issues_file(led)["issues"]
+    assert issue["impact"] == "minor" and issue["summary"] == new["summary"]
 
 
 @needs_pf

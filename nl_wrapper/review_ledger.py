@@ -259,7 +259,9 @@ def _sightings(rounds, cold_confs, rechecks=None):
     D-178): a finding judged again by no reading (the reading is None). An
     edit gate's verdict (`"at": "gate"`, D-185) was made during the round:
     it is a judgment of the text the round left only when it `stands`
-    (nothing the finding rests on changed after it)."""
+    (nothing the finding rests on changed after it). Last of the tuple: for
+    a minor problem a kept edit MADE (`"made_for"`, D-187), the finding the
+    edit was for: a record of its own, though no reading raised it."""
     for k, r in enumerate(rounds, 1):
         step = r.get("step1") or {}
         hybrid = step.get("hybrid") or {}
@@ -273,16 +275,17 @@ def _sightings(rounds, cold_confs, rechecks=None):
             reader = (cold_reader if str(f.get("id", "")).startswith("X")
                       else f"round {k}'s editing reading")
             yield f, k - 1, reader, f"{reader} {f['id']}", conf.get(f["id"]), \
-                _attempt(rows.get(f["id"]), k, f), True
+                _attempt(rows.get(f["id"]), k, f), True, None
         cold = r.get("cold_review") or {}
         cc = (cold_confs[k - 1] if cold_confs and k - 1 < len(cold_confs) else None) or {}
         reader = f"the cold reading after round {k}'s edits"
         for f in cold.get("findings") or []:
-            yield f, k, reader, f"{reader} {f['id']}", cc.get(f["id"]), None, True
+            yield f, k, reader, f"{reader} {f['id']}", cc.get(f["id"]), None, True, None
         for x in (rechecks[k - 1] if rechecks and k - 1 < len(rechecks) else None) or []:
             by = (f"the judges of round {k}'s edit" if x.get("at") == "gate"
                   else f"the re-check after round {k}'s edits")
-            yield x["finding"], k, None, by, x["conf"], None, x.get("stands", True)
+            yield x["finding"], k, None, by, x["conf"], None, x.get("stands", True), \
+                x.get("made_for")
 
 
 def _readings(rounds):
@@ -383,7 +386,8 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
     versions = [Version(d) for d in documents]
     final, readings = versions[shipped], _readings(rounds)
     out = []
-    for f, v, reader, ref, c, attempt, of_version in _sightings(rounds, cold_confs, rechecks):
+    for f, v, reader, ref, c, attempt, of_version, made_for in _sightings(
+            rounds, cold_confs, rechecks):
         here = versions[v]
         items = here.items(f)
         if not items:
@@ -393,12 +397,16 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
         if v > shipped and not current:
             continue              # a later round's reading of a text that never shipped
         probe = {"kind": kind, "raw": _norm_items(here.reader, f.get("items"))}
-        rec = next((x for x in out if _same(x["_probe"], probe)), None)
-        if rec is None and reader is None:
+        # a problem an edit made is never the finding the edit fixed
+        rec = None if made_for else next((x for x in out if _same(x["_probe"], probe)), None)
+        if rec is None and reader is None and not made_for:
             continue              # a re-check of a finding this case never had
         if rec is None:
             rec = {"kind": kind, "_probe": probe, "_f": f, "_current": current,
                    "judgments": [], "attempts": []}
+            if made_for:
+                rec["_made"] = (f"Made by round {v}'s edit for {made_for}, which was kept: "
+                                f"it fixed a graver finding.")
             out.append(rec)
         elif reader is not None and (current or not rec["_current"]):
             # the latest reading, of the shipped text when there is one
@@ -421,7 +429,9 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
                                          - raised)
         last = rec["attempts"][-1] if rec["attempts"] else None
         rec["fix"] = last["fix"] if last else "not_attempted"
-        note = last["note"] if last else "Found after the last edits: no round was left."
+        made = rec.pop("_made", None)
+        note = (last["note"] if last else
+                made or "Found after the last edits: no round was left.")
         if rec["fix"] == "edited":
             note += (" and still found on the shipped text." if rec["verified"] else
                      "; nothing has judged it on the new text.")

@@ -3060,8 +3060,10 @@ def test_an_edit_a_judge_doubts_is_made_and_judged_on_what_it_wrote(plain_run, t
     edit it expects not to work or to create a problem. The edit is made
     with the judge's suggested change as its rationale and the warning in
     its writer's note, and the edit gate puts the feared problem to the
-    confirmers as a finding: not there, the edit is kept; there, it is made
-    once more and then undone."""
+    confirmers as a finding. Not there: the edit is kept. There and
+    critical or major, or made for a minor finding: the edit is made once
+    more and then undone. A critical or major finding traded for a MINOR
+    problem: the edit is kept and the problem recorded (user, 2026-11-10)."""
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import ConfirmVerdict, PermissionVerdict
     doubt = PermissionVerdict(
@@ -3069,8 +3071,8 @@ def test_an_edit_a_judge_doubts_is_made_and_judged_on_what_it_wrote(plain_run, t
         reason="the new account would name the harbour board, which n9 already blames",
         amendment="Keep the harbour board out of it.")
 
-    def run(created):
-        st = _row_state(plain_run, tmp_path, f"doubt-{created}")
+    def run(created, finding="major"):
+        st = _row_state(plain_run, tmp_path, f"doubt-{created}-{finding}")
         base, calls = oracle_mock(json.loads(st.doc)), []
 
         def mock(kind, schema, system, user):
@@ -3078,11 +3080,11 @@ def test_an_edit_a_judge_doubts_is_made_and_judged_on_what_it_wrote(plain_run, t
             if kind == "review_permission":
                 return doubt
             if kind == "review_confirm" and R.GATE_FEARED_NOTE in user and created:
-                return ConfirmVerdict(real=True, severity="minor", reason="it names the board")
+                return ConfirmVerdict(real=True, severity=created, reason="it names the board")
             return base(kind=kind, schema=schema, system=system, user=user)
         st.d.client = LLMClient(mock=mock)
         k = next(iter(st.d.relations))
-        units, planned = _run(st, _finding(1, "major", ReviewAction(
+        units, planned = _run(st, _finding(1, finding, ReviewAction(
             type="regen_relation", items=list(k), rationale="Say the board ordered it.")))
         left = R.permission(st, "sys", units)
         p = planned[0]
@@ -3100,13 +3102,28 @@ def test_an_edit_a_judge_doubts_is_made_and_judged_on_what_it_wrote(plain_run, t
                               "the new account would name the harbour board" in u
                               for u in feared)
         return ok, p, st, feared
-    ok, p, st, feared = run(created=False)
+    ok, p, st, feared = run(created=None)
     assert ok and len(feared) == 2
     assert {g["finding"] for g in st.gate_checks} == {"F1", "F1+"}
-    ok, p, st, feared = run(created=True)
-    assert ok is False and len(feared) == 4                 # two judges, two attempts
-    assert "the edit created a new problem: it names the board" in p.reason
-    assert not st.gate_checks and not st.edits
+    assert not any(g.get("kept") for g in st.gate_checks)
+    for created, finding in (("major", "major"), ("critical", "critical"), ("minor", "minor")):
+        ok, p, st, feared = run(created, finding)
+        assert ok is False and len(feared) == 4, (created, finding)   # two attempts
+        assert "the edit created a new problem: it names the board" in p.reason
+        assert not st.gate_checks and not st.edits
+    # a major traded for a minor: kept, the minor problem on record
+    ok, p, st, feared = run("minor", "major")
+    assert ok and len(feared) == 2 and st.edits
+    made = next(g for g in st.gate_checks if g["finding"] == "F1+")
+    assert made["kept"] and made["of"] == "F1" and made["conf"]["severity"] == "minor"
+    res = {"next_document": R.document_text(st), "review": {
+        "gate_checks": st.gate_checks,
+        "step1": {"findings": [p.finding.model_dump()]}}}
+    new = next(x for x in R.gate_verdicts(res) if x.get("made_for"))
+    assert new["made_for"] == "F1" and new["stands"] is True
+    assert new["finding"]["severity"] == "minor"
+    assert new["finding"]["why_it_misleads"] == "it names the board"
+    assert new["finding"]["items"] == list(p.finding.items)
 
 
 def test_a_claim_edits_description_names_every_text_it_rewrites():
