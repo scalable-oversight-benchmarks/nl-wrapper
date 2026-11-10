@@ -62,6 +62,11 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): the rubric tells the reviewer which
+  unstated-premise entries are left after stage 2's repair, and that one
+  setting sentence is the edit where a cause needs the same fact on
+  several outcomes (D-200). README: the check's row, and cause order's
+  row says two bands (D-192).
 - Stage 2 (minor): the unstated-premise check repairs (D-200). It is
   judged in the claim rounds, not once at the phase's end. A confirmed
   flag on one link is a finding: one of the link's two claims (never the
