@@ -369,13 +369,29 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
                          confs, sum_usage(conf_usage), log, progress, rechecks)
 
 
-def best_round(results, table):
-    """The index of the round whose case ships (D-174): the fewest confirmed
-    critical and major findings in its cold read after the edits, ties to
-    the earlier round. A round whose cold read failed knows none of its
-    findings: it ships only when every round's did."""
+def open_counts(ledger):
+    """What a round's case still carries, by its ledger (D-180), gravest
+    first: (unresolved critical, unresolved major, critical or major that
+    are disputed, not re-checked or not judged, unresolved with no impact
+    given, unresolved minor)."""
+    recs = ledger["records"]
+
+    def n(statuses, *impacts):
+        return sum(r["status"] in statuses and r["impact"] in impacts for r in recs)
+    return (n(("unresolved",), "critical"), n(("unresolved",), "major"),
+            n(("disputed", "not_rechecked", "not_judged"), "critical", "major"),
+            n(("unresolved",), None), n(("unresolved",), "minor"))
+
+
+def best_round(results, ledgers):
+    """The index of the round whose case ships (D-174, D-180): the least
+    left open by its ledger (`open_counts`), ties to the earlier round. The
+    ledger counts every judgment that applies to a round's texts, a later
+    round's reading of an unchanged text included, so one lucky reading
+    does not pick the case. A round whose cold read failed knows none of
+    its own findings: it ships only when every round's did."""
     known = [i for i, r in enumerate(results) if cold_of(r["review"]) is not None]
-    return min(known or [len(results) - 1], key=lambda i: (table[i]["confirmed_open"], i))
+    return min(known or [len(results) - 1], key=lambda i: (open_counts(ledgers[i]), i))
 
 
 def _usage_delta(u0, u1):
@@ -404,19 +420,34 @@ def _grader(d, doc, progress, log):
 
 def _close_review(d, document, qc_report, results, table, histories, stopped, confs,
                   conf_usage, log, progress=None, rechecks=None):
-    """After the last round (each round's cold read confirmed in the loop):
-    the BEST round's case ships (`best_round`, D-174), with that round's
-    edits, report and cold read; every round's record is joined into one,
-    and the outsider issues file built, the stage-2 issues the reviewer gave
-    no severity graded (D-143). `histories`: the review's history as each
-    round left it; `confs`: each round's cold-read confirmation;
-    `conf_usage`: what every confirmation cost."""
-    b = best_round(results, table)
+    """After the last round (each round's cold read confirmed and its
+    edited findings re-checked in the loop): the BEST round's case ships
+    (`best_round`: by each round's ledger, D-180), with that round's edits,
+    report and cold read; every round's record is joined into one, and the
+    ledger and the outsider issues file built, the findings no judgment
+    graded graded (D-143). `histories`: the review's history as each round
+    left it; `confs`: each round's cold-read confirmation; `rechecks`: each
+    round's re-checks; `conf_usage`: what every confirmation cost."""
+    def ledger_of(k, **more):
+        """Round k's ledger: every finding that applies to the case it left."""
+        return review_ledger.build(
+            [document, *[r["next_document"] for r in results]],
+            [r["review"] for r in results], k, confs,
+            sweep_final=(results[k - 1]["review"].get("sweep") or {}).get("final"),
+            pre_final=(qc_report or {}).get("final"),
+            edited={item_label(kind, ref) for kind, ref in histories[k - 1].edited},
+            rechecks=rechecks, **more)
+    ledgers = [ledger_of(k) for k in range(1, len(results) + 1)]
+    for row, led in zip(table, ledgers):
+        c = open_counts(led)
+        row["open"] = {"critical": c[0], "major": c[1], "unsettled": c[2]}
+    b = best_round(results, ledgers)
     last, history, cold_conf = results[b], histories[b], confs[b]
     if b < len(results) - 1:
-        log(f"review: shipping round {b + 1}'s case — the fewest confirmed critical/major "
-            f"findings ({table[b]['confirmed_open']}, against "
-            f"{table[-1]['confirmed_open']} after round {len(results)})")
+        mine, final = table[b]["open"], table[-1]["open"]
+        log(f"review: shipping round {b + 1}'s case — the least left open by the ledger "
+            f"({mine['critical']} critical and {mine['major']} major unresolved, against "
+            f"{final['critical']} and {final['major']} after round {len(results)})")
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
               "plan_entries": history.plan_edits, "shipped_round": b + 1,
               "earlier_rounds": [r["review"] for r in results[:b]],
@@ -442,14 +473,8 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
     try:
         # every finding of every round, one record per defect (D-175); the
         # outsider issues file is built from it (D-177)
-        ledger = review_ledger.build(
-            [document, *[r["next_document"] for r in results]],
-            [r["review"] for r in results], b + 1, confs,
-            sweep_final=(last["review"].get("sweep") or {}).get("final"),
-            pre_final=(qc_report or {}).get("final"),
-            edited={item_label(kind, ref) for kind, ref in history.edited},
-            grade=_grader(d, last["document"], progress, log),
-            plan_notes=getattr(d.topic, "slot_notes", None), rechecks=rechecks)
+        ledger = ledger_of(b + 1, grade=_grader(d, last["document"], progress, log),
+                           plan_notes=getattr(d.topic, "slot_notes", None))
         counts, _listed = review_issues.changes(
             history.edits, review_issues.Reader(last["document"]).items.ev_of)
         review["final_issues"] = review_ledger.issues_file(

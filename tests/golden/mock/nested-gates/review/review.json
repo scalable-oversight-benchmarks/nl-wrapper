@@ -4212,6 +4212,11 @@
    "issues": 0,
    "minor_findings": 0,
    "not_confirmed": 0,
+   "open": {
+    "critical": 2,
+    "major": 6,
+    "unsettled": 0
+   },
    "open_critical_major": 0,
    "open_minor": 0,
    "round": 1,
@@ -4228,6 +4233,11 @@
    "issues": 1,
    "minor_findings": 0,
    "not_confirmed": 0,
+   "open": {
+    "critical": 2,
+    "major": 6,
+    "unsettled": 0
+   },
    "open_critical_major": 0,
    "open_minor": 0,
    "round": 2,

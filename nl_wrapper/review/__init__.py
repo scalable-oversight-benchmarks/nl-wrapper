@@ -176,7 +176,9 @@ from .report import (  # noqa: F401  (the package's API)
     sum_usage,
 )
 from .rounds import (  # noqa: F401  (the package's API)
+    best_round,
     confirm_last_cold,
+    open_counts,
     review_decoration,
     review_rounds,
 )

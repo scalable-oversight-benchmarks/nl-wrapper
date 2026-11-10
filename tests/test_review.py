@@ -2053,6 +2053,9 @@ def test_the_best_rounds_case_ships_not_the_last(plain_run, tmp_path):
                           log=lines.append, rounds=2)
     rv = res["review"]
     assert [r["confirmed_open"] for r in rv["rounds"]] == [0, 1]
+    # what picks the round: each round's ledger (D-180)
+    assert all(set(r["open"]) == {"critical", "major", "unsettled"} for r in rv["rounds"])
+    assert rv["rounds"][0]["open"]["major"] < rv["rounds"][1]["open"]["major"]
     assert rv["shipped_round"] == 1 and len(rv["later_rounds"]) == 1
     assert not rv["earlier_rounds"]
     r1 = json.loads((tmp_path / "rv" / "round-1" / "reviewed-graph.json").read_text())
@@ -2063,6 +2066,30 @@ def test_the_best_rounds_case_ships_not_the_last(plain_run, tmp_path):
     assert rv["rounds"][1]["committed"] > 0
     assert any("shipping round 1's case" in str(x) for x in lines)
     assert res["qc_report"]["review"]["shipped_round"] == 1
+
+
+def test_the_round_that_ships_is_the_one_its_ledger_leaves_least_open():
+    """D-180: each round's ledger counts every judgment that applies to its
+    texts; the round with the least left open ships (unresolved critical,
+    then major, then critical/major still unsettled), ties to the earlier
+    round, and a round whose cold read failed only when every round's
+    did."""
+    def led(*recs):
+        return {"records": [{"status": s, "impact": i} for s, i in recs]}
+    ok = {"review": {"cold_review": {"verdict": "ready", "findings": []}}}
+    failed = {"review": {"cold_review": {"verdict": "failed", "findings": []}}}
+    two_major = led(("unresolved", "major"), ("unresolved", "major"), ("fixed", "critical"))
+    one_major = led(("unresolved", "major"), ("unresolved", "minor"), ("dismissed", "major"))
+    one_critical = led(("unresolved", "critical"))
+    assert R.open_counts(two_major) == (0, 2, 0, 0, 0)       # fixed counts for nothing
+    assert R.best_round([ok, ok], [two_major, one_major]) == 1
+    assert R.best_round([ok, ok], [one_major, one_critical]) == 0    # a critical outweighs
+    assert R.best_round([ok, ok], [one_major, one_major]) == 0       # a tie: the earlier
+    # an unsettled major (disputed, not re-checked, not judged) breaks a tie
+    unsettled = led(("unresolved", "major"), ("not_rechecked", "major"))
+    assert R.best_round([ok, ok], [unsettled, one_major]) == 1
+    assert R.best_round([ok, failed], [two_major, led()]) == 0
+    assert R.best_round([failed, failed], [two_major, led()]) == 1
 
 
 @needs_pf

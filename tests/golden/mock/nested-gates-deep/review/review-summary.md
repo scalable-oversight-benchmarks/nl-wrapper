@@ -6,7 +6,7 @@ Verdict (the shipped round's cold review): **ready** · issues: 0 · edits commi
 
 Stopped: the round cap (2)
 
-Shipped: round 1's case (the fewest confirmed critical/major findings)
+Shipped: round 1's case (the least left open by the ledger)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|

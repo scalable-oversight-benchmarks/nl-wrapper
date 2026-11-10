@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, run files): the round that ships is the one its ledger
+  leaves least open (D-180): fewest unresolved critical, then major, then
+  critical or major still unsettled; ties to the earlier round. It was
+  the round whose own cold reading had the fewest confirmed findings. A
+  round's row in `review.json` gains `open` (critical, major, unsettled).
+
 - Review (minor): a failed judge call is asked once more (D-179): a
   confirmation (step 1's, the cold reading's, a re-check's), and each item
   a check's call failed on in the sweep, judged again on its own. Only a

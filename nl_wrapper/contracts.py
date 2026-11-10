@@ -85,6 +85,9 @@ class ReviewRound(TypedDict, total=False):
     cold_verdict: str         # "ready" / "not_ready", or "failed" (no answer)
     open_critical_major: int  # left in the cold read after the edits
     confirmed_open: int       # of those, confirmed real (two judgments, Q34)
+    open: dict                # by the round's ledger: unresolved critical, major, and
+                              # critical/major still unsettled (D-180); what picks the
+                              # round that ships
     open_minor: int
     issues: int
     total_shift_bits: float   # the hypothesis's movement, every round together

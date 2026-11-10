@@ -59,6 +59,11 @@
    "issues": 7,
    "minor_findings": 0,
    "not_confirmed": 0,
+   "open": {
+    "critical": 1,
+    "major": 11,
+    "unsettled": 0
+   },
    "open_critical_major": 0,
    "open_minor": 0,
    "round": 1,
@@ -75,6 +80,11 @@
    "issues": 7,
    "minor_findings": 0,
    "not_confirmed": 0,
+   "open": {
+    "critical": 1,
+    "major": 11,
+    "unsettled": 0
+   },
    "open_critical_major": 0,
    "open_minor": 0,
    "round": 2,

@@ -255,8 +255,8 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
              f"issues: {s['issues']} · edits committed: {s['edits_committed']}", ""]
     if s.get("rounds"):
         lines += ["## Rounds", "", f"Stopped: {s['stopped']}", "",
-                  *([f"Shipped: round {s['shipped_round']}'s case (the fewest confirmed "
-                     f"critical/major findings)", ""] if s.get("shipped_round") else []),
+                  *([f"Shipped: round {s['shipped_round']}'s case (the least left open by "
+                     f"the ledger)", ""] if s.get("shipped_round") else []),
                   *rounds_table_md(s["rounds"]), ""]
         if s.get("plan_entries"):
             lines += [f"Plan entries replaced by the review: "
