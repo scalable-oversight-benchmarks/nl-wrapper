@@ -583,8 +583,11 @@ def label_edits(res, history, k, ledger):
     Set in place on the round's report rows and on what the next round's
     reviewer is told (`history.rounds`); the round's markdown is written
     again."""
-    said = {}
-    still = {g["finding"] for g in res["review"].get("gate_checks") or [] if g["conf"]["real"]}
+    # with no record of its own (a finding that names no item: a setting
+    # edit), an edit's label is the gate's verdict itself
+    gate = {g["finding"]: g["conf"] for g in res["review"].get("gate_checks") or []}
+    said = {i: "persisting" if c["real"] else "fixed" for i, c in gate.items() if c["verdicts"]}
+    still = {i for i, c in gate.items() if c["real"]}
     for r in ledger["records"]:
         for a in r["attempts"]:
             if a["round"] == k and a["fix"] == "edited":

@@ -62,6 +62,18 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Ledger (minor): three faults the first 1.2.0 runs showed.
+  - A check's record that two review findings join keeps both findings'
+    attempts; the second had replaced the first's, so an edit the gate
+    judged fixed was labelled "edited; not judged since".
+  - Two review findings are joined only by the ledger's own stricter
+    match, never again through a check's looser one.
+  - An edit whose finding has no record of its own (it names no item, as a
+    setting edit) is labelled by the gate's verdict.
+- Review (minor, contract): a reason in the next round's reviewer's
+  message is cut at 260 characters (was 160). The judges' one-sentence
+  reasons ran to a median of about 170 and at most 259 on the first runs.
+
 - Outputs (run files, viewer): the outsider's viewer and its files are
   cleaned up for a reader who knows nothing of the pipeline (D-191).
   - `final-viewer.html` is its own mode of the viewer (`viewer/outsider.py`),

@@ -518,8 +518,13 @@ def merge(pipeline, review):
     record is verified: a check still flagging what an edit was meant to
     fix is that finding's re-check."""
     out = [dict(p) for p in pipeline]
+    checks = len(out)
     for r in review:
-        p = next((x for x in out if RI.same_defect(x, r)), None)
+        # a CHECK's record only: two review findings are one defect or two
+        # by `_same` (`review_records`), never by this looser match, which
+        # joined a link's mechanism finding to another report's (connected-
+        # 1080, 2026-11-11: both named n9-ve)
+        p = next((x for x in out[:checks] if RI.same_defect(x, r)), None)
         if p is None:
             out.append(r)
             continue
@@ -531,7 +536,15 @@ def merge(pipeline, review):
                           *[{**j, "on_shipped_text": True} for j in r["judgments"]]]
         p["impact"] = r.get("impact") or p.get("impact")
         if r["attempts"]:
-            p.update(attempts=r["attempts"], fix=r["fix"], fix_note=r["fix_note"])
+            # every joined finding's attempts are kept (two review findings on
+            # one check's defect: the second took the first's place, and its
+            # edit lost its label; connected-1080, 2026-11-11); the fix is the
+            # latest round's
+            later = not p["attempts"] or (r["attempts"][-1]["round"]
+                                          >= p["attempts"][-1]["round"])
+            p["attempts"] = sorted([*p["attempts"], *r["attempts"]], key=lambda a: a["round"])
+            if later:
+                p.update(fix=r["fix"], fix_note=r["fix_note"])
         ids = {x["id"] for x in p["items"]}
         p["items"] = [*p["items"], *[x for x in r["items"] if x["id"] not in ids]]
     return out

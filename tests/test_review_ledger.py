@@ -306,6 +306,19 @@ def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
     # a partial fix a later edit touched: not re-checked, at the gate's severity
     rec, f = status([d0, d1], [round1], 1, [[{**stale, "conf": _conf(True, 2, 2, "minor")}]])
     assert (rec["status"], rec["impact"]) == ("not_rechecked", "minor")
+    # two review findings joined to one check's record keep both their
+    # attempts (the second took the first's place: connected-1080)
+    def rec(fid, rnd):
+        return {"kind": "link_strength", "items": [{"id": link, "type": "link"}],
+                "summary": fid, "details": [], "judgments": [], "fix": "edited",
+                "fix_note": f"Edited in round {rnd}",
+                "attempts": [{"round": rnd, "finding": fid, "fix": "edited", "note": ""}]}
+    pipe = {"kind": "link_strength", "items": [{"id": link, "type": "link"}], "summary": "p",
+            "details": [], "judgments": [], "attempts": [], "fix": "not_attempted",
+            "fix_note": ""}
+    (joined,) = L.merge([pipe], [rec("F2", 2), rec("F1", 1)])
+    assert [a["finding"] for a in joined["attempts"]] == ["F1", "F2"]
+    assert joined["fix_note"] == "Edited in round 2"
     # D-187: a minor problem a kept edit made is a record of its own, never
     # the finding the edit fixed, and it reaches the issues file
     made = {"finding": {"id": "F1+", "severity": "minor", "category": "other", "quote": "",
