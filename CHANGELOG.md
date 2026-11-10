@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (patch, fix): a report edit that names the report variable
+  (`n6-ve`) acts on its claim's report instead of being refused as "has no
+  report" (nested-1008 I7), and a link spelled with a hyphen (`n6-n4`, as
+  connected-1080's cold read wrote them) matches its `n6->n4` everywhere
+  items are compared (`norm_item`). Patch: what the review was meant to do.
+
 - Review (patch, fix): the review's saved progress is keyed on the case
   without the pipeline's notes (`metadata.unresolved`), so a note that
   changes no longer orphans finished rounds. A review saved before this

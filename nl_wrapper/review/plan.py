@@ -1,5 +1,6 @@
 """Step 2, the pre-screen: which findings become edits (`prescreen`), and the
 alternative units a finding can take (`alternative_units`)."""
+import json
 
 from ..schemas import (
     ReviewAction,
@@ -27,6 +28,22 @@ def _as_definition_rewrite(st, a):
         x = a.items[0]
         if x in st.d.parts_of or whole_of(st.d, x):
             return a.model_copy(update={"type": "rewrite_definition"})
+    return a
+
+
+#: the actions on a claim's report, which name the claim
+REPORT_ACTIONS = ("shift_report", "flip_report", "regen_report_effect", "regen_observation")
+
+
+def _report_on_claim(st, a):
+    """A report action names its claim; a reviewer who named the report
+    variable itself (`n6-ve`, its `evidence_for` in the document) means
+    that claim's report (nested-1008 I7: refused as "n6-ve has no report")."""
+    if a.type in REPORT_ACTIONS and a.items:
+        claim = {v["id"]: v["evidence_for"] for v in json.loads(st.doc).get("variables", [])
+                 if v.get("evidence_for")}.get(a.items[0])
+        if claim:
+            return a.model_copy(update={"items": [claim, *a.items[1:]]})
     return a
 
 
@@ -110,6 +127,7 @@ def _candidates(st, f):
     for a, is_fb in pair:
         if not a or not a.type:
             continue
+        a = _report_on_claim(st, a)
         cands.append((a, is_fb))
         if a.type == "delete_gate":
             # a gate-text rewrite ALWAYS runs before a gate deletion, to

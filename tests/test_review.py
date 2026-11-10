@@ -737,6 +737,23 @@ def _run(st, finding):
 
 
 @needs_pf
+def test_a_report_edit_may_name_the_report_and_a_link_may_take_a_hyphen(
+        plain_run, tmp_path):
+    """2026-11-10 runs: nested-1008's reviewer named a report by its variable
+    ("n6-ve") and the edit was refused as "has no report"; connected-1080's
+    cold read spelled links "n6-n4", which matched no "n6->n4"."""
+    st = _state(plain_run, tmp_path)
+    var = next(v for v in json.loads(st.doc)["variables"] if v.get("evidence_for"))
+    f = ReviewFinding(id="F1", severity="major", category="report_scope", items=[var["id"]],
+                      action=ReviewAction(type="regen_observation", items=[var["id"]]))
+    _units, planned = _run(st, f)
+    assert planned[0].status == "pending", planned[0].reason
+    assert list(planned[0].action.items) == [var["evidence_for"]]
+    assert [R.norm_item(x) for x in ("n6-n4", "n6 → n4", "g|n6-n4", "n16-ve", "K")] == [
+        "n6->n4", "n6->n4", "g|n6->n4", "n16-ve", "K"]
+
+
+@needs_pf
 def test_a_legal_add_edge_is_carried_out_and_rewrites_a_co_cause_leaning_on_it(
         plain_run, tmp_path, monkeypatch):
     """The link is added with no starting credence moved; a co-cause account
