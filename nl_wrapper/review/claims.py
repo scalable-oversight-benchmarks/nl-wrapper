@@ -152,7 +152,8 @@ def check_strength_after_rewrite(st, x):
     what x states, so every link at x and x's report may now read stronger
     or weaker than its number, though each was rewritten for its number:
     the edge check (direction AND magnitude) on each link, the report check
-    on its report. A confirmed miss, or no verdict, fails the unit. (Every
+    on its report. A report that misses its number is written anew once
+    (D-189). A confirmed miss left, or no verdict, fails the unit. (Every
     claim rewrite gets the direction re-check; a removal-only one, or a
     `replace_fact` with its own checks, does not get this.)"""
     d = st.d
@@ -170,10 +171,21 @@ def check_strength_after_rewrite(st, x):
                              feedback=f"with the new wording of {x}, {k[0]}->{k[1]} no longer "
                                       f"reads at its strength: {said(lines, bad)}")
     if x in d.evidence_texts:
-        _l, found, err = run_recheck(st, "evidence", x)
-        if err:
-            raise UnitFailed(f"the report check of {x} gave no verdict")
-        miss = next((f for f in found if f.get("kind") == "magnitude"), None)
+        def read():
+            lines, found, err = run_recheck(st, "evidence", x)
+            if err:
+                raise UnitFailed(f"the report check of {x} gave no verdict")
+            return lines, next((f for f in found if f.get("kind") == "magnitude"), None)
+        lines, miss = read()
+        if miss is not None:
+            # the kept report cannot carry its number on the reworded claim:
+            # a NEW report, once, as after `replace_fact` (D-189; the n16
+            # definition rewrite failed twice on a refit held to its source)
+            why = "\n".join(t for t in (REWORDED_REPORT, *lines,
+                                        note_for(st, {}, ("report", x))) if t)
+            regen_observation(st, x, why)
+            report_passes_observation(st, x, lambda fb: regen_observation(st, x, f"{why}\n{fb}"))
+            lines, miss = read()
         if miss is not None:
             raise UnitFailed(f"after the new content in {x}, its report reads at "
                              f"{miss.get('graded_factor')}x, not its number "

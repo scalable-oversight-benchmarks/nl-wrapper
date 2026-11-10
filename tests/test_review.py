@@ -2271,6 +2271,37 @@ def test_the_reviews_own_rewrites_are_held_to_the_checks_that_own_them(plain_run
 
 
 @needs_pf
+def test_a_reworded_claims_report_that_misses_its_number_is_written_anew(plain_run, tmp_path):
+    """D-189 (the user's point 3; connected-1080 n16, twice): a claim
+    rewrite keeps its report's source and may add no evidence, so the
+    report can be left reading well off its number. It is then written anew
+    once, as after `replace_fact`, inside the same attempt; only a miss
+    that survives that fails the unit."""
+    from nl_wrapper.review.claims import REWORDED_REPORT
+    real = R.recheck_item
+    miss = {"kind": "magnitude", "graded_factor": 2.0, "gold_factor": 6.9, "note": "too weak"}
+
+    def run(fixed_by_new_report):
+        st, calls, _asked = _gated(plain_run, tmp_path, lambda n: None)
+        units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+            _finding(1, "major", ReviewAction(type="rewrite_claim", items=["A0"]))]))
+
+        def check(st_, g, k):
+            anew = any(REWORDED_REPORT in u for _kind, u in calls)
+            if g == "evidence" and k == "A0" and not (anew and fixed_by_new_report):
+                return (["- it reads too weak"], [miss], False)
+            return real(st_, g, k)
+        st.recheck = check
+        ok = R.execute_unit(st, units[0])
+        return ok, st, units[0][0], [u for _kind, u in calls if REWORDED_REPORT in u]
+    ok, st, p, anew = run(fixed_by_new_report=True)
+    assert ok and anew and "it reads too weak" in anew[0]
+    assert st.gate_checks[0]["attempt"] == 1          # no second attempt was needed
+    ok, st, p, anew = run(fixed_by_new_report=False)
+    assert ok is False and "reads at 2.0x, not its number 6.9x" in p.reason
+
+
+@needs_pf
 @pytest.mark.parametrize("verdict, labels, told", [
     ("fixed", {"fixed", "persisting"}, "edited, and judged fixed"),
     ("down", {"committed", "persisting"}, "edited; not judged since")])
