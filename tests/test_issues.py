@@ -128,8 +128,8 @@ def test_the_outsider_files(decorated, tmp_path):
     """final-graph.json carries metadata.issues where it carried the
     internal metadata.unresolved, and says what decorated it;
     final-viewer.html is the outsider's viewer: read from the final graph
-    and its issues file alone, in their words, the issues to look at first
-    on top and the rest folded, with nothing of the pipeline's own terms."""
+    and its issues file alone, in their words, the issues folded by status
+    and then by impact, with nothing of the pipeline's own terms."""
     i, text = decorated
     A, B, H = i["A"], i["B"], i["H"]
     doc = json.loads(text)
@@ -158,12 +158,14 @@ def test_the_outsider_files(decorated, tmp_path):
         assert iss["status"]["not_rechecked"][0] == "not re-checked"
         refs = [r[0] for c in iss["items"] for r in c["refs"]]
         assert any(r.startswith("edge:") for r in refs) and f"node:{A}" in refs
-        # every issue by its id; the unresolved ones first (no review graded
-        # them), the one a judge never answered folded with the rest
+        # every issue by its id. A fold for unresolved and for disputed
+        # always, for not judged because it holds one, none for not
+        # re-checked; inside each, a fold per impact (the page's script)
         assert [c["id"] for c in iss["items"]] == [x["id"] for x in f["issues"]]
-        assert [c["salient"] for c in iss["items"]] == [x["status"] == "unresolved"
-                                                       for x in f["issues"]]
-        assert "Issues · 4 to look at first · 1 more" in page
+        assert iss["shown"] == ["unresolved", "disputed", "not_judged"]
+        assert "Issues · 4 unresolved · 1 not judged" in page
+        assert "byImpact(s, mine)" in viewer.JS_FINAL
+        assert "look at first" not in page and "salient" not in page
         # nothing of the pipeline's own vocabulary, and no alarm
         shown = page.split("<script>const DATA", 1)[0] + viewer.JS_FINAL
         for word in ("QC", "qc_report", "pf's", "metadata.", "Fuzzy", "Decorations",

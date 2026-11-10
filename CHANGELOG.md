@@ -83,12 +83,14 @@ file's shape changes, and files of earlier versions are not kept loading
     decoration field names. Each item shows its text as written, the same
     in numbers, what it connects to, what the review changed about it and
     the issues on it.
-  - Its issue list shows first the issues the judgments call a defect, or
-    split on, that are graded critical or major (or never graded); the
-    rest sit in a fold, then what the review settled (fixed, dismissed),
-    then what the words mean. Every issue carries its id (I1 …) and, from
-    the ledger, who judged it and what was tried. The header button is a
-    count, not an alarm.
+  - Its issue list is folded by status and then by impact: a fold for
+    unresolved and one for disputed (and for not re-checked or not judged
+    only when they hold an issue), each with a fold for critical, major
+    and minor ("not graded" too when no review graded the file); then what
+    the review settled (fixed, dismissed) and what the words mean. Every
+    issue carries its id (I1 …) and, from the ledger, who judged it and
+    what was tried. The header button gives the counts by status, with no
+    alarm.
   - Both viewers: hovering an item says what its id stands for; the page
     holds at narrow widths; the picker no longer pushes the panel away.
   - The internal viewer's status words follow the issues file and the

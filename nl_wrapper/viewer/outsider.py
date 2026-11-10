@@ -6,11 +6,10 @@ those three files, in their words: no check names, no pipeline terms.
 `final_issues` builds the page's issue data; `JS_FINAL` draws the panels
 (the same functions the internal mode defines in `page.JS_QC`)."""
 
-#: an issue is shown first when the judgments call it a defect, or split on
-#: it, and it is graded critical or major (or was never graded: a run with
-#: no review); the rest sit one click away
-SALIENT_STATUS = ("unresolved", "disputed")
-SALIENT_IMPACT = ("critical", "major", None)
+#: the statuses the issue list always shows a fold for; the other two
+#: (not re-checked, not judged) get one only when they hold an issue: they
+#: are meant to be empty when a review ends
+ALWAYS_SHOWN = ("unresolved", "disputed")
 
 
 def _refs(data):
@@ -71,7 +70,7 @@ def final_issues(f, data, ledger=None, changes=None):
     issues`, version 2), the ledger beside it when there is one (each
     issue's history, and what the review settled) and the final graph's
     list of what the review changed. Issues in the file's own order (status,
-    then impact), each marked `salient` or not."""
+    then impact); the page folds them by status, then by impact."""
     from .. import issues as I
     ref = _refs(data)
     by_issue = {r.get("issue"): r for r in (ledger or {}).get("records") or [] if r.get("issue")}
@@ -92,8 +91,7 @@ def final_issues(f, data, ledger=None, changes=None):
             "refs": [r for r in map(ref, i["items"]) if r], "head": i["summary"],
             "rows": [[d["label"], d["text"]] for d in i.get("details") or []]
             + ([["Note", i["note"]]] if i.get("note") else []),
-            "history": history(by_issue.get(i["id"])),
-            "salient": i["status"] in SALIENT_STATUS and i.get("impact") in SALIENT_IMPACT})
+            "history": history(by_issue.get(i["id"]))})
     settled = [{"how": r["status"], "kind": (f["kinds"].get(r["kind"]) or {}).get("title")
                 or r["kind"].replace("_", " ").capitalize(),
                 "refs": [x for x in map(ref, r.get("items") or []) if x],
@@ -103,6 +101,7 @@ def final_issues(f, data, ledger=None, changes=None):
     counts = {s: f["counts"].get(s, 0) for s in f["statuses"]}
     ch = {k: v for k, v in (f.get("changes") or {}).items() if k != "note" and v}
     return {"mode": "final", "title": "Issues", "items": items, "counts": counts,
+            "shown": [s for s in f["statuses"] if s in ALWAYS_SHOWN or counts.get(s)],
             "status": {s: [I.status_label(s), t] for s, t in f["statuses"].items()},
             "impact": {k: [k.capitalize(), v] for k, v in (f.get("impacts") or {}).items()},
             "settled": settled,
@@ -112,13 +111,11 @@ def final_issues(f, data, ledger=None, changes=None):
 
 
 def button(iss):
-    """The header's way into the issue list: a count, never an alarm."""
-    n = len(iss["items"])
-    first = sum(i["salient"] for i in iss["items"])
-    if not n:
-        return '<button id="issuesbtn">Issues · none</button>'
-    return (f'<button id="issuesbtn">Issues · {first} to look at first'
-            + (f' · {n - first} more' if n - first else '') + '</button>')
+    """The header's way into the issue list: its counts by status, never an
+    alarm."""
+    said = [f"{iss['counts'].get(st, 0)} {iss['status'][st][0]}" for st in iss["shown"]
+            if iss["counts"].get(st)]
+    return f'<button id="issuesbtn">Issues · {" · ".join(said) or "none"}</button>'
 
 
 LEGEND = """\
@@ -132,7 +129,7 @@ LEGEND = """\
 HINT = ("Click a claim, a link, a gate, a part or a report chip to read it here: "
         "its text as written, the numbers behind it, what it connects to and any "
         "issue on it. Hover to see what an id stands for. <b>Issues</b> (top right) "
-        "lists what was left open, the most important first. Esc clears; ± and fit "
+        "lists what was left open, by status and then by impact. Esc clears; ± and fit "
         "zoom; the picker lists every item.")
 
 CSS_FINAL = """
@@ -151,8 +148,11 @@ CSS_FINAL = """
 #panel .p-st{background:#fff;border-color:#c9c7bf;color:#555;font-weight:500}
 #panel .ikind{font-size:11.5px;color:var(--muted)}
 #panel .irefs{font-size:12px;margin-top:3px}
-#panel details.fold{margin:14px 0 4px;border-top:1px dashed var(--line);padding-top:8px}
-#panel details.fold>summary{cursor:pointer;font-size:13px;color:#444;font-weight:600}
+#panel details.fold{margin:12px 0 4px;border-top:1px dashed var(--line);padding-top:8px}
+#panel details.fold>summary{cursor:pointer;font-size:14px;color:#333;font-weight:600}
+#panel details.fold>summary .n{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:6px}
+#panel details.fold details.fold{margin:8px 0 2px 12px;border-top:none;padding-top:0}
+#panel details.fold details.fold>summary{font-size:13px;color:#444}
 #panel .mean{font-size:12px;color:#555;line-height:1.55;margin:6px 0}
 #panel .hyp{font-size:13px;color:#444;margin:2px 0 10px}
 header #issuesbtn{margin-right:8px;font-weight:600;color:#333}
@@ -196,25 +196,36 @@ function countLine(items){
 function fold(key, title, body){
   return `<details class="fold" data-k="${key}"${openFolds.has(key)?' open':''}><summary>${title}</summary>${body}</details>`;
 }
+// one status's issues, a fold for each impact (critical, major, minor; "not
+// graded" when no review graded the file)
+function byImpact(status, items){
+  const keys=[...Object.keys(ISS.impact), null];
+  return keys.map(k=>{
+    const mine=items.filter(i=>(i.impact||null)===k);
+    if(k===null&&!mine.length) return '';
+    const label=k?ISS.impact[k][0]:'Not graded';
+    return fold(`${status}/${k}`, `${esc(label)}<span class="n">${mine.length}</span>`,
+      mine.length?mine.map(issueCard).join(''):'<div class="empty">None.</div>');
+  }).join('');
+}
+function impactLine(items){
+  return [...Object.keys(ISS.impact), null].map(k=>[k, items.filter(i=>(i.impact||null)===k).length])
+    .filter(([,n])=>n).map(([k,n])=>`${n} ${k?ISS.impact[k][0].toLowerCase():'not graded'}`).join(' · ');
+}
 function issuesHtml(){
-  const all=ISS.items, top=all.filter(i=>i.salient), rest=all.filter(i=>!i.salient);
+  const all=ISS.items;
   let h=`<h2>Issues</h2><div class="sub">${all.length?`${all.length} left open: ${countLine(all)}`:'None left open.'}</div>`;
   const ch=Object.entries(ISS.changes).map(([k,v])=>`${esc(k.replace(/_/g,' '))} ${v}`).join(' · ');
   if(ch) h+=`<div class="mean">What the review changed: ${ch}.</div>`;
-  h+=`<h3 class="grp">To look at first</h3>`
-    +(top.length?top.map(issueCard).join('')
-      :`<div class="empty">Nothing: no issue the judgments call a defect, or split on, is graded critical or major.</div>`);
-  if(rest.length){
-    let body='';
-    for(const s of Object.keys(ISS.status)){
-      const mine=rest.filter(i=>i.status===s); if(!mine.length) continue;
-      body+=`<h3 class="grp">${esc(ISS.status[s][0])} — ${mine.length}</h3><div class="mean">${esc(ISS.status[s][1])}</div>${mine.map(issueCard).join('')}`;
-    }
-    h+=fold('rest', `${rest.length} more: ${countLine(rest)}`, body);
+  for(const s of ISS.shown){
+    const mine=all.filter(i=>i.status===s);
+    const label=ISS.status[s][0];
+    h+=fold(s, `${esc(label[0].toUpperCase()+label.slice(1))}<span class="n">${mine.length}${mine.length?' — '+impactLine(mine):''}</span>`,
+      `<div class="mean">${esc(ISS.status[s][1])}</div>`+byImpact(s, mine));
   }
   if(ISS.settled.length){
     const n=how=>ISS.settled.filter(x=>x.how===how).length;
-    h+=fold('settled', `Settled during the review: ${[['fixed',n('fixed')],['dismissed',n('dismissed')]].filter(x=>x[1]).map(x=>x[1]+' '+x[0]).join(' · ')}`,
+    h+=fold('settled', `Settled during the review<span class="n">${[['fixed',n('fixed')],['dismissed',n('dismissed')]].filter(x=>x[1]).map(x=>x[1]+' '+x[0]).join(' · ')}</span>`,
       `<div class="mean">Fixed: an edit was made and the judges found the defect gone. Dismissed: only one judgment of three called it a defect.</div>`+ISS.settled.map(settledCard).join(''));
   }
   h+=fold('words', 'What the words mean',
@@ -230,15 +241,12 @@ function showIssues(){
     panel.querySelectorAll('details.fold').forEach(d=>d.addEventListener('toggle',saveOpen));};
   current(); panel.scrollTop=0;
 }
-// the issues one item is named in: the ones to look at first, the rest folded
+// the issues one item is named in, in the list's order (status, then impact)
 function itemIssues(vid){
   if(!ISS) return '';
   const mine=ISS.items.filter(it=>it.refs.some(r=>r[0]===vid));
   if(!mine.length) return '';
-  const top=mine.filter(i=>i.salient), rest=mine.filter(i=>!i.salient);
-  let h=`<div class="ibox"><div class="ibox-h">${mine.length} issue${mine.length>1?'s':''} on this item</div>${top.map(issueCard).join('')}`;
-  if(rest.length) h+=top.length?`<details class="more"><summary>${rest.length} more (${countLine(rest)})</summary>${rest.map(issueCard).join('')}</details>`:rest.map(issueCard).join('');
-  return h+'</div>';
+  return `<div class="ibox"><div class="ibox-h">${mine.length} issue${mine.length>1?'s':''} on this item</div>${mine.map(issueCard).join('')}</div>`;
 }
 // ── one item ──
 function render(kind, name, sub, body, connections){
