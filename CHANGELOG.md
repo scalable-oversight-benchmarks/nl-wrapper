@@ -62,6 +62,10 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): rubric A6.7 says when two links are in an
+  order at all: only when the stronger multiplier is at least 1.37 times
+  the weaker (D-190). The reviewers and their confirmers read it.
+
 - Stage 2 (minor): the cause-order check ranks two causes only when the
   stronger link's factor is at least 1.37 times the weaker's
   (`qc.CAUSE_ORDER_RATIO`, D-190), on top of the one-band gap. Two factors

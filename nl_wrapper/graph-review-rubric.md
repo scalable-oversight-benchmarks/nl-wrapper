@@ -202,7 +202,11 @@ tolerable, two or more is a finding (A6.7):
    conveys: a starting-credence text, each half of a causal link or gate, a
    report. Two scale steps or more from its number is major. Also major:
    - **order:** the causes of one outcome, or the outcomes of one cause,
-     read in a different order from their numbers. Judge an order from
+     read in a different order from their numbers. Two links are in an
+     order only when their multipliers clearly differ: where the stronger
+     is under 1.37 times the weaker (3.4 against 4.2), the two are level
+     and no order between them is a finding, even when their scale words
+     sit a step apart. Judge an order from
      the claims alone: which cause, on what its own claim states, would
      move the odds of the outcome more (or which outcome the cause would
      move more)? Never from the link texts: written to their numbers,
