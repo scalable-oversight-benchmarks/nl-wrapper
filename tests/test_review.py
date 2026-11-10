@@ -1895,7 +1895,10 @@ def test_rounds_run_on_their_own_output_until_the_cap_and_resume_finished(plain_
     rv = res["review"]
     assert [r["round"] for r in rv["rounds"]] == [1, 2, 3]
     assert rv["stopped"] == "the round cap (3)"
-    assert len(rv["earlier_rounds"]) == 2
+    # every round's cold read leaves the same confirmed finding: a tie, so
+    # round 1's case ships (D-174) and rounds 2-3 are on record after it
+    assert rv["shipped_round"] == 1 and len(rv["later_rounds"]) == 2
+    every = [*rv["earlier_rounds"], rv, *rv["later_rounds"]]
     for k in (1, 2, 3):
         # a round's summary is a round summary, never a "final" review
         assert (out / f"round-{k}" / "round-summary.json").exists()
@@ -1911,17 +1914,19 @@ def test_rounds_run_on_their_own_output_until_the_cap_and_resume_finished(plain_
     assert "EARLIER ROUNDS" not in edits[0][2]
     assert "EARLIER ROUNDS" in edits[1][2] and "Round 1:" in edits[1][2]
     assert "Round 2:" in edits[2][2]
-    assert rv["earlier_rounds"][1]["step1"]["hybrid"]["cold_reused"] is True
+    assert every[1]["step1"]["hybrid"]["cold_reused"] is True
     # round 2 re-proposes round 1's flip: refused, it would undo it
-    r2 = rv["earlier_rounds"][1]["step1"]
+    r2 = every[1]["step1"]
     flips = {f["id"] for f in r2["findings"] if f["action"]["type"] == "flip_sign"}
     plan2 = [p for p in r2["plan"] if p["id"] in flips]
     assert plan2 and all(p["status"] == "record" and "second flip" in p["reason"]
                          for p in plan2)
-    # every round's edits are in the reviewed graph, and the summary has the table
-    j = json.loads((out / "reviewed-graph.json").read_text())
+    # round 3's graph holds every round's edits; the shipped one is round 1's
+    j = json.loads((out / "round-3" / "reviewed-graph.json").read_text())
     assert {e["round"] for e in j["metadata"]["review"]["edits"]} >= {1, 2}
     assert j["metadata"]["review"]["rounds"] == 3
+    assert (out / "reviewed-graph.json").read_text() == \
+        (out / "round-1" / "reviewed-graph.json").read_text()
     s = json.loads((out / "review-summary.json").read_text())
     assert len(s["rounds"]) == 3 and s["stopped"] == "the round cap (3)"
     assert "## Rounds" in (out / "review-summary.md").read_text()
@@ -1974,6 +1979,40 @@ def test_the_rounds_always_run_to_the_cap(plain_run, tmp_path):
     kinds = [c[0] for c in calls]
     assert kinds.count(R.COLD_KIND) == 2 and kinds.count(R.COLD_KIND_LAST) == 1
     assert not hasattr(R, "stop_reason")
+
+
+@needs_pf
+def test_the_best_rounds_case_ships_not_the_last(plain_run, tmp_path):
+    """D-174 (user, 2026-11-10): round 2 can leave the case worse than round
+    1 (4 of 6 measured reviews did). The case of the round whose cold read
+    left the fewest confirmed critical/major findings ships, with that
+    round's edits only; the later rounds stay on record."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base = oracle_mock(json.loads(doc))
+
+    def mock(kind, schema, system, user):
+        if kind == R.COLD_KIND_LAST and schema is ColdReviewResult:   # round 2's after-edits read
+            return ColdReviewResult(verdict="not_ready", findings=[ColdReviewFinding(
+                id="F1", severity="major", category="claim_meaning", items=["K"],
+                why_it_misleads="reads as a verdict")])
+        return base(kind=kind, schema=schema, system=system, user=user)
+    lines = []
+    res = R.review_folder(plain_run, LLMClient(mock=mock), out=tmp_path / "rv",
+                          log=lines.append, rounds=2)
+    rv = res["review"]
+    assert [r["confirmed_open"] for r in rv["rounds"]] == [0, 1]
+    assert rv["shipped_round"] == 1 and len(rv["later_rounds"]) == 1
+    assert not rv["earlier_rounds"]
+    r1 = json.loads((tmp_path / "rv" / "round-1" / "reviewed-graph.json").read_text())
+    assert json.loads(res["document"]) == r1                       # round 1's case
+    # round 1's edits only: round 2 committed some, and none of them ship
+    assert json.loads(json.dumps(rv["edits"])) == r1["metadata"]["review"]["edits"]
+    assert len(rv["edits"]) == rv["rounds"][0]["committed"]
+    assert rv["rounds"][1]["committed"] > 0
+    assert any("shipping round 1's case" in str(x) for x in lines)
+    assert res["qc_report"]["review"]["shipped_round"] == 1
 
 
 @needs_pf

@@ -61,7 +61,7 @@
   },
   {
    "cpd": {
-    "baseline": 0.13542248592290093,
+    "baseline": 0.1727720284798872,
     "gates": [
      {
       "modulates": "v0",
@@ -77,7 +77,7 @@
     "type": "independent_evidence",
     "weights": {
      "v0": -3.0,
-     "v3": 4.009206011634578,
+     "v3": 3.1789806026825325,
      "v4": 0.0
     }
    },
@@ -223,7 +223,7 @@
     },
     "issues": [
      {
-      "id": "I7",
+      "id": "I5",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -244,7 +244,7 @@
     },
     "issues": [
      {
-      "id": "I8",
+      "id": "I6",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -268,10 +268,10 @@
       "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
-      "summary": "(mock)"
+      "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
      },
      {
-      "id": "I6",
+      "id": "I4",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -282,17 +282,17 @@
    "target": "v5"
   },
   {
-   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise, multiplied by 4.0128; should it turn out false, they would fall, multiplied by 0.2492.",
-     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise, multiplied by 3.0094; should it turn out false, they would fall, multiplied by 0.3323.",
+     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
     },
     "issues": [
      {
-      "id": "I9",
+      "id": "I7",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -332,7 +332,7 @@
       "summary": "The link account reads as faint; the number behind it is substantial."
      },
      {
-      "id": "I10",
+      "id": "I8",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -363,15 +363,7 @@
      "fuzzy": "Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
      "numeric": "Given the report on file, the odds of “claim v1 holds” fall, multiplied by 0.3333.",
      "template": "Given the report on file, the odds of “claim v1 holds” fall by a moderate factor."
-    },
-    "issues": [
-     {
-      "id": "I3",
-      "kind": "report_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    }
    },
    "source": "v1",
    "target": "v8"
@@ -475,16 +467,10 @@
       "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
-      "summary": "(mock)"
+      "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
      },
      {
       "id": "I4",
-      "kind": "starting_credence",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I6",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -505,13 +491,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I3",
-      "kind": "report_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I7",
+      "id": "I5",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -532,7 +512,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I8",
+      "id": "I6",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -554,19 +534,19 @@
     "implicit_prior": 0.5,
     "issues": [
      {
+      "id": "I5",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     },
+     {
+      "id": "I6",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     },
+     {
       "id": "I7",
-      "kind": "restatement",
-      "status": "unresolved",
-      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
-     },
-     {
-      "id": "I8",
-      "kind": "restatement",
-      "status": "unresolved",
-      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
-     },
-     {
-      "id": "I9",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -587,7 +567,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I5",
+      "id": "I3",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -611,7 +591,7 @@
       "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
-      "summary": "(mock)"
+      "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
      },
      {
       "id": "I2",
@@ -620,19 +600,19 @@
       "summary": "The link account reads as faint; the number behind it is substantial."
      },
      {
-      "id": "I6",
+      "id": "I4",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
      },
      {
-      "id": "I9",
+      "id": "I7",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
      },
      {
-      "id": "I10",
+      "id": "I8",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -659,7 +639,7 @@
       "summary": "The link account reads as faint; the number behind it is substantial."
      },
      {
-      "id": "I10",
+      "id": "I8",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"

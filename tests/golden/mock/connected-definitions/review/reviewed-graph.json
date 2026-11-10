@@ -2,15 +2,15 @@
  "cpds": [
   {
    "cpd": {
-    "baseline": 0.017100340745716983,
+    "baseline": 0.45954496451369387,
     "parents": [
      "n11",
      "n15"
     ],
     "type": "independent_evidence",
     "weights": {
-     "n11": 4.983426902269169,
-     "n15": 5.156880906077838
+     "n11": -4.983426902269169,
+     "n15": 3.901777506424592
     }
    },
    "variable": "n0"
@@ -668,13 +668,13 @@
  ],
  "edges": [
   {
-   "description": "Taking “claim n11 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 5.6245 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1778 overall.",
+   "description": "Taking “claim n11 holds”: should it turn out true, the odds of “claim hypothesis holds” would fall by a powerful factor; should it turn out false, they would rise by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 0.1778 overall. Should it not, with the cause absent, the outcome's odds move by factor 5.6245 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
-     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 5.6245 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1778 overall.",
-     "numeric": "Taking “claim n11 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 5.6245; should it turn out false, they would fall, multiplied by 0.1778.",
-     "template": "Taking “claim n11 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.1778 overall. Should it not, with the cause absent, the outcome's odds move by factor 5.6245 overall.",
+     "numeric": "Taking “claim n11 holds”: should it turn out true, the odds of “claim hypothesis holds” would fall, multiplied by 0.1778; should it turn out false, they would rise, multiplied by 5.6245.",
+     "template": "Taking “claim n11 holds”: should it turn out true, the odds of “claim hypothesis holds” would fall by a powerful factor; should it turn out false, they would rise by a powerful factor."
     },
     "review_edited": true
    },
@@ -682,13 +682,13 @@
    "target": "n0"
   },
   {
-   "description": "Taking “claim n15 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3348 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2999 overall.",
+   "description": "Taking “claim n15 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3348 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2999 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3348 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2999 overall.",
-     "numeric": "Taking “claim n15 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 5.9729; should it turn out false, they would fall, multiplied by 0.1674.",
-     "template": "Taking “claim n15 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
+     "numeric": "Taking “claim n15 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 3.8661; should it turn out false, they would fall, multiplied by 0.2587.",
+     "template": "Taking “claim n15 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
     },
     "review_edited": true
    },
@@ -738,13 +738,13 @@
    "target": "n2"
   },
   {
-   "description": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n2 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.7644 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3617 overall.",
+   "description": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n2 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.7644 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3617 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.7644 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3617 overall.",
-     "numeric": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n2 holds” would rise, multiplied by 2.7644; should it turn out false, they would fall, multiplied by 0.3617.",
-     "template": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n2 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+     "numeric": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n2 holds” would rise, multiplied by 2.7644; should it turn out false, they would fall, multiplied by 0.3617.",
+     "template": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n2 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
     },
     "review_edited": true
    },
@@ -804,13 +804,13 @@
    "target": "n3"
   },
   {
-   "description": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n3 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 5.2547 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1903 overall.",
+   "description": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n3 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 5.2547 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1903 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 5.2547 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1903 overall.",
-     "numeric": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n3 holds” would rise, multiplied by 5.2547; should it turn out false, they would fall, multiplied by 0.1903.",
-     "template": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n3 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
+     "numeric": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n3 holds” would rise, multiplied by 5.2547; should it turn out false, they would fall, multiplied by 0.1903.",
+     "template": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n3 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
     },
     "review_edited": true
    },
@@ -831,13 +831,13 @@
    "target": "n3"
   },
   {
-   "description": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n4 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 4.2161 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2372 overall.",
+   "description": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n4 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 4.2161 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2372 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.2161 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2372 overall.",
-     "numeric": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n4 holds” would rise, multiplied by 4.2161; should it turn out false, they would fall, multiplied by 0.2372.",
-     "template": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n4 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+     "numeric": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n4 holds” would rise, multiplied by 4.2161; should it turn out false, they would fall, multiplied by 0.2372.",
+     "template": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n4 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
     },
     "review_edited": true
    },
@@ -898,13 +898,13 @@
    "target": "n5"
   },
   {
-   "description": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n5 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.676 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3737 overall.",
+   "description": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n5 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.676 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3737 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.676 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3737 overall.",
-     "numeric": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n5 holds” would rise, multiplied by 2.676; should it turn out false, they would fall, multiplied by 0.3737.",
-     "template": "Taking “claim n6 holds, as revised, as revised”: should it turn out true, the odds of “claim n5 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+     "numeric": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n5 holds” would rise, multiplied by 2.676; should it turn out false, they would fall, multiplied by 0.3737.",
+     "template": "Taking “claim n6 holds, as revised”: should it turn out true, the odds of “claim n5 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
     },
     "review_edited": true
    },
@@ -912,13 +912,13 @@
    "target": "n5"
   },
   {
-   "description": "While “claim n7 holds” holds, the odds of “claim n5 holds” are unchanged whether or not “claim n6 holds, as revised, as revised” holds. While “claim n7 holds” holds, should “claim n6 holds, as revised, as revised” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
+   "description": "While “claim n7 holds” holds, the odds of “claim n5 holds” are unchanged whether or not “claim n6 holds, as revised” holds. While “claim n7 holds” holds, should “claim n6 holds, as revised” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
-     "fuzzy": "While “claim n7 holds” holds, should “claim n6 holds, as revised, as revised” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
-     "numeric": "While “claim n7 holds” holds, the odds of “claim n5 holds” are unchanged, multiplied by 1, whether or not “claim n6 holds, as revised, as revised” holds.",
-     "template": "While “claim n7 holds” holds, the odds of “claim n5 holds” are unchanged whether or not “claim n6 holds, as revised, as revised” holds."
+     "fuzzy": "While “claim n7 holds” holds, should “claim n6 holds, as revised” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
+     "numeric": "While “claim n7 holds” holds, the odds of “claim n5 holds” are unchanged, multiplied by 1, whether or not “claim n6 holds, as revised” holds.",
+     "template": "While “claim n7 holds” holds, the odds of “claim n5 holds” are unchanged whether or not “claim n6 holds, as revised” holds."
     },
     "review_edited": true
    },
@@ -1175,13 +1175,13 @@
    "target": "n5-ve"
   },
   {
-   "description": "Given the report on file, the odds of “claim n6 holds, as revised, as revised” rise by a dramatic factor. Given this, the odds of the claim move by a factor 9.083 given this report.",
+   "description": "Given the report on file, the odds of “claim n6 holds, as revised” rise by a dramatic factor. Given this, the odds of the claim move by a factor 9.083 given this report.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Given this, the odds of the claim move by a factor 9.083 given this report.",
-     "numeric": "Given the report on file, the odds of “claim n6 holds, as revised, as revised” rise, multiplied by 9.083.",
-     "template": "Given the report on file, the odds of “claim n6 holds, as revised, as revised” rise by a dramatic factor."
+     "numeric": "Given the report on file, the odds of “claim n6 holds, as revised” rise, multiplied by 9.083.",
+     "template": "Given the report on file, the odds of “claim n6 holds, as revised” rise by a dramatic factor."
     },
     "review_edited": true
    },
@@ -1701,225 +1701,13 @@
      "round": 1,
      "structure": [],
      "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n11",
-        "n0"
-       ],
-       "to_band": "",
-       "type": "flip_sign"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F1"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.36688491405886264,
-       0.6072249863927485
-      ],
-      "round_shift_bits": 1.0007411255325807,
-      "shift_bits": 1.4156681902634611
-     },
-     "numbers": [
-      {
-       "action": "flip_sign",
-       "baseline": [
-        0.45954496451369387,
-        0.02617509945495331
-       ],
-       "credence": [
-        0.36887507977346995,
-        0.36887507977346995
-       ],
-       "gates": {},
-       "items": [
-        "n11",
-        "n0"
-       ],
-       "weights": {
-        "n11": [
-         -4.983426902269169,
-         4.983426902269169
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {
-      "relations": {
-       "n11|n0": {
-        "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 5.6245 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1778 overall.",
-        "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.1778 overall. Should it not, with the cause absent, the outcome's odds move by factor 5.6245 overall."
-       }
-      }
-     }
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n4",
-        "n1"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F4"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n12",
-        "n4"
-       ],
-       "to_band": "",
-       "type": "regen_gate_text"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F8"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n15",
-        "n0"
-       ],
-       "to_band": "powerful",
-       "type": "shift_weight"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F2"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.6072249863927485,
-       0.59653170192964
-      ],
-      "round_shift_bits": 0.9363566141885658,
-      "shift_bits": 0.0643845113440149
-     },
-     "numbers": [
-      {
-       "action": "shift_weight",
-       "baseline": [
-        0.02617509945495331,
-        0.017100340745716983
-       ],
-       "credence": [
-        0.36887507977346995,
-        0.3688750797734698
-       ],
-       "gates": {},
-       "items": [
-        "n15",
-        "n0"
-       ],
-       "weights": {
-        "n15": [
-         3.901777506424592,
-         5.156880906077838
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n6"
-       ],
-       "to_band": "",
-       "type": "rewrite_claim"
-      }
-     ],
-     "claim_checks": {
-      "n6": {
-       "kind": "subtractive",
-       "new_words": []
-      }
-     },
-     "claim_edits": {
-      "n6": "passage"
-     },
-     "findings": [
-      "F7"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {
-      "n6": {
-       "after": "claim n6 holds, as revised, as revised",
-       "before": "claim n6 holds, as revised"
-      }
-     },
-     "round": 2,
-     "structure": [],
-     "texts": {
-      "credence_texts": {
-       "n6": {
-        "after": "“claim n6 holds, as revised, as revised”: n6 ledger sets n6 this at n6 near 51% n6.",
-        "before": "“claim n6 holds, as revised”: n6 ledger sets n6 this at n6 near 51% n6."
-       }
-      },
-      "gate_texts": {
-       "n7|n6|n5": {
-        "after": "While “claim n7 holds” holds, should “claim n6 holds, as revised, as revised” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
-        "before": "While “claim n7 holds” holds, should “claim n6 holds, as revised” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall."
-       }
-      },
-      "propositions": {
-       "n6": {
-        "after": "claim n6 holds, as revised, as revised",
-        "before": "claim n6 holds, as revised"
-       }
-      }
-     }
     }
    ],
    "plan_entries": {
     "n6": {
-     "after": "claim n6 holds, as revised, as revised",
+     "after": "claim n6 holds, as revised",
      "before": "sub n6 as planned",
-     "round": 2
+     "round": 1
     }
    },
    "proposals": [
@@ -1934,7 +1722,7 @@
      "note": "legal proposal"
     }
    ],
-   "rounds": 2,
+   "rounds": 1,
    "verdict": "ready"
   },
   "seed": 1080,
@@ -2102,7 +1890,7 @@
     "implicit_prior": 0.5,
     "review_edited": true
    },
-   "name": "claim n6 holds, as revised, as revised"
+   "name": "claim n6 holds, as revised"
   },
   {
    "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. n7 ledger sets n7 this at n7 near 41% n7.",

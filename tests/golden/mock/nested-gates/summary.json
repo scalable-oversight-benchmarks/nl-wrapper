@@ -1,5 +1,5 @@
 {
- "calls": 681,
+ "calls": 680,
  "checks": {
   "confirmed_flags_once": {
    "ok": true
@@ -27,7 +27,7 @@
    }
   },
   "folder": "<OUT>/review",
-  "issues": 1,
+  "issues": 0,
   "judge_failures": {},
   "rounds": 2,
   "verdict": "ready"

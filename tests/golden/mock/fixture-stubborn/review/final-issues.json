@@ -10,12 +10,11 @@
  },
  "counts": {
   "by_severity": {
-   "critical": 2,
    "major": 8,
    "minor": 1
   },
   "disputed": 0,
-  "unresolved": 11
+  "unresolved": 9
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -46,20 +45,8 @@
   {
    "details": [
     {
-     "label": "Automated check",
-     "text": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
-    },
-    {
      "label": "The review agreed",
      "text": "mock"
-    },
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
     }
    ],
    "id": "I1",
@@ -82,30 +69,22 @@
      "type": "claim"
     }
    ],
-   "judgments": "pipeline 2 of 2; review confirmed 2 of 2",
+   "judgments": "2 of 2",
    "kind": "link_strength",
-   "origin": [
-    {
-     "check": "edge_gate",
-     "stage": "pipeline"
-    },
-    {
-     "check": "sign",
-     "ref": "round 2 F1",
-     "stage": "review"
-    }
-   ],
-   "review": {
-    "history": "not_fixed",
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
-    "round": 1,
-    "stance": "endorse",
-    "stance_ref": "round 2 P7"
+   "origin": {
+    "check": "edge_gate",
+    "stage": "pipeline"
    },
-   "severity": "critical",
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "endorse",
+    "stance_ref": "round 1 P7"
+   },
+   "severity": "major",
    "status": "unresolved",
-   "summary": "(mock)",
-   "why_open": "flip_sign refused: round 1 already flipped it; a second flip would undo that"
+   "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up",
+   "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
   },
   {
    "details": [
@@ -152,7 +131,7 @@
     "history": "persisting",
     "round": null,
     "stance": "endorse",
-    "stance_ref": "round 2 P8"
+    "stance_ref": "round 1 P8"
    },
    "severity": "major",
    "status": "unresolved",
@@ -173,84 +152,6 @@
    "id": "I3",
    "items": [
     {
-     "claim": "v1",
-     "id": "v8",
-     "text": "V1 archive logs v1 report v1 filed. Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
-     "type": "report"
-    },
-    {
-     "id": "v1",
-     "text": "claim v1 holds",
-     "type": "claim"
-    }
-   ],
-   "judgments": "confirmed 2 of 2",
-   "kind": "report_strength",
-   "origin": {
-    "check": "report_direction",
-    "ref": "round 2 F5",
-    "stage": "review"
-   },
-   "review": {
-    "history": "not_fixed",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-    "round": 1
-   },
-   "severity": "critical",
-   "status": "unresolved",
-   "summary": "(mock)",
-   "why_open": "flip_report refused: round 1 already flipped it; a second flip would undo that"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I4",
-   "items": [
-    {
-     "id": "v0",
-     "text": "claim v0 holds",
-     "type": "claim"
-    }
-   ],
-   "judgments": "confirmed 2 of 2",
-   "kind": "starting_credence",
-   "origin": {
-    "check": "relative_strength",
-    "ref": "round 2 F4",
-    "stage": "review"
-   },
-   "review": {
-    "history": "not_fixed",
-    "reason": "The edit was made, then undone: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at",
-    "round": 1
-   },
-   "severity": "major",
-   "status": "unresolved",
-   "summary": "(mock)",
-   "why_open": "The edit was made, then undone: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I5",
-   "items": [
-    {
      "id": "v4",
      "text": "claim v4 holds",
      "type": "claim"
@@ -260,7 +161,7 @@
    "kind": "gate_alone",
    "origin": {
     "check": "gate_alone",
-    "ref": "round 2 F6",
+    "ref": "round 1 F6",
     "stage": "review"
    },
    "review": {
@@ -280,7 +181,7 @@
      "text": "mock"
     }
    ],
-   "id": "I6",
+   "id": "I4",
    "items": [
     {
      "id": "v0->v5",
@@ -310,7 +211,7 @@
     "history": "persisting",
     "round": null,
     "stance": "endorse",
-    "stance_ref": "round 2 P2"
+    "stance_ref": "round 1 P2"
    },
    "severity": "major",
    "status": "unresolved",
@@ -324,7 +225,7 @@
      "text": "mock"
     }
    ],
-   "id": "I7",
+   "id": "I5",
    "items": [
     {
      "id": "v1->v3",
@@ -353,7 +254,7 @@
     "history": "persisting",
     "round": null,
     "stance": "endorse",
-    "stance_ref": "round 2 P5"
+    "stance_ref": "round 1 P5"
    },
    "severity": "major",
    "status": "unresolved",
@@ -367,7 +268,7 @@
      "text": "mock"
     }
    ],
-   "id": "I8",
+   "id": "I6",
    "items": [
     {
      "id": "v2->v3",
@@ -396,7 +297,7 @@
     "history": "persisting",
     "round": null,
     "stance": "endorse",
-    "stance_ref": "round 2 P6"
+    "stance_ref": "round 1 P6"
    },
    "severity": "major",
    "status": "unresolved",
@@ -410,7 +311,7 @@
      "text": "mock"
     }
    ],
-   "id": "I9",
+   "id": "I7",
    "items": [
     {
      "id": "v3->v5",
@@ -440,7 +341,7 @@
     "history": "persisting",
     "round": null,
     "stance": "endorse",
-    "stance_ref": "round 2 P3"
+    "stance_ref": "round 1 P3"
    },
    "severity": "major",
    "status": "unresolved",
@@ -454,7 +355,7 @@
      "text": "mock"
     }
    ],
-   "id": "I10",
+   "id": "I8",
    "items": [
     {
      "id": "v5->v6",
@@ -484,7 +385,7 @@
     "history": "persisting",
     "round": null,
     "stance": "endorse",
-    "stance_ref": "round 2 P4"
+    "stance_ref": "round 1 P4"
    },
    "severity": "major",
    "status": "unresolved",
@@ -502,24 +403,24 @@
      "text": "(mock)"
     }
    ],
-   "id": "I11",
+   "id": "I9",
    "items": [],
    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
    "kind": "prose",
    "origin": {
     "check": "prose",
-    "ref": "round 2 F7",
+    "ref": "round 1 F7",
     "stage": "review"
    },
    "review": {
     "history": "not_fixed",
-    "reason": "Recorded as minor in round 2: no edit was made for it.",
-    "round": 2
+    "reason": "Recorded as minor in round 1: no edit was made for it.",
+    "round": 1
    },
    "severity": "minor",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "Recorded as minor in round 2: no edit was made for it."
+   "why_open": "Recorded as minor in round 1: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -687,7 +588,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -715,7 +616,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

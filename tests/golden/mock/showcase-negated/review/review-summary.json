@@ -17,26 +17,22 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 5,
+   "critical_major": 1,
    "minor": 1
   }
  },
- "edits_committed": 12,
- "issues": 1,
+ "edits_committed": 8,
+ "issues": 0,
  "pipeline_checks": {
   "persisting": {},
-  "regressions": {
-   "A1->A2": [
-    "edge_gate (magnitude): judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)"
-   ]
-  },
+  "regressions": {},
   "spill_over": {}
  },
  "plan_entries": {
   "K": {
-   "after": "claim K holds, as revised, as revised",
+   "after": "claim K holds, as revised",
    "before": "sub K as planned",
-   "round": 2
+   "round": 1
   }
  },
  "rounds": [
@@ -73,64 +69,8 @@
    "total_shift_bits": 0.04829297190958237
   }
  ],
+ "shipped_round": 1,
  "step1_not_fixed": [
-  {
-   "action": null,
-   "amendment": "",
-   "category": "sign",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F1",
-   "items": [
-    "A0->A1"
-   ],
-   "outcome": "record",
-   "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
-   "severity": "critical",
-   "status": "record"
-  },
-  {
-   "action": null,
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F3",
-   "items": [
-    "B2->C2",
-    "C1->C2"
-   ],
-   "outcome": "record",
-   "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
-   "severity": "major",
-   "status": "record"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "A0"
-   ],
-   "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at",
-   "severity": "major",
-   "status": "carry_over"
-  },
-  {
-   "action": null,
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F6",
-   "items": [
-    "A1"
-   ],
-   "outcome": "record",
-   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-   "severity": "critical",
-   "status": "record"
-  },
   {
    "action": "delete_gate",
    "amendment": "",

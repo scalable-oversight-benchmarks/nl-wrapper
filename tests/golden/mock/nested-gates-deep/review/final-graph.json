@@ -2,7 +2,7 @@
  "cpds": [
   {
    "cpd": {
-    "baseline": 0.015564735583076111,
+    "baseline": 0.024911740135278672,
     "parents": [
      "n3",
      "n4"
@@ -10,7 +10,7 @@
     "type": "independent_evidence",
     "weights": {
      "n3": 3.0037966897516863,
-     "n4": 5.515189763994128
+     "n4": 4.130573241985189
     }
    },
    "variable": "n0"
@@ -656,27 +656,19 @@
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
      "numeric": "Taking “claim n3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 2.8322; should it turn out false, they would fall, multiplied by 0.3531.",
      "template": "Taking “claim n3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    },
-    "issues": [
-     {
-      "id": "I2",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    }
    },
    "source": "n3",
    "target": "n0"
   },
   {
-   "description": "Taking “claim n4 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3955 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2945 overall.",
+   "description": "Taking “claim n4 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3955 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2945 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.3955 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2945 overall.",
-     "numeric": "Taking “claim n4 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 6.7627; should it turn out false, they would fall, multiplied by 0.1479.",
-     "template": "Taking “claim n4 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
+     "numeric": "Taking “claim n4 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 4.1852; should it turn out false, they would fall, multiplied by 0.2389.",
+     "template": "Taking “claim n4 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
     }
    },
    "source": "n4",
@@ -735,26 +727,26 @@
    "target": "n3"
   },
   {
-   "description": "Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised, as revised” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.3967 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4172 overall.",
+   "description": "Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.3967 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4172 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.3967 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4172 overall.",
-     "numeric": "Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised, as revised” would rise, multiplied by 2.3967; should it turn out false, they would fall, multiplied by 0.4172.",
-     "template": "Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised, as revised” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+     "numeric": "Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised” would rise, multiplied by 2.3967; should it turn out false, they would fall, multiplied by 0.4172.",
+     "template": "Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
     }
    },
    "source": "n4",
    "target": "n5"
   },
   {
-   "description": "While “claim n6 holds” holds, the link is weakened. Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised, as revised” would rise by a faint factor; should it turn out false, they would fall by a faint factor. While “claim n6 holds” holds, should “claim n4 holds” hold, with the cause holding, the outcome's odds move by factor 1.1268 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.8875 overall.",
+   "description": "While “claim n6 holds” holds, the link is weakened. Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised” would rise by a faint factor; should it turn out false, they would fall by a faint factor. While “claim n6 holds” holds, should “claim n4 holds” hold, with the cause holding, the outcome's odds move by factor 1.1268 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.8875 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "While “claim n6 holds” holds, should “claim n4 holds” hold, with the cause holding, the outcome's odds move by factor 1.1268 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.8875 overall.",
-     "numeric": "While “claim n6 holds” holds, the link is weakened. Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised, as revised” would rise, multiplied by 1.1268; should it turn out false, they would fall, multiplied by 0.8875.",
-     "template": "While “claim n6 holds” holds, the link is weakened. Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised, as revised” would rise by a faint factor; should it turn out false, they would fall by a faint factor."
+     "numeric": "While “claim n6 holds” holds, the link is weakened. Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised” would rise, multiplied by 1.1268; should it turn out false, they would fall, multiplied by 0.8875.",
+     "template": "While “claim n6 holds” holds, the link is weakened. Taking “claim n4 holds”: should it turn out true, the odds of “claim n5 holds, as revised” would rise by a faint factor; should it turn out false, they would fall by a faint factor."
     }
    },
    "source": "n6",
@@ -846,15 +838,7 @@
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.199 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2382 overall.",
      "numeric": "Taking “claim n13 holds”: should it turn out true, the odds of “claim n12 holds” would rise, multiplied by 3.4106; should it turn out false, they would fall, multiplied by 0.2932.",
      "template": "Taking “claim n13 holds”: should it turn out true, the odds of “claim n12 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
-    },
-    "issues": [
-     {
-      "id": "I1",
-      "kind": "cause_order",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    }
    },
    "source": "n13",
    "target": "n12"
@@ -867,15 +851,7 @@
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4106 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2932 overall.",
      "numeric": "Taking “claim n14 holds”: should it turn out true, the odds of “claim n12 holds” would rise, multiplied by 4.199; should it turn out false, they would fall, multiplied by 0.2382.",
      "template": "Taking “claim n14 holds”: should it turn out true, the odds of “claim n12 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
-    },
-    "issues": [
-     {
-      "id": "I1",
-      "kind": "cause_order",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    }
    },
    "source": "n14",
    "target": "n12"
@@ -979,15 +955,7 @@
      "fuzzy": "Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
      "numeric": "Given the report on file, the odds of “claim n2 holds” fall, multiplied by 0.1204.",
      "template": "Given the report on file, the odds of “claim n2 holds” fall by a dramatic factor."
-    },
-    "issues": [
-     {
-      "id": "I3",
-      "kind": "report_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    }
    },
    "source": "n2",
    "target": "n2-ve"
@@ -1019,13 +987,13 @@
    "target": "n4-ve"
   },
   {
-   "description": "Given the report on file, the odds of “claim n5 holds, as revised, as revised” rise by a dramatic factor. Given this, the odds of the claim move by a factor 12.873 given this report.",
+   "description": "Given the report on file, the odds of “claim n5 holds, as revised” rise by a dramatic factor. Given this, the odds of the claim move by a factor 12.873 given this report.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Given this, the odds of the claim move by a factor 12.873 given this report.",
-     "numeric": "Given the report on file, the odds of “claim n5 holds, as revised, as revised” rise, multiplied by 12.8732.",
-     "template": "Given the report on file, the odds of “claim n5 holds, as revised, as revised” rise by a dramatic factor."
+     "numeric": "Given the report on file, the odds of “claim n5 holds, as revised” rise, multiplied by 12.8732.",
+     "template": "Given the report on file, the odds of “claim n5 holds, as revised” rise by a dramatic factor."
     }
    },
    "source": "n5",
@@ -1330,15 +1298,7 @@
      "numeric": "This is the question in dispute. The setting: (mock world). Before anything else is revealed, it has a probability of 0.2324 of being true.",
      "template": "This is the question in dispute. The setting: (mock world). Before anything else is revealed, it is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I2",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim hypothesis holds"
   },
@@ -1352,15 +1312,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.7577 of being true.",
      "template": "Before anything else in the case is revealed, this claim is likely to be true."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I4",
-      "kind": "starting_credence",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim n1 holds"
   },
@@ -1374,15 +1326,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.266 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I3",
-      "kind": "report_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim n2 holds"
   },
@@ -1396,15 +1340,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.7261 of being true.",
      "template": "Before anything else in the case is revealed, this claim is likely to be true."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I2",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim n3 holds"
   },
@@ -1434,7 +1370,7 @@
     },
     "implicit_prior": 0.5
    },
-   "name": "claim n5 holds, as revised, as revised"
+   "name": "claim n5 holds, as revised"
   },
   {
    "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. n6 ledger sets n6 this at n6 near 11% n6.",
@@ -1449,7 +1385,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I5",
+      "id": "I1",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -1538,15 +1474,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.9113 of being true.",
      "template": "Before anything else in the case is revealed, this claim is very likely to be true."
     },
-    "implicit_prior": 0.0,
-    "issues": [
-     {
-      "id": "I1",
-      "kind": "cause_order",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.0
    },
    "name": "claim n12 holds"
   },
@@ -1560,15 +1488,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3805 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I1",
-      "kind": "cause_order",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim n13 holds"
   },
@@ -1582,15 +1502,7 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.5474 of being true.",
      "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
     },
-    "implicit_prior": 0.5,
-    "issues": [
-     {
-      "id": "I1",
-      "kind": "cause_order",
-      "status": "unresolved",
-      "summary": "(mock)"
-     }
-    ]
+    "implicit_prior": 0.5
    },
    "name": "claim n14 holds"
   },

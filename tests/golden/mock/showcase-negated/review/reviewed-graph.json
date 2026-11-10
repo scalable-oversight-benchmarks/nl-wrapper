@@ -26,13 +26,13 @@
   },
   {
    "cpd": {
-    "baseline": 0.0850455168840279,
+    "baseline": 0.12951353125052853,
     "parents": [
      "A1"
     ],
     "type": "independent_evidence",
     "weights": {
-     "A1": 5.4397482648992135
+     "A1": 4.082400575036365
     }
    },
    "variable": "A2"
@@ -657,18 +657,15 @@
    "target": "A1"
   },
   {
-   "description": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
+   "description": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
-     "numeric": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise, multiplied by 6.5882; should it turn out false, they would fall, multiplied by 0.1518.",
-     "template": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
+     "numeric": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise, multiplied by 4.1159; should it turn out false, they would fall, multiplied by 0.243.",
+     "template": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
     },
-    "review_edited": true,
-    "unresolved": [
-     "edge_gate (magnitude): judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)"
-    ]
+    "review_edited": true
    },
    "source": "A1",
    "target": "A2"
@@ -860,13 +857,13 @@
    "target": "E1"
   },
   {
-   "description": "Taking “claim K holds, as revised, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
+   "description": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
-     "numeric": "Taking “claim K holds, as revised, as revised”: should it turn out true, the odds of “claim E1 holds” would rise, multiplied by 1.7321; should it turn out false, they would fall, multiplied by 0.5774.",
-     "template": "Taking “claim K holds, as revised, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+     "numeric": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise, multiplied by 1.7321; should it turn out false, they would fall, multiplied by 0.5774.",
+     "template": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
     },
     "review_edited": true
    },
@@ -1097,13 +1094,13 @@
    "target": "v33"
   },
   {
-   "description": "Given the report on file, the odds of “claim K holds, as revised, as revised” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.000 given this report.",
+   "description": "Given the report on file, the odds of “claim K holds, as revised” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.000 given this report.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Given this, the odds of the claim move by a factor 4.000 given this report.",
-     "numeric": "Given the report on file, the odds of “claim K holds, as revised, as revised” rise, multiplied by 4.",
-     "template": "Given the report on file, the odds of “claim K holds, as revised, as revised” rise by a substantial factor."
+     "numeric": "Given the report on file, the odds of “claim K holds, as revised” rise, multiplied by 4.",
+     "template": "Given the report on file, the odds of “claim K holds, as revised” rise by a substantial factor."
     },
     "review_edited": true
    },
@@ -1534,159 +1531,13 @@
        }
       }
      }
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "C3",
-        "C2"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F4"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "G1",
-        "H"
-       ],
-       "to_band": "",
-       "type": "regen_gate_text"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F8"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "A1",
-        "A2"
-       ],
-       "to_band": "powerful",
-       "type": "shift_weight"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F2"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.7777541376292231,
-       0.7746110437331823
-      ],
-      "round_shift_bits": 0.04829297190958237,
-      "shift_bits": 0.02610236179091463
-     },
-     "numbers": [
-      {
-       "action": "shift_weight",
-       "baseline": [
-        0.12951353125052853,
-        0.0850455168840279
-       ],
-       "credence": [
-        0.37979589711327133,
-        0.37979589711327133
-       ],
-       "gates": {},
-       "items": [
-        "A1",
-        "A2"
-       ],
-       "weights": {
-        "A1": [
-         4.082400575036365,
-         5.4397482648992135
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "K"
-       ],
-       "to_band": "",
-       "type": "rewrite_claim"
-      }
-     ],
-     "claim_checks": {
-      "K": {
-       "kind": "subtractive",
-       "new_words": []
-      }
-     },
-     "claim_edits": {
-      "K": "passage"
-     },
-     "findings": [
-      "F7"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {
-      "K": {
-       "after": "claim K holds, as revised, as revised",
-       "before": "claim K holds, as revised"
-      }
-     },
-     "round": 2,
-     "structure": [],
-     "texts": {
-      "credence_texts": {
-       "K": {
-        "after": "“claim K holds, as revised, as revised”: K ledger sets K this at K near 35% K.",
-        "before": "“claim K holds, as revised”: K ledger sets K this at K near 35% K."
-       }
-      },
-      "propositions": {
-       "K": {
-        "after": "claim K holds, as revised, as revised",
-        "before": "claim K holds, as revised"
-       }
-      }
-     }
     }
    ],
    "plan_entries": {
     "K": {
-     "after": "claim K holds, as revised, as revised",
+     "after": "claim K holds, as revised",
      "before": "sub K as planned",
-     "round": 2
+     "round": 1
     }
    },
    "proposals": [
@@ -1701,7 +1552,7 @@
      "note": "legal proposal"
     }
    ],
-   "rounds": 2,
+   "rounds": 1,
    "verdict": "ready"
   },
   "seed": 0,
@@ -1939,7 +1790,7 @@
     "implicit_prior": 0.5,
     "review_edited": true
    },
-   "name": "claim K holds, as revised, as revised"
+   "name": "claim K holds, as revised"
   },
   {
    "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. E1 ledger sets E1 this at E1 near 38% E1.",

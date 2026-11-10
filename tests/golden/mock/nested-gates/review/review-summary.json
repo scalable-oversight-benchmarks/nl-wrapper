@@ -17,26 +17,22 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 5,
+   "critical_major": 3,
    "minor": 1
   }
  },
- "edits_committed": 10,
- "issues": 1,
+ "edits_committed": 6,
+ "issues": 0,
  "pipeline_checks": {
   "persisting": {},
-  "regressions": {
-   "n9->n0": [
-    "edge_gate (magnitude): judge landed 2 bands from gold (weak vs substantial); judge landed 2 bands from gold (weak vs substantial); CONFIRMED (2 of 2 judgments)"
-   ]
-  },
+  "regressions": {},
   "spill_over": {}
  },
  "plan_entries": {
   "n4": {
-   "after": "claim n4 holds, as revised, as revised",
+   "after": "claim n4 holds, as revised",
    "before": "sub n4 as planned",
-   "round": 2
+   "round": 1
   }
  },
  "rounds": [
@@ -73,6 +69,7 @@
    "total_shift_bits": 0.674589946907231
   }
  ],
+ "shipped_round": 1,
  "step1_not_fixed": [
   {
    "action": "flip_sign",
@@ -84,7 +81,7 @@
     "n1->n0"
    ],
    "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
+   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
    "severity": "critical",
    "status": "carry_over"
   },
@@ -99,37 +96,9 @@
     "n15->n16"
    ],
    "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)",
+   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)",
    "severity": "major",
    "status": "carry_over"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "n1"
-   ],
-   "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at",
-   "severity": "major",
-   "status": "carry_over"
-  },
-  {
-   "action": null,
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F6",
-   "items": [
-    "n2"
-   ],
-   "outcome": "record",
-   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-   "severity": "critical",
-   "status": "record"
   },
   {
    "action": "delete_gate",

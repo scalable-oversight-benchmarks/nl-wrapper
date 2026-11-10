@@ -317,7 +317,12 @@ A **round**:
 
 The review runs `stage3.rounds` rounds (default 2), every one of them: it
 never stops early. Only a round whose review call fails or is skipped ends
-it.
+it. The case that ships is the best round's, not the last's: the round
+whose cold read after its edits left the fewest confirmed critical or
+major findings (ties to the earlier round), with that round's edits; the
+later rounds stay on record (`later_rounds` in `review.json`). A third
+round measured no better than a second on five reviews (D-174), so keep 3
+for experiments.
 
 **The edits.** Number edits (`shift_weight`, `swap_weights`, `shift_report`,
 `flip_sign`, `flip_report`) are preferred, then edge-text rewrites, then

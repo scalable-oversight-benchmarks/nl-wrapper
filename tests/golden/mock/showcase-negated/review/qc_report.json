@@ -707,7 +707,7 @@
   "agreement": [],
   "band_words_left_by_design": {},
   "cleared": {},
-  "issues": 1,
+  "issues": 0,
   "persisting": {},
   "proposals": [
    {
@@ -721,15 +721,11 @@
     "note": "legal proposal"
    }
   ],
-  "regressions": {
-   "A1->A2": [
-    "edge_gate (magnitude): judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)"
-   ]
-  },
+  "regressions": {},
   "spill_over": {},
   "step1": [
    {
-    "action": null,
+    "action": "flip_sign",
     "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
@@ -737,10 +733,10 @@
     "items": [
      "A0->A1"
     ],
-    "outcome": "record",
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "shift_weight",
@@ -757,7 +753,7 @@
     "status": "committed"
    },
    {
-    "action": null,
+    "action": "swap_weights",
     "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
@@ -766,10 +762,10 @@
      "B2->C2",
      "C1->C2"
     ],
-    "outcome": "record",
-    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "regen_relation",
@@ -794,13 +790,13 @@
     "items": [
      "A0"
     ],
-    "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": "flip_report",
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -808,10 +804,10 @@
     "items": [
      "A1"
     ],
-    "outcome": "record",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "rewrite_claim",
@@ -1148,13 +1144,14 @@
   }
  },
  "review": {
-  "carried_over": 1,
+  "carried_over": 0,
   "committed": 12,
   "findings": {
    "critical_major": 8,
    "minor": 1
   },
   "rounds": 2,
+  "shipped_round": 1,
   "step1_verdict": "not_ready",
   "stopped": "the round cap (2)",
   "usage": {

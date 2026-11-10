@@ -58,6 +58,14 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, run files): the best round's case ships (D-174): the
+  round whose cold read left the fewest confirmed critical or major
+  findings, ties to the earlier round, with that round's edits, report and
+  issues. `review.json` gains `shipped_round` and `later_rounds` (the rounds
+  after it); `earlier_rounds` now holds the rounds before it. The summaries
+  name the shipped round. MINOR: a review may ship an earlier round's case;
+  no file stops working.
+
 - Review (minor): no early stop (D-173). The review runs every one of its
   `stage3.rounds` rounds; it ended early before on a clean cold read, a
   round with no edit, or open findings an earlier round had settled

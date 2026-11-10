@@ -1,6 +1,7 @@
 """The review's rounds: one round (`review_decoration`), the loop over them
 to the round cap (`review_rounds`, no early stop: D-173), and the last cold
 read."""
+import copy
 import hashlib
 from pathlib import Path
 
@@ -305,7 +306,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     edit."""
     history = History(of=rounds)
     doc, qc, cold, results, table, stopped = document, qc_report, None, [], [], None
-    cold_conf, conf_usage = {}, []
+    cold_conf, conf_usage, confs, histories = {}, [], [], []
     for k in range(1, rounds + 1):
         history.round = k
         log(f"=== review round {k} (at most {rounds}) ===")
@@ -345,6 +346,8 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         u0 = d.client.usage_total()
         cold_conf = confirm_last_cold(d, res, progress, log=log)
         conf_usage.append(_usage_delta(u0, d.client.usage_total()))
+        confs.append(cold_conf)
+        histories.append(copy.deepcopy(history))     # as round k left it
         table.append({**round_row(k, res, history, d.hyp_id),
                       "confirmed_open": len(confirmed_open(res, cold_conf))})
         log(f"review round {k}: {table[-1]['committed']} edit(s) committed, "
@@ -359,8 +362,17 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     last = results[-1]
     if "next_document" not in last:
         return last
-    return _close_review(d, document, qc_report, results, table, history, stopped,
-                         cold_conf, sum_usage(conf_usage), log, progress)
+    return _close_review(d, document, qc_report, results, table, histories, stopped,
+                         confs, sum_usage(conf_usage), log, progress)
+
+
+def best_round(results, table):
+    """The index of the round whose case ships (D-174): the fewest confirmed
+    critical and major findings in its cold read after the edits, ties to
+    the earlier round. A round whose cold read failed knows none of its
+    findings: it ships only when every round's did."""
+    known = [i for i, r in enumerate(results) if cold_of(r["review"]) is not None]
+    return min(known or [len(results) - 1], key=lambda i: (table[i]["confirmed_open"], i))
 
 
 def _usage_delta(u0, u1):
@@ -387,22 +399,31 @@ def _grader(d, doc, progress, log):
     return grade
 
 
-def _close_review(d, document, qc_report, results, table, history, stopped, cold_conf,
+def _close_review(d, document, qc_report, results, table, histories, stopped, confs,
                   conf_usage, log, progress=None):
-    """After the last round (its cold read's findings confirmed in the
-    loop): every round's record joined into one, and the outsider issues
-    file built, the stage-2 issues the reviewer gave no severity graded
-    (D-143). `conf_usage`: what every round's confirmation cost."""
-    last = results[-1]
+    """After the last round (each round's cold read confirmed in the loop):
+    the BEST round's case ships (`best_round`, D-174), with that round's
+    edits, report and cold read; every round's record is joined into one,
+    and the outsider issues file built, the stage-2 issues the reviewer gave
+    no severity graded (D-143). `histories`: the review's history as each
+    round left it; `confs`: each round's cold-read confirmation;
+    `conf_usage`: what every confirmation cost."""
+    b = best_round(results, table)
+    last, history, cold_conf = results[b], histories[b], confs[b]
+    if b < len(results) - 1:
+        log(f"review: shipping round {b + 1}'s case — the fewest confirmed critical/major "
+            f"findings ({table[b]['confirmed_open']}, against "
+            f"{table[-1]['confirmed_open']} after round {len(results)})")
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
-              "plan_entries": history.plan_edits,
-              "earlier_rounds": [r["review"] for r in results[:-1]],
+              "plan_entries": history.plan_edits, "shipped_round": b + 1,
+              "earlier_rounds": [r["review"] for r in results[:b]],
+              "later_rounds": [r["review"] for r in results[b + 1:]],
               "last_cold_confirmation": cold_conf}
     qc_out = dict(qc_report or {})
     # the review of the whole structure: the last round's report
     qc_out["final_report"] = last["qc_report"].get("round_report")
     qc_out["review"] = {**(last["qc_report"].get("review") or {}),
-                        "rounds": len(results), "stopped": stopped,
+                        "rounds": len(results), "shipped_round": b + 1, "stopped": stopped,
                         "committed": sum(r["committed"] for r in table),
                         "usage": sum_usage([*(r["review"]["usage"] for r in results),
                                              conf_usage])}
@@ -420,7 +441,7 @@ def _close_review(d, document, qc_report, results, table, history, stopped, cold
             last["document"], sweep_final=(last["review"].get("sweep") or {}).get("final"),
             pre_review=(document, (qc_report or {}).get("final")),
             edited={item_label(kind, ref) for kind, ref in history.edited},
-            edits=history.edits, last_round=last["review"], rnd=len(results),
+            edits=history.edits, last_round=last["review"], rnd=b + 1,
             cold=last["review"]["cold_review"]["findings"], cold_confirmation=cold_conf,
             rounds=history.rounds,
             grade=_grader(d, last["document"], progress, log))
@@ -429,7 +450,8 @@ def _close_review(d, document, qc_report, results, table, history, stopped, cold
         log(f"review: the outsider issues file failed: {e!r}")
         review["final_issues_error"] = repr(e)
     md = [f"# Whole-graph review: {len(results)} round(s)", "",
-          f"Stopped: {stopped}", "", *rounds_table_md(table), ""]
+          f"Stopped: {stopped}", "", f"Shipped: round {b + 1}'s case", "",
+          *rounds_table_md(table), ""]
     for k, r in enumerate(results, 1):
         md += [f"# Round {k}", "", r.get("markdown") or ""]
     return {"document": last["document"], "pre_review_document": document, "review": review,

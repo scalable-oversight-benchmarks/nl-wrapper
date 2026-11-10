@@ -90,7 +90,8 @@ class Stage2:
 
 @dataclass
 class Stage3:
-    rounds: int = _f(2, "review rounds, each on the last one's output")
+    rounds: int = _f(2, "review rounds, each on the last one's output; the best "
+                     "round's case ships (D-174)")
     seed: int = _f(0, "the seed of the noise in the numbers a band shift sets")
 
 

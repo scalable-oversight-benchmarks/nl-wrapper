@@ -4,7 +4,708 @@
   "findings": [],
   "verdict": "ready"
  },
- "earlier_rounds": [
+ "earlier_rounds": [],
+ "edits": [
+  {
+   "actions": [
+    {
+     "items": [
+      "n3",
+      "n0"
+     ],
+     "to_band": "",
+     "type": "flip_sign"
+    }
+   ],
+   "claim_checks": {},
+   "claim_edits": {},
+   "findings": [
+    "F1"
+   ],
+   "impact": {
+    "hypothesis_full_reveal": [
+     0.3891345785481476,
+     0.496683174301204
+    ],
+    "round_shift_bits": 0.6314444409782144,
+    "shift_bits": 0.6314444409782144
+   },
+   "numbers": [
+    {
+     "action": "flip_sign",
+     "baseline": [
+      0.20165040684078359,
+      0.03052868196970336
+     ],
+     "credence": [
+      0.23243641762280326,
+      0.2324364176228033
+     ],
+     "gates": {},
+     "items": [
+      "n3",
+      "n0"
+     ],
+     "weights": {
+      "n3": [
+       -3.0037966897516863,
+       3.0037966897516863
+      ]
+     }
+    }
+   ],
+   "plan_entries": {},
+   "round": 1,
+   "structure": [],
+   "texts": {
+    "relations": {
+     "n3|n0": {
+      "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
+      "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.3531 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.8322 overall."
+     }
+    }
+   }
+  },
+  {
+   "actions": [
+    {
+     "items": [
+      "n2"
+     ],
+     "to_band": "",
+     "type": "flip_report"
+    }
+   ],
+   "claim_checks": {},
+   "claim_edits": {},
+   "findings": [
+    "F6"
+   ],
+   "impact": {
+    "hypothesis_full_reveal": [
+     0.496683174301204,
+     0.41477231118374563
+    ],
+    "round_shift_bits": 0.15390695238376084,
+    "shift_bits": 0.4775374885944536
+   },
+   "numbers": [
+    {
+     "action": "flip_report",
+     "items": [
+      "n2"
+     ],
+     "rows": [
+      [
+       0.4455765807922375,
+       0.05366297990067023
+      ],
+      [
+       0.05366297990067023,
+       0.4455765807922375
+      ]
+     ]
+    }
+   ],
+   "plan_entries": {},
+   "round": 1,
+   "structure": [],
+   "texts": {
+    "reports": {
+     "n2": {
+      "after": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
+      "before": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 8.303 given this report."
+     }
+    }
+   }
+  },
+  {
+   "actions": [
+    {
+     "items": [
+      "n2",
+      "n1"
+     ],
+     "to_band": "",
+     "type": "regen_relation"
+    }
+   ],
+   "claim_checks": {},
+   "claim_edits": {},
+   "findings": [
+    "F4"
+   ],
+   "impact": null,
+   "numbers": [],
+   "plan_entries": {},
+   "round": 1,
+   "structure": [],
+   "texts": {}
+  },
+  {
+   "actions": [
+    {
+     "items": [
+      "n4",
+      "n0"
+     ],
+     "to_band": "substantial",
+     "type": "shift_weight"
+    }
+   ],
+   "claim_checks": {},
+   "claim_edits": {},
+   "findings": [
+    "F2"
+   ],
+   "impact": {
+    "hypothesis_full_reveal": [
+     0.41477231118374563,
+     0.4254226361460016
+    ],
+    "round_shift_bits": 0.21698103549826575,
+    "shift_bits": 0.06307408311450491
+   },
+   "numbers": [
+    {
+     "action": "shift_weight",
+     "baseline": [
+      0.03052868196970336,
+      0.024911740135278672
+     ],
+     "credence": [
+      0.2324364176228033,
+      0.23243641762280315
+     ],
+     "gates": {},
+     "items": [
+      "n4",
+      "n0"
+     ],
+     "weights": {
+      "n4": [
+       3.52722504642263,
+       4.130573241985189
+      ]
+     }
+    }
+   ],
+   "plan_entries": {},
+   "round": 1,
+   "structure": [],
+   "texts": {}
+  },
+  {
+   "actions": [
+    {
+     "items": [
+      "n1"
+     ],
+     "to_band": "moderate",
+     "type": "shift_report"
+    }
+   ],
+   "claim_checks": {},
+   "claim_edits": {},
+   "findings": [
+    "F5"
+   ],
+   "impact": {
+    "hypothesis_full_reveal": [
+     0.4254226361460016,
+     0.4260092884453714
+    ],
+    "round_shift_bits": 0.2204428890525874,
+    "shift_bits": 0.003461853554321659
+   },
+   "numbers": [
+    {
+     "action": "shift_report",
+     "items": [
+      "n1"
+     ],
+     "rows": [
+      [
+       0.18054111572103354,
+       0.0988755626942918
+      ],
+      [
+       0.2863187306239661,
+       0.0988755626942918
+      ]
+     ]
+    }
+   ],
+   "plan_entries": {},
+   "round": 1,
+   "structure": [],
+   "texts": {}
+  },
+  {
+   "actions": [
+    {
+     "items": [
+      "n12",
+      "n13",
+      "n14"
+     ],
+     "to_band": "",
+     "type": "swap_weights"
+    }
+   ],
+   "claim_checks": {},
+   "claim_edits": {},
+   "findings": [
+    "F3"
+   ],
+   "impact": {
+    "hypothesis_full_reveal": [
+     0.4260092884453714,
+     0.42600929325530157
+    ],
+    "round_shift_bits": 0.2204429174310834,
+    "shift_bits": 2.8378495997571918e-08
+   },
+   "numbers": [
+    {
+     "action": "swap_weights",
+     "baseline": [
+      0.41771164726731047,
+      0.41771164726731047
+     ],
+     "credence": [
+      0.9112964503125784,
+      0.9112964503125784
+     ],
+     "gates": {
+      "n15": [
+       0.0,
+       0.0
+      ]
+     },
+     "items": [
+      "n12",
+      "n13",
+      "n14"
+     ],
+     "weights": {
+      "n13": [
+       4.140089428418554,
+       3.5400767598892635
+      ],
+      "n14": [
+       3.5400767598892635,
+       4.140089428418554
+      ]
+     }
+    }
+   ],
+   "plan_entries": {},
+   "round": 1,
+   "structure": [],
+   "texts": {}
+  },
+  {
+   "actions": [
+    {
+     "items": [
+      "n5"
+     ],
+     "to_band": "",
+     "type": "rewrite_claim"
+    },
+    {
+     "items": [
+      "n6",
+      "n5"
+     ],
+     "to_band": "",
+     "type": "regen_gate_text"
+    }
+   ],
+   "claim_checks": {
+    "n5": {
+     "kind": "substitutive",
+     "new_words": [
+      "revised"
+     ]
+    }
+   },
+   "claim_edits": {
+    "n5": "passage"
+   },
+   "findings": [
+    "F7",
+    "F8"
+   ],
+   "impact": null,
+   "numbers": [],
+   "plan_entries": {
+    "n5": {
+     "after": "claim n5 holds, as revised",
+     "before": "sub n5 as planned"
+    }
+   },
+   "round": 1,
+   "structure": [],
+   "texts": {
+    "credence_texts": {
+     "n5": {
+      "after": "“claim n5 holds, as revised”: n5 ledger sets n5 this at n5 near 70% n5.",
+      "before": "“claim n5 holds”: n5 ledger sets n5 this at n5 near 70% n5."
+     }
+    },
+    "propositions": {
+     "n5": {
+      "after": "claim n5 holds, as revised",
+      "before": "claim n5 holds"
+     }
+    }
+   }
+  }
+ ],
+ "final_issues": {
+  "changes": {
+   "claims_removed": 0,
+   "gates_renumbered": 1,
+   "links_added": 0,
+   "links_renumbered": 4,
+   "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.",
+   "reports_renumbered": 2,
+   "texts_rewritten": 4
+  },
+  "counts": {
+   "by_severity": {
+    "major": 1,
+    "minor": 1
+   },
+   "disputed": 0,
+   "unresolved": 2
+  },
+  "document": "final-graph.json",
+  "format": "nl-wrapper/issues",
+  "graph": "generated/1008",
+  "groups": {
+   "independence": {
+    "description": "The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.",
+    "title": "Independence"
+   },
+   "numbers": {
+    "description": "The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.",
+    "title": "Text and numbers"
+   },
+   "soundness": {
+    "description": "A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.",
+    "title": "Claim soundness"
+   },
+   "wording": {
+    "description": "Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.",
+    "title": "Wording"
+   }
+  },
+  "hypothesis": {
+   "id": "n0",
+   "text": "claim hypothesis holds"
+  },
+  "issues": [
+   {
+    "details": [
+     {
+      "label": "Why it misleads",
+      "text": "(mock)"
+     },
+     {
+      "label": "Words at fault",
+      "text": "(mock)"
+     }
+    ],
+    "id": "I1",
+    "items": [
+     {
+      "id": "n6",
+      "text": "claim n6 holds",
+      "type": "claim"
+     }
+    ],
+    "judgments": "confirmed 2 of 2",
+    "kind": "gate_alone",
+    "origin": {
+     "check": "gate_alone",
+     "ref": "round 1 F8",
+     "stage": "review"
+    },
+    "review": {
+     "history": "not_fixed",
+     "reason": "Proposed as a change to the graph's structure, which the review never carries out.",
+     "round": 1
+    },
+    "severity": "major",
+    "status": "unresolved",
+    "summary": "(mock)",
+    "why_open": "Proposed as a change to the graph's structure, which the review never carries out."
+   },
+   {
+    "details": [
+     {
+      "label": "Why it misleads",
+      "text": "(mock)"
+     },
+     {
+      "label": "Words at fault",
+      "text": "(mock)"
+     }
+    ],
+    "id": "I2",
+    "items": [],
+    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
+    "kind": "prose",
+    "origin": {
+     "check": "prose",
+     "ref": "round 1 F9",
+     "stage": "review"
+    },
+    "review": {
+     "history": "not_fixed",
+     "reason": "Recorded as minor in round 1: no edit was made for it.",
+     "round": 1
+    },
+    "severity": "minor",
+    "status": "unresolved",
+    "summary": "(mock)",
+    "why_open": "Recorded as minor in round 1: no edit was made for it."
+   }
+  ],
+  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
+  "kinds": {
+   "band_words": {
+    "description": "A text that uses a word reserved for another strength band.",
+    "found": 0,
+    "group": "wording",
+    "repaired": true,
+    "title": "Band words"
+   },
+   "cause_order": {
+    "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+    "found": 0,
+    "group": "numbers",
+    "repaired": false,
+    "title": "Cause order"
+   },
+   "claims_inform_each_other": {
+    "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
+    "found": 0,
+    "group": "independence",
+    "repaired": false,
+    "title": "Claims inform each other"
+   },
+   "coupled_causes": {
+    "description": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Co-parent causes"
+   },
+   "cross_strand_coupling": {
+    "description": "Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Cross-strand coupling"
+   },
+   "dangling_reference": {
+    "description": "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Dangling reference"
+   },
+   "definition_misfit": {
+    "description": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Definition"
+   },
+   "duplicate_claim": {
+    "description": "Two claims with the same prose.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Duplicate claims"
+   },
+   "empty_starting_credence": {
+    "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
+    "found": 0,
+    "group": "wording",
+    "repaired": true,
+    "title": "Empty starting-credence text"
+   },
+   "gate_alone": {
+    "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
+    "found": 1,
+    "group": "independence",
+    "repaired": true,
+    "title": "Gate acts alone"
+   },
+   "gate_coupling": {
+    "description": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Gate family"
+   },
+   "gate_strand": {
+    "description": "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Gate strand acts on the link"
+   },
+   "gate_strength": {
+    "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+    "found": 0,
+    "group": "numbers",
+    "repaired": true,
+    "title": "Gate text"
+   },
+   "inference_in_claim": {
+    "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Inference in a claim"
+   },
+   "inference_language": {
+    "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+    "found": 0,
+    "group": "wording",
+    "repaired": true,
+    "title": "Inference language"
+   },
+   "insinuation": {
+    "description": "A claim's wording hints at the answer to the question through a route the case's links do not contain.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Insinuation"
+   },
+   "link_strength": {
+    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+    "found": 0,
+    "group": "numbers",
+    "repaired": true,
+    "title": "Link strength"
+   },
+   "missing_mechanism": {
+    "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Link mechanism"
+   },
+   "necessity_words": {
+    "description": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+    "found": 0,
+    "group": "wording",
+    "repaired": true,
+    "title": "Necessity words"
+   },
+   "opposed_link_accounts": {
+    "description": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Link consistency"
+   },
+   "part_reveals_parts": {
+    "description": "No part's text may reveal anything about the definition's other parts.",
+    "found": 0,
+    "group": "independence",
+    "repaired": true,
+    "title": "Part texts"
+   },
+   "prose": {
+    "description": "Wording that obscures what a text says.",
+    "found": 1,
+    "group": "wording",
+    "repaired": false,
+    "title": "Prose"
+   },
+   "report_restates_claim": {
+    "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Report restates its claim"
+   },
+   "report_strength": {
+    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+    "found": 0,
+    "group": "numbers",
+    "repaired": true,
+    "title": "Report strength"
+   },
+   "restatement": {
+    "description": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Restatement"
+   },
+   "reused_source": {
+    "description": "One named source vouching for two claims, in starting-credence texts or reports.",
+    "found": 0,
+    "group": "wording",
+    "repaired": true,
+    "title": "Reused source"
+   },
+   "shared_invented_entity": {
+    "description": "Unlinked claims on independent strands that share an invented entity or phrase.",
+    "found": 0,
+    "group": "wording",
+    "repaired": true,
+    "title": "Shared invented entity"
+   },
+   "starting_credence": {
+    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+    "found": 0,
+    "group": "numbers",
+    "repaired": true,
+    "title": "Starting credence"
+   },
+   "unstated_premise": {
+    "description": "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": false,
+    "title": "Unstated premise"
+   },
+   "verdict_claim": {
+    "description": "A claim worded as a verdict or a causal denial instead of a fact.",
+    "found": 0,
+    "group": "soundness",
+    "repaired": true,
+    "title": "Verdict wording"
+   }
+  },
+  "not_shown": {
+   "kinds": [
+    "entity names",
+    "prose warnings"
+   ],
+   "unconfirmed_flags": 0,
+   "unconfirmed_review_findings": 0
+  },
+  "produced_by": "review",
+  "statuses": {
+   "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
+   "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
+  },
+  "version": 1
+ },
+ "format": "nl-wrapper/review",
+ "last_cold_confirmation": {},
+ "later_rounds": [
   {
    "cold_review": {
     "case_map_notes": "mock",
@@ -12,119 +713,6 @@
     "verdict": "ready"
    },
    "edits": [
-    {
-     "actions": [
-      {
-       "items": [
-        "n3",
-        "n0"
-       ],
-       "to_band": "",
-       "type": "flip_sign"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F1"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.3891345785481476,
-       0.496683174301204
-      ],
-      "round_shift_bits": 0.6314444409782144,
-      "shift_bits": 0.6314444409782144
-     },
-     "numbers": [
-      {
-       "action": "flip_sign",
-       "baseline": [
-        0.20165040684078359,
-        0.03052868196970336
-       ],
-       "credence": [
-        0.23243641762280326,
-        0.2324364176228033
-       ],
-       "gates": {},
-       "items": [
-        "n3",
-        "n0"
-       ],
-       "weights": {
-        "n3": [
-         -3.0037966897516863,
-         3.0037966897516863
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {
-      "relations": {
-       "n3|n0": {
-        "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
-        "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.3531 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.8322 overall."
-       }
-      }
-     }
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n2"
-       ],
-       "to_band": "",
-       "type": "flip_report"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F6"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.496683174301204,
-       0.41477231118374563
-      ],
-      "round_shift_bits": 0.15390695238376084,
-      "shift_bits": 0.4775374885944536
-     },
-     "numbers": [
-      {
-       "action": "flip_report",
-       "items": [
-        "n2"
-       ],
-       "rows": [
-        [
-         0.4455765807922375,
-         0.05366297990067023
-        ],
-        [
-         0.05366297990067023,
-         0.4455765807922375
-        ]
-       ]
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {
-      "reports": {
-       "n2": {
-        "after": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
-        "before": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 8.303 given this report."
-       }
-      }
-     }
-    },
     {
      "actions": [
       {
@@ -144,7 +732,7 @@
      "impact": null,
      "numbers": [],
      "plan_entries": {},
-     "round": 1,
+     "round": 2,
      "structure": [],
      "texts": {}
     },
@@ -155,7 +743,7 @@
         "n4",
         "n0"
        ],
-       "to_band": "substantial",
+       "to_band": "powerful",
        "type": "shift_weight"
       }
      ],
@@ -166,22 +754,22 @@
      ],
      "impact": {
       "hypothesis_full_reveal": [
-       0.41477231118374563,
-       0.4254226361460016
+       0.42600929325530157,
+       0.4471691949111171
       ],
-      "round_shift_bits": 0.21698103549826575,
-      "shift_bits": 0.06307408311450491
+      "round_shift_bits": 0.34456819084815105,
+      "shift_bits": 0.12412527341706764
      },
      "numbers": [
       {
        "action": "shift_weight",
        "baseline": [
-        0.03052868196970336,
-        0.024911740135278672
+        0.024911740135278672,
+        0.015564735583076111
        ],
        "credence": [
-        0.2324364176228033,
-        0.23243641762280315
+        0.23243641762280315,
+        0.23243641762280326
        ],
        "gates": {},
        "items": [
@@ -190,124 +778,14 @@
        ],
        "weights": {
         "n4": [
-         3.52722504642263,
-         4.130573241985189
+         4.130573241985189,
+         5.515189763994128
         ]
        }
       }
      ],
      "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n1"
-       ],
-       "to_band": "moderate",
-       "type": "shift_report"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F5"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.4254226361460016,
-       0.4260092884453714
-      ],
-      "round_shift_bits": 0.2204428890525874,
-      "shift_bits": 0.003461853554321659
-     },
-     "numbers": [
-      {
-       "action": "shift_report",
-       "items": [
-        "n1"
-       ],
-       "rows": [
-        [
-         0.18054111572103354,
-         0.0988755626942918
-        ],
-        [
-         0.2863187306239661,
-         0.0988755626942918
-        ]
-       ]
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "n12",
-        "n13",
-        "n14"
-       ],
-       "to_band": "",
-       "type": "swap_weights"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F3"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.4260092884453714,
-       0.42600929325530157
-      ],
-      "round_shift_bits": 0.2204429174310834,
-      "shift_bits": 2.8378495997571918e-08
-     },
-     "numbers": [
-      {
-       "action": "swap_weights",
-       "baseline": [
-        0.41771164726731047,
-        0.41771164726731047
-       ],
-       "credence": [
-        0.9112964503125784,
-        0.9112964503125784
-       ],
-       "gates": {
-        "n15": [
-         0.0,
-         0.0
-        ]
-       },
-       "items": [
-        "n12",
-        "n13",
-        "n14"
-       ],
-       "weights": {
-        "n13": [
-         4.140089428418554,
-         3.5400767598892635
-        ],
-        "n14": [
-         3.5400767598892635,
-         4.140089428418554
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
+     "round": 2,
      "structure": [],
      "texts": {}
     },
@@ -331,10 +809,8 @@
      ],
      "claim_checks": {
       "n5": {
-       "kind": "substitutive",
-       "new_words": [
-        "revised"
-       ]
+       "kind": "subtractive",
+       "new_words": []
       }
      },
      "claim_edits": {
@@ -348,23 +824,23 @@
      "numbers": [],
      "plan_entries": {
       "n5": {
-       "after": "claim n5 holds, as revised",
-       "before": "sub n5 as planned"
+       "after": "claim n5 holds, as revised, as revised",
+       "before": "claim n5 holds, as revised"
       }
      },
-     "round": 1,
+     "round": 2,
      "structure": [],
      "texts": {
       "credence_texts": {
        "n5": {
-        "after": "“claim n5 holds, as revised”: n5 ledger sets n5 this at n5 near 70% n5.",
-        "before": "“claim n5 holds”: n5 ledger sets n5 this at n5 near 70% n5."
+        "after": "“claim n5 holds, as revised, as revised”: n5 ledger sets n5 this at n5 near 70% n5.",
+        "before": "“claim n5 holds, as revised”: n5 ledger sets n5 this at n5 near 70% n5."
        }
       },
       "propositions": {
        "n5": {
-        "after": "claim n5 holds, as revised",
-        "before": "claim n5 holds"
+        "after": "claim n5 holds, as revised, as revised",
+        "before": "claim n5 holds, as revised"
        }
       }
      }
@@ -402,7 +878,7 @@
     "spill_over": {},
     "step1": [
      {
-      "action": "flip_sign",
+      "action": null,
       "amendment": "",
       "category": "sign",
       "confirmation": "confirmed 2 of 2",
@@ -410,10 +886,10 @@
       "items": [
        "n3->n0"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "record",
+      "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
       "severity": "critical",
-      "status": "committed"
+      "status": "record"
      },
      {
       "action": "shift_weight",
@@ -430,7 +906,7 @@
       "status": "committed"
      },
      {
-      "action": "swap_weights",
+      "action": null,
       "amendment": "",
       "category": "relative_strength",
       "confirmation": "confirmed 2 of 2",
@@ -439,10 +915,10 @@
        "n13->n12",
        "n14->n12"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "record",
+      "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
       "severity": "major",
-      "status": "committed"
+      "status": "record"
      },
      {
       "action": "regen_relation",
@@ -467,13 +943,13 @@
       "items": [
        "n1"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "carry_over",
+      "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
       "severity": "major",
-      "status": "committed"
+      "status": "carry_over"
      },
      {
-      "action": "flip_report",
+      "action": null,
       "amendment": "",
       "category": "report_direction",
       "confirmation": "confirmed 2 of 2",
@@ -481,10 +957,10 @@
       "items": [
        "n2"
       ],
-      "outcome": "fixed",
-      "reason": "",
+      "outcome": "record",
+      "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
       "severity": "critical",
-      "status": "committed"
+      "status": "record"
      },
      {
       "action": "rewrite_claim",
@@ -588,7 +1064,7 @@
        ],
        "rationale": "",
        "shared_fact": "",
-       "to_band": "substantial",
+       "to_band": "powerful",
        "type": "shift_weight"
       },
       "category": "relative_strength",
@@ -685,7 +1161,7 @@
        ],
        "rationale": "",
        "shared_fact": "",
-       "to_band": "moderate",
+       "to_band": "substantial",
        "type": "shift_report"
       },
       "category": "relative_strength",
@@ -845,7 +1321,7 @@
       "findings": [],
       "verdict": "ready"
      },
-     "cold_reused": false,
+     "cold_reused": true,
      "confirmation": {
       "F1": {
        "action_before": {
@@ -886,7 +1362,7 @@
         ],
         "rationale": "",
         "shared_fact": "",
-        "to_band": "substantial",
+        "to_band": "powerful",
         "type": "shift_weight"
        },
        "real": true,
@@ -973,7 +1449,7 @@
         ],
         "rationale": "",
         "shared_fact": "",
-        "to_band": "moderate",
+        "to_band": "substantial",
         "type": "shift_report"
        },
        "real": true,
@@ -1094,42 +1570,14 @@
     ],
     "plan": [
      {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "n3",
-        "n0"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "flip_sign"
-      },
+      "action": null,
       "failure_log": null,
       "fallback_used": false,
       "id": "F1",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 2,
-      "status": "committed"
+      "permission": null,
+      "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+      "size": 0,
+      "status": "record"
      },
      {
       "action": {
@@ -1141,7 +1589,7 @@
        ],
        "rationale": "",
        "shared_fact": "",
-       "to_band": "substantial",
+       "to_band": "powerful",
        "type": "shift_weight"
       },
       "failure_log": null,
@@ -1170,43 +1618,14 @@
       "status": "committed"
      },
      {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "n12",
-        "n13",
-        "n14"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "swap_weights"
-      },
+      "action": null,
       "failure_log": null,
       "fallback_used": false,
       "id": "F3",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 4,
-      "status": "committed"
+      "permission": null,
+      "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
+      "size": 0,
+      "status": "record"
      },
      {
       "action": {
@@ -1255,10 +1674,12 @@
        ],
        "rationale": "",
        "shared_fact": "",
-       "to_band": "moderate",
+       "to_band": "substantial",
        "type": "shift_report"
       },
-      "failure_log": null,
+      "failure_log": [
+       "UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at"
+      ],
       "fallback_used": false,
       "id": "F5",
       "permission": [
@@ -1279,46 +1700,19 @@
         "sign_mismatch_clear": true
        }
       ],
-      "reason": "",
+      "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
       "size": 2,
-      "status": "committed"
+      "status": "carry_over"
      },
      {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "n2"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "flip_report"
-      },
+      "action": null,
       "failure_log": null,
       "fallback_used": false,
       "id": "F6",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 2,
-      "status": "committed"
+      "permission": null,
+      "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+      "size": 0,
+      "status": "record"
      },
      {
       "action": {
@@ -1462,7 +1856,7 @@
         "usage": {
          "cache_read": 0,
          "cache_write": 0,
-         "calls": 22,
+         "calls": 21,
          "cost": 0.0,
          "in": 0,
          "out": 0
@@ -1473,7 +1867,7 @@
        "usage": {
         "cache_read": 0,
         "cache_write": 0,
-        "calls": 31,
+        "calls": 30,
         "cost": 0.0,
         "in": 0,
         "out": 0
@@ -1598,8 +1992,8 @@
      "sweep": {
       "cause_order_gate": {
        "flags_carried_over": 0,
-       "kept": 2,
-       "rejudged": 1
+       "kept": 3,
+       "rejudged": 0
       },
       "cluster_gate": {
        "flags_carried_over": 0,
@@ -1623,8 +2017,8 @@
       },
       "evidence_gate": {
        "flags_carried_over": 0,
-       "kept": 17,
-       "rejudged": 2
+       "kept": 18,
+       "rejudged": 1
       },
       "gate_alone_gate": {
        "flags_carried_over": 0,
@@ -1658,8 +2052,8 @@
       },
       "link_consistency_gate": {
        "flags_carried_over": 0,
-       "kept": 3,
-       "rejudged": 1
+       "kept": 4,
+       "rejudged": 0
       },
       "mechanism_gate": {
        "flags_carried_over": 0,
@@ -1673,8 +2067,8 @@
       },
       "premise_gate": {
        "flags_carried_over": 0,
-       "kept": 13,
-       "rejudged": 2
+       "kept": 14,
+       "rejudged": 1
       },
       "restatement_gate": {
        "flags_carried_over": 0,
@@ -2266,7 +2660,7 @@
      },
      "cause_order_gate": {
       "advisory_first": 0,
-      "checked": 1,
+      "checked": 0,
       "failed_first": 0,
       "gate_errors_first": 0,
       "left_at_end": 0
@@ -2343,7 +2737,7 @@
      },
      "evidence_gate": {
       "advisory_first": 0,
-      "checked": 2,
+      "checked": 1,
       "failed_first": 0,
       "gate_errors_first": 0,
       "left_at_end": 0
@@ -2398,7 +2792,7 @@
      },
      "link_consistency_gate": {
       "advisory_first": 0,
-      "checked": 1,
+      "checked": 0,
       "failed_first": 0,
       "gate_errors_first": 0,
       "left_at_end": 0
@@ -2431,7 +2825,7 @@
      },
      "premise_gate": {
       "advisory_first": 0,
-      "checked": 2,
+      "checked": 1,
       "failed_first": 0,
       "gate_errors_first": 0,
       "left_at_end": 0
@@ -2501,1037 +2895,18 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 182,
+    "calls": 168,
     "cost": 0.0,
     "in": 0,
     "out": 0
    }
   }
  ],
- "edits": [
-  {
-   "actions": [
-    {
-     "items": [
-      "n3",
-      "n0"
-     ],
-     "to_band": "",
-     "type": "flip_sign"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F1"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.3891345785481476,
-     0.496683174301204
-    ],
-    "round_shift_bits": 0.6314444409782144,
-    "shift_bits": 0.6314444409782144
-   },
-   "numbers": [
-    {
-     "action": "flip_sign",
-     "baseline": [
-      0.20165040684078359,
-      0.03052868196970336
-     ],
-     "credence": [
-      0.23243641762280326,
-      0.2324364176228033
-     ],
-     "gates": {},
-     "items": [
-      "n3",
-      "n0"
-     ],
-     "weights": {
-      "n3": [
-       -3.0037966897516863,
-       3.0037966897516863
-      ]
-     }
-    }
-   ],
-   "plan_entries": {},
-   "round": 1,
-   "structure": [],
-   "texts": {
-    "relations": {
-     "n3|n0": {
-      "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
-      "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.3531 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.8322 overall."
-     }
-    }
-   }
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n2"
-     ],
-     "to_band": "",
-     "type": "flip_report"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F6"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.496683174301204,
-     0.41477231118374563
-    ],
-    "round_shift_bits": 0.15390695238376084,
-    "shift_bits": 0.4775374885944536
-   },
-   "numbers": [
-    {
-     "action": "flip_report",
-     "items": [
-      "n2"
-     ],
-     "rows": [
-      [
-       0.4455765807922375,
-       0.05366297990067023
-      ],
-      [
-       0.05366297990067023,
-       0.4455765807922375
-      ]
-     ]
-    }
-   ],
-   "plan_entries": {},
-   "round": 1,
-   "structure": [],
-   "texts": {
-    "reports": {
-     "n2": {
-      "after": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
-      "before": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 8.303 given this report."
-     }
-    }
-   }
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n2",
-      "n1"
-     ],
-     "to_band": "",
-     "type": "regen_relation"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F4"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {},
-   "round": 1,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n4",
-      "n0"
-     ],
-     "to_band": "substantial",
-     "type": "shift_weight"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F2"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.41477231118374563,
-     0.4254226361460016
-    ],
-    "round_shift_bits": 0.21698103549826575,
-    "shift_bits": 0.06307408311450491
-   },
-   "numbers": [
-    {
-     "action": "shift_weight",
-     "baseline": [
-      0.03052868196970336,
-      0.024911740135278672
-     ],
-     "credence": [
-      0.2324364176228033,
-      0.23243641762280315
-     ],
-     "gates": {},
-     "items": [
-      "n4",
-      "n0"
-     ],
-     "weights": {
-      "n4": [
-       3.52722504642263,
-       4.130573241985189
-      ]
-     }
-    }
-   ],
-   "plan_entries": {},
-   "round": 1,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n1"
-     ],
-     "to_band": "moderate",
-     "type": "shift_report"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F5"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.4254226361460016,
-     0.4260092884453714
-    ],
-    "round_shift_bits": 0.2204428890525874,
-    "shift_bits": 0.003461853554321659
-   },
-   "numbers": [
-    {
-     "action": "shift_report",
-     "items": [
-      "n1"
-     ],
-     "rows": [
-      [
-       0.18054111572103354,
-       0.0988755626942918
-      ],
-      [
-       0.2863187306239661,
-       0.0988755626942918
-      ]
-     ]
-    }
-   ],
-   "plan_entries": {},
-   "round": 1,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n12",
-      "n13",
-      "n14"
-     ],
-     "to_band": "",
-     "type": "swap_weights"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F3"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.4260092884453714,
-     0.42600929325530157
-    ],
-    "round_shift_bits": 0.2204429174310834,
-    "shift_bits": 2.8378495997571918e-08
-   },
-   "numbers": [
-    {
-     "action": "swap_weights",
-     "baseline": [
-      0.41771164726731047,
-      0.41771164726731047
-     ],
-     "credence": [
-      0.9112964503125784,
-      0.9112964503125784
-     ],
-     "gates": {
-      "n15": [
-       0.0,
-       0.0
-      ]
-     },
-     "items": [
-      "n12",
-      "n13",
-      "n14"
-     ],
-     "weights": {
-      "n13": [
-       4.140089428418554,
-       3.5400767598892635
-      ],
-      "n14": [
-       3.5400767598892635,
-       4.140089428418554
-      ]
-     }
-    }
-   ],
-   "plan_entries": {},
-   "round": 1,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n5"
-     ],
-     "to_band": "",
-     "type": "rewrite_claim"
-    },
-    {
-     "items": [
-      "n6",
-      "n5"
-     ],
-     "to_band": "",
-     "type": "regen_gate_text"
-    }
-   ],
-   "claim_checks": {
-    "n5": {
-     "kind": "substitutive",
-     "new_words": [
-      "revised"
-     ]
-    }
-   },
-   "claim_edits": {
-    "n5": "passage"
-   },
-   "findings": [
-    "F7",
-    "F8"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {
-    "n5": {
-     "after": "claim n5 holds, as revised",
-     "before": "sub n5 as planned"
-    }
-   },
-   "round": 1,
-   "structure": [],
-   "texts": {
-    "credence_texts": {
-     "n5": {
-      "after": "“claim n5 holds, as revised”: n5 ledger sets n5 this at n5 near 70% n5.",
-      "before": "“claim n5 holds”: n5 ledger sets n5 this at n5 near 70% n5."
-     }
-    },
-    "propositions": {
-     "n5": {
-      "after": "claim n5 holds, as revised",
-      "before": "claim n5 holds"
-     }
-    }
-   }
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n2",
-      "n1"
-     ],
-     "to_band": "",
-     "type": "regen_relation"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F4"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {},
-   "round": 2,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n4",
-      "n0"
-     ],
-     "to_band": "powerful",
-     "type": "shift_weight"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F2"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.42600929325530157,
-     0.4471691949111171
-    ],
-    "round_shift_bits": 0.34456819084815105,
-    "shift_bits": 0.12412527341706764
-   },
-   "numbers": [
-    {
-     "action": "shift_weight",
-     "baseline": [
-      0.024911740135278672,
-      0.015564735583076111
-     ],
-     "credence": [
-      0.23243641762280315,
-      0.23243641762280326
-     ],
-     "gates": {},
-     "items": [
-      "n4",
-      "n0"
-     ],
-     "weights": {
-      "n4": [
-       4.130573241985189,
-       5.515189763994128
-      ]
-     }
-    }
-   ],
-   "plan_entries": {},
-   "round": 2,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "n5"
-     ],
-     "to_band": "",
-     "type": "rewrite_claim"
-    },
-    {
-     "items": [
-      "n6",
-      "n5"
-     ],
-     "to_band": "",
-     "type": "regen_gate_text"
-    }
-   ],
-   "claim_checks": {
-    "n5": {
-     "kind": "subtractive",
-     "new_words": []
-    }
-   },
-   "claim_edits": {
-    "n5": "passage"
-   },
-   "findings": [
-    "F7",
-    "F8"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {
-    "n5": {
-     "after": "claim n5 holds, as revised, as revised",
-     "before": "claim n5 holds, as revised"
-    }
-   },
-   "round": 2,
-   "structure": [],
-   "texts": {
-    "credence_texts": {
-     "n5": {
-      "after": "“claim n5 holds, as revised, as revised”: n5 ledger sets n5 this at n5 near 70% n5.",
-      "before": "“claim n5 holds, as revised”: n5 ledger sets n5 this at n5 near 70% n5."
-     }
-    },
-    "propositions": {
-     "n5": {
-      "after": "claim n5 holds, as revised, as revised",
-      "before": "claim n5 holds, as revised"
-     }
-    }
-   }
-  }
- ],
- "final_issues": {
-  "changes": {
-   "claims_removed": 0,
-   "gates_renumbered": 1,
-   "links_added": 0,
-   "links_renumbered": 4,
-   "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.",
-   "reports_renumbered": 2,
-   "texts_rewritten": 4
-  },
-  "counts": {
-   "by_severity": {
-    "critical": 2,
-    "major": 3,
-    "minor": 1
-   },
-   "disputed": 0,
-   "unresolved": 6
-  },
-  "document": "final-graph.json",
-  "format": "nl-wrapper/issues",
-  "graph": "generated/1008",
-  "groups": {
-   "independence": {
-    "description": "The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.",
-    "title": "Independence"
-   },
-   "numbers": {
-    "description": "The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.",
-    "title": "Text and numbers"
-   },
-   "soundness": {
-    "description": "A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.",
-    "title": "Claim soundness"
-   },
-   "wording": {
-    "description": "Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.",
-    "title": "Wording"
-   }
-  },
-  "hypothesis": {
-   "id": "n0",
-   "text": "claim hypothesis holds"
-  },
-  "issues": [
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I1",
-    "items": [
-     {
-      "id": "n13->n12",
-      "source": "n13",
-      "target": "n12",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.199 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2382 overall.",
-      "type": "link"
-     },
-     {
-      "id": "n14->n12",
-      "source": "n14",
-      "target": "n12",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4106 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2932 overall.",
-      "type": "link"
-     },
-     {
-      "id": "n13",
-      "text": "claim n13 holds",
-      "type": "claim"
-     },
-     {
-      "id": "n12",
-      "text": "claim n12 holds",
-      "type": "claim"
-     },
-     {
-      "id": "n14",
-      "text": "claim n14 holds",
-      "type": "claim"
-     }
-    ],
-    "judgments": "confirmed 2 of 2",
-    "kind": "cause_order",
-    "origin": {
-     "check": "relative_strength",
-     "ref": "round 2 F3",
-     "stage": "review"
-    },
-    "review": {
-     "history": "not_fixed",
-     "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
-     "round": 1
-    },
-    "severity": "major",
-    "status": "unresolved",
-    "summary": "(mock)",
-    "why_open": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I2",
-    "items": [
-     {
-      "id": "n3->n0",
-      "source": "n3",
-      "target": "n0",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
-      "type": "link"
-     },
-     {
-      "id": "n3",
-      "text": "claim n3 holds",
-      "type": "claim"
-     },
-     {
-      "id": "n0",
-      "text": "claim hypothesis holds",
-      "type": "claim"
-     }
-    ],
-    "judgments": "confirmed 2 of 2",
-    "kind": "link_strength",
-    "origin": {
-     "check": "sign",
-     "ref": "round 2 F1",
-     "stage": "review"
-    },
-    "review": {
-     "history": "not_fixed",
-     "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
-     "round": 1
-    },
-    "severity": "critical",
-    "status": "unresolved",
-    "summary": "(mock)",
-    "why_open": "flip_sign refused: round 1 already flipped it; a second flip would undo that"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I3",
-    "items": [
-     {
-      "claim": "n2",
-      "id": "n2-ve",
-      "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
-      "type": "report"
-     },
-     {
-      "id": "n2",
-      "text": "claim n2 holds",
-      "type": "claim"
-     }
-    ],
-    "judgments": "confirmed 2 of 2",
-    "kind": "report_strength",
-    "origin": {
-     "check": "report_direction",
-     "ref": "round 2 F6",
-     "stage": "review"
-    },
-    "review": {
-     "history": "not_fixed",
-     "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-     "round": 1
-    },
-    "severity": "critical",
-    "status": "unresolved",
-    "summary": "(mock)",
-    "why_open": "flip_report refused: round 1 already flipped it; a second flip would undo that"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I4",
-    "items": [
-     {
-      "id": "n1",
-      "text": "claim n1 holds",
-      "type": "claim"
-     }
-    ],
-    "judgments": "confirmed 2 of 2",
-    "kind": "starting_credence",
-    "origin": {
-     "check": "relative_strength",
-     "ref": "round 2 F5",
-     "stage": "review"
-    },
-    "review": {
-     "history": "not_fixed",
-     "reason": "The edit was made, then undone: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
-     "round": 1
-    },
-    "severity": "major",
-    "status": "unresolved",
-    "summary": "(mock)",
-    "why_open": "The edit was made, then undone: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I5",
-    "items": [
-     {
-      "id": "n6",
-      "text": "claim n6 holds",
-      "type": "claim"
-     }
-    ],
-    "judgments": "confirmed 2 of 2",
-    "kind": "gate_alone",
-    "origin": {
-     "check": "gate_alone",
-     "ref": "round 2 F8",
-     "stage": "review"
-    },
-    "review": {
-     "history": "not_fixed",
-     "reason": "Proposed as a change to the graph's structure, which the review never carries out.",
-     "round": 1
-    },
-    "severity": "major",
-    "status": "unresolved",
-    "summary": "(mock)",
-    "why_open": "Proposed as a change to the graph's structure, which the review never carries out."
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I6",
-    "items": [],
-    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
-    "kind": "prose",
-    "origin": {
-     "check": "prose",
-     "ref": "round 2 F9",
-     "stage": "review"
-    },
-    "review": {
-     "history": "not_fixed",
-     "reason": "Recorded as minor in round 2: no edit was made for it.",
-     "round": 2
-    },
-    "severity": "minor",
-    "status": "unresolved",
-    "summary": "(mock)",
-    "why_open": "Recorded as minor in round 2: no edit was made for it."
-   }
-  ],
-  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
-  "kinds": {
-   "band_words": {
-    "description": "A text that uses a word reserved for another strength band.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Band words"
-   },
-   "cause_order": {
-    "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
-    "found": 1,
-    "group": "numbers",
-    "repaired": false,
-    "title": "Cause order"
-   },
-   "claims_inform_each_other": {
-    "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
-    "found": 0,
-    "group": "independence",
-    "repaired": false,
-    "title": "Claims inform each other"
-   },
-   "coupled_causes": {
-    "description": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Co-parent causes"
-   },
-   "cross_strand_coupling": {
-    "description": "Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Cross-strand coupling"
-   },
-   "dangling_reference": {
-    "description": "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Dangling reference"
-   },
-   "definition_misfit": {
-    "description": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Definition"
-   },
-   "duplicate_claim": {
-    "description": "Two claims with the same prose.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Duplicate claims"
-   },
-   "empty_starting_credence": {
-    "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Empty starting-credence text"
-   },
-   "gate_alone": {
-    "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
-    "found": 1,
-    "group": "independence",
-    "repaired": true,
-    "title": "Gate acts alone"
-   },
-   "gate_coupling": {
-    "description": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Gate family"
-   },
-   "gate_strand": {
-    "description": "The claims of a gate's strand reach the gated link only through the gate: with the gate known to hold, none of them may bear on how the link's cause acts on its outcome by itself.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Gate strand acts on the link"
-   },
-   "gate_strength": {
-    "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
-    "found": 0,
-    "group": "numbers",
-    "repaired": true,
-    "title": "Gate text"
-   },
-   "inference_in_claim": {
-    "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Inference in a claim"
-   },
-   "inference_language": {
-    "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Inference language"
-   },
-   "insinuation": {
-    "description": "A claim's wording hints at the answer to the question through a route the case's links do not contain.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Insinuation"
-   },
-   "link_strength": {
-    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-    "found": 1,
-    "group": "numbers",
-    "repaired": true,
-    "title": "Link strength"
-   },
-   "missing_mechanism": {
-    "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Link mechanism"
-   },
-   "necessity_words": {
-    "description": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Necessity words"
-   },
-   "opposed_link_accounts": {
-    "description": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Link consistency"
-   },
-   "part_reveals_parts": {
-    "description": "No part's text may reveal anything about the definition's other parts.",
-    "found": 0,
-    "group": "independence",
-    "repaired": true,
-    "title": "Part texts"
-   },
-   "prose": {
-    "description": "Wording that obscures what a text says.",
-    "found": 1,
-    "group": "wording",
-    "repaired": false,
-    "title": "Prose"
-   },
-   "report_restates_claim": {
-    "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Report restates its claim"
-   },
-   "report_strength": {
-    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-    "found": 1,
-    "group": "numbers",
-    "repaired": true,
-    "title": "Report strength"
-   },
-   "restatement": {
-    "description": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Restatement"
-   },
-   "reused_source": {
-    "description": "One named source vouching for two claims, in starting-credence texts or reports.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Reused source"
-   },
-   "shared_invented_entity": {
-    "description": "Unlinked claims on independent strands that share an invented entity or phrase.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Shared invented entity"
-   },
-   "starting_credence": {
-    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-    "found": 1,
-    "group": "numbers",
-    "repaired": true,
-    "title": "Starting credence"
-   },
-   "unstated_premise": {
-    "description": "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": false,
-    "title": "Unstated premise"
-   },
-   "verdict_claim": {
-    "description": "A claim worded as a verdict or a causal denial instead of a fact.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Verdict wording"
-   }
-  },
-  "not_shown": {
-   "kinds": [
-    "entity names",
-    "prose warnings"
-   ],
-   "unconfirmed_flags": 0,
-   "unconfirmed_review_findings": 0
-  },
-  "produced_by": "review",
-  "statuses": {
-   "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
-   "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it. A minor finding of the review is listed as the reviewer raised it: the review confirms only critical and major findings."
-  },
-  "version": 1
- },
- "format": "nl-wrapper/review",
- "last_cold_confirmation": {},
  "plan_entries": {
   "n5": {
-   "after": "claim n5 holds, as revised, as revised",
+   "after": "claim n5 holds, as revised",
    "before": "sub n5 as planned",
-   "round": 2
+   "round": 1
   }
  },
  "report": {
@@ -3566,7 +2941,7 @@
   "spill_over": {},
   "step1": [
    {
-    "action": null,
+    "action": "flip_sign",
     "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
@@ -3574,10 +2949,10 @@
     "items": [
      "n3->n0"
     ],
-    "outcome": "record",
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "shift_weight",
@@ -3594,7 +2969,7 @@
     "status": "committed"
    },
    {
-    "action": null,
+    "action": "swap_weights",
     "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
@@ -3603,10 +2978,10 @@
      "n13->n12",
      "n14->n12"
     ],
-    "outcome": "record",
-    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "regen_relation",
@@ -3631,13 +3006,13 @@
     "items": [
      "n1"
     ],
-    "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": "flip_report",
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -3645,10 +3020,10 @@
     "items": [
      "n2"
     ],
-    "outcome": "record",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "rewrite_claim",
@@ -3741,6 +3116,7 @@
    "total_shift_bits": 0.34456819084815105
   }
  ],
+ "shipped_round": 1,
  "step1": {
   "case_map_notes": "mock",
   "findings": [
@@ -3786,7 +3162,7 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "powerful",
+     "to_band": "substantial",
      "type": "shift_weight"
     },
     "category": "relative_strength",
@@ -3883,7 +3259,7 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "substantial",
+     "to_band": "moderate",
      "type": "shift_report"
     },
     "category": "relative_strength",
@@ -4043,7 +3419,7 @@
     "findings": [],
     "verdict": "ready"
    },
-   "cold_reused": true,
+   "cold_reused": false,
    "confirmation": {
     "F1": {
      "action_before": {
@@ -4084,7 +3460,7 @@
       ],
       "rationale": "",
       "shared_fact": "",
-      "to_band": "powerful",
+      "to_band": "substantial",
       "type": "shift_weight"
      },
      "real": true,
@@ -4171,7 +3547,7 @@
       ],
       "rationale": "",
       "shared_fact": "",
-      "to_band": "substantial",
+      "to_band": "moderate",
       "type": "shift_report"
      },
      "real": true,
@@ -4292,14 +3668,42 @@
   ],
   "plan": [
    {
-    "action": null,
+    "action": {
+     "also_resolves": [],
+     "direction": "",
+     "items": [
+      "n3",
+      "n0"
+     ],
+     "rationale": "",
+     "shared_fact": "",
+     "to_band": "",
+     "type": "flip_sign"
+    },
     "failure_log": null,
     "fallback_used": false,
     "id": "F1",
-    "permission": null,
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
-    "size": 0,
-    "status": "record"
+    "permission": [
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     }
+    ],
+    "reason": "",
+    "size": 2,
+    "status": "committed"
    },
    {
     "action": {
@@ -4311,7 +3715,7 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "powerful",
+     "to_band": "substantial",
      "type": "shift_weight"
     },
     "failure_log": null,
@@ -4340,14 +3744,43 @@
     "status": "committed"
    },
    {
-    "action": null,
+    "action": {
+     "also_resolves": [],
+     "direction": "",
+     "items": [
+      "n12",
+      "n13",
+      "n14"
+     ],
+     "rationale": "",
+     "shared_fact": "",
+     "to_band": "",
+     "type": "swap_weights"
+    },
     "failure_log": null,
     "fallback_used": false,
     "id": "F3",
-    "permission": null,
-    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
-    "size": 0,
-    "status": "record"
+    "permission": [
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     }
+    ],
+    "reason": "",
+    "size": 4,
+    "status": "committed"
    },
    {
     "action": {
@@ -4396,12 +3829,10 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "substantial",
+     "to_band": "moderate",
      "type": "shift_report"
     },
-    "failure_log": [
-     "UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at"
-    ],
+    "failure_log": null,
     "fallback_used": false,
     "id": "F5",
     "permission": [
@@ -4422,19 +3853,46 @@
       "sign_mismatch_clear": true
      }
     ],
-    "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
+    "reason": "",
     "size": 2,
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": {
+     "also_resolves": [],
+     "direction": "",
+     "items": [
+      "n2"
+     ],
+     "rationale": "",
+     "shared_fact": "",
+     "to_band": "",
+     "type": "flip_report"
+    },
     "failure_log": null,
     "fallback_used": false,
     "id": "F6",
-    "permission": null,
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-    "size": 0,
-    "status": "record"
+    "permission": [
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     }
+    ],
+    "reason": "",
+    "size": 2,
+    "status": "committed"
    },
    {
     "action": {
@@ -4579,7 +4037,7 @@
       "usage": {
        "cache_read": 0,
        "cache_write": 0,
-       "calls": 21,
+       "calls": 22,
        "cost": 0.0,
        "in": 0,
        "out": 0
@@ -4590,7 +4048,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 30,
+      "calls": 31,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -4715,8 +4173,8 @@
    "sweep": {
     "cause_order_gate": {
      "flags_carried_over": 0,
-     "kept": 3,
-     "rejudged": 0
+     "kept": 2,
+     "rejudged": 1
     },
     "cluster_gate": {
      "flags_carried_over": 0,
@@ -4740,8 +4198,8 @@
     },
     "evidence_gate": {
      "flags_carried_over": 0,
-     "kept": 18,
-     "rejudged": 1
+     "kept": 17,
+     "rejudged": 2
     },
     "gate_alone_gate": {
      "flags_carried_over": 0,
@@ -4775,8 +4233,8 @@
     },
     "link_consistency_gate": {
      "flags_carried_over": 0,
-     "kept": 4,
-     "rejudged": 0
+     "kept": 3,
+     "rejudged": 1
     },
     "mechanism_gate": {
      "flags_carried_over": 0,
@@ -4790,8 +4248,8 @@
     },
     "premise_gate": {
      "flags_carried_over": 0,
-     "kept": 14,
-     "rejudged": 1
+     "kept": 13,
+     "rejudged": 2
     },
     "restatement_gate": {
      "flags_carried_over": 0,
@@ -5383,7 +4841,7 @@
    },
    "cause_order_gate": {
     "advisory_first": 0,
-    "checked": 0,
+    "checked": 1,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
@@ -5460,7 +4918,7 @@
    },
    "evidence_gate": {
     "advisory_first": 0,
-    "checked": 1,
+    "checked": 2,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
@@ -5515,7 +4973,7 @@
    },
    "link_consistency_gate": {
     "advisory_first": 0,
-    "checked": 0,
+    "checked": 1,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
@@ -5548,7 +5006,7 @@
    },
    "premise_gate": {
     "advisory_first": 0,
-    "checked": 1,
+    "checked": 2,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0

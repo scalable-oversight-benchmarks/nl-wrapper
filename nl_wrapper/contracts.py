@@ -69,8 +69,8 @@ class QcReport(TypedDict, total=False):
     qc_rounds: list
     usage: dict
     # the review's own report only
-    final_report: dict        # the last round's report
-    review: dict              # rounds, stopped, committed, usage
+    final_report: dict        # the shipped round's report
+    review: dict              # rounds, shipped_round, stopped, committed, usage
     judge_failures: Dict[str, list]
 
 
@@ -93,17 +93,20 @@ class ReviewRound(TypedDict, total=False):
 
 
 class ReviewJson(TypedDict, total=False):
-    """`review.json`: the whole review's record (the last round's, with every
-    round's table and edits)."""
+    """`review.json`: the whole review's record (the SHIPPED round's, D-174:
+    the round with the fewest confirmed critical/major findings, with every
+    round's table and the edits up to it)."""
     format: str               # REVIEW_FORMAT
     version: int              # REVIEW_VERSION
     step1: dict               # the editing review, its merge and confirmation
-    cold_review: dict         # the cold read after the last round's edits
-    sweep: QcReport           # the last round's sweep
-    edits: list               # every committed edit, every round
+    cold_review: dict         # the cold read after the shipped round's edits
+    sweep: QcReport           # the shipped round's sweep
+    edits: list               # every committed edit up to the shipped round
     rounds: List[ReviewRound]
     stopped: str              # why the review stopped
-    earlier_rounds: list      # the earlier rounds' full records
+    shipped_round: int        # the round whose case ships (D-174)
+    earlier_rounds: list      # the rounds before it, full records
+    later_rounds: list        # the rounds after it, full records (not shipped)
     plan_entries: dict        # the plan entries the review replaced
     last_cold_confirmation: dict
     final_issues: dict        # the outsider issues file

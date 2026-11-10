@@ -17,11 +17,11 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 4,
+   "critical_major": 2,
    "minor": 1
   }
  },
- "edits_committed": 13,
+ "edits_committed": 8,
  "issues": 0,
  "pipeline_checks": {
   "persisting": {},
@@ -30,9 +30,9 @@
  },
  "plan_entries": {
   "n6": {
-   "after": "claim n6 holds, as revised, as revised",
+   "after": "claim n6 holds, as revised",
    "before": "sub n6 as planned",
-   "round": 2
+   "round": 1
   }
  },
  "rounds": [
@@ -69,49 +69,21 @@
    "total_shift_bits": 0.9363566141885658
   }
  ],
+ "shipped_round": 1,
  "step1_not_fixed": [
   {
-   "action": null,
+   "action": "flip_sign",
    "amendment": "",
-   "category": "relative_strength",
+   "category": "sign",
    "confirmation": "confirmed 2 of 2",
-   "id": "F3",
+   "id": "F1",
    "items": [
-    "n1->n2",
-    "n3->n2"
-   ],
-   "outcome": "record",
-   "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
-   "severity": "major",
-   "status": "record"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "n1"
+    "n11->n0"
    ],
    "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the report of n1 reads at 3.682x, not its number 9.4441x: its number must move to the step it reads at",
-   "severity": "major",
-   "status": "carry_over"
-  },
-  {
-   "action": null,
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F6",
-   "items": [
-    "n2"
-   ],
-   "outcome": "record",
-   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+   "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
    "severity": "critical",
-   "status": "record"
+   "status": "carry_over"
   },
   {
    "action": "delete_gate",

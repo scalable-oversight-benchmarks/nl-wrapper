@@ -1,10 +1,12 @@
 # Review summary: the findings still standing
 
-Verdict (the last cold review): **ready** · issues: 1 · edits committed: 10
+Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 6
 
 ## Rounds
 
 Stopped: the round cap (2)
+
+Shipped: round 1's case (the fewest confirmed critical/major findings)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -13,7 +15,7 @@ Stopped: the round cap (2)
 
 Plan entries replaced by the review: n4
 
-## The last cold review of the reviewed graph (rubric Part A, no pipeline findings): 0 critical/major and 0 minor finding(s)
+## The cold review of the shipped graph (rubric Part A, no pipeline findings): 0 critical/major and 0 minor finding(s)
 
 - none
 
@@ -23,18 +25,16 @@ Plan entries replaced by the review: n4
 
 ## Pipeline checks newly flagging items the review edited
 
-- n9->n0: edge_gate (magnitude): judge landed 2 bands from gold (weak vs substantial); judge landed 2 bands from gold (weak vs substantial); CONFIRMED (2 of 2 judgments)
+- none
 
 ## Pipeline checks newly flagging items the review left alone
 
 - none
 
-## Findings of the last round not fixed: 5 critical/major and 1 minor finding(s)
+## Findings of the last round not fixed: 3 critical/major and 1 minor finding(s)
 
-- **F1** (critical, sign) [n1->n0] — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)
-- **F6** (critical, report_direction) [n2] — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
-- **F3** (major, relative_strength) [n0->n16, n15->n16] — swap_weights: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)
-- **F5** (major, relative_strength) [n1] — shift_report: carry_over — unit failed: UnitFailed: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at
+- **F1** (critical, sign) [n1->n0] — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)
+- **F3** (major, relative_strength) [n0->n16, n15->n16] — swap_weights: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)
 - **F8** (major, gate_alone) [n3] — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
 
 Minor (1):

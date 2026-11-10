@@ -2,6 +2,8 @@
 
 Stopped: the round cap (2)
 
+Shipped: round 1's case
+
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 8 | 1 | 8 | 7 | ready | 0 (0) | 0 | 0 | 0.22 | 182 | $0.00 |

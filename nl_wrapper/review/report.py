@@ -243,6 +243,7 @@ def review_summary(review, report):
         "advisory": report.get("advisory") or {},
         "rounds": review.get("rounds") or [],
         "stopped": review.get("stopped"),
+        **({"shipped_round": review["shipped_round"]} if review.get("shipped_round") else {}),
         "plan_entries": review.get("plan_entries") or {},
     }
 
@@ -250,15 +251,17 @@ def review_summary(review, report):
 def render_summary_md(s, title="Review summary: the findings still standing"):
     sev = {"critical": 0, "major": 1, "minor": 2}
     lines = [f"# {title}", "",
-             f"Verdict (the last cold review): **{s['verdict']}** · issues: {s['issues']} · "
-             f"edits committed: {s['edits_committed']}", ""]
+             f"Verdict (the shipped round's cold review): **{s['verdict']}** · "
+             f"issues: {s['issues']} · edits committed: {s['edits_committed']}", ""]
     if s.get("rounds"):
         lines += ["## Rounds", "", f"Stopped: {s['stopped']}", "",
+                  *([f"Shipped: round {s['shipped_round']}'s case (the fewest confirmed "
+                     f"critical/major findings)", ""] if s.get("shipped_round") else []),
                   *rounds_table_md(s["rounds"]), ""]
         if s.get("plan_entries"):
             lines += [f"Plan entries replaced by the review: "
                       f"{', '.join(sorted(s['plan_entries'], key=natural_key))}", ""]
-    lines += ["## The last cold review of the reviewed graph (rubric Part A, no pipeline "
+    lines += ["## The cold review of the shipped graph (rubric Part A, no pipeline "
               f"findings): {counts_text(s['cold_review'])}", ""]
     conf = s.get("cold_confirmation") or {}
 

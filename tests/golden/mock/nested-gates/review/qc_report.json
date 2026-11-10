@@ -734,7 +734,7 @@
   "agreement": [],
   "band_words_left_by_design": {},
   "cleared": {},
-  "issues": 1,
+  "issues": 0,
   "persisting": {},
   "proposals": [
    {
@@ -748,11 +748,7 @@
     "note": "illegal proposal: the gate's cluster has other claims"
    }
   ],
-  "regressions": {
-   "n9->n0": [
-    "edge_gate (magnitude): judge landed 2 bands from gold (weak vs substantial); judge landed 2 bands from gold (weak vs substantial); CONFIRMED (2 of 2 judgments)"
-   ]
-  },
+  "regressions": {},
   "spill_over": {},
   "step1": [
    {
@@ -765,7 +761,7 @@
      "n1->n0"
     ],
     "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
+    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
     "severity": "critical",
     "status": "carry_over"
    },
@@ -794,7 +790,7 @@
      "n15->n16"
     ],
     "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)",
+    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)",
     "severity": "major",
     "status": "carry_over"
    },
@@ -821,13 +817,13 @@
     "items": [
      "n1"
     ],
-    "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": "flip_report",
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -835,10 +831,10 @@
     "items": [
      "n2"
     ],
-    "outcome": "record",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "rewrite_claim",
@@ -904,7 +900,7 @@
      "n1->n0"
     ],
     "outcome": "fixed",
-    "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
+    "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
     "severity": "critical",
     "status": "committed"
    }
@@ -1175,13 +1171,14 @@
   }
  },
  "review": {
-  "carried_over": 3,
+  "carried_over": 2,
   "committed": 10,
   "findings": {
    "critical_major": 8,
    "minor": 1
   },
   "rounds": 2,
+  "shipped_round": 1,
   "step1_verdict": "not_ready",
   "stopped": "the round cap (2)",
   "usage": {
