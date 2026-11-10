@@ -203,10 +203,10 @@ tolerable, two or more is a finding (A6.7):
    report. Two scale steps or more from its number is major. Also major:
    - **order:** the causes of one outcome, or the outcomes of one cause,
      read in a different order from their numbers. Two links are in an
-     order only when their multipliers clearly differ: where the stronger
-     is under 1.37 times the weaker (3.4 against 4.2), the two are level
-     and no order between them is a finding, even when their scale words
-     sit a step apart. Judge an order from
+     order only when their scale words sit two or more steps apart (weak
+     against substantial; never moderate against substantial): the judge
+     reads each link's text with its claims, so a closer pair is no
+     finding. Judge an order from
      the claims alone: which cause, on what its own claim states, would
      move the odds of the outcome more (or which outcome the cause would
      move more)? Never from the link texts: written to their numbers,
@@ -588,7 +588,10 @@ carpenters do every repair on the estate" against the outcome "the sluice
 was mended by the mill's carpenters"; a gate claim whose spare pumps "keep
 the cellar dry" whatever the cause does). Rewrite the claim
 (`rewrite_claim`, or `replace_fact` for a gate alone in its side branch),
-and name in your rationale the words that make the tie.
+and name in your rationale the words that make the tie. A gate with
+claims of its own behind it takes `rewrite_claim`: the rewrite carries
+the gate's own links and its gate text with it in the same edit, and
+each is checked. That reach is no reason to record the finding.
 
 A claim rewrite is the last resort among these, chosen only when no
 number, text, gate-text or report edit can carry the fix: every other

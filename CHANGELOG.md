@@ -102,9 +102,13 @@ file's shape changes, and files of earlier versions are not kept loading
     version and the name of its issues file.
   - `viewer.issues_from_file` is gone (`viewer.final_issues` replaces it).
 
-- Review (minor, contract): rubric A6.7 says when two links are in an
-  order at all: only when the stronger multiplier is at least 1.37 times
-  the weaker (D-190). The reviewers and their confirmers read it.
+- Review (minor, contract): two rubric lines.
+  - A6.7: two links are in an order only when their scale words sit two or
+    more steps apart (D-192; a first version said 1.37 times, D-190).
+  - A gate claim at fault whose gate has claims of its own behind it takes
+    `rewrite_claim`; that the rewrite carries the gate's own links with it
+    is no reason to record the finding (nested-1008: recorded in both
+    rounds as "replace_fact is unavailable").
 
 - Stage 2 (minor): the cause-order check ranks two causes only when their
   links are TWO or more strength bands apart (`qc.CAUSE_ORDER_GAP` 2, was
