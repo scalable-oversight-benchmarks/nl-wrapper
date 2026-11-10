@@ -19,7 +19,9 @@ from .schemas import (
     BranchPlan,
     CauseOrderVerdict,
     ClaimEditCheck,
+    ColdRepeat,
     ColdReviewResult,
+    ColdUnion,
     ConfirmVerdict,
     ConstituentLeak,
     ConstituentLeakVerdict,
@@ -306,6 +308,16 @@ def _review(o, schema, user):
     return _mock_review_plan(user)
 
 
+def _cold_union(o, schema, user):
+    """A second-list finding worded as a first-list one repeats it."""
+    first, second = user.split("THE SECOND LIST:")
+    said = lambda block: [line[2:].split(" ", 1) for line in block.splitlines()  # noqa: E731
+                          if line.startswith("- ")]
+    seen = {rest: fid for fid, rest in said(first)}
+    return ColdUnion(repeats=[ColdRepeat(second_id=fid, same_as=seen[rest])
+                              for fid, rest in said(second) if rest in seen])
+
+
 def _review_stances(o, schema, user):
     refs = re.findall(r"^(P\d+) ", user.split("NO STANCE YET", 1)[-1], flags=re.M)
     return StanceList(findings_list=[FindingStance(ref=r, stance="endorse", severity="major",
@@ -380,6 +392,7 @@ _KINDS = {
     "review": _review,
     "review_cold": _review,
     "review_cold_last": _review,
+    "review_cold_union": _cold_union,
     "review_permission": _fixed(lambda: PermissionVerdict(
         defect_real=True, edit_fixes_it=True, creates_problem=False,
         sign_mismatch_clear=True, reason="mock: permitted")),

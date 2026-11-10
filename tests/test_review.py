@@ -403,8 +403,86 @@ def test_review_folder_end_to_end(plain_run, full_review):
     # own cold read in round 1, and every earlier round's after-edits read
     assert Cl.effort_for(R.COLD_KIND) == Cl.effort_for(R.COLD_KIND_LAST) == "medium"
     calls, ran = full_review.calls, len(res["review"]["rounds"])
-    assert calls.count(R.COLD_KIND_LAST) == (1 if ran == R.ROUNDS else 0)
-    assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < R.ROUNDS else 0)
+    # every cold review is two readings (D-196)
+    two = R.COLD_READINGS
+    assert calls.count(R.COLD_KIND_LAST) == (two if ran == R.ROUNDS else 0)
+    assert calls.count(R.COLD_KIND) == two * (1 + (ran - 1) + (1 if ran < R.ROUNDS else 0))
+
+
+def _cold_state(readings, union):
+    """A bare review state whose cold readings answer `readings` (None: the
+    call fails; side by side, so in either order) and whose join answers
+    `union(first lines, second lines)` (None: the join fails)."""
+    import threading
+
+    from nl_wrapper.schemas import ColdReviewFinding as F
+    from nl_wrapper.schemas import ColdReviewResult
+    todo, asked, lock = list(readings), [], threading.Lock()
+
+    def structured(kind, schema, system, user):
+        with lock:
+            asked.append((kind, user))
+            got = None if kind == "review_cold_union" else todo.pop(0)
+        if kind == "review_cold_union":
+            if union is None:
+                raise RuntimeError("timed out")
+            first, second = user.split("THE SECOND LIST:")
+            return union(first.splitlines(), second.splitlines())
+        if got is None:
+            raise RuntimeError("timed out")
+        return ColdReviewResult(verdict="not_ready", findings=[
+            F(id=f"F{i}", severity=sev, items=[item], why_it_misleads=why)
+            for i, (sev, item, why) in enumerate(got, 1)])
+
+    def try_(what, fn, default=None):
+        try:
+            return fn()
+        except RuntimeError:
+            return default
+    st = SimpleNamespace(d=SimpleNamespace(try_=try_), cold_readings=[],
+                         client=SimpleNamespace(structured=structured), say=lambda *_: None)
+    return st, asked
+
+
+def test_a_cold_review_is_two_readings_joined_into_one():
+    """D-196: the cold review is read twice, side by side, and joined: a
+    finding of the second reading that repeats one of the first is dropped
+    (the graver severity kept), every other is added under a new id. One
+    reading failing leaves the other; the join failing adds everything."""
+    from nl_wrapper.schemas import ColdRepeat, ColdUnion
+    one = [("minor", "n1", "the route"), ("major", "n2", "the firm")]
+    two = [("major", "n1", "the same route"), ("major", "n3", "the ledger")]
+
+    def union(first, second):
+        """The two findings on the route are one; an answer that names a
+        finding neither list has is ignored."""
+        fid = lambda lines: next(ln.split()[1] for ln in lines if "route" in ln)  # noqa: E731
+        return ColdUnion(repeats=[ColdRepeat(second_id=fid(second), same_as=fid(first)),
+                                  ColdRepeat(second_id="S9", same_as="F1"),
+                                  ColdRepeat(second_id="S1", same_as="F7")])
+    st, asked = _cold_state([one, two], union)
+    got = R.cold_readings(st, "{}")
+    assert sorted((f.id, f.severity, f.items[0]) for f in got.findings)[0][0] == "F1"
+    assert sorted((f.severity, f.items[0]) for f in got.findings) == [
+        ("major", "n1"), ("major", "n2"), ("major", "n3")]
+    assert sorted(f.id for f in got.findings) == ["F1", "F2", "F3"]
+    assert st.cold_readings == [{"kind": R.COLD_KIND, "readings": [2, 2], "joined": True,
+                                 "repeats": 1, "union": 3}]
+    kinds = [k for k, _u in asked]
+    assert kinds.count(R.COLD_KIND) == 2 and kinds[-1] == "review_cold_union"
+    # the join reads both lists, the second under ids of its own
+    assert "THE FIRST LIST:\n- F1 (" in asked[-1][1] and "\n- S2 (" in asked[-1][1]
+    # one reading failed: the other is the review, and nothing is joined
+    st, asked = _cold_state([None, two], None)
+    assert [f.items for f in R.cold_readings(st, "{}").findings] == [["n1"], ["n3"]]
+    assert [k for k, _u in asked].count("review_cold_union") == 0
+    # the join failed: every finding of both readings
+    st, asked = _cold_state([one, two], None)
+    assert len(R.cold_readings(st, "{}").findings) == 4
+    assert st.cold_readings[0]["joined"] is False
+    # both failed: no review
+    st, asked = _cold_state([None, None], None)
+    assert R.cold_readings(st, "{}") is None
 
 
 @needs_pf
@@ -417,7 +495,7 @@ def test_report_only_changes_nothing_and_writes_no_reviewed_graph(report_only_re
     # (the mock's independent read finds nothing, so nothing to merge); the
     # independent read is the cold read at medium (2026-11-05)
     assert sorted(set(calls)) == ["review", "review_cold", "review_confirm"]
-    assert calls.count("review") == calls.count("review_cold") == 1
+    assert calls.count("review") == 1 and calls.count("review_cold") == R.COLD_READINGS
     # the cold read answered (a kind the mock did not know failed it quietly)
     assert res["review"]["step1"]["hybrid"]["cold"] is not None
     conf = res["review"]["step1"]["hybrid"]["confirmation"]
@@ -1420,7 +1498,7 @@ def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path, report_o
     # round's cold review after its edits only
     assert kinds.count("review") == len(res["review"]["rounds"]) - 1
     assert (kinds.count(R.COLD_KIND) + kinds.count(R.COLD_KIND_LAST)
-            == len(res["review"]["rounds"]))
+            == R.COLD_READINGS * len(res["review"]["rounds"]))
     assert [f["id"] for f in res["review"]["step1"]["findings"]] == \
         [f["id"] for f in first["review"]["step1"]["findings"]]
     assert res["review"]["step1"]["ledger"] == first["review"]["step1"]["ledger"]
@@ -2043,14 +2121,16 @@ def test_rounds_run_on_their_own_output_until_the_cap_and_resume_finished(plain_
         # a round's summary is a round summary, never a "final" review
         assert (out / f"round-{k}" / "round-summary.json").exists()
         assert not list((out / f"round-{k}").glob("final-*"))
-    # one cold review beside round 1's editing review; later rounds reuse
-    # the previous round's cold review after its edits
+    # one cold review (two readings each, D-196) beside round 1's editing
+    # review; later rounds reuse the previous round's cold review after its
+    # edits
     finals = [c for c in calls if c[0] in (R.COLD_KIND, R.COLD_KIND_LAST)
               and c[1] == "ColdReviewResult"]
     edits = [c for c in calls if c[0] == "review" and c[1] == "ReviewResult"]
-    assert len(finals) == 4 and len(edits) == 3
-    # at medium, but the third (last) round's after its edits, at high
-    assert [c[0] for c in finals] == [R.COLD_KIND] * 3 + [R.COLD_KIND_LAST]
+    two = R.COLD_READINGS
+    assert len(finals) == 4 * two and len(edits) == 3
+    # the third (last) round's after its edits has its own call kind
+    assert [c[0] for c in finals] == [R.COLD_KIND] * 3 * two + [R.COLD_KIND_LAST] * two
     assert "EARLIER ROUNDS" not in edits[0][2]
     assert "EARLIER ROUNDS" in edits[1][2] and "Round 1:" in edits[1][2]
     assert "Round 2:" in edits[2][2]
@@ -2119,7 +2199,8 @@ def test_the_rounds_always_run_to_the_cap(plain_run, tmp_path):
     assert [r["round"] for r in res["review"]["rounds"]] == [1, 2]
     assert res["review"]["stopped"] == "the round cap (2)"
     kinds = [c[0] for c in calls]
-    assert kinds.count(R.COLD_KIND) == 2 and kinds.count(R.COLD_KIND_LAST) == 1
+    two = R.COLD_READINGS
+    assert kinds.count(R.COLD_KIND) == 2 * two and kinds.count(R.COLD_KIND_LAST) == two
     assert not hasattr(R, "stop_reason")
 
 
@@ -2484,8 +2565,10 @@ def test_a_rounds_edits_are_labelled_by_their_verdicts(plain_run, tmp_path, verd
     # is re-checked, after the last round
     assert "own edits" not in log
     assert not [u for k, u in calls[:edits[1]] if "raised on an earlier text" in u]
-    # one editing reading a round, the cold one beside round 1's, one after each
-    assert sum(k in ("review", R.COLD_KIND, R.COLD_KIND_LAST) for k, _u in calls) == 5
+    # one editing reading a round; a cold review (two readings) beside round
+    # 1's and after each round's edits
+    assert sum(k in ("review", R.COLD_KIND, R.COLD_KIND_LAST)
+               for k, _u in calls) == 2 + 3 * R.COLD_READINGS
     saved = json.loads((out / "round-1" / "review.json").read_text())
     assert [r["outcome"] for r in saved["report"]["step1"]] == \
         [r["outcome"] for r in r1["report"]["step1"]]
@@ -2584,7 +2667,7 @@ def test_a_failed_cold_read_after_the_edits_is_unknown_never_clean(plain_run, tm
     def mock(kind, schema, system, user):
         if kind in (R.COLD_KIND, R.COLD_KIND_LAST) and schema.__name__ == "ColdReviewResult":
             calls.append(kind)
-            if len(calls) > 1:                  # every read after round 1's first
+            if len(calls) > R.COLD_READINGS:    # every read after round 1's first
                 raise RuntimeError("timed out")
         return base(kind=kind, schema=schema, system=system, user=user)
     res = R.review_folder(plain_run, LLMClient(mock=mock), out=tmp_path / "rv",
@@ -2594,7 +2677,8 @@ def test_a_failed_cold_read_after_the_edits_is_unknown_never_clean(plain_run, tm
     assert rv["stopped"] == "the round cap (2)"     # never "no critical or major"
     # round 2 read the case afresh beside its editing review (it failed too)
     assert rv["step1"]["hybrid"]["cold_reused"] is False
-    assert len(calls) == 1 + 2 + 1 + 2      # each read after the edits tried twice
+    # each read after the edits tried twice, every try two readings
+    assert len(calls) == R.COLD_READINGS * (1 + 2 + 1 + 2)
 
 
 @needs_pf

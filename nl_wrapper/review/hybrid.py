@@ -6,13 +6,15 @@ One full read finds about half the problems, and severity drifts between
 reads (D-50). So two reads run side by side: the editing review (with the
 pipeline's findings) and a cold review (rubric Part A only, no findings).
 One call merges them, and every finding is confirmed by separate judgments
-before any edit is planned (D-176).
+before any edit is planned (D-176). A cold review is itself two readings
+made side by side and joined (`cold_readings`, D-196).
 """
 
 from .. import issues as issues_file
 from .. import qc as qc_checks
 from ..schemas import (
     ColdReviewResult,
+    ColdUnion,
     ConfirmVerdict,
     MergeResult,
     ReviewAction,
@@ -27,9 +29,11 @@ from .ledger import counts_text, severity_counts
 from .legality import legality_text
 from .permission import describe_action
 from .prompts import (
+    COLD_UNION_SYSTEM,
     case_message,
     cold_message,
     cold_system,
+    cold_union_message,
     confirm_system,
     grade_system,
     merge_system,
@@ -104,6 +108,59 @@ COLD_KIND, COLD_KIND_LAST = "review_cold", "review_cold_last"
 def run_cold_review(client, doc, kind=COLD_KIND):
     return client.structured(kind=kind, schema=ColdReviewResult,
                              system=cold_system(), user=cold_message(doc))
+
+
+#: how many cold readings are made of one case, side by side (D-196)
+COLD_READINGS = 2
+
+
+def cold_readings(st, doc, kind=COLD_KIND):
+    """A cold review of one case: `COLD_READINGS` readings made side by
+    side and joined into one (D-196). One call says which of the second
+    reading's findings repeat one of the first's; the rest are added under
+    new ids, and a repeated finding takes the graver of its two severities
+    (the confirmation rates every finding afresh). A reading that failed is
+    left out; the join failing adds every finding of the second reading,
+    repeats and all. Returns the joined review (None when every reading
+    failed) and records the counts (`st.cold_readings`)."""
+    d = st.d
+    with ThreadPool(max_workers=COLD_READINGS) as ex:
+        got = [f.result() for f in [
+            ex.submit(lambda: d.try_("cold review", lambda: run_cold_review(
+                st.client, doc, kind=kind))) for _ in range(COLD_READINGS)]]
+    got = [g for g in got if g is not None]
+    rec = {"kind": kind, "readings": [len(g.findings) for g in got]}
+    st.cold_readings.append(rec)
+    if len(got) < 2:
+        return got[0] if got else None
+    first, second = got
+    again = [f.model_copy(update={"id": f"S{i}"}) for i, f in enumerate(second.findings, 1)]
+    same = {}
+    if first.findings and again:
+        union = d.try_("cold review join", lambda: st.client.structured(
+            kind="review_cold_union", schema=ColdUnion, system=COLD_UNION_SYSTEM,
+            user=cold_union_message(finding_lines(first.findings),
+                                    finding_lines(again))))
+        rec["joined"] = union is not None
+        ids, theirs = {f.id for f in first.findings}, {f.id for f in again}
+        same = {r.second_id: r.same_as for r in (union.repeats if union else [])
+                if r.same_as in ids and r.second_id in theirs}
+    out, taken = {f.id: f for f in first.findings}, {f.id for f in first.findings}
+    for f in again:
+        if f.id in same:
+            old = out[same[f.id]]
+            if severity_rank(f.severity) < severity_rank(old.severity):   # the graver
+                out[old.id] = old.model_copy(update={"severity": f.severity})
+            continue
+        new = next(f"F{i}" for i in range(1, len(taken) + 2) if f"F{i}" not in taken)
+        taken.add(new)
+        out[new] = f.model_copy(update={"id": new})
+    rec.update(repeats=len(same), union=len(out))
+    st.say(f"cold review: two readings, {rec['readings'][0]} and {rec['readings'][1]} "
+           f"finding(s); {len(same)} repeated, {len(out)} in all")
+    return first.model_copy(update={
+        "verdict": "ready" if first.verdict == second.verdict == "ready" else "not_ready",
+        "findings": list(out.values())})
 
 
 #: the verdict recorded for a cold read after the edits that gave no
@@ -330,8 +387,8 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
     with ThreadPool(max_workers=2) as ex:
         f_edit = ex.submit(lambda: d.try_("whole-graph review", lambda: run_review(
             st.client, doc, plist, leg, earlier)))
-        f_cold = None if reused else ex.submit(lambda: d.try_(
-            "cold review", lambda: run_cold_review(st.client, strip_for_cold(doc))))
+        f_cold = None if reused else ex.submit(
+            lambda: cold_readings(st, strip_for_cold(doc)))
         editing, cold = f_edit.result(), (cold if reused else f_cold.result())
     rec = {"editing_findings": severity_counts(editing.findings) if editing else None,
            "cold": cold.model_dump() if cold else None,

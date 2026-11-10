@@ -556,6 +556,7 @@ CALL_KINDS = {
     # medium (D-123)
     "review": ("review", "medium"), "review_cold": ("review", "medium"),
     "review_cold_last": ("review", "medium"), "review_permission": ("review", None),
+    "review_cold_union": ("review", None),
     "review_edit": ("review", None), "review_stances": ("review", None),
     "review_merge": ("review", "medium"), "review_confirm": ("review", None),
     "review_grade": ("review", None),

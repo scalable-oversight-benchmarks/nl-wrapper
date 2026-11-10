@@ -102,6 +102,9 @@ class ReviewState:
     case0: str = ""
     texts0: dict = None
     gate_checks: list = field(default_factory=list)
+    #: per cold review of the round: {"kind", "readings": [findings per
+    #: reading], "repeats", "union", "joined"} (D-196)
+    cold_readings: list = field(default_factory=list)
     retry_note: str = ""
     #: each claim's q, read from the round's document (`review_decoration`)
     q: dict = field(default_factory=dict)

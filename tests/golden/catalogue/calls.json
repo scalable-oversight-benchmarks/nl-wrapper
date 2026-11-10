@@ -84,6 +84,7 @@
    "review_cold",
    "review_cold_last",
    "review_permission",
+   "review_cold_union",
    "review_edit",
    "review_stances",
    "review_merge",

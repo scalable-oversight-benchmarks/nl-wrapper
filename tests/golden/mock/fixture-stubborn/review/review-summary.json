@@ -49,7 +49,7 @@
  "plan_entries": {},
  "rounds": [
   {
-   "calls": 54,
+   "calls": 56,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 7,
@@ -70,7 +70,7 @@
    "total_shift_bits": 0.775483791106848
   },
   {
-   "calls": 35,
+   "calls": 36,
    "cold_verdict": "ready",
    "committed": 3,
    "confirmed": 7,

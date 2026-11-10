@@ -48,6 +48,31 @@ for a reader who never saw this rubric: item ids allowed, no rubric
 terms). Propose no edits."""
 
 
+#: the join of two cold reviews of one case (D-196): which of the second
+#: reading's findings repeat one of the first's
+COLD_UNION_SYSTEM = """\
+Two reviewers read the same fictional case file independently, and each
+listed the defects found. You get both lists. A finding names the items at
+fault (claim ids, "x->y" links and report ids such as "n7-ve"), says why
+they mislead and quotes the words.
+
+For each finding of the SECOND list, decide whether it states the same
+defect as a finding of the first list: the same items at fault for the
+same reason, however worded. Two findings on one item for different
+reasons are different defects. A finding that covers more items, or
+fewer, for the same reason is the same defect.
+
+Return `repeats`: one entry for each finding of the second list that
+repeats a finding of the first, with its id (`second_id`) and the id of
+the first-list finding it repeats (`same_as`). Leave out every finding
+of the second list that states a defect the first list does not have."""
+
+
+def cold_union_message(first, second):
+    """Both readings' findings, as `finding_lines` words them."""
+    return ("THE FIRST LIST:\n" + first + "\n\nTHE SECOND LIST:\n" + second)
+
+
 def review_system():
     return rubric("AB") + "\n\n" + _OUTPUT_EDIT
 

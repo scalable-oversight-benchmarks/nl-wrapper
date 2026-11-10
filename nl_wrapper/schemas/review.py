@@ -92,6 +92,18 @@ class MergeResult(BaseModel):
     added: List[ReviewFinding] = []
 
 
+class ColdRepeat(BaseModel):
+    second_id: str          # a finding of the second reading
+    same_as: str            # the first reading's finding it repeats
+
+
+class ColdUnion(BaseModel):
+    """The second reading's findings that repeat one of the first's."""
+    # two cold reviews of one case, joined (D-196); `repeats` is REQUIRED
+    # (empty when nothing repeats): no answer is never "all new"
+    repeats: List[ColdRepeat]
+
+
 class ConfirmVerdict(BaseModel):
     """One judgment on one finding: is it real, and how severe."""
     # `real` is REQUIRED: a missing answer must never read as a confirmed

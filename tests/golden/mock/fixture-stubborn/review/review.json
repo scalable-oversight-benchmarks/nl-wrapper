@@ -1,4 +1,15 @@
 {
+ "cold_readings": [
+  {
+   "kind": "review_cold_last",
+   "readings": [
+    0,
+    0
+   ],
+   "repeats": 0,
+   "union": 0
+  }
+ ],
  "cold_review": {
   "case_map_notes": "mock",
   "findings": [],
@@ -6,6 +17,26 @@
  },
  "earlier_rounds": [
   {
+   "cold_readings": [
+    {
+     "kind": "review_cold",
+     "readings": [
+      0,
+      0
+     ],
+     "repeats": 0,
+     "union": 0
+    },
+    {
+     "kind": "review_cold",
+     "readings": [
+      0,
+      0
+     ],
+     "repeats": 0,
+     "union": 0
+    }
+   ],
    "cold_review": {
     "case_map_notes": "mock",
     "findings": [],
@@ -2195,7 +2226,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 54,
+    "calls": 56,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -4499,7 +4530,7 @@
  },
  "rounds": [
   {
-   "calls": 54,
+   "calls": 56,
    "cold_verdict": "ready",
    "committed": 5,
    "confirmed": 7,
@@ -4520,7 +4551,7 @@
    "total_shift_bits": 0.775483791106848
   },
   {
-   "calls": 35,
+   "calls": 36,
    "cold_verdict": "ready",
    "committed": 3,
    "confirmed": 7,
@@ -6068,7 +6099,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 89,
+  "calls": 92,
   "cost": 0.0,
   "in": 0,
   "out": 0

@@ -20,13 +20,13 @@ from .hybrid import (
     COLD_KIND,
     COLD_KIND_LAST,
     cold_of,
+    cold_readings,
     confirm_findings,
     confirmation_note,
     earlier_rounds_text,
     failed_cold,
     grade_issues,
     hybrid_step1,
-    run_cold_review,
 )
 from .ledger import counts_text, findings_list, findings_list_text, item_label, severity_counts
 from .legality import edit_sig, legality
@@ -214,8 +214,7 @@ def _sweep_and_cold(st, new_doc, state, progress):
         # issues file: it reads at high effort (COLD_KIND_LAST)
         kind = COLD_KIND_LAST if st.history.round >= st.history.of else COLD_KIND
         def cold():
-            return d.try_("cold review", lambda: run_cold_review(
-                st.client, strip_for_cold(new_doc), kind=kind))
+            return cold_readings(st, strip_for_cold(new_doc), kind=kind)
         # one retry: a failed read leaves the round's findings unknown
         f_cold = ex.submit(_saved_or, st, state, progress, "cold_review",
                            lambda: cold() or cold())
@@ -246,6 +245,7 @@ def _review_record(st, result, plist, planned, swept, cold_after, report, u0):
                             for p in planned]},
         "edits": st.edits,
         "gate_checks": st.gate_checks,
+        "cold_readings": st.cold_readings,
         "sweep": swept,
         "cold_review": cold_after.model_dump(),
         "report": report,

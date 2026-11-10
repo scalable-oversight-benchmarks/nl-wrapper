@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): every cold review is two readings made side by side and
+  joined into one (D-196). A new call, `review_cold_union`, says which of
+  the second reading's findings repeat one of the first's; the others are
+  added, and every finding is confirmed as before. About one more reading
+  and one small call per cold review (three cold reviews in a two-round
+  run). A round's `review.json` records the counts (`cold_readings`).
 - Review (minor): a NEW report (`regen_observation`) that passes its own
   check but reads at another step of its direction is kept, and its
   number moves to that step (D-195). For a critical or major finding with

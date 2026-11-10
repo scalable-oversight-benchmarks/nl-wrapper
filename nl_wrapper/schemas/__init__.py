@@ -65,8 +65,10 @@ from .planning import (  # noqa: F401  (the package's API)
 )
 from .review import (  # noqa: F401  (the package's API)
     ClaimEditCheck,
+    ColdRepeat,
     ColdReviewFinding,
     ColdReviewResult,
+    ColdUnion,
     ConfirmVerdict,
     EditedClauses,
     FindingStance,
