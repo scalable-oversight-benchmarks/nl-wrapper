@@ -2668,14 +2668,6 @@
   "claims:end",
   "",
   "a3754166f580",
-  "6b063b81ee43",
-  "689bef530b99"
- ],
- [
-  "qc_isolation",
-  "claims:end",
-  "",
-  "a3754166f580",
   "853b3bd1dd7e",
   "689bef530b99"
  ],
@@ -2909,6 +2901,14 @@
   "",
   "c5a2babca225",
   "f51b7ddbbcb3",
+  "689bef530b99"
+ ],
+ [
+  "qc_isolation",
+  "review:edits",
+  "",
+  "a3754166f580",
+  "6b063b81ee43",
   "689bef530b99"
  ],
  [

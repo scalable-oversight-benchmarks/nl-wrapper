@@ -916,7 +916,17 @@ def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tm
     assert R.execute_unit(st, alts[0]) and st.d.emap[k] == w0
 
 
-def _claim_edit_verdict(st, verdict):
+def _informing(others):
+    """An isolation verdict: the claim under test informs each of `others`."""
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    return IsolationVerdict(links=[
+        IsolationLink(other=o, inference="both turn on the ferry", carrier="the ferry")
+        for o in others])
+
+
+def _claim_edit_verdict(st, verdict, informs=()):
+    """Mocks for a claim rewrite: the claim-edit judge answers `verdict`, and
+    the isolation check finds the claim informing `informs`."""
     real = st.d.client._mock
     seen = []
 
@@ -924,6 +934,8 @@ def _claim_edit_verdict(st, verdict):
         if kind == "review_claim_edit":
             seen.append(user)
             return verdict
+        if kind == "qc_isolation":
+            return _informing(informs)
         return real(kind=kind, schema=schema, system=system, user=user)
     st.d.client._mock = mock
     return seen
@@ -948,13 +960,19 @@ def test_the_ties_judge_is_told_the_drawn_paths():
     assert "n4" not in qc.chain_marks(nested, "n6")         # a co-parent: no route
 
 
+#: (the claim-edit verdict, what the isolation check now finds K informing,
+#: what it found when the round began, the failure)
 CLAIM_EDIT_VERDICTS = [
-    (dict(kind="substitutive"), None),
-    # new content is allowed (user, 2026-11-05): held to the ties check and
-    # the strength checks instead of refused
-    (dict(kind="additive", new_content="a second ferry"), None),
-    (dict(kind="substitutive", ties=["H"]), "ties it to H"),
-    (dict(kind="additive", new_content="a second ferry", ties=["H"]), "ties it to H"),
+    (dict(kind="substitutive"), [], [], None),
+    # new content is allowed (user, 2026-11-05): held to the isolation check
+    # and the strength checks instead of refused
+    (dict(kind="additive", new_content="a second ferry"), [], [], None),
+    # a claim the rewrite newly informs fails it (D-193) ...
+    (dict(kind="substitutive"), ["D"], [], "now informs D"),
+    (dict(kind="additive", new_content="a second ferry"), ["D"], [], "now informs D"),
+    # ... one the round began with does not, whichever claim it was found on
+    (dict(kind="additive", new_content="a second ferry"), ["D"], [("K", "D")], None),
+    (dict(kind="substitutive"), ["D"], [("D", "K")], None),
 ]
 
 
@@ -962,17 +980,20 @@ CLAIM_EDIT_VERDICTS = [
 def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_words(
         plain_run, tmp_path):
     """A major finding's claim rewrite may add words, held to the claim-edit
-    check under every verdict; a minor finding's only removes words."""
+    check under every verdict and failed only by a claim it NEWLY informs;
+    a minor finding's only removes words."""
     from nl_wrapper.schemas import ClaimEditCheck
     assert R.new_words("The ferry crossed at dawn", "The ferry crossed") == []
     assert R.new_words("the boat left the mill", "the boats left the granary") == ["granary"]
     assert R.new_words("Ada signed it", "Ada had signed it") == []
 
     def check(case):
-        i, (verdict, fails) = case
+        i, (verdict, informs, before, fails) = case
         st = _row_state(plain_run, tmp_path, i)
         gl0 = dict(st.d.glossary)
-        seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict))
+        seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict), informs)
+        st.pre_final = {"isolation_gate": {"advisory": [
+            {"node": a, "links": [{"other": b}]} for a, b in before]}}
         rechecked = []
 
         def recheck(st_, g, k):
@@ -988,13 +1009,14 @@ def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_wor
             assert ok and chk["kind"] == verdict["kind"]
             if verdict["kind"] == "additive":
                 assert chk["new_content"] == "a second ferry"
+            assert chk.get("informs", []) == informs
             # the links at K and its report are held to their numbers (an
             # additive rewrite, and a substitutive one since ruling Q35)
             assert "evidence" in rechecked or "K" not in st.d.evidence_texts
         else:
             assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
-    failed = _failing_rows([(f"{i}-{v}", (i, (v, f)))
-                            for i, (v, f) in enumerate(CLAIM_EDIT_VERDICTS)], check)
+    failed = _failing_rows([(f"{i}-{row[0]}", (i, row))
+                            for i, row in enumerate(CLAIM_EDIT_VERDICTS)], check)
 
     def check_minor(new_words):
         with pytest.MonkeyPatch.context() as monkeypatch:
@@ -2549,9 +2571,10 @@ def _lone_gate(st):
     return g
 
 
-def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
+def _replacing(st, monkeypatch, *, acts_alone=False, informs=(), flagged=None):
     """Mocks for a replace_fact unit: the claim-edit check finds new
-    content (and `ties`), the gate-alone judge answers `acts_alone`, and the
+    content, the isolation check finds the new claim informing `informs`,
+    the gate-alone judge answers `acts_alone`, and the
     re-checks pass except `flagged` (a check name)."""
     from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
     seen, asked = [], []
@@ -2563,8 +2586,9 @@ def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
 
     def mock(kind, schema, system, user):
         if kind == "review_claim_edit":
-            return ClaimEditCheck(kind="additive", new_content="a seniority list",
-                                  ties=list(ties))
+            return ClaimEditCheck(kind="additive", new_content="a seniority list")
+        if kind == "qc_isolation":
+            return _informing(informs)
         if kind == "review_gate_alone":
             asked.append(user)
             return GateAloneJudgment(acts_alone=acts_alone, words="the posting rule",
@@ -2681,7 +2705,7 @@ def test_a_replaced_or_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run,
             assert st.d.glossary == gl0 and st.d.relations == rel0
     cases = [({"acts_alone": True}, "by itself"),
              ({"flagged": "gate_family"}, "gate_family check"),
-             ({"ties": ["H"]}, "ties it to H")]
+             ({"informs": ["D"]}, "now informs D")]
     failed = _failing_rows([(str(how), (how, why)) for how, why in cases], check)
     from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
 

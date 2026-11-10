@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): a claim rewrite that brought in words is judged by stage
+  2's isolation check on the rewritten claim, and fails only on a claim it
+  informs now and did not when the round began (D-193). The claim-edit
+  judge's own list of ties no longer fails a rewrite; its kind is still
+  recorded. An edit's record names what the claim already informed
+  (`claim_checks[x].informs`).
 - Ledger (minor): three faults the first 1.2.0 runs showed.
   - A check's record that two review findings join keeps both findings'
     attempts; the second had replaced the first's, so an edit the gate

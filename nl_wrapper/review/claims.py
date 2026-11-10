@@ -10,7 +10,7 @@ from ..schemas import (
 )
 from ..util import trunc as _trunc
 from .prompts import CLAIM_EDIT_SYSTEM
-from .recheck import run_recheck, said
+from .recheck import informed_by, run_recheck, said
 from .stage import note_for, write_once
 from .state import UnitFailed, links_at, whole_of
 from .writers import (
@@ -85,17 +85,31 @@ def new_words(before, after):
     return sorted(out)
 
 
+def informed_before(st, x):
+    """The claims an isolation finding joined to `x` when the round began,
+    in either direction, confirmed or not: a flag the edit did not make."""
+    rows = (st.pre_final or {}).get("isolation_gate") or {}
+    out = set()
+    for f in [*(rows.get("remaining") or []), *(rows.get("advisory") or [])]:
+        for r in f.get("links") or []:
+            if f.get("node") == x:
+                out.add(r.get("other"))
+            elif r.get("other") == x:
+                out.add(f.get("node"))
+    return out
+
+
 def check_claim_edit(st, x, before, *, replacing=False):
     """A claim rewrite reaches every claim it is held against, so its NEW
-    words are judged (D-65): one that
-    only removed words passes; one whose new words tie the claim to another
-    beyond the case's links fails the unit (confirmed by `qc.majority`; no
-    verdict is a failure). New content alone no longer fails it: an
-    additive or substitutive rewrite is held instead to the two
-    risks the refusal guarded — this ties check, and after the cascade the
-    strength check on every link at the claim and on its report
-    (`check_strength_after_rewrite`). `replacing` (`replace_fact`) is
-    recorded as such. Returns the record."""
+    words are judged (D-65). One that only removed words passes. One that
+    brought words in is held to stage 2's isolation check on the rewritten
+    claim (its causes held known, what the case shares by design no link),
+    and fails the unit only on a claim it informs NOW and did not when the
+    round began (`informed_before`, D-193); no verdict is a failure. The
+    edit's kind is judged for the record and for the strength check that
+    follows the cascade (`check_strength_after_rewrite`): new content alone
+    fails nothing. `replacing` (`replace_fact`) is recorded as such.
+    Returns the record."""
     d = st.d
     after = d.glossary.get(x)
     new = new_words(before, after)
@@ -105,40 +119,42 @@ def check_claim_edit(st, x, before, *, replacing=False):
     linked |= {m for k in d.gate_keys if x in k for m in k}
     linked |= {m for s, w in d.conj_pairs if x in (s, w) for m in (s, w)}
     linked.discard(x)
-    others = {n: t for n, t in d.glossary.items() if n != x}
-    # a claim the links reach by a chain, or a fellow effect of a cause:
-    # bearing along that path is no tie (D-148)
     chain = qc_checks.chain_marks(d.graph, x)
     user = "\n".join([
         f'THE CLAIM ({x}) BEFORE: "{before}"', f'AFTER: "{after}"',
         f"NEW WORDS: {', '.join(new)}", "", "THE CASE'S OTHER CLAIMS:",
         *(f"  - {n}{' (linked to it directly)' if n in linked else chain.get(n, '')}: "
-          f"\"{t}\"" for n, t in others.items())])
+          f"\"{t}\"" for n, t in d.glossary.items() if n != x)])
 
     def judge(_i):
         return st.client.structured(kind="review_claim_edit", schema=ClaimEditCheck,
                                     system=CLAIM_EDIT_SYSTEM, user=user)
-
-    def flags(v):
-        out = {"additive"} if v.kind == "additive" else set()
-        return out | {("tie", t) for t in v.ties if t in others}
-    res = d.try_(f"claim-edit check {x}", lambda: qc_checks.majority(judge, flags))
+    res = d.try_(f"claim-edit check {x}", lambda: qc_checks.majority(
+        judge, lambda v: {"additive"} if v.kind == "additive" else set()))
     if res is None:
         raise UnitFailed(f"the check of the rewrite of {x} gave no verdict")
     conf, _unconf, verdicts = res
     kind = "additive" if "additive" in conf else "substitutive"
-    ties = sorted(t for _f, t in (c for c in conf if isinstance(c, tuple)))
     if kind == "additive" and replacing:
         kind = "replacing"
-    if ties:
-        raise UnitFailed(f"the rewrite of {x} ties it to {', '.join(ties)} beyond the "
-                         "case's links: " + _trunc(verdicts[0].reason, 200),
-                         feedback=f"the new wording of {x} tied it to {', '.join(ties)} by a "
-                                  f"route the case's links do not carry: {verdicts[0].reason}")
+    rows, errored = informed_by(st, x)
+    if errored:
+        raise UnitFailed(f"the isolation check of the rewrite of {x} gave no verdict")
+    fresh = {o: r for o, r in rows.items() if o not in informed_before(st, x)}
+    if fresh:
+        what = "; ".join(f"{o} ({r.get('inference')}; the words that carry it: "
+                         f"\"{r.get('carrier')}\" in {r.get('carrier_in')})"
+                         for o, r in sorted(fresh.items()))
+        raise UnitFailed(f"the rewrite of {x} now informs {', '.join(sorted(fresh))} outside "
+                         "the case's links: " + _trunc(what, 200),
+                         feedback=f"with its causes known, the new wording of {x} told a "
+                                  f"reader about a claim it has no link to: {what}")
     out = {"kind": kind, "new_words": new}
     if kind in ("additive", "replacing"):
         out["new_content"] = (next((v.new_content for v in verdicts if v.new_content), "")
                               or "")
+    if rows:
+        out["informs"] = sorted(rows)       # flags the round began with
     return out
 
 

@@ -1,5 +1,6 @@
 """The re-check of one edited item by the pipeline check that owns it
-(`run_recheck`, `ReviewState.recheck` is its seam)."""
+(`run_recheck`, `ReviewState.recheck` is its seam), and what a rewritten
+claim now informs (`informed_by`)."""
 
 from .. import errors
 from ..stage2 import (
@@ -43,3 +44,22 @@ def recheck_item(st, gate_name, key):
         found.append(f)
         lines += [line for _k, action_kind, line in g.route(d, f)]
     return lines, found, errored
+
+
+def informed_by(st, x):
+    """The claims the isolation check confirms `x` informs outside the
+    case's links, as its texts now stand: ({claim: its row}, errored). Its
+    own run, not `recheck_item`: the check only measures in stage 2, so
+    every row of it is advisory there."""
+    d = st.d
+    g = _gate_by_name("isolation")
+    if not g.enabled(d):
+        return {}, False
+    _ks, fails = g.run(d, st.client, d.glossary, {x}, False)
+    rows, errored = {}, False
+    for f in fails:
+        if errors.no_verdict(f):
+            errored = True
+        elif f.get("confirmed"):
+            rows.update({r["other"]: r for r in f.get("links") or []})
+    return rows, errored
