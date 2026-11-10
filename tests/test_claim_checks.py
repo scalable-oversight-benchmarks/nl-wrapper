@@ -1836,19 +1836,67 @@ def test_a_premise_repair_that_ties_its_claim_to_another_is_undone():
     """D-200's guard: stage 2 only measures isolation, so a claim made to
     state a missing fact could trade the finding for a tie no repair sees.
     When the isolation check's carrier is made of words the rewrite brought
-    in, the claim goes back to what it was, and the unstated premise ships
-    as a finding."""
+    in, the claim goes back to what it was BEFORE the phase's last pass,
+    which judges the claims as they then stand: the unstated premise is
+    recorded (`undone`), not repaired a second time, and nothing is left
+    for the final judgment to find stale."""
     res, asked = _premise_run({"node-10": ["node-11"]}, tied=True)
-    (nid,) = asked
+    (nid,) = asked                                  # one repair, never a second
     ph = res["qc"]["claims"]
-    (undone,) = ph["rounds"][-1]["premise_undone"]
+    (rnd,) = [r for r in ph["rounds"] if r.get("premise_undone")]
+    (undone,) = rnd["premise_undone"]
     assert undone["claim"] == nid and undone["carrier"] == FACT and undone["tied_to"]
+    assert rnd is not ph["rounds"][-1]              # a pass followed the undo
     assert res["glossary"][nid] == f"claim {nid} holds"
-    (left,) = res["qc"]["final"]["premise_gate"]["remaining"]
-    assert left["target"] == "node-10" and left["final_pass"]
+    final = res["qc"]["final"]["premise_gate"]
+    (left,) = final["advisory"]
+    assert left["target"] == "node-10" and left["undone"] and left["confirmed"]
+    assert final["remaining"] == []
     # the tie went with the words that carried it
     iso = res["qc"]["final"]["isolation_gate"]
     assert not [f for f in iso["advisory"] + iso["remaining"] if f.get("node") == nid]
+    # the phase judged its own final claims: the last judgment had no claim
+    # check to do again
+    again = res["qc"]["final"]["final_pass"]["checks"]
+    assert not {"premise", "isolation", "restatement", "hyp_tie"} & set(again), again
+
+
+def test_the_premise_guard_notes_only_rewrites_made_for_that_finding_alone():
+    """D-200: a claim rewritten for an unstated premise AND another finding
+    is not noted, since undoing it would undo the other repair; a link
+    whose other claim changed after the rewrite is written again, not put
+    back as it was."""
+    from types import SimpleNamespace
+    P = stage2.premise_repair
+    texts = {"a": "claim a", "b": "claim b", "c": "claim c"}
+    wrote = []
+    d = SimpleNamespace(glossary=dict(texts), premise_rewrites={}, premise_undone=set())
+    d.glossary_now = lambda: dict(d.glossary)
+
+    def restore(key, text):
+        if key[0] == "prop":
+            d.glossary[key[1]] = text
+        wrote.append((key, text))
+    d.restore_text = restore
+    d.group_items = lambda items, groups: ({"reason": dict(items)}, {"reason": dict(items)})
+    d.regen_texts = lambda fb, only, **kw: wrote.append(("regen", sorted(fb["reason"])))
+    before = {"propositions": dict(texts),
+              "reasons": {("a", "b"): "a to b, old", ("c", "a"): "c to a, old"}}
+    d.glossary.update(a="claim a, where the ferry serves the mill", c="claim c, changed")
+    P.note(d, {"a": ["premise:b"], "c": ["premise:a", "verdict"]}, before)
+    assert set(d.premise_rewrites) == {"a"}                 # c was changed for more
+    iso = {"advisory": [{"node": "a", "confirmed": True, "advisory": True, "links": [
+        {"other": "z", "carrier": "the ferry serves the mill", "carrier_in": "a"}]}]}
+    assert P.undo_ties(d, iso, 0) == [] and d.glossary["a"] != "claim a"   # no repairs: no undo
+    P.note(d, {"a": ["premise:b"]}, before)
+    (u,) = P.undo_ties(d, iso, 3)
+    assert u == {"claim": "a", "tied_to": "z", "carrier": "the ferry serves the mill"}
+    assert d.glossary["a"] == "claim a" and d.premise_undone == {frozenset(("a", "b"))}
+    assert ((("reason", ("a", "b")), "a to b, old")) in wrote      # b unchanged: put back
+    assert ("regen", [("reason", ("c", "a"))]) in wrote            # c changed: written again
+    # a carrier made of words the claim already had is not the rewrite's
+    P.note(d, {"b": ["premise:a"]}, {"propositions": {"b": "claim b"}, "reasons": {}})
+    assert d.premise_rewrites == {}                         # unchanged: nothing to note
 
 
 def test_a_cause_that_needs_the_fact_on_several_outcomes_is_left_for_the_review():

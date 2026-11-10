@@ -1191,12 +1191,18 @@ def test_an_unstated_premise_is_a_finding_one_claim_is_made_to_state():
     both = PremiseVerdict(links=[
         PremiseLink(cause="x", needs_fact=True, fact="the lots were in the store.", why="w"),
         PremiseLink(cause="h", needs_fact=True, fact="the wheel was manned.", why="w")])
-    dv = FakeView(graph=two, workers=1, topic=None)
+    dv = FakeView(graph=two, workers=1, topic=None, premise_undone=set())
     _ks, got = row.run(dv, scripted_client(both, both, both, both), GL_xc, None, False)
     kinds = sorted((g["target"], [x["source"] for x in g["links"]], bool(g.get("shared")),
                     bool(g.get("advisory"))) for g in got)
     assert kinds == [("y", ["x"], True, True), ("z", ["h"], False, False),
                      ("z", ["x"], True, True)]
+    # a link whose repair was undone is recorded, never repaired again
+    dv.premise_undone = {frozenset(("h", "z"))}
+    _ks, got = row.run(dv, scripted_client(both, both, both, both), GL_xc, None, False)
+    assert [(g["target"], bool(g.get("undone"))) for g in got
+            if [x["source"] for x in g["links"]] == ["h"]] == [("z", True)]
+    assert all(g.get("advisory") for g in got)
     fine = PremiseVerdict(links=[PremiseLink(cause="x"), PremiseLink(cause="h")])
     assert qc.run_premise_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
 

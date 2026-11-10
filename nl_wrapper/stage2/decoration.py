@@ -57,6 +57,8 @@ class Decoration(Phases, Texts):
         # the claims a repair round rewrote to state a missing fact, each
         # with its text before (`premise_repair`, D-200)
         self.premise_rewrites = {}
+        # the links whose such rewrite was undone: recorded, not repaired again
+        self.premise_undone = set()
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
