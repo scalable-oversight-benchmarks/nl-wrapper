@@ -320,8 +320,9 @@ _CRITICAL_CATEGORIES = ("sign", "report_direction", "contradiction", "object_cla
 
 
 def _review_confirm(o, schema, user):
-    # the edit gate's question (`review.prompts.GATE_NOTE`): the edit worked
-    if "has just been made to fix this finding" in user:
+    # the edit gate's questions (`review.prompts.GATE_NOTE`, `GATE_FEARED_NOTE`):
+    # the edit worked, and made no new problem
+    if "An edit has just been made to fix" in user:
         return ConfirmVerdict(real=False, reason="mock: the edit fixed it")
     cat = re.search(r"^- \S+ \((\w+)\) ", user, flags=re.M)
     sev = "critical" if cat and cat.group(1) in _CRITICAL_CATEGORIES else "major"

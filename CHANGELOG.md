@@ -62,6 +62,11 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (contract): a second line for the edit gate's message
+  (`prompts.GATE_FEARED_NOTE`): the finding shown is a problem a check
+  feared the edit would create, to be judged on the case the edit left.
+  The mock answers it "not there". Nothing asks it yet (D-187 follows).
+
 - Review (minor, contract): three prompt fixes.
   - The permission check is told that an edit's rationale is the
     reviewer's sketch, not the text: a writer writes it afterwards and it

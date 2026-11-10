@@ -175,12 +175,24 @@ GATE_NOTE = ("An edit has just been made to fix this finding. The case above is 
              "gone.")
 
 
-def gate_note(items, changed):
-    """The edit gate's addition to the confirmation's message: the note,
-    the items the finding names as they now stand, and every text of the
-    case this round has changed so far ({label: text}), so the judges read
-    the case as the edit left it."""
-    return (GATE_NOTE + "\n\nThe items it names, as they now stand:\n"
+#: the gate's note for a problem the permission check FEARED an edit would
+#: create (D-187): put to the judges as a finding, on the case the edit left
+GATE_FEARED_NOTE = ("An edit has just been made to fix another finding, and a check made "
+                    "before it warned that the edit might create the problem above. The "
+                    "case above is as it stood before this round's edits. Every text and "
+                    "number changed since is listed below, and replaces what the case "
+                    "above shows. Judge whether that problem is in the case as it now "
+                    "stands.")
+
+
+def gate_note(items, changed, feared=False):
+    """The edit gate's addition to the confirmation's message: the note
+    (`feared`: the one for a problem the permission check feared), the
+    items the finding names as they now stand, and every text of the case
+    this round has changed so far ({label: text}), so the judges read the
+    case as the edit left it."""
+    return ((GATE_FEARED_NOTE if feared else GATE_NOTE)
+            + "\n\nThe items it names, as they now stand:\n"
             + "\n".join(f"- {x['id']}: \"{x.get('text') or ''}\"" for x in items)
             + "\n\nEverything changed in this round so far:\n"
             + "\n".join(f"- {k}: {v}" for k, v in changed.items()))
