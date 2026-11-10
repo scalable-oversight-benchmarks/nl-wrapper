@@ -10,12 +10,12 @@
  },
  "counts": {
   "by_severity": {
-   "critical": 1,
-   "major": 2,
-   "minor": 1
+   "critical": 2,
+   "major": 3,
+   "minor": 2
   },
   "disputed": 0,
-  "unresolved": 4
+  "unresolved": 7
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -90,18 +90,18 @@
    "kind": "cause_order",
    "origin": {
     "check": "relative_strength",
-    "ref": "round 1 F3",
+    "ref": "round 2 F3",
     "stage": "review"
    },
    "review": {
     "history": "not_fixed",
-    "reason": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)",
+    "reason": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)",
     "round": 1
    },
    "severity": "major",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)"
+   "why_open": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)"
   },
   {
    "details": [
@@ -138,18 +138,65 @@
    "kind": "link_strength",
    "origin": {
     "check": "sign",
-    "ref": "round 1 F1",
+    "ref": "round 2 F1",
     "stage": "review"
    },
    "review": {
     "history": "not_fixed",
-    "reason": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)",
+    "reason": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)",
     "round": 1
    },
    "severity": "critical",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)"
+   "why_open": "The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)"
+  },
+  {
+   "details": [
+    {
+     "label": "Number",
+     "text": "substantial"
+    },
+    {
+     "label": "Read as",
+     "text": "weak"
+    }
+   ],
+   "id": "I3",
+   "items": [
+    {
+     "id": "n9->n0",
+     "source": "n9",
+     "target": "n0",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.937 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5163 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n9",
+     "text": "claim n9 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n0",
+     "text": "claim hypothesis holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "link_strength",
+   "origin": {
+    "check": "edge_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "graded": "minor",
+    "history": "new_on_edited",
+    "round": 2
+   },
+   "severity": "minor",
+   "status": "unresolved",
+   "summary": "The link account reads as weak; the number behind it is substantial.",
+   "why_open": "Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it."
   },
   {
    "details": [
@@ -162,7 +209,85 @@
      "text": "(mock)"
     }
    ],
-   "id": "I3",
+   "id": "I4",
+   "items": [
+    {
+     "claim": "n2",
+     "id": "n2-ve",
+     "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.42625745950554134 given this report.",
+     "type": "report"
+    },
+    {
+     "id": "n2",
+     "text": "claim n2 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "report_strength",
+   "origin": {
+    "check": "report_direction",
+    "ref": "round 2 F6",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "round": 1
+   },
+   "severity": "critical",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "flip_report refused: round 1 already flipped it; a second flip would undo that"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I5",
+   "items": [
+    {
+     "id": "n1",
+     "text": "claim n1 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "starting_credence",
+   "origin": {
+    "check": "relative_strength",
+    "ref": "round 2 F5",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at",
+    "round": 1
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "The edit was made, then undone: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I6",
    "items": [
     {
      "id": "n3",
@@ -174,7 +299,7 @@
    "kind": "gate_alone",
    "origin": {
     "check": "gate_alone",
-    "ref": "round 1 F8",
+    "ref": "round 2 F8",
     "stage": "review"
    },
    "review": {
@@ -198,24 +323,24 @@
      "text": "(mock)"
     }
    ],
-   "id": "I4",
+   "id": "I7",
    "items": [],
    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
    "kind": "prose",
    "origin": {
     "check": "prose",
-    "ref": "round 1 F9",
+    "ref": "round 2 F9",
     "stage": "review"
    },
    "review": {
     "history": "not_fixed",
-    "reason": "Recorded as minor in round 1: no edit was made for it.",
-    "round": 1
+    "reason": "Recorded as minor in round 2: no edit was made for it.",
+    "round": 2
    },
    "severity": "minor",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "Recorded as minor in round 1: no edit was made for it."
+   "why_open": "Recorded as minor in round 2: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -334,7 +459,7 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 1,
+   "found": 2,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"
@@ -383,7 +508,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -411,7 +536,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

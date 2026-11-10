@@ -61,7 +61,7 @@
   },
   {
    "cpd": {
-    "baseline": 0.1727720284798872,
+    "baseline": 0.13542248592290093,
     "gates": [
      {
       "modulates": "v0",
@@ -77,7 +77,7 @@
     "type": "independent_evidence",
     "weights": {
      "v0": -3.0,
-     "v3": 3.1789806026825325,
+     "v3": 4.009206011634578,
      "v4": 0.0
     }
    },
@@ -246,19 +246,27 @@
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
      "numeric": "Taking “the v0 claim stands”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would fall, multiplied by 0.2102; should it turn out false, they would rise, multiplied by 1.6818.",
      "template": "Taking “the v0 claim stands”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would fall by a substantial factor; should it turn out false, they would rise by a weak factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "source": "v0",
    "target": "v5"
   },
   {
-   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise, multiplied by 3.0094; should it turn out false, they would fall, multiplied by 0.3323.",
-     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise, multiplied by 4.0128; should it turn out false, they would fall, multiplied by 0.2492.",
+     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
     }
    },
    "source": "v3",
@@ -311,7 +319,15 @@
      "fuzzy": "Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
      "numeric": "Given the report on file, the odds of “claim v1 holds” fall, multiplied by 0.3333.",
      "template": "Given the report on file, the odds of “claim v1 holds” fall by a moderate factor."
-    }
+    },
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "report_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "source": "v1",
    "target": "v8"
@@ -409,7 +425,21 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3 of being true.",
      "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.25
+    "implicit_prior": 0.25,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     },
+     {
+      "id": "I3",
+      "kind": "starting_credence",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "name": "the v0 claim stands"
   },
@@ -422,7 +452,15 @@
      "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.6 of being true.",
      "template": "Before anything else in the case is revealed, this claim is likely to be true."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "report_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "name": "claim v1 holds"
   },
@@ -465,7 +503,7 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I1",
+      "id": "I4",
       "kind": "gate_alone",
       "status": "unresolved",
       "summary": "(mock)"
@@ -483,7 +521,15 @@
      "numeric": "This is the question in dispute. The setting: An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir. Before anything else is revealed, it has a probability of 0.2721 of being true.",
      "template": "This is the question in dispute. The setting: An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir. Before anything else is revealed, it is unlikely to be true, but is plausible."
     },
-    "implicit_prior": 0.5
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
    },
    "name": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
   },

@@ -344,10 +344,14 @@ def test_review_folder_end_to_end(plain_run, full_review):
     assert all(e["findings"] and "texts" in e for e in edits)       # full records
     # R2: no edit moved any claim's starting credence
     assert credences(res["document"]) == credences(res["pre_review_document"])
-    plan = {p["id"]: p for p in res["review"]["step1"]["plan"]}
-    assert any(p["status"] == "proposal" for p in res["review"]["step1"]["plan"])
+    # round 1's plan (every round runs, D-173: round 2 meets round 1's edits)
+    first = (res["review"]["earlier_rounds"] or [res["review"]])[0]
+    plan = {p["id"]: p for p in first["step1"]["plan"]}
+    assert any(p["status"] == "proposal" for p in first["step1"]["plan"])
     assert all(p["status"] in ("committed", "proposal", "record") for p in plan.values())
-    rep = res["qc_report"]["final_report"]
+    # round 1's edits regress nothing (the scripted mock reviewer raises the
+    # same findings every round, so round 2 shifts A1->A2 a second time)
+    rep = first["report"]
     assert rep["regressions"] == {} and rep["spill_over"] == {}
     # the final review read the case cold
     assert "review" not in json.loads(R.strip_for_cold(res["document"])).get("metadata", {})
@@ -1323,10 +1327,10 @@ def test_a_review_resumes_from_its_saved_progress_and_ends_where_an_uninterrupte
     client = _client(doc)
     kinds = _counting(client)
     res = R.review_folder(plain_run, client, out=out, log=lambda *_: None, resume=True)
-    # the final review finished beside the crashed sweep and was saved; only
-    # the sweep's checks run again
-    assert "review" not in kinds and "review_permission" not in kinds
-    assert "review_edit" not in kinds and any(k.startswith("qc_") for k in kinds)
+    # round 1's review finished beside the crashed sweep and was saved: its
+    # review call is not made again (round 2, D-173, makes its own)
+    assert kinds.count("review") == len(res["review"]["rounds"]) - 1
+    assert any(k.startswith("qc_") for k in kinds)
     assert res["review"]["edits"] and res["review"]["step1"]["findings"]
     whole = full_review.res
     assert res["document"] == whole["document"]
@@ -1363,8 +1367,9 @@ def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path, report_o
     kinds = _counting(client)
     res = R.review_folder(plain_run, client, out=tmp_path / "ed", log=lambda *_: None,
                           plan_from=report_only_review.out / "review.json")
-    # no step-1 read; each round's cold review after its edits only
-    assert kinds.count("review") == 0
+    # no step-1 read in round 1 (later rounds read their own case); each
+    # round's cold review after its edits only
+    assert kinds.count("review") == len(res["review"]["rounds"]) - 1
     assert (kinds.count(R.COLD_KIND) + kinds.count(R.COLD_KIND_LAST)
             == len(res["review"]["rounds"]))
     assert [f["id"] for f in res["review"]["step1"]["findings"]] == \
@@ -1956,79 +1961,19 @@ def test_the_next_round_reads_a_refusals_suggested_change():
 
 
 @needs_pf
-def test_rounds_stop_when_no_confirmed_cold_finding_is_left(plain_run, tmp_path):
+def test_the_rounds_always_run_to_the_cap(plain_run, tmp_path):
+    """D-173 (user, 2026-11-10): no early stop. A case the cold read finds
+    clean after round 1, with no confirmed finding left, still gets its
+    second round; the last round's cold read after the edits is the high
+    one (COLD_KIND_LAST)."""
     doc = (plain_run / DOCUMENT_FILE).read_text()
     client, calls = _rounds_client(doc, final_finding=False)
     res = R.review_folder(plain_run, client, out=tmp_path / "rv", log=lambda *_: None)
-    assert len(res["review"]["rounds"]) == 1
-    assert "no critical or major" in res["review"]["stopped"]
-    # stopped early, the last cold review read at medium (user, 2026-11-05)
+    assert [r["round"] for r in res["review"]["rounds"]] == [1, 2]
+    assert res["review"]["stopped"] == "the round cap (2)"
     kinds = [c[0] for c in calls]
-    assert R.COLD_KIND_LAST not in kinds and kinds.count(R.COLD_KIND) == 2
-    # only confirmed cold findings keep the rounds going
-    from nl_wrapper.review.state import History
-    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
-    cold = ColdReviewResult(verdict="not_ready", findings=[
-        ColdReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
-                          why_it_misleads="w"),
-        ColdReviewFinding(id="F2", severity="critical", category="prose", items=["B"],
-                          why_it_misleads="w")])
-    res = {"review": {"cold_review": cold.model_dump(), "edits": [{"x": 1}]}}
-    h = History(of=2)
-    unconfirmed = {"F1": {"real": False}, "F2": {"real": True, "severity": "minor"}}
-    assert "confirmation found real" in R.stop_reason(h, res, 1, 2, unconfirmed)
-    assert R.stop_reason(h, res, 1, 2, {"F1": {"real": True, "severity": "major"}}) is None
-    # an open finding an earlier round left unedited for good stops the
-    # rounds, matched on its items whatever its category (D-160): the cold
-    # read re-raises it under another one, a link spelled with an arrow
-    h.rounds.append({"round": 1, "findings": [
-        {"id": "F7", "severity": "major", "category": "mechanism", "items": ["a->b"],
-         "action": "regen_relation", "outcome": "refused", "reason": "", "why": ""}]})
-    res2 = {"review": {"cold_review": ColdReviewResult(verdict="not_ready", findings=[
-        ColdReviewFinding(id="F1", severity="major", category="underdescribed",
-                          items=["a→b"], why_it_misleads="w")]).model_dump(),
-        "edits": [{"x": 1}]}}
-    real = {"F1": {"real": True, "severity": "major"}}
-    assert "earlier round refused" in R.stop_reason(h, res2, 1, 3, real)
-
-
-def test_the_early_stop_is_strict_about_what_an_earlier_round_settled():
-    """D-171 (connected-1080, 2026-11-10: the review stopped after round 1
-    on three false matches). An open finding is settled only by an earlier
-    critical or major finding on the same items (half the smaller set) that
-    the round left unedited for good, never by a deferred edit."""
-    from nl_wrapper.review.state import History
-    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
-
-    def row(fid, sev, items, outcome, action="regen_relation", deferred=False):
-        return {"id": fid, "severity": sev, "category": "x", "items": items,
-                "action": action, "outcome": outcome, "reason": "", "why": "",
-                "deferred": deferred}
-
-    def stops(rows, items):
-        h = History(of=3)
-        h.rounds.append({"round": 1, "findings": rows})
-        cold = ColdReviewResult(verdict="not_ready", findings=[ColdReviewFinding(
-            id="F1", severity="major", category="mechanism", items=items,
-            why_it_misleads="w")])
-        res = {"review": {"cold_review": cold.model_dump(), "edits": [{"x": 1}]}}
-        why = R.stop_reason(h, res, 1, 3, {"F1": {"real": True, "severity": "major"}})
-        return bool(why and "earlier round" in why)
-    # the same defect, refused: settled
-    assert stops([row("X1", "critical", ["n6", "n5", "n7"], "refused", "replace_fact")],
-                 ["n7", "n7-ve", "n5", "n6"])
-    # a minor note recorded on a shared item never settles a major finding
-    assert not stops([row("X9", "minor", ["n16-ve", "n15-ve"], "record", "record")],
-                     ["n16-ve", "n16"])
-    # one item in common out of four and three is another defect
-    assert not stops([row("X1", "critical", ["n6", "n5", "n7"], "refused")],
-                     ["n6->n4", "n6", "n1", "n11->n4"])
-    # refused, but its alternative was only deferred by the rewrite-once rule
-    assert not stops([row("X1", "critical", ["n6", "n5", "n7"], "refused", "replace_fact"),
-                      row("X1", "critical", ["n6", "n5", "n7"], "carry_over",
-                          "rewrite_claim", deferred=True)], ["n7", "n5", "n6"])
-    # a finding round 1 fixed and the cold read raises again is not settled
-    assert not stops([row("F8", "major", ["n13->n4"], "fixed")], ["n13->n4"])
+    assert kinds.count(R.COLD_KIND) == 2 and kinds.count(R.COLD_KIND_LAST) == 1
+    assert not hasattr(R, "stop_reason")
 
 
 @needs_pf

@@ -315,10 +315,9 @@ A **round**:
 - every pipeline check re-judges what the edits changed, and a cold review
   reads the result.
 
-The review runs at most `stage3.rounds` rounds (default 2). It stops early
-when the round committed no edit, when no critical or major finding of the
-cold review after the edits is confirmed, or when every one left was
-already refused, failed or recorded by an earlier round.
+The review runs `stage3.rounds` rounds (default 2), every one of them: it
+never stops early. Only a round whose review call fails or is skipped ends
+it.
 
 **The edits.** Number edits (`shift_weight`, `swap_weights`, `shift_report`,
 `flip_sign`, `flip_report`) are preferred, then edge-text rewrites, then

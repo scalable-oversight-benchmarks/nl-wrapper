@@ -833,7 +833,7 @@
   "spill_over": {},
   "step1": [
    {
-    "action": "flip_sign",
+    "action": null,
     "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
@@ -841,10 +841,10 @@
     "items": [
      "n3->n0"
     ],
-    "outcome": "fixed",
-    "reason": "",
+    "outcome": "record",
+    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
     "severity": "critical",
-    "status": "committed"
+    "status": "record"
    },
    {
     "action": "shift_weight",
@@ -861,7 +861,7 @@
     "status": "committed"
    },
    {
-    "action": "swap_weights",
+    "action": null,
     "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
@@ -870,10 +870,10 @@
      "n13->n12",
      "n14->n12"
     ],
-    "outcome": "fixed",
-    "reason": "",
+    "outcome": "record",
+    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
     "severity": "major",
-    "status": "committed"
+    "status": "record"
    },
    {
     "action": "regen_relation",
@@ -898,13 +898,13 @@
     "items": [
      "n1"
     ],
-    "outcome": "fixed",
-    "reason": "",
+    "outcome": "carry_over",
+    "reason": "unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
     "severity": "major",
-    "status": "committed"
+    "status": "carry_over"
    },
    {
-    "action": "flip_report",
+    "action": null,
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -912,10 +912,10 @@
     "items": [
      "n2"
     ],
-    "outcome": "fixed",
-    "reason": "",
+    "outcome": "record",
+    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
     "severity": "critical",
-    "status": "committed"
+    "status": "record"
    },
    {
     "action": "rewrite_claim",
@@ -1238,19 +1238,19 @@
   }
  },
  "review": {
-  "carried_over": 0,
-  "committed": 7,
+  "carried_over": 1,
+  "committed": 10,
   "findings": {
    "critical_major": 8,
    "minor": 1
   },
-  "rounds": 1,
+  "rounds": 2,
   "step1_verdict": "not_ready",
-  "stopped": "the cold review after the edits raised no critical or major finding that its confirmation found real",
+  "stopped": "the round cap (2)",
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 182,
+   "calls": 350,
    "cost": 0.0,
    "in": 0,
    "out": 0

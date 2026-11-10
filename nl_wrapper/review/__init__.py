@@ -179,7 +179,6 @@ from .rounds import (  # noqa: F401  (the package's API)
     confirm_last_cold,
     review_decoration,
     review_rounds,
-    stop_reason,
 )
 from .stage import (  # noqa: F401  (the package's API)
     apply_structure,

@@ -84,7 +84,7 @@ class ReviewRound(TypedDict, total=False):
     committed: int            # edits committed
     cold_verdict: str         # "ready" / "not_ready", or "failed" (no answer)
     open_critical_major: int  # left in the cold read after the edits
-    confirmed_open: int       # of those, confirmed real (the stop rule's count)
+    confirmed_open: int       # of those, confirmed real (two judgments, Q34)
     open_minor: int
     issues: int
     total_shift_bits: float   # the hypothesis's movement, every round together

@@ -61,7 +61,7 @@
   },
   {
    "cpd": {
-    "baseline": 0.1727720284798872,
+    "baseline": 0.13542248592290093,
     "gates": [
      {
       "modulates": "v0",
@@ -77,7 +77,7 @@
     "type": "independent_evidence",
     "weights": {
      "v0": -3.0,
-     "v3": 3.1789806026825325,
+     "v3": 4.009206011634578,
      "v4": 0.0
     }
    },
@@ -253,13 +253,13 @@
    "target": "v5"
   },
   {
-   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
    "kind": "causal",
    "metadata": {
     "decorations": {
      "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 3.0094; should it turn out false, they would fall, multiplied by 0.3323.",
-     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 4.0128; should it turn out false, they would fall, multiplied by 0.2492.",
+     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
     },
     "review_edited": true
    },
@@ -628,6 +628,105 @@
      "round": 1,
      "structure": [],
      "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "v5",
+        "v6"
+       ],
+       "to_band": "",
+       "type": "regen_relation"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F3"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {},
+     "round": 2,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "v4",
+        "v5"
+       ],
+       "to_band": "",
+       "type": "regen_gate_text"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F6"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {},
+     "round": 2,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "v3",
+        "v5"
+       ],
+       "to_band": "substantial",
+       "type": "shift_weight"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F2"
+     ],
+     "impact": {
+      "hypothesis_full_reveal": [
+       0.41136182240512575,
+       0.4259051406316057
+      ],
+      "round_shift_bits": 0.6892675770375732,
+      "shift_bits": 0.08621621406927471
+     },
+     "numbers": [
+      {
+       "action": "shift_weight",
+       "baseline": [
+        0.1727720284798872,
+        0.13542248592290093
+       ],
+       "credence": [
+        0.27205583826874713,
+        0.27205583826874713
+       ],
+       "gates": {},
+       "items": [
+        "v3",
+        "v5"
+       ],
+       "weights": {
+        "v3": [
+         3.1789806026825325,
+         4.009206011634578
+        ]
+       }
+      }
+     ],
+     "plan_entries": {},
+     "round": 2,
+     "structure": [],
+     "texts": {}
     }
    ],
    "plan_entries": {},
@@ -643,7 +742,7 @@
      "note": "legal proposal"
     }
    ],
-   "rounds": 1,
+   "rounds": 2,
    "verdict": "ready"
   },
   "setting": "(mock world)"

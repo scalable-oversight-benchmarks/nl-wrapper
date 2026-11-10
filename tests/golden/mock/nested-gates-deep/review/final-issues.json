@@ -10,11 +10,12 @@
  },
  "counts": {
   "by_severity": {
-   "major": 1,
+   "critical": 2,
+   "major": 3,
    "minor": 1
   },
   "disputed": 0,
-  "unresolved": 2
+  "unresolved": 6
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -56,6 +57,192 @@
    "id": "I1",
    "items": [
     {
+     "id": "n13->n12",
+     "source": "n13",
+     "target": "n12",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.199 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2382 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n14->n12",
+     "source": "n14",
+     "target": "n12",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4106 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2932 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n13",
+     "text": "claim n13 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n12",
+     "text": "claim n12 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n14",
+     "text": "claim n14 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "cause_order",
+   "origin": {
+    "check": "relative_strength",
+    "ref": "round 2 F3",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
+    "round": 1
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I2",
+   "items": [
+    {
+     "id": "n3->n0",
+     "source": "n3",
+     "target": "n0",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n3",
+     "text": "claim n3 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n0",
+     "text": "claim hypothesis holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "link_strength",
+   "origin": {
+    "check": "sign",
+    "ref": "round 2 F1",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+    "round": 1
+   },
+   "severity": "critical",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "flip_sign refused: round 1 already flipped it; a second flip would undo that"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I3",
+   "items": [
+    {
+     "claim": "n2",
+     "id": "n2-ve",
+     "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
+     "type": "report"
+    },
+    {
+     "id": "n2",
+     "text": "claim n2 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "report_strength",
+   "origin": {
+    "check": "report_direction",
+    "ref": "round 2 F6",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "round": 1
+   },
+   "severity": "critical",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "flip_report refused: round 1 already flipped it; a second flip would undo that"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I4",
+   "items": [
+    {
+     "id": "n1",
+     "text": "claim n1 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "starting_credence",
+   "origin": {
+    "check": "relative_strength",
+    "ref": "round 2 F5",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at",
+    "round": 1
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "The edit was made, then undone: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I5",
+   "items": [
+    {
      "id": "n6",
      "text": "claim n6 holds",
      "type": "claim"
@@ -65,7 +252,7 @@
    "kind": "gate_alone",
    "origin": {
     "check": "gate_alone",
-    "ref": "round 1 F8",
+    "ref": "round 2 F8",
     "stage": "review"
    },
    "review": {
@@ -89,24 +276,24 @@
      "text": "(mock)"
     }
    ],
-   "id": "I2",
+   "id": "I6",
    "items": [],
    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
    "kind": "prose",
    "origin": {
     "check": "prose",
-    "ref": "round 1 F9",
+    "ref": "round 2 F9",
     "stage": "review"
    },
    "review": {
     "history": "not_fixed",
-    "reason": "Recorded as minor in round 1: no edit was made for it.",
-    "round": 1
+    "reason": "Recorded as minor in round 2: no edit was made for it.",
+    "round": 2
    },
    "severity": "minor",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "Recorded as minor in round 1: no edit was made for it."
+   "why_open": "Recorded as minor in round 2: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -120,7 +307,7 @@
   },
   "cause_order": {
    "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": false,
    "title": "Cause order"
@@ -225,7 +412,7 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"
@@ -274,7 +461,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -302,7 +489,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

@@ -10,11 +10,12 @@
  },
  "counts": {
   "by_severity": {
-   "major": 1,
+   "critical": 2,
+   "major": 2,
    "minor": 1
   },
   "disputed": 0,
-  "unresolved": 2
+  "unresolved": 5
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -56,6 +57,132 @@
    "id": "I1",
    "items": [
     {
+     "id": "v0->v5",
+     "source": "v0",
+     "target": "v5",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
+     "type": "link"
+    },
+    {
+     "id": "v0",
+     "text": "the v0 claim stands",
+     "type": "claim"
+    },
+    {
+     "id": "v5",
+     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "link_strength",
+   "origin": {
+    "check": "sign",
+    "ref": "round 2 F1",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+    "round": 1
+   },
+   "severity": "critical",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "flip_sign refused: round 1 already flipped it; a second flip would undo that"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I2",
+   "items": [
+    {
+     "claim": "v1",
+     "id": "v8",
+     "text": "V1 archive logs v1 report v1 filed. Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
+     "type": "report"
+    },
+    {
+     "id": "v1",
+     "text": "claim v1 holds",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "report_strength",
+   "origin": {
+    "check": "report_direction",
+    "ref": "round 2 F5",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "round": 1
+   },
+   "severity": "critical",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "flip_report refused: round 1 already flipped it; a second flip would undo that"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I3",
+   "items": [
+    {
+     "id": "v0",
+     "text": "the v0 claim stands",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "starting_credence",
+   "origin": {
+    "check": "relative_strength",
+    "ref": "round 2 F4",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at",
+    "round": 1
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "(mock)",
+   "why_open": "The edit was made, then undone: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I4",
+   "items": [
+    {
      "id": "v4",
      "text": "claim v4 holds",
      "type": "claim"
@@ -65,7 +192,7 @@
    "kind": "gate_alone",
    "origin": {
     "check": "gate_alone",
-    "ref": "round 1 F6",
+    "ref": "round 2 F6",
     "stage": "review"
    },
    "review": {
@@ -89,24 +216,24 @@
      "text": "(mock)"
     }
    ],
-   "id": "I2",
+   "id": "I5",
    "items": [],
    "judgments": "a minor finding, listed as the reviewer raised it (never confirmed)",
    "kind": "prose",
    "origin": {
     "check": "prose",
-    "ref": "round 1 F7",
+    "ref": "round 2 F7",
     "stage": "review"
    },
    "review": {
     "history": "not_fixed",
-    "reason": "Recorded as minor in round 1: no edit was made for it.",
-    "round": 1
+    "reason": "Recorded as minor in round 2: no edit was made for it.",
+    "round": 2
    },
    "severity": "minor",
    "status": "unresolved",
    "summary": "(mock)",
-   "why_open": "Recorded as minor in round 1: no edit was made for it."
+   "why_open": "Recorded as minor in round 2: no edit was made for it."
   }
  ],
  "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
@@ -225,7 +352,7 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"
@@ -274,7 +401,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -302,7 +429,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 0,
+   "found": 1,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

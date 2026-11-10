@@ -2,7 +2,7 @@
 
 Hypothesis: claim hypothesis holds
 
-4 unresolved · 0 disputed — not shown: entity names; prose warnings
+7 unresolved · 0 disputed — not shown: entity names; prose warnings
 
 Changes: links renumbered 1, reports renumbered 2, texts rewritten 3. This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.
 
@@ -27,9 +27,9 @@ Reading an outcome's cause claims, the cause that seems to move it more should a
   - n15: "claim n15 holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.296 (1.56 bits > 1.5)
+  - Why still open: The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.263 (1.80 bits > 1.5)
 
-### Link strength — 1
+### Link strength — 2
 
 A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.
 
@@ -39,9 +39,37 @@ A judge reads the two claims and the link's account and guesses the link's two o
   - n0: "claim hypothesis holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.837 (2.05 bits > 1.5)
+  - Why still open: The edit was made, then undone: the review so far moves the hypothesis's full-reveal credence 0.554 -> 0.799 (1.68 bits > 1.5)
+- **I3** · minor · unresolved · n9->n0, n9, n0 — The link account reads as weak; the number behind it is substantial.
+  - n9->n0: "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.937 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5163 overall."
+  - n9: "claim n9 holds"
+  - n0: "claim hypothesis holds"
+  - Number: substantial
+  - Read as: weak
+  - Why still open: Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it.
 
-Checked, none found: Gate text, Report strength, Starting credence.
+### Report strength — 1
+
+A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.
+
+- **I4** · critical · unresolved · n2-ve, n2 — (mock)
+  - n2-ve: "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.42625745950554134 given this report."
+  - n2: "claim n2 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+  - Why still open: flip_report refused: round 1 already flipped it; a second flip would undo that
+
+### Starting credence — 1
+
+A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.
+
+- **I5** · major · unresolved · n1 — (mock)
+  - n1: "claim n1 holds"
+  - Why it misleads: (mock)
+  - Words at fault: (mock)
+  - Why still open: The edit was made, then undone: the report of n1 reads at 0.162x, not its number 0.0447x: its number must move to the step it reads at
+
+Checked, none found: Gate text.
 
 ## Independence
 
@@ -51,7 +79,7 @@ The model treats these claims as independent, but their text couples them, so ev
 
 A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.
 
-- **I3** · major · unresolved · n3 — (mock)
+- **I6** · major · unresolved · n3 — (mock)
   - n3: "claim n3 holds"
   - Why it misleads: (mock)
   - Words at fault: (mock)
@@ -73,9 +101,9 @@ Rule-based wording faults: reserved strength words in the wrong band, near-certa
 
 Wording that obscures what a text says.
 
-- **I4** · minor · unresolved ·  — (mock)
+- **I7** · minor · unresolved ·  — (mock)
   - Why it misleads: (mock)
   - Words at fault: (mock)
-  - Why still open: Recorded as minor in round 1: no edit was made for it.
+  - Why still open: Recorded as minor in round 2: no edit was made for it.
 
 Checked, none found: Band words, Empty starting-credence text, Inference language, Necessity words, Reused source, Shared invented entity.

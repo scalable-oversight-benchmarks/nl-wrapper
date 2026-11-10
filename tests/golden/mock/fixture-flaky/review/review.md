@@ -1,10 +1,11 @@
-# Whole-graph review: 1 round(s)
+# Whole-graph review: 2 round(s)
 
-Stopped: the cold review after the edits raised no critical or major finding that its confirmation found real
+Stopped: the round cap (2)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 6 | 1 | 6 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 38 | $0.00 |
+| 2 | 6 | 1 | 6 | 3 | ready | 0 (0) | 0 | 0 | 0.69 | 27 | $0.00 |
 
 # Round 1
 
@@ -52,6 +53,59 @@ Minor (1):
 - F1, F6: flip_sign ['v0', 'v5'], regen_gate_text ['v4', 'v5'] — 0.462 → 0.414 (0.28 bits; the review so far 0.76)
 - F2: shift_weight ['v3', 'v5'] — 0.414 → 0.428 (0.09 bits; the review so far 0.68)
 - F4: shift_report ['v0'] — 0.428 → 0.411 (0.10 bits; the review so far 0.78)
+
+## Advisory categories (recorded, never edited)
+
+- era: 0 in the review, 0 in the cold review after the edits
+- insinuation: 0 in the review, 0 in the cold review after the edits
+
+## Structure proposals
+
+- F6: delete_gate ['v4'] — legal proposal
+
+# Round 2
+
+# Whole-graph review
+
+Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
+
+## Findings (7 critical/major and 1 minor finding(s))
+
+- **F1** (critical, sign) [v0->v5] {confirmed 2 of 2} — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
+- **F2** (major, relative_strength) [v3->v5] {confirmed 2 of 2} — shift_weight: fixed
+- **F3** (major, non_parent_mechanism) [v5->v6] {confirmed 2 of 2} — regen_relation: fixed
+- **F4** (major, relative_strength) [v0] {confirmed 2 of 2} — shift_report: carry_over — unit failed: UnitFailed: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at
+- **F5** (critical, report_direction) [v1] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
+- **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
+- **F6** (major, gate_alone) [v4] {confirmed 2 of 2} — regen_gate_text: fixed
+
+Minor (1):
+
+- **F7** (minor, prose) [] — record: record
+
+## Regressions (edited items, newly flagged)
+
+- none
+
+## Spill-over (untouched items, newly flagged)
+
+- none
+
+## Persisting
+
+- none
+
+## Band words left by design after a number fit
+
+- none
+
+## The cold review after the edits (0 critical/major and 0 minor finding(s))
+
+- none
+
+## Model edits carried out (the hypothesis at full reveal)
+
+- F2: shift_weight ['v3', 'v5'] — 0.411 → 0.426 (0.09 bits; the review so far 0.69)
 
 ## Advisory categories (recorded, never edited)
 

@@ -58,6 +58,14 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): no early stop (D-173). The review runs every one of its
+  `stage3.rounds` rounds; it ended early before on a clean cold read, a
+  round with no edit, or open findings an earlier round had settled
+  (D-160, D-171, both superseded). `review.stop_reason` is gone, and a
+  round record's findings no longer carry `deferred`. `stopped` now reads
+  the round cap, unless a review call failed. MINOR: reviews run more
+  rounds; no file stops working.
+
 - Review (patch, fix): a report edit that names the report variable
   (`n6-ve`) acts on its claim's report instead of being refused as "has no
   report" (nested-1008 I7), and a link spelled with a hyphen (`n6-n4`, as

@@ -1,5 +1,5 @@
 {
- "calls": 543,
+ "calls": 750,
  "checks": {
   "confirmed_flags_once": {
    "ok": true
@@ -18,7 +18,7 @@
  "internal_errors": [],
  "issues": 0,
  "judge_failures": {},
- "judgments_reused": 23,
+ "judgments_reused": 38,
  "notional_usd": 0.0,
  "review": {
   "checks": {
@@ -29,7 +29,7 @@
   "folder": "<OUT>/review",
   "issues": 0,
   "judge_failures": {},
-  "rounds": 1,
+  "rounds": 2,
   "verdict": "ready"
  },
  "start": "stage1.start",

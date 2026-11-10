@@ -1,14 +1,15 @@
 # Review summary: the findings still standing
 
-Verdict (the last cold review): **ready** · issues: 0 · edits committed: 8
+Verdict (the last cold review): **ready** · issues: 1 · edits committed: 12
 
 ## Rounds
 
-Stopped: the cold review after the edits raised no critical or major finding that its confirmation found real
+Stopped: the round cap (2)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 8 | 1 | 8 | 8 | ready | 0 (0) | 0 | 0 | 0.02 | 171 | $0.00 |
+| 2 | 8 | 1 | 8 | 4 | ready | 0 (0) | 0 | 1 | 0.05 | 159 | $0.00 |
 
 Plan entries replaced by the review: K
 
@@ -22,14 +23,18 @@ Plan entries replaced by the review: K
 
 ## Pipeline checks newly flagging items the review edited
 
-- none
+- A1->A2: edge_gate (magnitude): judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)
 
 ## Pipeline checks newly flagging items the review left alone
 
 - none
 
-## Findings of the last round not fixed: 1 critical/major and 1 minor finding(s)
+## Findings of the last round not fixed: 5 critical/major and 1 minor finding(s)
 
+- **F1** (critical, sign) [A0->A1] — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
+- **F6** (critical, report_direction) [A1] — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
+- **F3** (major, relative_strength) [B2->C2, C1->C2] — record: record — swap_weights refused: round 1 already swapped these two links; a second swap would undo that
+- **F5** (major, relative_strength) [A0] — shift_report: carry_over — unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at
 - **F8** (major, gate_alone) [G1] — delete_gate: proposal — legal proposal
 
 Minor (1):

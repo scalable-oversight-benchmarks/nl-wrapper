@@ -1,5 +1,6 @@
 """The review's rounds: one round (`review_decoration`), the loop over them
-with its stop rule (`review_rounds`), and the last cold read."""
+to the round cap (`review_rounds`, no early stop: D-173), and the last cold
+read."""
 import hashlib
 from pathlib import Path
 
@@ -25,7 +26,7 @@ from .hybrid import (
     run_cold_review,
 )
 from .ledger import counts_text, findings_list, findings_list_text, item_label, severity_counts
-from .legality import edit_sig, legality, norm_item
+from .legality import edit_sig, legality
 from .permission import permission
 from .plan import alternative_units, prescreen, refill, split_failed
 from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
@@ -269,43 +270,12 @@ def _record_dead_ends(st, planned):
 def _round_record(st, planned, report):
     """One round, as the next editing review reads it (`earlier_rounds_text`)."""
     why = {p.finding.id: p.finding.why_it_misleads for p in planned}
-    deferred = {(p.finding.id, p.action.type) for p in planned if p.deferred and p.action}
     return {"round": st.history.round,
             "findings": [{**{k: r.get(k, "") for k in ("id", "severity", "category", "items",
                                                          "action", "outcome", "reason",
                                                          "amendment")},
-                          "why": why.get(r["id"], ""),
-                          "deferred": (r["id"], r.get("action")) in deferred}
-                         for r in report["step1"]],
+                          "why": why.get(r["id"], "")} for r in report["step1"]],
             "committed": len(st.edits)}
-
-
-#: an earlier finding's outcomes that leave it unedited for good
-SETTLED_OUTCOMES = ("refused", "carry_over", "record", "proposal")
-
-
-def _settled(history, f):
-    """An earlier round's finding that `f` (a cold-review finding) restates
-    and that round left unedited for good (D-171, strict: a graph does not
-    ship on a stop the edits never earned). It must be:
-    - critical or major (a minor note never settles a major finding);
-    - refused, failed, recorded, or a structure proposal, with no edit for
-      it committed or only deferred that round (a deferral never ran);
-    - on the same items: at least half of the smaller item set in common,
-      whatever the category (D-160: a re-raised finding changes category)."""
-    mine = {norm_item(i) for i in f.items}
-    for r in history.rounds:
-        rows = r["findings"]
-        live = {g["id"] for g in rows
-                if g.get("deferred") or g["outcome"] not in SETTLED_OUTCOMES}
-        for g in rows:
-            theirs = {norm_item(i) for i in g["items"]}
-            common = len(mine & theirs)
-            if (g["outcome"] in SETTLED_OUTCOMES and g["id"] not in live
-                    and g["severity"] in ("critical", "major")
-                    and common and 2 * common >= min(len(mine), len(theirs))):
-                return True
-    return False
 
 
 def confirmed_open(res, cold_conf):
@@ -319,26 +289,6 @@ def confirmed_open(res, cold_conf):
             and (cold_conf[f.id].get("severity") or f.severity) in cm]
 
 
-def stop_reason(history, res, k, rounds, cold_conf):
-    """Why the review stops after round k (None: run another round). Only
-    the cold read's CONFIRMED critical and major findings count (ruling
-    Q34: two judgments, a third on a split, `cold_conf`)."""
-    review = res["review"]
-    open_cm = confirmed_open(res, cold_conf)
-    failed = cold_of(review) is None        # its findings unknown, never none
-    if not open_cm and not failed:
-        return ("the cold review after the edits raised no critical or major finding "
-                "that its confirmation found real")
-    if not review.get("edits"):
-        return f"round {k} committed no edit"
-    if open_cm and all(_settled(history, f) for f in open_cm):
-        return ("every critical or major finding left is one an earlier round refused, "
-                "failed or recorded")
-    if k >= rounds:
-        return f"the round cap ({rounds})"
-    return None
-
-
 def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=False,
                   key="", log=print, plan_from=None, **kw):
     """The review run again on its own output (D-55), at most
@@ -347,8 +297,8 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     as its own cold review (the same Part A read of the same text), and what
     earlier rounds did (`History`: the edits, the findings left unedited
     and why, the moves no round may undo, the rewrite counts, the plan
-    entries the review replaced, the total impact budget). It stops after a
-    round when `stop_reason` gives one. With `out`, each round's record and
+    entries the review replaced, the total impact budget). Every round runs:
+    there is no early stop (D-173). With `out`, each round's record and
     checkpoint go to out/round-k/ (`resume` continues from them). Returns
     the result of the last round with every round's record: "rounds" (one
     row each), "stopped", "earlier_rounds" (their full records) and every
@@ -390,8 +340,8 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
                                                round_no=k).items():
                     (Path(out) / f"round-{k}" / name).write_text(text)
         results.append(res)
-        # the cold read's critical and major findings, confirmed before the
-        # stop decision (Q34); the last round's are the outsider file's
+        # the cold read's critical and major findings, confirmed (Q34): the
+        # rounds table's count; the last round's are the outsider file's
         u0 = d.client.usage_total()
         cold_conf = confirm_last_cold(d, res, progress, log=log)
         conf_usage.append(_usage_delta(u0, d.client.usage_total()))
@@ -401,9 +351,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             f"{table[-1]['open_critical_major']} critical/major left in the cold review "
             f"({table[-1]['confirmed_open']} confirmed), "
             f"{table[-1]['total_shift_bits']:.2f} bits moved in all")
-        stopped = stop_reason(history, res, k, rounds, cold_conf)
-        if stopped:
-            break
+        stopped = f"the round cap ({rounds})"
         doc = res["next_document"]
         qc = {"final": (res["review"].get("sweep") or {}).get("final") or {}}
         cold = cold_of(res["review"])   # a failed one: the next round reads afresh
