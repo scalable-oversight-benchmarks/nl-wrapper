@@ -62,6 +62,10 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (contract): a line for the report writer, used when a reworded
+  claim's kept report no longer reads at its number (`claims.REWORDED_REPORT`,
+  D-189). Nothing sends it yet.
+
 - Review (minor): the review's own rewrites are held to their checks, and
   a re-check's judges see the text the finding is about (D-188).
   - A starting-credence text and a gate text the reviewer rewrites are

@@ -272,6 +272,13 @@ NEW_FACT_REPORT = ("- the claim now states a NEW fact: write a new report for it
                    "report's source and observation were about the fact it replaced")
 
 
+#: what the report writer is told when a reworded claim's kept report no
+#: longer reads at its number (D-189): a new report, as after `replace_fact`
+REWORDED_REPORT = ("- the claim was reworded, and its report, kept from before, no longer "
+                   "reads at its strength: write a new report for the claim as it now "
+                   "stands, from a source that bears on it, landing the report's strength")
+
+
 def check_replaced_gate(st, g):
     """A `replace_fact` on gate claim g, judged INSIDE the unit after the
     cascade (D-67): the gate checks on every link g gates
