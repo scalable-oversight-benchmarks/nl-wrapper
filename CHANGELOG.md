@@ -56,7 +56,7 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
-## Unreleased (to be 1.2.0)
+## 1.2.0 (2026-11-11)
 
 The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading

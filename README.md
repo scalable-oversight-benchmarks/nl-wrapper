@@ -202,8 +202,10 @@ every claim of the graph — a **slot**, grouped by strand — gets one entry,
 the subject matter its claim will be written from. A shape audit and a
 **plan check** then judge the entries: each slot against the entries it
 must stay independent of, and each gate against the outcome of the link it
-gates. Each finding goes to one slot, and a replan rewrites only those
-slots, keeping the best plan checked so far. Findings still open after
+gates. A strand the shape audit finds to be one object told several ways
+is rethought by three replans made side by side, and the best is kept.
+Each finding of the plan check goes to one slot, and a replan rewrites only
+those slots, keeping the best plan checked so far. Findings still open after
 `stage1.replan_rounds` replans reach the matching claim's writer as notes.
 
 **Stage 2 — the main pipeline**, in four steps:
@@ -305,7 +307,8 @@ resolves the finding.
 
 A **round**:
 - an editing review (with the pipeline's findings) and a cold review (without
-  them) read the case; their findings are merged, and every finding, minor
+  them) read the case. Every cold review is two readings made side by side
+  and joined into one. The findings are merged, and every finding, minor
   ones included, is confirmed by two further judgments (a third on a split)
   before anything is edited. One the confirmers do not find real is
   dismissed: never edited, and left out of the issues file;
@@ -314,8 +317,12 @@ A **round**:
 - each edit is staged with the texts it needs. Its new texts are checked,
   and then two judges say whether the finding it was made for is gone (the
   edit gate). An edit that fails either is undone and made once more, its
-  writer told what was wrong; failing again, it is undone for good. An
-  edit that leaves the defect at a lower severity is kept;
+  writer told what was wrong; failing again, it is undone for good, and
+  the same edit's writer in a later round is told what it wrote and why
+  it failed. There is no second attempt when the edit changed none of the
+  texts its finding names. A new report that is sound but reads at another
+  strength is kept, and its number moves to that strength. An edit that
+  leaves the defect at a lower severity is kept;
 - every pipeline check re-judges what the edits changed, and a cold review
   reads the result, each of its findings confirmed as above.
 
@@ -454,8 +461,9 @@ routes any task (`client.TASK_KINDS`) to another model; per-model spend
 appears in the QC report. Stage 1's audits think at high effort;
 everything else, the planner's first plan and replans included, at the
 run's effort. The whole-graph review's calls run at medium: its main call
-(`review`), its merge (`review_merge`), and every cold read (`review_cold`,
-and the last round's `review_cold_last`). `advanced.effort_by_kind` raises
+(`review`), its merge (`review_merge`), every cold read (`review_cold`,
+and the last round's `review_cold_last`) and the join of a cold review's
+two readings (`review_cold_union`). `advanced.effort_by_kind` raises
 any of them for a run.
 
 Any object with the same `structured()` surface can stand in
