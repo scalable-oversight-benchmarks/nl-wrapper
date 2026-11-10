@@ -64,7 +64,7 @@ def earlier_rounds_text(h):
             out.append(f"  - ({f['severity']}, {f['category']}) [{', '.join(f['items'])}] "
                        f"{_trunc(f['why'], 220)} — {f['action'] or 'record'}: "
                        f"{OUTCOME_WORDS.get(f['outcome'], f['outcome'])}"
-                       + (f" ({_trunc(f['reason'], 160)})" if f.get("reason")
+                       + (f" ({_trunc(f['reason'], REASON_CUT)})" if f.get("reason")
                           and f["outcome"] != "fixed" else "")
                        # the refusal's suggested change: the judge read the whole
                        # case (D-163)
@@ -72,6 +72,11 @@ def earlier_rounds_text(h):
                           if f.get("amendment") else ""))
     return "\n".join(out)
 
+
+#: how much of a reason the next round's reviewer reads: the judges' one
+#: sentence whole (D-183; a median of about 170 characters and at most 259
+#: on the first 1.2.0 runs)
+REASON_CUT = 260
 
 #: an earlier round's outcome as the editing review reads it (G9 REV-21:
 #: no internal status codes). An edit's is its re-check's verdict (D-182).
