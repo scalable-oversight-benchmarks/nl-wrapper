@@ -1741,6 +1741,35 @@ def test_a_report_that_reads_off_its_number_hands_off_to_a_shift_to_the_step_it_
     assert a.type == "shift_report" and a.to_band == R.BAND_NAMES[cur + 2]
     st.recheck = lambda st_, g, k: ([], [], False)
     assert R.execute_unit(st, alts[0]), alts[0][0].reason
+    # a NEW report that reads off its number (D-195; nested-1008 n12): the
+    # report passed its own check, so it is kept, with no second attempt,
+    # and the shift that takes the finding over writes under it
+    st3 = _row_state(plain_run, tmp_path, "new-report")
+    st3.recheck = fake
+    old = st3.d.evidence_texts[x]["observation"]
+    real_obs = R.regen_observation
+
+    wrote = []
+
+    def new_report(st_, n, note, **kw):
+        real_obs(st_, n, note, **kw)
+        wrote.append(n)
+        st_.d.evidence_texts[n]["observation"] = "The harbour log shows the ferry tied up."
+    _patch(monkeypatch, "regen_observation", new_report)
+    units, planned = _run(st3, _finding(1, "major", ReviewAction(type="regen_observation",
+                                                                 items=[x])))
+    assert R.execute_unit(st3, units[0]) is False and "must move" in planned[0].reason
+    assert st3.d.evidence_texts[x]["observation"] == old            # undone
+    assert st3.kept_reports[x]["observation"].startswith("The harbour log")
+    assert wrote == [x]                                             # one attempt
+    alts = R.alternative_units(st3, planned)
+    a = alts[0][0].action
+    assert a.type == "shift_report" and a.to_band == R.BAND_NAMES[cur + 2]
+    st3.recheck = lambda st_, g, k: ([], [], False)
+    assert R.execute_unit(st3, alts[0]), alts[0][0].reason
+    assert st3.d.evidence_texts[x]["observation"].startswith("The harbour log")
+    assert R.report_band(causal_graph_lr(st3, x))[1] == cur + 2
+    assert "reports" in st3.edits[-1]["texts"]
     # a minor finding never gets a number edit this way
     st2 = _row_state(plain_run, tmp_path, "minor")
     st2.report_readings[x] = read
@@ -2336,7 +2365,10 @@ def test_the_reviews_own_rewrites_are_held_to_the_checks_that_own_them(plain_run
     reviewer rewrites are judged by their own checks before the edit is
     kept (a report also for its number), and no text a unit wrote may say
     near-certainty words under a modest number. A flag gives the unit its
-    one more attempt, told what the check found; a second flag undoes it."""
+    one more attempt, told what the check found; a second flag undoes it.
+    (The new report here reads the OTHER way, which no step answers: one
+    that reads at another step of its own direction is kept and its number
+    moved, D-195.)"""
     real = R.recheck_item
 
     def run(action, check, finding, always):
@@ -2361,7 +2393,7 @@ def test_the_reviews_own_rewrites_are_held_to_the_checks_that_own_them(plain_run
              (ReviewAction(type="regen_gate_text", items=[gate[0], gate[2]]), "gate_text",
               {"note": "n"}),
              (ReviewAction(type="regen_observation", items=["A0"]), "evidence",
-              {"kind": "magnitude", "graded_factor": 2.0, "gold_factor": 6.9, "note": "n"})]
+              {"kind": "magnitude", "graded_factor": 0.5, "gold_factor": 6.9, "note": "n"})]
     for action, check, finding in cases:
         ok, p = run(action, check, finding, always=False)
         assert ok, (action.type, p.reason)

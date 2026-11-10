@@ -1,6 +1,8 @@
 """Executing one unit of edits (`execute_unit`): stage, write, check, and
 commit or undo, with the plan following the edited claims."""
 
+import copy
+
 from .. import causal_graph, errors
 from .. import qc as qc_checks
 from ..util import trunc as _trunc
@@ -22,11 +24,13 @@ from .claims import (
 from .legality import (
     action_direction,
     action_kind,
+    check_action,
     edit_sig,
     move_sign,
     record_round_moves,
     touch_keys,
 )
+from .plan import shift_to_reading
 from .recheck import run_recheck, said
 from .setting import apply_setting, check_setting
 from .stage import (
@@ -504,7 +508,7 @@ class _UnitTexts:
                 report_passes_observation(
                     st, x, lambda fb, x=x, note=note: regen_observation(st, x, f"{note}\n{fb}"))
                 # a new report is held to its number as a new sentence is (D-188)
-                report_reads_at_its_number(st, x, rewritten=True)
+                self.new_report_at_its_number(x)
             elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
                 flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
                 rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
@@ -519,10 +523,33 @@ class _UnitTexts:
                                bare=True)
                 report_reads_at_its_number(st, x)
             else:
+                if x in st.kept_reports:
+                    # the new report that read at this step: kept, and its
+                    # strength sentence written for the moved number (D-195)
+                    self.d.evidence_texts[x] = copy.deepcopy(st.kept_reports[x])
                 rewrite_effect(st, x, BARE_STRENGTH, bare=True)
                 # the reviewer's step is held to the report check too # D-63
                 report_reads_at_its_number(st, x)
             done.add(("report", x))
+
+    def new_report_at_its_number(self, x):
+        """A new report is held to its number (D-188). One that reads at
+        another step, for a critical or major finding and with a step its
+        number may move to, is KEPT for the `shift_report` that takes the
+        finding over (`plan.alternative_units`, D-195): the unit fails with
+        no second attempt, since the report itself passed its check. Any
+        other miss is its writer's to answer once more."""
+        st = self.st
+        try:
+            report_reads_at_its_number(st, x, rewritten=True)
+        except UnitFailed as exc:
+            major = any(p.finding.severity in ("critical", "major")
+                        for p in self.acts["regen_observation"] if p.action.items[0] == x)
+            move = shift_to_reading(st, x) if major and "must move" in str(exc) else None
+            if move is not None and check_action(st, move) is None:
+                st.kept_reports[x] = copy.deepcopy(self.d.evidence_texts[x])
+                exc.again = False
+            raise
 
     def credences(self):
         """The reviewer's starting-credence rewrites; then an outcome that

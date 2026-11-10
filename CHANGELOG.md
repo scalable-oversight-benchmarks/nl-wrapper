@@ -62,6 +62,13 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): a NEW report (`regen_observation`) that passes its own
+  check but reads at another step of its direction is kept, and its
+  number moves to that step (D-195). For a critical or major finding with
+  a legal step to move to, the unit fails with no second attempt and the
+  finding goes to a `shift_report` to the step read, which writes the
+  strength sentence under the kept report. Any other miss still gets the
+  writer's one more attempt.
 - Review (minor, contract): the next round's reviewer is told that an
   edit an earlier round tried and could not carry out may be proposed
   again (its writer reads what the failed attempt wrote and why it

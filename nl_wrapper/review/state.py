@@ -80,6 +80,10 @@ class ReviewState:
     #: what the report check read for a report whose rewritten strength
     #: sentence left it off its number (the factor a shift then targets)
     report_readings: dict = field(default_factory=dict)
+    #: report -> the NEW report a `regen_observation` wrote that passed its
+    #: check but read off its number: kept for the `shift_report` that takes
+    #: the finding over, which moves the number under it (D-195)
+    kept_reports: dict = field(default_factory=dict)
     #: the hypothesis's full-reveal credence as the review found it, and
     #: after the committed units (None until a model edit is measured)
     h_start: float = None

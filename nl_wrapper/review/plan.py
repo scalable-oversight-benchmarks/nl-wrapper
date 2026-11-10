@@ -337,7 +337,7 @@ def refill(st, planned):
     return _admit(_merge_units(st, held), used)
 
 
-def _shift_to_reading(st, x):
+def shift_to_reading(st, x):
     """A `shift_report` of x to the step the report check read (kept by
     `report_reads_at_its_number`), in the report's own direction and
     within `K_SHIFT_REPORT`; None when there is no reading to go by."""
@@ -373,7 +373,9 @@ def alternative_units(st, planned):
     preferred over, or (over the impact limit only) to the text rewrite
     that fits the text to a number that could not move; a report whose
     bare strength sentence read off its number goes to a `shift_report`
-    (the reviewer's, else one to the step the check read). A candidate that
+    (the reviewer's, else one to the step the check read), and so does a
+    NEW report that read off its number, kept under the moved number
+    (D-195). A candidate that
     is a proposal only is recorded as one. A number edit never comes of a
     minor finding. Called until it returns nothing: each alternative
     carries the candidates after it."""
@@ -386,12 +388,14 @@ def alternative_units(st, planned):
         if p.action.type == "regen_report_effect":
             # after the reviewer's own shift (if legal): one to the step the
             # check read
-            b = _shift_to_reading(st, p.action.items[0])
+            b = shift_to_reading(st, p.action.items[0])
             p.alts = [*p.alts, *([(b, True)] if b is not None else [])]
-        elif p.action.type == "shift_report" and "must move" in (p.reason or ""):
-            # the shift read off its step: one to the step the check read
+        elif (p.action.type in ("shift_report", "regen_observation")
+              and "must move" in (p.reason or "")):
+            # the shift read off its step, or a new report read off its
+            # number (it is kept, D-195): a shift to the step the check read
             # comes first (over the impact limit, the text alternatives stay)
-            b = _shift_to_reading(st, p.action.items[0])
+            b = shift_to_reading(st, p.action.items[0])
             p.alts = [*([(b, True)] if b is not None else []), *p.alts]
         alts, p.alts = p.alts, []          # handed on once
         for n, (a, is_fb) in enumerate(alts):
