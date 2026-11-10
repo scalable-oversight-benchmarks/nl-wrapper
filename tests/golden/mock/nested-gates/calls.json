@@ -212,6 +212,14 @@
   "review:edits",
   "",
   "ab88d13c2b19",
+  "d9d6eba342b7",
+  "ab5c8fb56faf"
+ ],
+ [
+  "edge_reasons",
+  "review:edits",
+  "",
+  "ab88d13c2b19",
   "e5b2b97ee002",
   "3c49f5c84cbe"
  ],
@@ -4764,7 +4772,7 @@
   "review:1",
   "",
   "a7bf7c87be32",
-  "c213e5170b84",
+  "b426eff83a15",
   "c2fe2dd8c50d"
  ],
  [
@@ -5220,6 +5228,22 @@
   "review:gate",
   "",
   "6ac15396702d",
+  "4497d920ac12",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "6ac15396702d",
+  "4497d920ac12",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "6ac15396702d",
   "4f8ffdbbfce2",
   "469a66e03bbc"
  ],
@@ -5229,6 +5253,22 @@
   "",
   "6ac15396702d",
   "4f8ffdbbfce2",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "6ac15396702d",
+  "59ca43da757c",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "6ac15396702d",
+  "59ca43da757c",
   "469a66e03bbc"
  ],
  [
@@ -5249,38 +5289,6 @@
  ],
  [
   "review_confirm",
-  "review:gate",
-  "",
-  "6ac15396702d",
-  "afe41dc7edbd",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "6ac15396702d",
-  "afe41dc7edbd",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0d9e5c0b04e8",
-  "227a3914efca",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0d9e5c0b04e8",
-  "227a3914efca",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
   "review:recheck",
   "",
   "0d9e5c0b04e8",
@@ -5293,38 +5301,6 @@
   "",
   "0d9e5c0b04e8",
   "9381c9a4481b",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "6ac15396702d",
-  "0e67220ce52b",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "6ac15396702d",
-  "0e67220ce52b",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "6ac15396702d",
-  "eb506b038394",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "6ac15396702d",
-  "eb506b038394",
   "1305c91409b6"
  ],
  [
@@ -5477,6 +5453,22 @@
   "",
   "5ac3d4476053",
   "94e52a483997",
+  "9de4090412b8"
+ ],
+ [
+  "review_permission",
+  "review:permission",
+  "",
+  "5ac3d4476053",
+  "caf064c4c3f6",
+  "9de4090412b8"
+ ],
+ [
+  "review_permission",
+  "review:permission",
+  "",
+  "5ac3d4476053",
+  "caf064c4c3f6",
   "9de4090412b8"
  ],
  [

@@ -290,6 +290,22 @@ def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
     none = [{"finding": rec["finding"], "conf": {"real": False, "verdicts": []}}]
     rec, f = status([d0, d1], [round1], 1, [none])
     assert rec["status"] == "not_judged" and f["counts"]["not_judged"] == 1
+    # D-185: the edit gate's verdict is read as the round's re-check. One
+    # that stands (nothing it rests on changed later in the round) judges
+    # the round's case
+    at_gate = {"finding": rec["finding"], "at": "gate", "stands": True}
+    rec, f = status([d0, d1], [round1], 1, [[{**at_gate, "conf": _conf(False, 0, 2)}]])
+    assert (rec["status"], rec["verified"]) == ("fixed", True)
+    assert rec["judgments"][-1]["by"] == "the judges of round 1's edit: 0 of 2"
+    # judged fixed, then a later edit of the round touched it: still fixed,
+    # as a later round's edit leaves it; the verdict is of an earlier text
+    stale = {**at_gate, "stands": False}
+    rec, f = status([d0, d1], [round1], 1, [[{**stale, "conf": _conf(False, 0, 2)}]])
+    assert (rec["status"], rec["verified"]) == ("fixed", False) and f["issues"] == []
+    assert rec["judgments"][-1]["on_shipped_text"] is False
+    # a partial fix a later edit touched: not re-checked, at the gate's severity
+    rec, f = status([d0, d1], [round1], 1, [[{**stale, "conf": _conf(True, 2, 2, "minor")}]])
+    assert (rec["status"], rec["impact"]) == ("not_rechecked", "minor")
 
 
 @needs_pf

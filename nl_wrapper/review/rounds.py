@@ -1,7 +1,7 @@
 """The review's rounds: one round (`review_decoration`), the loop over them
 to the round cap (`review_rounds`, no early stop: D-173), each round's cold
-read confirmed and its own edits re-checked and labelled, and the close:
-the round that ships and its case's re-check (D-180, D-182)."""
+read confirmed and its edits labelled by the edit gate's verdicts, and the
+close: the round that ships and its case's re-check (D-180, D-182, D-185)."""
 import copy
 import hashlib
 from pathlib import Path
@@ -345,10 +345,10 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         u0 = d.client.usage_total()
         cold_conf = confirm_last_cold(d, res, progress, log=log)
         confs.append(cold_conf)
-        # whether the round's own edits worked (D-182): what its report
-        # says of them, and what the next round's reviewer is told
-        rechecks.append(recheck_edited(d, document, qc_report, results, confs, rechecks,
-                                       progress, log))
+        # whether the round's own edits worked: the edit gate's verdicts
+        # (D-184, D-185), read by the ledger; what the round's report says
+        # of them, and what the next round's reviewer is told
+        rechecks.append(gate_verdicts(res))
         label_edits(res, history, k,
                     _ledger(document, qc_report, results, k, confs, rechecks))
         conf_usage.append(_usage_delta(u0, d.client.usage_total()))
@@ -429,8 +429,8 @@ def _grader(d, doc, progress, log):
 
 def _close_review(d, document, qc_report, results, table, histories, stopped, confs,
                   conf_usage, log, progress=None, rechecks=None):
-    """After the last round (each round's cold read confirmed and its own
-    edits re-checked in the loop): the BEST round's case ships
+    """After the last round (each round's cold read confirmed, its edits
+    judged at the edit gate): the BEST round's case ships
     (`best_round`: by each round's ledger, D-180), with that round's edits,
     report and cold read; its other findings an edit left unjudged are
     re-checked (`recheck_shipped`, D-182); every round's record is joined
@@ -542,62 +542,41 @@ def _recheck(d, doc, recs, log, what):
     return out
 
 
-def recheck_edited(d, document, qc_report, results, confs, rechecks, progress=None,
-                   log=print):
-    """The last round's re-check of its OWN edits (D-178, D-182): each
-    finding the round edited that neither its cold reading nor a check has
-    judged since is put to the confirmers on the case as the round left it
-    (`_recheck`). The verdict labels the edit (`label_edits`). A finding
-    nobody edited, with a text in its purview changed, waits for the
-    shipped case's re-check (`recheck_shipped`). Returns [{"finding",
-    "conf"}]; saved in the round's progress."""
-    if progress is not None and "rechecked" in progress.state:
-        log("review: the re-check reused from saved progress")
-        return progress.state["rechecked"]
-    k, res = len(results), results[-1]
-    led = _ledger(document, qc_report, results, k, confs, rechecks)
-    # an edit's verdict at the gate (D-184) is the round's when nothing in
-    # the finding's purview changed after it; the rest are asked now
+def gate_verdicts(res):
+    """A round's edit-gate verdicts as the ledger reads a re-check (D-185):
+    [{"finding", "conf", "at": "gate", "stands"}]. `stands`: the finding's
+    purview in the round's final case is the one the gate judged (D-181),
+    so the verdict is a judgment of that case; a later edit of the round
+    changed something otherwise. No call: the round makes no re-check of
+    its own."""
     final = review_ledger.Version(res["next_document"])
     found = {f["id"]: f for f in res["review"]["step1"]["findings"]}
-    gate = {g["finding"]: g for g in res["review"].get("gate_checks") or []
-            if g["conf"]["verdicts"] and g["finding"] in found
-            and g["purview"] == final.purview_key(found[g["finding"]])}
-    out, ask = [], []
-    for r in led["records"]:
-        mine = [a["finding"] for a in r["attempts"] if a["round"] == k and a["fix"] == "edited"]
-        if r["status"] != "not_rechecked" or not mine:
-            continue
-        at_gate = next((gate[i] for i in mine if i in gate), None)
-        if at_gate is None:
-            ask.append(r)
-        else:
-            out.append({"finding": r["finding"], "conf": at_gate["conf"], "at": "the edit"})
-    if out:
-        log(f"review: round {k}'s own edits: {len(out)} verdict(s) taken from the edit gate, "
-            f"{sum(bool(x['conf']['real']) for x in out)} still found")
-    out += _recheck(d, res["next_document"], ask, log, f"round {k}'s own edits")
-    if progress is not None:
-        progress.put_state("rechecked", out)
-    return out
+    return [{"finding": found[g["finding"]], "conf": g["conf"], "at": "gate",
+             "stands": g["purview"] == final.purview_key(found[g["finding"]])}
+            for g in res["review"].get("gate_checks") or [] if g["finding"] in found]
 
 
 def label_edits(res, history, k, ledger):
     """Whether each of round k's committed edits worked, by the round's
-    ledger after its re-check (D-182): "fixed" when the finding is closed
-    there (the re-check, or the confirmers on the cold reading, judged it
-    gone), "persisting" when it stands (the re-check, the cold reading or a
-    check still finds it), "committed" when nothing judged it on the new
-    text (a judge call failed twice). Set in place on the round's report
-    rows and on what the next round's reviewer is told (`history.rounds`);
-    the round's markdown is written again."""
+    ledger with its edit gate's verdicts in (D-182, D-185): "fixed" when
+    the finding is closed there (the gate, or the confirmers on the cold
+    reading, judged it gone), "persisting" when it stands (the gate left a
+    partial fix; the cold reading or a check still finds it), "committed"
+    when nothing judged it on the new text (the gate's calls failed twice).
+    Set in place on the round's report rows and on what the next round's
+    reviewer is told (`history.rounds`); the round's markdown is written
+    again."""
     said = {}
+    still = {g["finding"] for g in res["review"].get("gate_checks") or [] if g["conf"]["real"]}
     for r in ledger["records"]:
         for a in r["attempts"]:
             if a["round"] == k and a["fix"] == "edited":
-                said[a["finding"]] = ("fixed" if r["status"] in review_ledger.CLOSED else
-                                      "persisting" if r["status"] in ("unresolved", "disputed")
-                                      else "committed")
+                # (a partial fix a later edit of the round has since touched
+                # is still the gate's "still there")
+                said[a["finding"]] = (
+                    "fixed" if r["status"] in review_ledger.CLOSED else
+                    "persisting" if r["status"] in ("unresolved", "disputed")
+                    or a["finding"] in still else "committed")
     report, told = res["review"]["report"], history.rounds[-1]
     assert told["round"] == k, (told["round"], k)
     for row, f in zip(report["step1"], told["findings"], strict=True):

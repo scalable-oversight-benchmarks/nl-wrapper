@@ -1,5 +1,5 @@
 {
- "calls": 688,
+ "calls": 685,
  "checks": {
   "confirmed_flags_once": {
    "ok": true
@@ -18,7 +18,7 @@
  "internal_errors": [],
  "issues": 0,
  "judge_failures": {},
- "judgments_reused": 21,
+ "judgments_reused": 22,
  "notional_usd": 0.0,
  "review": {
   "checks": {

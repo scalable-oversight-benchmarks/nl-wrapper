@@ -234,11 +234,14 @@ def _attempt(rows, rnd, f):
 def _sightings(rounds, cold_confs, rechecks=None):
     """Every reading's findings, in order: (finding, the version it was
     read on, the reading, its reference, its confirmation or None, what the
-    round did about it). A round after the first takes the cold reading
-    made after the previous round's edits as its own: its X findings are
-    that reading's, not a second one. Last in a round, its re-checks
-    (`rechecks[k-1]`: [{"finding", "conf"}], D-178): a finding judged again
-    on the text round k left, by no reading (the reading is None)."""
+    round did about it, whether the judgment is of that version). A round
+    after the first takes the cold reading made after the previous round's
+    edits as its own: its X findings are that reading's, not a second one.
+    Last in a round, its re-checks (`rechecks[k-1]`: [{"finding", "conf"}],
+    D-178): a finding judged again by no reading (the reading is None). An
+    edit gate's verdict (`"at": "gate"`, D-185) was made during the round:
+    it is a judgment of the text the round left only when it `stands`
+    (nothing the finding rests on changed after it)."""
     for k, r in enumerate(rounds, 1):
         step = r.get("step1") or {}
         hybrid = step.get("hybrid") or {}
@@ -252,15 +255,16 @@ def _sightings(rounds, cold_confs, rechecks=None):
             reader = (cold_reader if str(f.get("id", "")).startswith("X")
                       else f"round {k}'s editing reading")
             yield f, k - 1, reader, f"{reader} {f['id']}", conf.get(f["id"]), \
-                _attempt(rows.get(f["id"]), k, f)
+                _attempt(rows.get(f["id"]), k, f), True
         cold = r.get("cold_review") or {}
         cc = (cold_confs[k - 1] if cold_confs and k - 1 < len(cold_confs) else None) or {}
         reader = f"the cold reading after round {k}'s edits"
         for f in cold.get("findings") or []:
-            yield f, k, reader, f"{reader} {f['id']}", cc.get(f["id"]), None
+            yield f, k, reader, f"{reader} {f['id']}", cc.get(f["id"]), None, True
         for x in (rechecks[k - 1] if rechecks and k - 1 < len(rechecks) else None) or []:
-            yield x["finding"], k, None, f"the re-check after round {k}'s edits", \
-                x["conf"], None
+            by = (f"the judges of round {k}'s edit" if x.get("at") == "gate"
+                  else f"the re-check after round {k}'s edits")
+            yield x["finding"], k, None, by, x["conf"], None, x.get("stands", True)
 
 
 def _readings(rounds):
@@ -361,13 +365,13 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
     versions = [Version(d) for d in documents]
     final, readings = versions[shipped], _readings(rounds)
     out = []
-    for f, v, reader, ref, c, attempt in _sightings(rounds, cold_confs, rechecks):
+    for f, v, reader, ref, c, attempt, of_version in _sightings(rounds, cold_confs, rechecks):
         here = versions[v]
         items = here.items(f)
         if not items:
             continue
         kind = RI.kind_for(f.get("category"), items, here.reader, f.get("why_it_misleads"))
-        current = here.purview(f) == final.purview(f)
+        current = of_version and here.purview(f) == final.purview(f)
         if v > shipped and not current:
             continue              # a later round's reading of a text that never shipped
         probe = {"kind": kind, "raw": _norm_items(here.reader, f.get("items"))}

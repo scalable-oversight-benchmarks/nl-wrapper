@@ -17,11 +17,11 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 7,
+   "critical_major": 6,
    "minor": 0
   }
  },
- "edits_committed": 7,
+ "edits_committed": 8,
  "issues": 7,
  "pipeline_checks": {
   "persisting": {
@@ -61,8 +61,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 0,
-    "major": 9,
-    "unsettled": 3
+    "major": 7,
+    "unsettled": 5
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -70,9 +70,9 @@
    "total_shift_bits": 0.775483791106848
   },
   {
-   "calls": 30,
+   "calls": 35,
    "cold_verdict": "ready",
-   "committed": 2,
+   "committed": 3,
    "confirmed": 7,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -82,8 +82,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 0,
-    "major": 9,
-    "unsettled": 2
+    "major": 6,
+    "unsettled": 4
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -105,20 +105,6 @@
    "outcome": "record",
    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
    "severity": "critical",
-   "status": "record"
-  },
-  {
-   "action": null,
-   "amendment": "",
-   "category": "non_parent_mechanism",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F3",
-   "items": [
-    "v5->v6"
-   ],
-   "outcome": "record",
-   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
-   "severity": "major",
    "status": "record"
   },
   {

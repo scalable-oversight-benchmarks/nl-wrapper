@@ -633,6 +633,29 @@
      "actions": [
       {
        "items": [
+        "v5",
+        "v6"
+       ],
+       "to_band": "",
+       "type": "regen_relation"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F3"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {},
+     "round": 2,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
         "v4",
         "v5"
        ],

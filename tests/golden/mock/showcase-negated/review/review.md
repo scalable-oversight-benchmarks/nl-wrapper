@@ -7,7 +7,7 @@ Shipped: round 2's case
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.02 | 189 | $0.00 |
-| 2 | 9 | 0 | 9 | 3 | ready | 0 (0) | 0 | 1 | 0.05 | 164 | $0.00 |
+| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 1 | 0.05 | 169 | $0.00 |
 
 # Round 1
 
@@ -17,12 +17,12 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 
 ## Findings (10 critical/major and 0 minor finding(s))
 
-- **F1** (critical, sign) [A0->A1] {confirmed 2 of 2} — flip_sign: persisting
+- **F1** (critical, sign) [A0->A1] {confirmed 2 of 2} — flip_sign: fixed
 - **F2** (major, relative_strength) [A1->A2] {confirmed 2 of 2} — shift_weight: fixed
 - **F3** (major, relative_strength) [B2->C2, C1->C2] {confirmed 2 of 2} — swap_weights: fixed
-- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — regen_relation: persisting
+- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — regen_relation: fixed
 - **F5** (major, relative_strength) [A0] {confirmed 2 of 2} — shift_report: fixed
-- **F6** (critical, report_direction) [A1] {confirmed 2 of 2} — flip_report: persisting
+- **F6** (critical, report_direction) [A1] {confirmed 2 of 2} — flip_report: fixed
 - **F7** (major, claim_meaning) [K] {confirmed 2 of 2} — rewrite_claim: fixed
 - **F8** (major, gate_alone) [G1] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
 - **F8** (major, gate_alone) [G1] {confirmed 2 of 2} — regen_gate_text: persisting
@@ -76,7 +76,7 @@ Review verdict: **not_ready** · the cold review's after the edits: **ready** ·
 - **F1** (critical, sign) [A0->A1] {confirmed 2 of 2} — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
 - **F2** (major, relative_strength) [A1->A2] {confirmed 2 of 2} — shift_weight: persisting
 - **F3** (major, relative_strength) [B2->C2, C1->C2] {confirmed 2 of 2} — record: record — swap_weights refused: round 1 already swapped these two links; a second swap would undo that
-- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — record: record — regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)
+- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — regen_relation: persisting
 - **F5** (major, relative_strength) [A0] {confirmed 2 of 2} — shift_report: carry_over — unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at
 - **F6** (critical, report_direction) [A1] {confirmed 2 of 2} — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
 - **F7** (major, claim_meaning) [K] {confirmed 2 of 2} — rewrite_claim: fixed

@@ -200,6 +200,14 @@
   "aeec445431b9"
  ],
  [
+  "edge_reasons",
+  "review:edits",
+  "",
+  "ab88d13c2b19",
+  "b12cef44a323",
+  "768715a0a609"
+ ],
+ [
   "entity_register",
   "claims:1",
   "",
@@ -4596,7 +4604,7 @@
   "review:1",
   "",
   "a7bf7c87be32",
-  "2a414df5569a",
+  "1c8747e85294",
   "8ef595c37d3f"
  ],
  [
@@ -4979,6 +4987,22 @@
   "review_confirm",
   "review:gate",
   "",
+  "0ffcd1554256",
+  "ce868eb9cd33",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "0ffcd1554256",
+  "ce868eb9cd33",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
   "ec273dde54ea",
   "06ac7863e777",
   "469a66e03bbc"
@@ -5107,54 +5131,6 @@
   "review_confirm",
   "review:recheck",
   "",
-  "0ffcd1554256",
-  "06d414d7bfc5",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0ffcd1554256",
-  "06d414d7bfc5",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0ffcd1554256",
-  "3ededd6902e6",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0ffcd1554256",
-  "3ededd6902e6",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0ffcd1554256",
-  "89cd089697e2",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "0ffcd1554256",
-  "89cd089697e2",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
   "b2a1d2401059",
   "89cd089697e2",
   "d5545408671f"
@@ -5166,22 +5142,6 @@
   "b2a1d2401059",
   "89cd089697e2",
   "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "b2a1d2401059",
-  "fa050a6bf4c2",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "b2a1d2401059",
-  "fa050a6bf4c2",
-  "1305c91409b6"
  ],
  [
   "review_edit",
@@ -5453,6 +5413,22 @@
   "",
   "a74b0352329f",
   "c3aeb85cc6d3",
+  "9de4090412b8"
+ ],
+ [
+  "review_permission",
+  "review:permission",
+  "",
+  "a74b0352329f",
+  "caf064c4c3f6",
+  "9de4090412b8"
+ ],
+ [
+  "review_permission",
+  "review:permission",
+  "",
+  "a74b0352329f",
+  "caf064c4c3f6",
   "9de4090412b8"
  ],
  [

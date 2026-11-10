@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 9,
+   "critical_major": 8,
    "minor": 0
   }
  },
@@ -53,8 +53,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 0,
-    "major": 3,
-    "unsettled": 5
+    "major": 2,
+    "unsettled": 6
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -62,7 +62,7 @@
    "total_shift_bits": 0.4343043795418915
   },
   {
-   "calls": 181,
+   "calls": 186,
    "cold_verdict": "ready",
    "committed": 4,
    "confirmed": 9,
@@ -74,8 +74,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 0,
-    "major": 3,
-    "unsettled": 3
+    "major": 1,
+    "unsettled": 4
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -129,7 +129,7 @@
    "status": "carry_over"
   },
   {
-   "action": null,
+   "action": "regen_relation",
    "amendment": "",
    "category": "non_parent_mechanism",
    "confirmation": "confirmed 2 of 2",
@@ -137,10 +137,10 @@
    "items": [
     "n2->n1"
    ],
-   "outcome": "record",
-   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
+   "outcome": "persisting",
+   "reason": "",
    "severity": "major",
-   "status": "record"
+   "status": "committed"
   },
   {
    "action": "shift_report",
@@ -183,20 +183,6 @@
    "reason": "illegal proposal: the gate's cluster has other claims",
    "severity": "major",
    "status": "proposal"
-  },
-  {
-   "action": "regen_gate_text",
-   "amendment": "",
-   "category": "gate_alone",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F8",
-   "items": [
-    "n3"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
   },
   {
    "action": "record",

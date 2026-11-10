@@ -19,8 +19,8 @@ def _items_of_unresolved(final):
 def round_report(st, planned, pre_final, swept, cold):
     """The round's report: the sweep and the cold review after the edits,
     against the state the round started from. A committed edit's outcome is
-    "committed" here: whether it worked is the round's re-check's to say
-    (`rounds.label_edits`: "fixed" or "persisting", D-182), never one
+    "committed" here: whether it worked is the edit gate's to say
+    (`rounds.label_edits`: "fixed" or "persisting", D-182, D-185), never one
     reading's silence."""
     pre = _items_of_unresolved(pre_final)
     post = _items_of_unresolved(swept.get("final"))

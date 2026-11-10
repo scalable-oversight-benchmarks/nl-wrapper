@@ -30,7 +30,7 @@ def judge(st, unit, new_doc):
     at a LOWER severity (a partial fix), lets the unit stand; one still
     real at its severity or above fails it, the judges' reasons its
     `feedback`. No verdict (the calls failed twice) lets it stand: the
-    round's re-check asks again. Returns [{"finding", "conf", "purview"}],
+    shipped case's re-check asks again. Returns [{"finding", "conf", "purview"}],
     `purview` the hash of what the verdict rests on (D-181)."""
     findings = list({p.finding.id: p.finding for p in unit}.values())
     now = review_ledger.Version(document_text(st, doc=new_doc))

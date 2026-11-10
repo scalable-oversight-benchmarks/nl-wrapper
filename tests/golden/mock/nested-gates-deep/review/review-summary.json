@@ -17,11 +17,11 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 8,
+   "critical_major": 7,
    "minor": 0
   }
  },
- "edits_committed": 9,
+ "edits_committed": 10,
  "issues": 0,
  "pipeline_checks": {
   "persisting": {},
@@ -49,8 +49,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 1,
-    "major": 2,
-    "unsettled": 5
+    "major": 1,
+    "unsettled": 6
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -58,9 +58,9 @@
    "total_shift_bits": 0.2204429174310834
   },
   {
-   "calls": 173,
+   "calls": 178,
    "cold_verdict": "ready",
-   "committed": 2,
+   "committed": 3,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -70,8 +70,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 1,
-    "major": 2,
-    "unsettled": 3
+    "major": 0,
+    "unsettled": 4
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -96,20 +96,6 @@
    "status": "record"
   },
   {
-   "action": "shift_weight",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F2",
-   "items": [
-    "n4->n0"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
    "action": null,
    "amendment": "",
    "category": "relative_strength",
@@ -125,7 +111,7 @@
    "status": "record"
   },
   {
-   "action": null,
+   "action": "regen_relation",
    "amendment": "",
    "category": "non_parent_mechanism",
    "confirmation": "confirmed 2 of 2",
@@ -133,10 +119,10 @@
    "items": [
     "n2->n1"
    ],
-   "outcome": "record",
-   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
+   "outcome": "persisting",
+   "reason": "",
    "severity": "major",
-   "status": "record"
+   "status": "committed"
   },
   {
    "action": "shift_report",

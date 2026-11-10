@@ -674,7 +674,7 @@
     },
     "issues": [
      {
-      "id": "I6",
+      "id": "I4",
       "kind": "link_strength",
       "status": "disputed",
       "summary": "(mock)"
@@ -721,7 +721,7 @@
     },
     "issues": [
      {
-      "id": "I5",
+      "id": "I3",
       "kind": "cause_order",
       "status": "disputed",
       "summary": "(mock)"
@@ -742,7 +742,7 @@
     },
     "issues": [
      {
-      "id": "I5",
+      "id": "I3",
       "kind": "cause_order",
       "status": "disputed",
       "summary": "(mock)"
@@ -763,9 +763,9 @@
     },
     "issues": [
      {
-      "id": "I4",
+      "id": "I7",
       "kind": "missing_mechanism",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1259,7 +1259,7 @@
       "summary": "(mock)"
      },
      {
-      "id": "I7",
+      "id": "I5",
       "kind": "starting_credence",
       "status": "disputed",
       "summary": "(mock)"
@@ -1293,7 +1293,7 @@
       "summary": "(mock)"
      },
      {
-      "id": "I6",
+      "id": "I4",
       "kind": "link_strength",
       "status": "disputed",
       "summary": "(mock)"
@@ -1315,7 +1315,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I6",
+      "id": "I4",
       "kind": "link_strength",
       "status": "disputed",
       "summary": "(mock)"
@@ -1337,9 +1337,9 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I3",
+      "id": "I6",
       "kind": "gate_alone",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1373,7 +1373,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I5",
+      "id": "I3",
       "kind": "cause_order",
       "status": "disputed",
       "summary": "(mock)"
@@ -1410,7 +1410,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I5",
+      "id": "I3",
       "kind": "cause_order",
       "status": "disputed",
       "summary": "(mock)"
@@ -1432,9 +1432,9 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
+      "id": "I7",
       "kind": "missing_mechanism",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -1454,14 +1454,14 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I4",
-      "kind": "missing_mechanism",
-      "status": "unresolved",
+      "id": "I3",
+      "kind": "cause_order",
+      "status": "disputed",
       "summary": "(mock)"
      },
      {
-      "id": "I5",
-      "kind": "cause_order",
+      "id": "I7",
+      "kind": "missing_mechanism",
       "status": "disputed",
       "summary": "(mock)"
      }

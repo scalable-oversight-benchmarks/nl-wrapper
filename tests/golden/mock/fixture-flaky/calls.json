@@ -84,6 +84,14 @@
   "review:edits",
   "",
   "197ffe7190ce",
+  "36ad4c0cf2d9",
+  "e16787853b04"
+ ],
+ [
+  "edge_reasons",
+  "review:edits",
+  "",
+  "197ffe7190ce",
   "3e7915f0a4af",
   "e16787853b04"
  ],
@@ -964,7 +972,7 @@
   "review:1",
   "",
   "a7bf7c87be32",
-  "1d84ae77b7f7",
+  "d570c54e0dd7",
   "4a9006579d2d"
  ],
  [
@@ -1228,6 +1236,22 @@
   "review:gate",
   "",
   "561ee5d1ee22",
+  "33eeb6f0e8f8",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "561ee5d1ee22",
+  "33eeb6f0e8f8",
+  "469a66e03bbc"
+ ],
+ [
+  "review_confirm",
+  "review:gate",
+  "",
+  "561ee5d1ee22",
   "c7ac85e1a2a9",
   "469a66e03bbc"
  ],
@@ -1366,54 +1390,6 @@
   "087e51643192",
   "8b06d0b5c799",
   "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "087e51643192",
-  "b0a8bdb29b49",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "087e51643192",
-  "b0a8bdb29b49",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "561ee5d1ee22",
-  "8b06d0b5c799",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "561ee5d1ee22",
-  "8b06d0b5c799",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "561ee5d1ee22",
-  "b0a8bdb29b49",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "561ee5d1ee22",
-  "b0a8bdb29b49",
-  "1305c91409b6"
  ],
  [
   "review_edit",
@@ -1557,6 +1533,22 @@
   "",
   "7056c49c3bbc",
   "f181251f8811",
+  "9de4090412b8"
+ ],
+ [
+  "review_permission",
+  "review:permission",
+  "",
+  "ed4165c017a7",
+  "388512777c90",
+  "9de4090412b8"
+ ],
+ [
+  "review_permission",
+  "review:permission",
+  "",
+  "ed4165c017a7",
+  "388512777c90",
   "9de4090412b8"
  ],
  [

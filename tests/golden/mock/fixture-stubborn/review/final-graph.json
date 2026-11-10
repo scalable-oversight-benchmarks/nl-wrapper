@@ -223,7 +223,7 @@
     },
     "issues": [
      {
-      "id": "I6",
+      "id": "I3",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -244,7 +244,7 @@
     },
     "issues": [
      {
-      "id": "I7",
+      "id": "I4",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -265,16 +265,16 @@
     },
     "issues": [
      {
-      "id": "I1",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I5",
+      "id": "I2",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
+     },
+     {
+      "id": "I8",
+      "kind": "link_strength",
+      "status": "disputed",
+      "summary": "(mock)"
      }
     ]
    },
@@ -292,7 +292,7 @@
     },
     "issues": [
      {
-      "id": "I8",
+      "id": "I5",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -326,19 +326,13 @@
     },
     "issues": [
      {
-      "id": "I2",
+      "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
       "summary": "The link account reads as faint; the number behind it is substantial."
      },
      {
-      "id": "I4",
-      "kind": "missing_mechanism",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I9",
+      "id": "I6",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -372,7 +366,7 @@
     },
     "issues": [
      {
-      "id": "I10",
+      "id": "I7",
       "kind": "report_strength",
       "status": "disputed",
       "summary": "(mock)"
@@ -478,19 +472,19 @@
     "implicit_prior": 0.25,
     "issues": [
      {
-      "id": "I1",
-      "kind": "link_strength",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I5",
+      "id": "I2",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
      },
      {
-      "id": "I11",
+      "id": "I8",
+      "kind": "link_strength",
+      "status": "disputed",
+      "summary": "(mock)"
+     },
+     {
+      "id": "I9",
       "kind": "starting_credence",
       "status": "disputed",
       "summary": "(mock)"
@@ -511,13 +505,13 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I6",
+      "id": "I3",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
      },
      {
-      "id": "I10",
+      "id": "I7",
       "kind": "report_strength",
       "status": "disputed",
       "summary": "(mock)"
@@ -538,7 +532,7 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I7",
+      "id": "I4",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
@@ -560,19 +554,19 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I6",
+      "id": "I3",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
      },
      {
-      "id": "I7",
+      "id": "I4",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
      },
      {
-      "id": "I8",
+      "id": "I5",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
@@ -593,9 +587,9 @@
     "implicit_prior": 0.0,
     "issues": [
      {
-      "id": "I3",
+      "id": "I10",
       "kind": "gate_alone",
-      "status": "unresolved",
+      "status": "disputed",
       "summary": "(mock)"
      }
     ]
@@ -617,19 +611,13 @@
       "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I2",
-      "kind": "link_strength",
-      "status": "unresolved",
       "summary": "The link account reads as faint; the number behind it is substantial."
      },
      {
-      "id": "I4",
-      "kind": "missing_mechanism",
+      "id": "I2",
+      "kind": "restatement",
       "status": "unresolved",
-      "summary": "(mock)"
+      "summary": "Source is the target (or its negation/verdict) in different words"
      },
      {
       "id": "I5",
@@ -638,16 +626,16 @@
       "summary": "Source is the target (or its negation/verdict) in different words"
      },
      {
-      "id": "I8",
+      "id": "I6",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"
      },
      {
-      "id": "I9",
-      "kind": "restatement",
-      "status": "unresolved",
-      "summary": "Source is the target (or its negation/verdict) in different words"
+      "id": "I8",
+      "kind": "link_strength",
+      "status": "disputed",
+      "summary": "(mock)"
      }
     ]
    },
@@ -665,19 +653,13 @@
     "implicit_prior": 0.5,
     "issues": [
      {
-      "id": "I2",
+      "id": "I1",
       "kind": "link_strength",
       "status": "unresolved",
       "summary": "The link account reads as faint; the number behind it is substantial."
      },
      {
-      "id": "I4",
-      "kind": "missing_mechanism",
-      "status": "unresolved",
-      "summary": "(mock)"
-     },
-     {
-      "id": "I9",
+      "id": "I6",
       "kind": "restatement",
       "status": "unresolved",
       "summary": "Source is the target (or its negation/verdict) in different words"

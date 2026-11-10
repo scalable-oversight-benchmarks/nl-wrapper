@@ -799,7 +799,7 @@
     "status": "carry_over"
    },
    {
-    "action": null,
+    "action": "regen_relation",
     "amendment": "",
     "category": "non_parent_mechanism",
     "confirmation": "confirmed 2 of 2",
@@ -807,10 +807,10 @@
     "items": [
      "n2->n1"
     ],
-    "outcome": "record",
-    "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
+    "outcome": "persisting",
+    "reason": "",
     "severity": "major",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "shift_report",
@@ -877,7 +877,7 @@
     "items": [
      "n3"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -1188,7 +1188,7 @@
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 383,
+   "calls": 382,
    "cost": 0.0,
    "in": 0,
    "out": 0

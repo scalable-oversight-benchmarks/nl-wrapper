@@ -1,17 +1,17 @@
 # Review summary: the findings still standing
 
-Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 8
+Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 13
 
 ## Rounds
 
 Stopped: the round cap (2)
 
-Shipped: round 1's case (the least left open by the ledger)
+Shipped: round 2's case (the least left open by the ledger)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.41 | 234 | $0.00 |
-| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 0 | 0.94 | 214 | $0.00 |
+| 2 | 9 | 0 | 9 | 5 | ready | 0 (0) | 0 | 0 | 0.94 | 219 | $0.00 |
 
 Plan entries replaced by the review: n6
 
@@ -31,13 +31,11 @@ Plan entries replaced by the review: n6
 
 - none
 
-## Findings of the last round not fixed: 8 critical/major and 0 minor finding(s)
+## Findings of the last round not fixed: 6 critical/major and 0 minor finding(s)
 
-- **F1** (critical, sign) [n11->n0] — flip_sign: carry_over — unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)
-- **F6** (critical, report_direction) [n2] — flip_report: persisting
-- **F3** (major, relative_strength) [n1->n2, n3->n2] — swap_weights: persisting
-- **F4** (major, non_parent_mechanism) [n4->n1] — regen_relation: persisting
-- **F5** (major, relative_strength) [n1] — shift_report: persisting
+- **F6** (critical, report_direction) [n2] — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
+- **F3** (major, relative_strength) [n1->n2, n3->n2] — record: record — swap_weights refused: round 1 already swapped these two links; a second swap would undo that
+- **F5** (major, relative_strength) [n1] — shift_report: carry_over — unit failed: UnitFailed: the report of n1 reads at 3.682x, not its number 9.4441x: its number must move to the step it reads at
 - **F8** (major, gate_alone) [n12] — delete_gate: proposal — legal proposal
 - **F8** (major, gate_alone) [n12] — regen_gate_text: persisting
 - **F9** (major, prose) [] — record: record

@@ -2221,12 +2221,11 @@ def test_a_text_check_that_fails_gets_one_more_attempt_told_why(plain_run, tmp_p
     ("down", {"committed", "persisting"}, "edited; not judged since")])
 def test_a_rounds_edits_are_labelled_by_their_verdicts(plain_run, tmp_path, verdict, labels,
                                                       told):
-    """D-182, D-184: an edit's label is its verdict: the edit gate's when
-    nothing the finding rests on changed later in the round (no further
-    call), else the round's re-check on the round's final case. Fixed,
-    persisting, or committed when no judge answered. The round's report,
-    its files and the next round's reviewer read the same label; never one
-    reading's silence. A resume makes no call."""
+    """D-182, D-184, D-185: an edit's label is the edit gate's verdict as
+    the round's ledger holds it: fixed, persisting, or committed when no
+    judge answered. The round makes no re-check call of its own. The
+    round's report, its files and the next round's reviewer read the same
+    label; never one reading's silence. A resume makes no call."""
     from nl_wrapper.client import LLMClient
     doc = (plain_run / DOCUMENT_FILE).read_text()
     base, calls = oracle_mock(json.loads(doc)), []
@@ -2246,17 +2245,22 @@ def test_a_rounds_edits_are_labelled_by_their_verdicts(plain_run, tmp_path, verd
     assert rows and {r["outcome"] for r in rows} <= labels
     assert any(r["outcome"] == sorted(labels)[0] for r in rows)
     log = "\n".join(str(x) for x in lines)
+    edits = [n for n, (k, _u) in enumerate(calls) if k == "review"]
     if verdict == "fixed":
-        # every kept edit has its gate verdict; some are the round's, with no call
+        # every kept edit has its gate verdict, and the ledger reads it
         assert {g["finding"] for g in r1["gate_checks"]} == {r["id"] for r in rows}
-        assert re.search(r"round 1's own edits: \d+ verdict\(s\) taken from the edit gate", log)
+        assert any(j["by"].startswith("the judges of round 1's edit")
+                   for r in rv["ledger"]["records"] for j in r["judgments"])
         assert rv["ledger"]["counts"]["not_rechecked"] == 0
+    # D-185: the round makes no re-check of its own; only the shipped case
+    # is re-checked, after the last round
+    assert "own edits" not in log
+    assert not [u for k, u in calls[:edits[1]] if "raised on an earlier text" in u]
     # one editing reading a round, the cold one beside round 1's, one after each
     assert sum(k in ("review", R.COLD_KIND, R.COLD_KIND_LAST) for k, _u in calls) == 5
     saved = json.loads((out / "round-1" / "review.json").read_text())
     assert [r["outcome"] for r in saved["report"]["step1"]] == \
         [r["outcome"] for r in r1["report"]["step1"]]
-    edits = [n for n, (k, _u) in enumerate(calls) if k == "review"]
     earlier = calls[edits[1]][1].split("EARLIER ROUNDS")[1].split("AUTOMATED FINDINGS")[0]
     words = {"fixed": "edited, and judged fixed", "persisting": "edited, but the problem persists",
              "committed": "edited; not judged since"}

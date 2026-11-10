@@ -62,6 +62,15 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): a round makes no re-check of its own (D-185). The edit
+  gate's verdict is the edit's label and the ledger's judgment; a verdict
+  made before a later edit of the same round touched what the finding
+  rests on is kept as a judgment of an earlier text (a finding judged fixed
+  stays fixed, a partial fix waits for the shipped case's re-check). Gone:
+  the round-end re-check calls and the `rechecked` entry of a round's saved
+  progress. The shipped case's re-check after the last round is unchanged.
+  In the ledger a gate verdict reads "the judges of round k's edit".
+
 - Review (minor): the edit gate (D-184). An edit is judged before it is
   kept, and gets one more attempt before it is undone.
   - After a unit's new texts pass their checks, the confirmers judge each

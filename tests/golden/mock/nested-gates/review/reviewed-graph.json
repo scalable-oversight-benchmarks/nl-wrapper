@@ -1440,29 +1440,6 @@
      "actions": [
       {
        "items": [
-        "n3",
-        "n1"
-       ],
-       "to_band": "",
-       "type": "regen_gate_text"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F8"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 2,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
         "n9",
         "n0"
        ],
@@ -1507,6 +1484,38 @@
        }
       }
      ],
+     "plan_entries": {},
+     "round": 2,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "n2",
+        "n1"
+       ],
+       "to_band": "",
+       "type": "regen_relation"
+      },
+      {
+       "items": [
+        "n3",
+        "n1"
+       ],
+       "to_band": "",
+       "type": "regen_gate_text"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F4",
+      "F8"
+     ],
+     "impact": null,
+     "numbers": [],
      "plan_entries": {},
      "round": 2,
      "structure": [],

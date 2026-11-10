@@ -11,12 +11,12 @@
  "counts": {
   "by_impact": {
    "critical": 1,
-   "major": 5
+   "major": 4
   },
-  "disputed": 3,
+  "disputed": 4,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 3
+  "unresolved": 1
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -109,66 +109,6 @@
     }
    ],
    "id": "I2",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n3",
-     "text": "claim n3 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "gate_alone",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I3",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n2->n1",
-     "source": "n2",
-     "target": "n1",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4369 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2888 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n2",
-     "text": "claim n2 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "missing_mechanism",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I4",
    "impact": "critical",
    "items": [
     {
@@ -211,7 +151,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I5",
+   "id": "I3",
    "impact": "major",
    "items": [
     {
@@ -233,7 +173,7 @@
     }
    ],
    "kind": "link_strength",
-   "note": "8 judgments call it a defect, 2 do not.",
+   "note": "8 judgments call it a defect, 4 do not.",
    "status": "disputed",
    "summary": "(mock)"
   },
@@ -248,7 +188,7 @@
      "text": "(mock)"
     }
    ],
-   "id": "I6",
+   "id": "I4",
    "impact": "major",
    "items": [
     {
@@ -258,6 +198,43 @@
     }
    ],
    "kind": "starting_credence",
+   "note": "3 judgments call it a defect, 2 do not.",
+   "status": "disputed",
+   "summary": "(mock)"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "(mock)"
+    },
+    {
+     "label": "Words at fault",
+     "text": "(mock)"
+    }
+   ],
+   "id": "I5",
+   "impact": "major",
+   "items": [
+    {
+     "id": "n2->n1",
+     "source": "n2",
+     "target": "n1",
+     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4369 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2888 overall.",
+     "type": "link"
+    },
+    {
+     "id": "n2",
+     "text": "claim n2 holds",
+     "type": "claim"
+    },
+    {
+     "id": "n1",
+     "text": "claim n1 holds",
+     "type": "claim"
+    }
+   ],
+   "kind": "missing_mechanism",
    "note": "3 judgments call it a defect, 2 do not.",
    "status": "disputed",
    "summary": "(mock)"
@@ -329,7 +306,7 @@
   },
   "gate_alone": {
    "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
-   "found": 1,
+   "found": 0,
    "group": "independence",
    "repaired": true,
    "title": "Gate acts alone"

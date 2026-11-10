@@ -21,7 +21,7 @@
    "minor": 0
   }
  },
- "edits_committed": 11,
+ "edits_committed": 12,
  "issues": 1,
  "pipeline_checks": {
   "persisting": {},
@@ -53,8 +53,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 2,
-    "major": 2,
-    "unsettled": 4
+    "major": 0,
+    "unsettled": 6
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -62,9 +62,9 @@
    "total_shift_bits": 0.022190610118667742
   },
   {
-   "calls": 164,
+   "calls": 169,
    "cold_verdict": "ready",
-   "committed": 3,
+   "committed": 4,
    "confirmed": 9,
    "confirmed_open": 0,
    "cost": 0.0,
@@ -74,8 +74,8 @@
    "not_confirmed": 0,
    "open": {
     "critical": 2,
-    "major": 2,
-    "unsettled": 3
+    "major": 0,
+    "unsettled": 5
    },
    "open_critical_major": 0,
    "open_minor": 0,
@@ -129,7 +129,7 @@
    "status": "record"
   },
   {
-   "action": null,
+   "action": "regen_relation",
    "amendment": "",
    "category": "non_parent_mechanism",
    "confirmation": "confirmed 2 of 2",
@@ -137,10 +137,10 @@
    "items": [
     "C3->C2"
    ],
-   "outcome": "record",
-   "reason": "regen_relation refused: round 1 rewrote it for the same problem and the problem was judged still there after the edit: the text is not the fault (edit a claim instead, or record it)",
+   "outcome": "persisting",
+   "reason": "",
    "severity": "major",
-   "status": "record"
+   "status": "committed"
   },
   {
    "action": "shift_report",

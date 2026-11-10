@@ -17,7 +17,7 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 8,
+   "critical_major": 4,
    "minor": 0
   }
  },
@@ -44,63 +44,6 @@
    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
    "severity": "critical",
    "status": "carry_over"
-  },
-  {
-   "action": "swap_weights",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F3",
-   "items": [
-    "n1->n2",
-    "n3->n2"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "regen_relation",
-   "amendment": "",
-   "category": "non_parent_mechanism",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F4",
-   "items": [
-    "n4->n1"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "n1"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "major",
-   "status": "committed"
-  },
-  {
-   "action": "flip_report",
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F6",
-   "items": [
-    "n2"
-   ],
-   "outcome": "persisting",
-   "reason": "",
-   "severity": "critical",
-   "status": "committed"
   },
   {
    "action": "delete_gate",
