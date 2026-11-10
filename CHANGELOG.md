@@ -62,6 +62,13 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Stage 2 (minor): the cause-order check ranks two causes only when the
+  stronger link's factor is at least 1.37 times the weaker's
+  (`qc.CAUSE_ORDER_RATIO`, D-190), on top of the one-band gap. Two factors
+  either side of a band border (3.41 "moderate" against 4.20
+  "substantial") are no longer asked. 1.37 is the scale's border between
+  faint and weak; it is under calibration on the next runs.
+
 - Review (minor): a reworded claim's report that misses its number is
   written anew (D-189). After a claim or definition rewrite the report was
   only refitted: same source, no new evidence. When the report check then

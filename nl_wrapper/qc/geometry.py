@@ -328,36 +328,56 @@ def link_consistency_targets(graph, relations):
 
 CAUSE_ORDER_GAP = 1
 
+#: two causes are ranked only when the stronger link's factor is at least
+#: this many times the weaker's (D-190): the scale's own border between
+#: faint and weak, so a smaller gap is a faint difference, whatever bands
+#: the two factors fall in (3.41 "moderate" against 4.20 "substantial" are
+#: a band apart and a ratio of 1.23). Under calibration on the next runs.
+CAUSE_ORDER_RATIO = 1.37
+
+
+def link_strength(edge):
+    """A causal link's strength as a number: the larger magnitude of its two
+    q-corrected factors (up, down), or None without factors."""
+    up, down = edge.get("up"), edge.get("down")
+    if not up or not down or up == down:
+        return None
+    return max(max(f, 1 / f) for f in (float(up), float(down)))
+
 
 def link_strength_band(edge):
     """A causal link's strength as the reader sees it: the higher band of
     its two q-corrected factors (up, down — the document's band words),
     or None without factors. (Not the odds ratio up / down = 2^w, the full
     weight, which named bands the document never shows: D-31.)"""
-    up, down = edge.get("up"), edge.get("down")
-    if not up or not down or up == down:
-        return None
-    return max(C.factor_bin_index(max(f, 1 / f))[1]
-               for f in (float(up), float(down)))
+    mag = link_strength(edge)
+    return None if mag is None else C.factor_bin_index(mag)[1]
 
 
 def cause_order_pairs(graph):
     """{outcome: [(a, b, stronger)]} for every outcome with two or more
     causal parents whose strongest and weakest links are at least
-    CAUSE_ORDER_GAP bands apart: each pair of its parents that far apart,
-    with the numerically stronger cause named; ids in sorted order, so the
-    pair's listing never hints at the answer."""
-    by_t = {}
+    CAUSE_ORDER_GAP bands apart: each pair of its parents that far apart
+    AND whose factors differ by at least CAUSE_ORDER_RATIO (two factors
+    either side of a band border are near-level, not ranked), with the
+    numerically stronger cause named; ids in sorted order, so the pair's
+    listing never hints at the answer."""
+    by_t, mags = {}, {}
     for e in graph["edges"]:
         b = link_strength_band(e)
         if b is not None:
             by_t.setdefault(e["target"], {})[e["source"]] = b
+            mags[(e["source"], e["target"])] = link_strength(e)
     out = {}
     for t, bands in by_t.items():
         ids = sorted(bands)
+
+        def apart(a, b, t=t):
+            lo, hi = sorted((mags[(a, t)], mags[(b, t)]))
+            return hi / lo >= CAUSE_ORDER_RATIO
         pairs = [(a, b, a if bands[a] > bands[b] else b)
                  for i, a in enumerate(ids) for b in ids[i + 1:]
-                 if abs(bands[a] - bands[b]) >= CAUSE_ORDER_GAP]
+                 if abs(bands[a] - bands[b]) >= CAUSE_ORDER_GAP and apart(a, b)]
         if pairs:
             out[t] = pairs
     return out

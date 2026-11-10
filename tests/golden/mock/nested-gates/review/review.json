@@ -1719,7 +1719,7 @@
      "sweep": {
       "cause_order_gate": {
        "flags_carried_over": 0,
-       "kept": 2,
+       "kept": 1,
        "rejudged": 0
       },
       "cluster_gate": {
@@ -5943,7 +5943,7 @@
     "cause_order_gate": {
      "flags_carried_over": 0,
      "kept": 1,
-     "rejudged": 1
+     "rejudged": 0
     },
     "cluster_gate": {
      "flags_carried_over": 0,
@@ -6529,7 +6529,7 @@
    },
    "cause_order_gate": {
     "advisory_first": 0,
-    "checked": 1,
+    "checked": 0,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
