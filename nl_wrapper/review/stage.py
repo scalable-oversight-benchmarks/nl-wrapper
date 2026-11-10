@@ -105,7 +105,9 @@ def unit_feedback(p):
     why = (p.action.rationale if p.action is not None else "") or ""
     return (f"- a review of the whole case found: {f.why_it_misleads}"
             + (f" (the words at fault: \"{f.quote}\")" if f.quote else "")
-            + (f"\n  what to change: {why}" if why else ""))
+            + (f"\n  what to change: {why}" if why else "")
+            # what the permission check expects to go wrong with it (D-187)
+            + "".join(f"\n  a check of this change warned: {w}" for w in p.warnings))
 
 
 def finding_keys(st, f):

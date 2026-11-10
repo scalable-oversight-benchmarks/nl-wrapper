@@ -62,6 +62,16 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): the permission check warns where it refused (D-187).
+  A verdict that the edit "does not fix it" or "creates a new problem" no
+  longer refuses the edit. The edit is made: a judge's suggested change
+  becomes its rationale (no second asking), the warning goes into its
+  writer's note, and the edit gate puts the feared problem to the
+  confirmers as a finding on the text the edit wrote. Confirmed, at any
+  severity, the edit is made once more and then undone ("the edit created
+  a new problem: …"). Still refused before it is made: a defect the judges
+  find not real, and a flip whose mismatch is not clear.
+
 - Review (contract): a second line for the edit gate's message
   (`prompts.GATE_FEARED_NOTE`): the finding shown is a problem a check
   feared the edit would create, to be judged on the case the edit left.

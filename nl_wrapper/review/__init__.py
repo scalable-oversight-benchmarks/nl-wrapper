@@ -146,6 +146,7 @@ from .prompts import (  # noqa: F401  (the package's API)
     CLAIM_EDIT_SYSTEM,
     CONFIRM_TASK,
     EDIT_SYSTEM,
+    GATE_FEARED_NOTE,
     GATE_NOTE,
     GRADE_TASK,
     MERGE_TASK,

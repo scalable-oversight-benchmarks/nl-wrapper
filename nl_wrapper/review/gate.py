@@ -29,7 +29,10 @@ def judge(st, unit, new_doc):
     the finding's items as they now stand. A finding judged gone, or real
     at a LOWER severity (a partial fix), lets the unit stand; one still
     real at its severity or above fails it, the judges' reasons its
-    `feedback`. No verdict (the calls failed twice) lets it stand: the
+    `feedback`. A problem the permission check FEARED the edit creates
+    (`Planned.feared`, D-187) is judged beside it as a finding of its own:
+    confirmed, at any severity, it fails the unit. No verdict (the calls
+    failed twice) lets it stand: the
     shipped case's re-check asks again. Returns [{"finding", "conf", "purview"}],
     `purview` the hash of what the verdict rests on (D-181)."""
     findings = list({p.finding.id: p.finding for p in unit}.values())
@@ -45,6 +48,14 @@ def judge(st, unit, new_doc):
             items=list(f.items), quote=f.quote or "",
             why_it_misleads=f.why_it_misleads or ""))
         notes[f.id] = gate_note(now.items(dumps[f.id]), changed)
+    # a problem the permission check feared the edit creates (D-187): a
+    # finding of its own, on the edit's items
+    feared = {f"{p.finding.id}+": p for p in unit if p.feared}
+    for fid, p in feared.items():
+        asked.append(ColdReviewFinding(
+            id=fid, severity=p.finding.severity, category="other",
+            items=list(p.finding.items), quote="", why_it_misleads=p.feared))
+        notes[fid] = gate_note(now.items(dumps[p.finding.id]), changed, feared=True)
     st.d.ctx("review:gate")
     got = confirm_findings(st, st.case0, asked, workers=st.d.workers, only=True, note=notes)
     st.d.ctx("review:edits")
@@ -57,8 +68,19 @@ def judge(st, unit, new_doc):
                           <= SEVERITY_RANK.get(f.severity, worst)):
             standing += [" ".join(v["reason"].split()) for v in c["verdicts"]
                          if v.get("real") and v.get("reason")] or ["the defect is still there"]
-    if standing:
-        why = list(dict.fromkeys(standing))
-        raise UnitFailed("the edit left its finding standing: " + " | ".join(why),
-                         feedback="\n".join(why))
+    created = []
+    for fid, p in feared.items():
+        c = got[fid]
+        out.append({"finding": fid, "conf": c, "feared": p.feared})
+        if c["real"]:
+            created += [" ".join(v["reason"].split()) for v in c["verdicts"]
+                        if v.get("real") and v.get("reason")] or [p.feared]
+    if standing or created:
+        why, new = list(dict.fromkeys(standing)), list(dict.fromkeys(created))
+        said = " | ".join(why)
+        raise UnitFailed(
+            (f"the edit left its finding standing: {said}" if why else "")
+            + ("; " if why and new else "")
+            + (f"the edit created a new problem: {' | '.join(new)}" if new else ""),
+            feedback="\n".join([*why, *(f"it created a new problem: {x}" for x in new)]))
     return out

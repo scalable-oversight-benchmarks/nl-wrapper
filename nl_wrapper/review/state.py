@@ -166,8 +166,14 @@ class Planned:
     #: the reason its merged unit failed, when it then ran on its own
     split_from: str = ""
     #: a refusal's amendment, and whether the edit was asked again with it
+    #: (or took a warning's suggested change as its rationale)
     amendment: str = ""
     amended: bool = False
+    #: what the permission check expects to go wrong with a granted edit
+    #: (`permission.warnings`, D-187): the lines its writer reads, and the
+    #: problem it fears the edit creates, judged at the edit gate
+    warnings: list = field(default_factory=list)
+    feared: str = ""
     #: the number moves a model edit makes ({quantity: (round, type, sign,
     #: swapped pair)}), read before it is staged
     moved: dict = field(default_factory=dict)

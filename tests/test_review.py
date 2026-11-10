@@ -440,7 +440,7 @@ def test_the_permission_check_fails_closed_and_reads_what_each_edit_rewrites(
 def test_a_refused_edit_leads_with_its_grounds_and_keeps_the_judges_last_words():
     """G4: the reason was cut at 400 characters from the front, so a refusal
     that opened "The defect is real." read like an approval."""
-    from nl_wrapper.review.permission import refusal_grounds, refusal_reason
+    from nl_wrapper.review.permission import refusal_grounds, refusal_reason, warnings
     from nl_wrapper.schemas import PermissionVerdict
     long = ("The defect is real. " + "Context. " * 60
             + "The problem is that the edit says two things.")
@@ -448,11 +448,15 @@ def test_a_refused_edit_leads_with_its_grounds_and_keeps_the_judges_last_words()
                               sign_mismatch_clear=True, reason="fine")
     refuse = PermissionVerdict(defect_real=True, edit_fixes_it=True, creates_problem=True,
                                sign_mismatch_clear=False, reason=long)
-    assert refusal_grounds(grant, False, True) == []
-    assert refusal_grounds(refuse, False, True) == ["the edit creates a new problem",
-                                                    "the sign mismatch is not clear"]
-    why = refusal_reason([grant, refuse], known=False, flip=False)
-    assert why.startswith("permission refused (the edit creates a new problem): … ")
+    assert refusal_grounds(grant, False, True) == [] and warnings(grant) == []
+    # D-187: what a judge expects to go wrong with the edit warns, never refuses
+    assert refusal_grounds(refuse, False, True) == ["the sign mismatch is not clear"]
+    assert refusal_grounds(refuse, False, False) == []
+    assert warnings(refuse) == ["it may create a new problem"]
+    assert warnings(refuse.model_copy(update={"edit_fixes_it": False})) == [
+        "it may not fix the problem", "it may create a new problem"]
+    why = refusal_reason([grant, refuse], known=False, flip=True)
+    assert why.startswith("permission refused (the sign mismatch is not clear): … ")
     assert why.endswith("says two things.") and "The defect is real" not in why
     unreal = refuse.model_copy(update={"defect_real": False, "creates_problem": False})
     assert refusal_grounds(unreal, True, False) == []        # confirmed before the check
@@ -2761,7 +2765,7 @@ def test_the_votes_take_two_judgments_a_third_on_a_split_and_the_harsher_severit
 
     # permission: one refusing judgment no longer refuses an edit alone
     def verdict(ok):
-        return PermissionVerdict(defect_real=True, edit_fixes_it=ok, creates_problem=False,
+        return PermissionVerdict(defect_real=ok, edit_fixes_it=True, creates_problem=False,
                                  sign_mismatch_clear=True, reason="" if ok else "no")
     f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A", "B"],
                       why_it_misleads="w")
@@ -2949,7 +2953,7 @@ def test_a_refusal_with_an_amendment_asks_the_amended_edit_once_more(plain_run, 
             assert kind == "review_permission"
             asked.append(user)
             ok = grant_second and "Keep the door's state out of it." in user
-            return PermissionVerdict(defect_real=True, edit_fixes_it=ok,
+            return PermissionVerdict(defect_real=ok, edit_fixes_it=True,
                                      creates_problem=False, sign_mismatch_clear=True,
                                      amendment="" if ok else "Keep the door's state out of it.")
         st.d.client._mock = mock
@@ -2963,6 +2967,61 @@ def test_a_refusal_with_an_amendment_asks_the_amended_edit_once_more(plain_run, 
             (left == [[]] and p.status == "refused")
     failed = _failing_rows([(f"grant_second={g}", g) for g in (True, False)], check)
     assert not failed, failed
+
+
+@needs_pf
+def test_an_edit_a_judge_doubts_is_made_and_judged_on_what_it_wrote(plain_run, tmp_path):
+    """D-187 (user, 2026-11-10): the permission check no longer refuses an
+    edit it expects not to work or to create a problem. The edit is made
+    with the judge's suggested change as its rationale and the warning in
+    its writer's note, and the edit gate puts the feared problem to the
+    confirmers as a finding: not there, the edit is kept; there, it is made
+    once more and then undone."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ConfirmVerdict, PermissionVerdict
+    doubt = PermissionVerdict(
+        defect_real=True, edit_fixes_it=False, creates_problem=True, sign_mismatch_clear=True,
+        reason="the new account would name the harbour board, which n9 already blames",
+        amendment="Keep the harbour board out of it.")
+
+    def run(created):
+        st = _row_state(plain_run, tmp_path, f"doubt-{created}")
+        base, calls = oracle_mock(json.loads(st.doc)), []
+
+        def mock(kind, schema, system, user):
+            calls.append((kind, user))
+            if kind == "review_permission":
+                return doubt
+            if kind == "review_confirm" and R.GATE_FEARED_NOTE in user and created:
+                return ConfirmVerdict(real=True, severity="minor", reason="it names the board")
+            return base(kind=kind, schema=schema, system=system, user=user)
+        st.d.client = LLMClient(mock=mock)
+        k = next(iter(st.d.relations))
+        units, planned = _run(st, _finding(1, "major", ReviewAction(
+            type="regen_relation", items=list(k), rationale="Say the board ordered it.")))
+        left = R.permission(st, "sys", units)
+        p = planned[0]
+        # granted on two judgments, never asked again; the suggested change
+        # is the rationale, the warning the writer's
+        assert left == [[p]] and p.status == "pending"
+        assert sum(kind == "review_permission" for kind, _u in calls) == 2
+        assert p.action.rationale == "Keep the harbour board out of it." and p.amended
+        assert p.feared.startswith("the new account would name the harbour board")
+        assert "a check of this change warned: it may not fix the problem; it may create " \
+            "a new problem: the new account would name" in R.unit_feedback(p)
+        ok = R.execute_unit(st, left[0])
+        feared = [u for kind, u in calls if kind == "review_confirm" and R.GATE_FEARED_NOTE in u]
+        assert feared and all("THE FINDING:\n- F1+ (other)" in u and
+                              "the new account would name the harbour board" in u
+                              for u in feared)
+        return ok, p, st, feared
+    ok, p, st, feared = run(created=False)
+    assert ok and len(feared) == 2
+    assert {g["finding"] for g in st.gate_checks} == {"F1", "F1+"}
+    ok, p, st, feared = run(created=True)
+    assert ok is False and len(feared) == 4                 # two judges, two attempts
+    assert "the edit created a new problem: it names the board" in p.reason
+    assert not st.gate_checks and not st.edits
 
 
 def test_a_claim_edits_description_names_every_text_it_rewrites():

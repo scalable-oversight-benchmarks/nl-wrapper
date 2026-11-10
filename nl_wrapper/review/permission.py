@@ -1,5 +1,8 @@
-"""Step 3, the permission check: a cheap guard that an edit fixes a real
-defect without creating another."""
+"""Step 3, the permission check: a cheap guard that an edit is for a real
+defect (and a flip for a clear mismatch). What it expects to go wrong with
+the edit, that it will not fix the defect or will create another, no longer
+refuses it (D-187): the writer is warned, and the edit gate judges the
+result."""
 
 from .. import qc as qc_checks
 from ..schemas import (
@@ -20,17 +23,45 @@ def describe_action(a):
 def refusal_grounds(v, known, flip):
     """Why one permission verdict refuses its edit, in plain words; empty
     when it grants it. `known`: the defect was confirmed before the check;
-    `flip`: the edit flips a sign."""
+    `flip`: the edit flips a sign. A verdict's doubts about the edit itself
+    are `warnings`, never grounds (D-187)."""
     out = []
     if not (v.defect_real or known):
         out.append("the defect is not real")
-    if not v.edit_fixes_it:
-        out.append("the edit does not fix it")
-    if v.creates_problem:
-        out.append("the edit creates a new problem")
     if flip and not v.sign_mismatch_clear:
         out.append("the sign mismatch is not clear")
     return out
+
+
+def warnings(v):
+    """What one verdict expects to go wrong with an edit, in plain words:
+    it may not fix the defect, or may create another problem. The edit is
+    made all the same (D-187): its writer is told, and the edit gate judges
+    the text it wrote (`gate.judge`)."""
+    out = []
+    if not v.edit_fixes_it:
+        out.append("it may not fix the problem")
+    if v.creates_problem:
+        out.append("it may create a new problem")
+    return out
+
+
+def _warn(p, verdicts, known, flip):
+    """A granted edit's warnings, set on it: the lines its writer reads
+    (`Planned.warnings`), the problem a judge fears it creates
+    (`Planned.feared`: the gate puts it to the confirmers as a finding), and
+    a judge's suggested change, which REPLACES the rationale (as an
+    amendment does, with no second asking: the result is judged)."""
+    soft = [v for v in verdicts if warnings(v) and not refusal_grounds(v, known, flip)]
+    p.warnings = list(dict.fromkeys(
+        f"{'; '.join(warnings(v))}" + (f": {' '.join(v.reason.split())}" if v.reason else "")
+        for v in soft))
+    p.feared = next((" ".join(v.reason.split()) or "the edit creates a new problem"
+                     for v in soft if v.creates_problem), "")
+    change = next((v.amendment.strip() for v in soft if v.amendment.strip()), "")
+    if change and not p.amended:
+        p.action = p.action.model_copy(update={"rationale": change})
+        p.amended = True
 
 
 def refusal_reason(verdicts, known, flip, limit=400):
@@ -57,7 +88,8 @@ def _verdict_key(p):
 def permission(st, system, units, progress=None):
     """Ask the permission check of every unit's edits, in parallel: two
     judgments, a third on a split (`qc.balanced`). An edit the majority
-    refuses is recorded, never staged — except that a refusal naming a
+    refuses (the defect is not real; a flip's mismatch is not clear) is
+    recorded, never staged — except that a refusal naming a
     change that would make the edit acceptable (`amendment`) has the edit
     asked once more with that change AS its rationale (D-127). With
     `progress`, each verdict is saved as it arrives and a saved one is
@@ -134,3 +166,6 @@ def _judge(st, system, jobs, progress):
             p.reason = refusal_reason(verdicts, known, flip)
             p.amendment = next((v.amendment.strip() for v in verdicts
                                 if refusal_grounds(v, known, flip) and v.amendment.strip()), "")
+        else:
+            _warn(p, verdicts, p.finding.id in confirmed,
+                  p.action.type in ("flip_sign", "flip_report"))
