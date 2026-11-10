@@ -173,9 +173,6 @@ def _across_rounds(st, a):
     if len(dead) >= DEAD_END_CAP:
         return (f"the same edit was refused or failed in {len(dead)} earlier rounds "
                 f"(rounds {', '.join(str(r) for r, _w in dead)})")
-    again = _persisted_rewrite(st, a)
-    if again:
-        return again
     for k in _primary_keys(st, a):
         if h.rewrites.get(k, 0) >= REWRITE_CAP:
             return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
@@ -216,37 +213,6 @@ def _quantity_label(q):
 
 def edit_sig(a):
     return f"{a.type}|{','.join(a.items)}|{a.to_band or ''}"
-
-
-#: the text edits that rewrite a link's own texts: a link account, a gate
-#: text, a part text
-_LINK_REWRITES = ("regen_relation", "align_links", "regen_gate_text", "regen_part_text")
-
-
-def _persisted_rewrite(st, a):
-    """An earlier round rewrote this link's text for a finding, and its
-    re-check found the same problem still there ("persisting", D-182): the
-    text was not the fault, so the same kind of rewrite is not tried again (D-161;
-    G2: n0→n3 rewritten in both rounds, still against the setting). None, or
-    the reason."""
-    if a.type not in _LINK_REWRITES:
-        return None
-    mine = {_text_label(k) for k in _primary_keys(st, a)}
-    for r in st.history.rounds:
-        for g in r["findings"]:
-            if (g["outcome"] == "persisting" and g.get("action") in _LINK_REWRITES
-                    and mine & {norm_item(i) for i in g["items"]}):
-                return (f"round {r['round']} rewrote it for the same problem and the "
-                        f"problem was judged still there after the edit: the text is not "
-                        f"the fault (edit a claim instead, or record it)")
-    return None
-
-
-def _text_label(k):
-    """A link-text key as findings name the item: "s->t", "g|s->t", "p->w"."""
-    if k[0] == "gate":
-        return f"{k[1]}|{k[2]}->{k[3]}"
-    return "->".join(str(x) for x in k[1:])
 
 
 def norm_item(i):

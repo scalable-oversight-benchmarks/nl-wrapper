@@ -59,7 +59,7 @@ def permission(st, system, units, progress=None):
     judgments, a third on a split (`qc.balanced`). An edit the majority
     refuses is recorded, never staged — except that a refusal naming a
     change that would make the edit acceptable (`amendment`) has the edit
-    asked once more with that change in its rationale (D-127). With
+    asked once more with that change AS its rationale (D-127). With
     `progress`, each verdict is saved as it arrives and a saved one is
     reused."""
     jobs = [p for u in units for p in u
@@ -67,8 +67,9 @@ def permission(st, system, units, progress=None):
     _judge(st, system, jobs, progress)
     again = [p for p in jobs if p.status == "refused" and p.amendment and not p.amended]
     for p in again:
-        p.action = p.action.model_copy(update={
-            "rationale": f"{(p.action.rationale or '').rstrip()} {p.amendment}".strip()})
+        # the amendment REPLACES the rationale: appended, the judges read
+        # both wordings and refused 10 of 23 again, citing the old one
+        p.action = p.action.model_copy(update={"rationale": p.amendment})
         p.amended, p.status, p.reason = True, "pending", ""
     _judge(st, system, again, progress)
     return [[p for p in u if p.status == "pending"] for u in units]

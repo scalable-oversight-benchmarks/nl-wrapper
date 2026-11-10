@@ -301,14 +301,20 @@ def split_failed(units):
     together, so one edit's failure undid the others (G4 5.5 R1: a sound
     n13->n12 shift failed with the n13 rewrite it was merged with). An
     internal error is never split: it is a bug, not an edit's fault. The
-    failed unit's reason is kept on each edit (`split_from`)."""
+    failed unit's reason is kept on each edit (`split_from`). The heaviest
+    edit runs first (the gravest finding, then a claim edit before a text
+    edit before a number): a text is written once a round, and a lighter
+    edit that committed first took the text a critical definition rewrite
+    needed (connected-1080 round 1, n16)."""
+    weight = {"restricted": 0, "edge_text": 1, "structure": 2, "number": 3}
     out = []
     for u in units:
         if len(u) < 2 or not all(p.status == "carry_over" for p in u):
             continue
         if any((p.reason or "").startswith("internal error") for p in u):
             continue
-        for p in u:
+        for p in sorted(u, key=lambda p: (p.severity, weight.get(action_kind(p.action), 4),
+                                          p.index)):
             p.split_from, p.status, p.reason = p.reason, "pending", ""
             out.append([p])
     return out

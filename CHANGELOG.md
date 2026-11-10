@@ -62,6 +62,19 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): three fixes to edits that were blocked before they ran.
+  - The bar on rewriting a link text a second time for a problem that
+    persisted is gone (D-186, was D-161). Since the edit gate a failed
+    rewrite is undone, so "persisting" is a partial fix, and a second
+    rewrite is how it is finished.
+  - A failed unit's edits, run one by one, go the heaviest first: the
+    gravest finding, then a claim edit before a text edit before a number
+    (D-134). A lighter edit that committed first had taken the text a
+    critical definition rewrite needed.
+  - A permission refusal's suggested change replaces the edit's rationale
+    when the edit is asked again (D-127); it was appended, so the judges
+    read both wordings.
+
 - Review (minor): a round makes no re-check of its own (D-185). The edit
   gate's verdict is the edit's label and the ledger's judgment; a verdict
   made before a later edit of the same round touched what the finding

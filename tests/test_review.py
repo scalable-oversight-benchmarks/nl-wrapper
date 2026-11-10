@@ -1815,16 +1815,16 @@ def test_a_later_round_never_undoes_an_earlier_edit_nor_retries_a_dead_end(plain
     assert R.check_action(st, a) is None
     st.history.dead_ends[R.edit_sig(a)].append((2, "unit failed: y"))
     assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
-    # a link an earlier round rewrote for a finding its re-check judged
-    # still there is not rewritten again (D-161, D-182; G2's n0->n3)
+    # a link an earlier round rewrote, its finding still there in part, may
+    # be rewritten again (D-186: D-161's bar is gone; since the edit gate a
+    # rewrite that fails is undone, so "persisting" is a partial fix)
     k2 = next(x for x in st.d.relations if x != k)
     b = ReviewAction(type="regen_relation", items=list(k2))
-    assert R.check_action(st, b) is None
     st.history.rounds.append({"round": 1, "findings": [
         {"id": "F3", "severity": "major", "category": "mechanism",
          "items": [f"{k2[0]}→{k2[1]}"], "action": "regen_relation",
          "outcome": "persisting", "reason": "", "why": ""}]})
-    assert "judged still there after the edit" in R.check_action(st, b)
+    assert R.check_action(st, b) is None
 
 
 @needs_pf
@@ -2956,7 +2956,9 @@ def test_a_refusal_with_an_amendment_asks_the_amended_edit_once_more(plain_run, 
         left = R.permission(st, "sys", units)
         p = planned[0]
         assert len(asked) == 4                       # two judgments, then two again
-        assert p.amended and p.action.rationale.endswith("Keep the door's state out of it.")
+        # the amendment replaces the rationale: the judges never read both
+        assert p.amended and p.action.rationale == "Keep the door's state out of it."
+        assert all("bolted once" not in u for u in asked[2:])
         assert (left == [[p]] and p.status == "pending") if grant_second else \
             (left == [[]] and p.status == "refused")
     failed = _failing_rows([(f"grant_second={g}", g) for g in (True, False)], check)
@@ -3040,10 +3042,14 @@ def test_a_failed_unit_of_several_edits_runs_each_edit_on_its_own():
     error are not split."""
     from nl_wrapper.review.state import Planned
 
-    def unit(*statuses, reason="unit failed: UnitFailed: the rewrite of n13 brought in words"):
-        return [Planned(finding=_finding(i, "major", ReviewAction(type="regen_credence",
-                                                                  items=[f"n{i}"])),
-                        index=i, status=s, reason=reason) for i, s in enumerate(statuses)]
+    def unit(*statuses, reason="unit failed: UnitFailed: the rewrite of n13 brought in words",
+             edits=()):
+        edits = edits or [("major", "regen_credence")] * len(statuses)
+        out = []
+        for i, (s, (sev, t)) in enumerate(zip(statuses, edits)):
+            f = _finding(i, sev, ReviewAction(type=t, items=[f"n{i}"]))
+            out.append(Planned(finding=f, action=f.action, index=i, status=s, reason=reason))
+        return out
     failed, lone = unit("carry_over", "carry_over"), unit("carry_over")
     done = unit("committed", "committed", reason="")
     bug = unit("carry_over", "carry_over", reason="internal error: KeyError: 'x'")
@@ -3051,3 +3057,9 @@ def test_a_failed_unit_of_several_edits_runs_each_edit_on_its_own():
     assert out == [[failed[0]], [failed[1]]]
     assert all(p.status == "pending" and p.split_from.startswith("unit failed") for p in failed)
     assert lone[0].status == "carry_over" and bug[0].status == "carry_over"
+    # the heaviest first: the gravest finding, then a claim edit before a
+    # text edit before a number (a text is written once a round)
+    mixed = unit("carry_over", "carry_over", "carry_over", "carry_over", edits=[
+        ("major", "shift_weight"), ("major", "regen_relation"), ("major", "rewrite_claim"),
+        ("critical", "regen_relation")])
+    assert [u[0].index for u in R.split_failed([mixed])] == [3, 2, 1, 0]
