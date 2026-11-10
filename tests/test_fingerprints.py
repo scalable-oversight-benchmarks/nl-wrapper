@@ -282,6 +282,34 @@ def test_every_judge_failure_names_its_item(tagged):
 
 
 @needs_pf
+def test_a_judge_call_that_fails_in_the_final_judgment_is_asked_once_more(finished, tmp_path):
+    """D-179: the final judgment asks a failed judge call a second time, on
+    its item alone; answered, the item is judged and no judge failure is
+    left (a run with no review has no sweep to judge it again)."""
+    from nl_wrapper.client import LLMClient
+    folder, res = finished
+    oracle = oracle_mock(json.loads(res["document"]))
+    fail, seen = [], []
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_observation" and fail and fail[0] in user:
+            seen.append(user)
+            if len(seen) == 1:
+                raise ValueError("simulated judge failure")
+        return oracle(kind, schema, system, user)
+    d = _load(folder, LLMClient(mock=stub), tmp_path)
+    a = sorted(d.evidence_texts)[0]
+    d.evidence_texts[a] = {**d.evidence_texts[a],
+                           "observation": d.evidence_texts[a]["observation"] + " MOVED"}
+    fail.append(d.evidence_texts[a]["observation"])
+    checks = d.final_pass()
+    assert len(seen) >= 2 and checks["observation_gate"]["gate_errors"] == 0
+    assert d.report["observation_gate"]["final_gate_errors"] == []
+    g = D.CHECK_BY_KEY["observation_gate"]
+    assert not d.stale(g, d.glossary)                      # judged on its final text
+
+
+@needs_pf
 def test_a_check_that_crashes_in_the_final_pass_fails_every_item(finished, tmp_path,
                                                                  monkeypatch):
     """A whole check raising in the final judgment: each item it was to

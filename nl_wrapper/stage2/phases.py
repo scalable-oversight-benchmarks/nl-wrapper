@@ -263,11 +263,21 @@ class Phases:
         u0 = self.usage()
         slots = SharedSlots(self.client, self.workers)
 
-        def run(g):
-            return self._run_check(g, slots, gl, todo[g.name], final=True)
-        with ThreadPool(max_workers=len(gates)) as ex:
-            futs = {g.name: ex.submit(run, g) for g in gates}
-            results = [(g, futs[g.name].result()) for g in gates]
+        def judge(todo):
+            mine = [g for g in gates if todo.get(g.name)]
+            with ThreadPool(max_workers=len(mine)) as ex:
+                futs = {g.name: ex.submit(self._run_check, g, slots, gl, todo[g.name], True)
+                        for g in mine}
+                return [(g, futs[g.name].result()) for g in mine]
+        results = judge(todo)
+        # a judge call that failed is asked once more, its item alone (D-179)
+        lost = {g.name: {g.fkey(f) for f in fails if errors.no_verdict(f)}
+                for g, (_ks, fails) in results}
+        if any(lost.values()):
+            again = {g.name: fails for g, (_ks, fails) in judge(lost)}
+            results = [(g, (ks, [f for f in fails if not errors.no_verdict(f)]
+                            + again[g.name]) if g.name in again else (ks, fails))
+                       for g, (ks, fails) in results]
         checks = {}
         for g, (ks, fails) in results:
             fails, errs, adv = self._take(g, ks, fails, gl)

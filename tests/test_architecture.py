@@ -41,7 +41,9 @@ FORBIDDEN = [
 MODULE_MAX = 800
 FUNCTION_MAX = 80
 #: over the limit on 2026-11-07: a ceiling, never to grow
-MODULE_CEILING = {"stage2/phases.py": 820}
+# (stage2/phases.py: 820 until 2026-11-10, when the user allowed the final
+# judgment's retry of a failed judge call, D-179, to go over it)
+MODULE_CEILING = {"stage2/phases.py": 830}
 FUNCTION_CEILING = {"runner.py::execute": 98, "stage1/replan.py::plan_feedback": 88}
 
 

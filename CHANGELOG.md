@@ -62,6 +62,11 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Stage 2 (minor): the final judgment asks a failed judge call once more
+  (D-179), each failed item on its own, so a run with no review ships
+  `not_judged` only after a second failure. `stage2/phases.py` goes over
+  its 820-line ceiling for it (830; the user's OK, 2026-11-10).
+
 - Review (minor, contract): a judgment counts for a case only while the
   finding's whole purview reads the same there (D-181): its items, each of
   their claims' wording, starting-credence text and report, every link,
