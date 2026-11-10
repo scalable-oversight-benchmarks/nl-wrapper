@@ -106,12 +106,17 @@ file's shape changes, and files of earlier versions are not kept loading
   order at all: only when the stronger multiplier is at least 1.37 times
   the weaker (D-190). The reviewers and their confirmers read it.
 
-- Stage 2 (minor): the cause-order check ranks two causes only when the
-  stronger link's factor is at least 1.37 times the weaker's
-  (`qc.CAUSE_ORDER_RATIO`, D-190), on top of the one-band gap. Two factors
-  either side of a band border (3.41 "moderate" against 4.20
-  "substantial") are no longer asked. 1.37 is the scale's border between
-  faint and weak; it is under calibration on the next runs.
+- Stage 2 (minor): the cause-order check ranks two causes only when their
+  links are TWO or more strength bands apart (`qc.CAUSE_ORDER_GAP` 2, was
+  1; D-192). A judge always reads a link's text with its claims, so an
+  order read from the claims alone counts only where it clashes hard with
+  the graph. (A first version, D-190, kept the one-band gap and added a
+  1.37 factor ratio; two bands apart is never under 1.45, so the ratio is
+  gone.) The check's outcomes now follow the numbers as they stand.
+- Review (minor): the sweep carries a check's old flag only while the
+  item's inputs stand (D-192). An item that changed and that its check did
+  not judge again lost nothing before: two cause-order flags made before
+  the review moved the weights shipped as disputed major issues.
 
 - Review (minor): a reworded claim's report that misses its number is
   written anew (D-189). After a claim or definition rewrite the report was

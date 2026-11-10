@@ -1117,21 +1117,20 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
                        {"source": "h", "target": "z", "up": 3.3, "down": 0.3},
                        {"source": "y", "target": "z", "up": 1.6, "down": 0.6}]}
     pairs = qc.cause_order_pairs(graph)
-    # every pair of the outcome's causes a band or more apart, their factors
-    # at least CAUSE_ORDER_RATIO apart; ids sorted, the stronger named. x
-    # (1.3, faint) and y (1.67, weak) are a band apart and near-level: no pair
-    assert pairs == {"z": [("h", "x", "h"), ("h", "y", "h")]}
-    # D-190 (nested-1008 n13/n14->n12): 3.41 "moderate" against 4.20
-    # "substantial" is a ratio of 1.23, not an order; 3.11 against 4.32 is
+    # every pair of the outcome's causes TWO bands or more apart (D-192);
+    # ids sorted, the stronger named. h (moderate) against x (faint) is; h
+    # against y (weak), and x against y, are one band apart: no pair
+    assert qc.CAUSE_ORDER_GAP == 2 and pairs == {"z": [("h", "x", "h")]}
+    # (nested-1008 n13/n14->n12: 3.41 "moderate" against 4.20 "substantial"
+    # sit one band apart: never asked; weak against substantial is)
     def two(a, b):
         return qc.cause_order_pairs({"edges": [
             {"source": "a", "target": "z", "up": a, "down": 1 / a},
             {"source": "b", "target": "z", "up": b, "down": 1 / b}]})
-    assert qc.CAUSE_ORDER_RATIO == 1.37
-    assert two(3.41, 4.20) == {} and two(3.11, 4.32) == {"z": [("a", "b", "b")]}
+    assert two(3.41, 4.20) == {} and two(3.11, 4.32) == {}
+    assert two(2.0, 4.0) == {"z": [("a", "b", "b")]}
     inverted = CauseOrderVerdict(pairs=[
-        CausePair(first="h", second="x", stronger="second", why="x nearly sinks her"),
-        CausePair(first="h", second="y", stronger="comparable")])
+        CausePair(first="h", second="x", stronger="second", why="x nearly sinks her")])
     _keys, fails = qc.run_cause_order_check(scripted_client(inverted, inverted), graph, GL_xc, 1)
     (f,) = fails
     # recorded for the whole-case review, never repaired

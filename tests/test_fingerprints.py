@@ -366,15 +366,19 @@ def test_a_number_edit_stales_the_cause_order_verdict(tagged):
     judge reads. A link's band change now stales its outcome's verdict."""
     d, gl = tagged[0], tagged[1]
     g = D.CHECK_BY_KEY["cause_order_gate"]
-    outcomes = sorted(g.universe(d, gl))
-    assert outcomes, "the showcase has no outcome with two causes"
-    k = outcomes[0]
-    e = next(e for e in d.graph["edges"] if e["target"] == k)
-    base, saved = g.fp(d, k, gl), dict(e)
+    by_outcome = {}
+    for e in d.graph["edges"]:
+        by_outcome.setdefault(e["target"], []).append(e)
+    k, es = next((t, es) for t, es in sorted(by_outcome.items()) if len(es) >= 2 and t in gl)
+    e, saved = es[0], dict(es[0])
     try:
+        # the check asks about an outcome from the numbers as they stand
+        # (D-192: two bands apart): a number edit brings this one in
         e["up"], e["down"] = 40.0, 0.025          # overwhelming either way
+        assert k in g.universe(d, gl)
+        base = g.fp(d, k, gl)
+        e["up"], e["down"] = 12.0, 1 / 12         # dramatic: another band
         assert g.fp(d, k, gl) != base
     finally:
         e.clear()
         e.update(saved)
-    assert g.fp(d, k, gl) == base

@@ -70,7 +70,6 @@ from .factors import (  # noqa: F401  (the package's API)
 )
 from .geometry import (  # noqa: F401  (the package's API)
     CAUSE_ORDER_GAP,
-    CAUSE_ORDER_RATIO,
     PairGeometry,
     cause_order_pairs,
     chain_marks,

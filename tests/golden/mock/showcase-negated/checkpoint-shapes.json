@@ -215,9 +215,7 @@
    }
   },
   "judged": {
-   "cause_order": [
-    "list"
-   ],
+   "cause_order": [],
    "cluster": [
     "list"
    ],
@@ -322,15 +320,6 @@
     "remaining": "list",
     "warnings": "list",
     "warnings_pass1": "list"
-   },
-   "cause_order_gate": {
-    "advisory": "list",
-    "advisory_pass1": "list",
-    "checked": "int",
-    "failures": "list",
-    "final_gate_errors": "list",
-    "gate_errors": "list",
-    "remaining": "list"
    },
    "claim_inference": {
     "checked": "int",
@@ -840,9 +829,7 @@
    }
   },
   "judged": {
-   "cause_order": [
-    "list"
-   ],
+   "cause_order": [],
    "cluster": [
     "list"
    ],
@@ -947,15 +934,6 @@
     "remaining": "list",
     "warnings": "list",
     "warnings_pass1": "list"
-   },
-   "cause_order_gate": {
-    "advisory": "list",
-    "advisory_pass1": "list",
-    "checked": "int",
-    "failures": "list",
-    "final_gate_errors": "list",
-    "gate_errors": "list",
-    "remaining": "list"
    },
    "claim_inference": {
     "checked": "int",

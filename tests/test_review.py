@@ -1439,6 +1439,25 @@ def test_the_sweep_rejudges_only_what_changed_and_lists_its_judge_failures(plain
     assert f["carried_over"] and f["note"] == "old flag"
     assert out["final"]["issues"] == issues0 + 1    # a carried finding counts
     assert st.d.judged == judged0                   # nothing re-judged: kept as it was
+    # D-192: a flag is carried only while its item's inputs stand. An item
+    # that changed and that the check did not judge again (it no longer asks
+    # about it: two causes a number edit left level) loses its old flag
+    from nl_wrapper.stage2 import item_key
+    st = _row_state(plain_run, tmp_path, "stale-flag")
+    k = next(kk for kk in sorted(st.d.relations) if kk in st.d.judged[g.name])
+    st.pre_final = {"edge_gate": {"advisory": [], "remaining": [
+        {"source": k[0], "target": k[1], "kind": "magnitude", "note": "old flag"}]}}
+    st.d.relations[k] = st.d.relations[k] + " "     # its text changed
+    real = st.d.rejudge
+
+    def declines(**kw):
+        out_, unwritten, live, universe, rejudged = real(**kw)
+        return out_, unwritten, live, universe, {
+            rk: {x for x in v if x != item_key(k)} for rk, v in rejudged.items()}
+    st.d.rejudge = declines
+    out = R.sweep(st)
+    assert not [f for f in (out["final"].get("edge_gate") or {}).get("remaining") or []
+                if f.get("carried_over")]
     # judge failures
     final = {"edge_gate": {"remaining": [], "gate_errors": [
                  {"check": "edge_gate", "source": "a", "target": "b",
@@ -1560,7 +1579,10 @@ def test_a_swap_and_a_shift_rewrite_their_links_strength_words(plain_run, tmp_pa
     st = _state(plain_run, tmp_path)
     def up(a, t):
         return st.d.emap[(a, t)]["up"] > 1
-    y, x1, x2 = next((t, a, b) for t, ps in st.d.cause_ids.items()
+    causes = {}
+    for a, t in sorted(st.d.emap):
+        causes.setdefault(t, []).append(a)
+    y, x1, x2 = next((t, a, b) for t, ps in causes.items()
                      for a in ps for b in ps if a < b and up(a, t) == up(b, t))
     fixed = []
     real = R.fix_relation_strength

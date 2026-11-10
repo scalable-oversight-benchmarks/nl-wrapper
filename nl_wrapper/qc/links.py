@@ -14,8 +14,8 @@ order (an outcome's causes ranked by the claims against their links).
   strength is no fair question (context legitimately changes it); a
   COMPARISON of two causes of one outcome is. Every outcome whose
   strongest and weakest links are at least CAUSE_ORDER_GAP bands apart is
-  a candidate, and every pair of its causes that far apart, their factors
-  at least CAUSE_ORDER_RATIO apart (D-190), is asked. A
+  a candidate, and every pair of its causes that far apart (two bands:
+  D-192) is asked. A
   judge that ranks the numerically weaker cause clearly stronger is an
   inversion: recorded for the whole-case review, never repaired.
 """

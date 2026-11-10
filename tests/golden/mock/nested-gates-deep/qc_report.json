@@ -23,7 +23,7 @@
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 37,
+      "calls": 35,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -34,7 +34,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 89,
+     "calls": 87,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -70,7 +70,7 @@
   },
   "coverage": {
    "cause_order_gate": {
-    "items": 2,
+    "items": 0,
     "unjudged_final": []
    },
    "cluster_gate": {
@@ -821,13 +821,6 @@
    "left_at_end": 0,
    "warnings_first": 0
   },
-  "cause_order_gate": {
-   "advisory_first": 0,
-   "checked": 2,
-   "failed_first": 0,
-   "gate_errors_first": 0,
-   "left_at_end": 0
-  },
   "claim_inference": {
    "checked": 20,
    "failed_first": 0,
@@ -1096,7 +1089,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 89,
+   "calls": 87,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1104,7 +1097,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 257,
+   "calls": 255,
    "cost": 0.0,
    "in": 0,
    "out": 0

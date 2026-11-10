@@ -25,11 +25,19 @@ def sweep(st):
     changed since their last judgment, passed or failed (each check's own
     fingerprint: the item's text and the texts its judgment reads; the
     final judgment's rule, H7); isolation (`SWEEP_FULL_CHECKS`) re-judges
-    every claim. An item not re-judged keeps its last verdict: its findings
-    and advisory flags are carried into the result, marked `carried_over`.
+    every claim. An item not re-judged, whose inputs did not change, keeps
+    its last verdict: its findings and advisory flags are carried into the
+    result, marked `carried_over`.
     Returns the structured report (the pipeline's `final` shape under
     "final", with `sweep`: per check, how many items were re-judged and
     how many carried over); the pipeline's own report is left as it was."""
+    # an item whose inputs changed since its last verdict has no verdict to
+    # carry: re-judged, the sweep's stands; not re-judged (the check no
+    # longer asks about it: two causes a number edit left level), its old
+    # flag goes (D-192; two stale cause-order flags shipped as disputed majors)
+    d = st.d
+    stale = {g.report_key: {item_key(k) for k in d.stale(g, d.glossary)}
+             for g in CHECK_ROWS if g.enabled(d)}
     out, unwritten, live, universe, rejudge = st.d.rejudge(full=SWEEP_FULL_CHECKS)
     # a pass's usage is a difference of the client's totals, and the cold
     # reading runs beside the sweep: its calls would count as the sweep's
@@ -44,7 +52,7 @@ def sweep(st):
     counts = {}
     for g in live:
         rk = g.report_key
-        kept = universe[rk] - rejudge.get(rk, set())
+        kept = universe[rk] - rejudge.get(rk, set()) - stale.get(rk, set())
         carried = 0
         for lst in ("advisory", "remaining"):
             for f in (pre.get(rk) or {}).get(lst) or []:

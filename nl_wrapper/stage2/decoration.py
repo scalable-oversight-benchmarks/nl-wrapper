@@ -136,12 +136,6 @@ class Decoration(Phases, Texts):
         # gate universes fixed by the graph (co-parent sets exempt
         # conjunction members; gate families; every claim's linked claims)
         self.mpt = qc_checks.coparent_sets(graph)
-        # the cause-order check's outcomes, and every cause its judgment reads
-        self.cause_pairs = qc_checks.cause_order_pairs(graph)
-        self.cause_ids = {t: sorted({e["source"] for e in graph["edges"]
-                                     if e["target"] == t
-                                     and qc_checks.link_strength_band(e) is not None})
-                          for t in self.cause_pairs}
         # the isolation check's context per claim (held causes, unknown
         # descendants, targets), and the partners its latest judgment of
         # each claim linked it to (part of the claim's fingerprint)
@@ -181,6 +175,22 @@ class Decoration(Phases, Texts):
 
     def glossary_now(self):
         return build_glossary(self.annotations, self.topic, self.hyp_id)
+
+    @property
+    def cause_pairs(self):
+        """The cause-order check's outcomes and pairs, from the numbers as
+        they stand: a number edit (the review's) can take a pair out of the
+        check or bring one in."""
+        return qc_checks.cause_order_pairs(self.graph)
+
+    @property
+    def cause_ids(self):
+        """{outcome: every cause the cause-order judgment of it reads}."""
+        pairs = self.cause_pairs
+        return {t: sorted({e["source"] for e in self.graph["edges"]
+                           if e["target"] == t
+                           and qc_checks.link_strength_band(e) is not None})
+                for t in pairs}
 
     def try_(self, desc, fn, default=None):
         """Decoration extras must never kill an expensive run: on failure,
