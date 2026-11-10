@@ -941,25 +941,6 @@ def _claim_edit_verdict(st, verdict, informs=()):
     return seen
 
 
-def test_the_ties_judge_is_told_the_drawn_paths():
-    """D-148 (defs-gates runs): the claim-edit ties check failed three
-    granted rewrites for "ties" to claims the case reaches by a chain:
-    n16's whole against n6/n7 (through its part n5) and n8 (another effect
-    of n5); n7 against n5 (through n6). Those claims are now marked with
-    their path; a co-parent is not."""
-    from nl_wrapper import qc
-    connected = {"edges": [{"source": "n6", "target": "n5"}, {"source": "n7", "target": "n5"},
-                           {"source": "n5", "target": "n8"}],
-                 "conjunctions": [{"target": "n16", "sources": ["n1", "n5", "n17"]}]}
-    assert qc.chain_marks(connected, "n16") == {
-        "n6": " (its link to it runs through n5)", "n7": " (its link to it runs through n5)",
-        "n8": " (it and this claim both stem from n5)"}
-    nested = {"edges": [{"source": "n7", "target": "n6"}, {"source": "n6", "target": "n5"},
-                        {"source": "n4", "target": "n5"}]}
-    assert qc.chain_marks(nested, "n7") == {"n5": " (its link to it runs through n6)"}
-    assert "n4" not in qc.chain_marks(nested, "n6")         # a co-parent: no route
-
-
 #: (the claim-edit verdict, what the isolation check now finds K informing,
 #: what it found when the round began, the failure)
 CLAIM_EDIT_VERDICTS = [

@@ -62,6 +62,8 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Internal (patch): `qc.chain_marks` is removed with the ties question it
+  served.
 - Review (minor, contract): the claim-edit judge is asked only what kind
   of edit a rewrite is (removal, substitution, addition) and no longer
   for the claims its new words tie it to; it is no longer shown the

@@ -72,7 +72,6 @@ from .geometry import (  # noqa: F401  (the package's API)
     CAUSE_ORDER_GAP,
     PairGeometry,
     cause_order_pairs,
-    chain_marks,
     claim_links,
     claim_list,
     claim_marks,
