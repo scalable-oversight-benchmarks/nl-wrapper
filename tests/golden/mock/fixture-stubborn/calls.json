@@ -873,7 +873,7 @@
  ],
  [
   "qc_premise",
-  "claims:1",
+  "claims:end",
   "",
   "67da11703800",
   "8c852f038c70",
@@ -881,7 +881,7 @@
  ],
  [
   "qc_premise",
-  "claims:1",
+  "claims:end",
   "",
   "67da11703800",
   "adc12d06b457",
@@ -889,7 +889,7 @@
  ],
  [
   "qc_premise",
-  "claims:1",
+  "claims:end",
   "",
   "67da11703800",
   "c36b34515fca",

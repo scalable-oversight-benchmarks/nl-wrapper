@@ -849,7 +849,7 @@
  ],
  [
   "qc_premise",
-  "claims:1",
+  "claims:end",
   "",
   "67da11703800",
   "75b875c47029",
@@ -857,26 +857,18 @@
  ],
  [
   "qc_premise",
-  "claims:1",
-  "",
-  "67da11703800",
-  "adc12d06b457",
-  "689bef530b99"
- ],
- [
-  "qc_premise",
-  "claims:1",
-  "",
-  "67da11703800",
-  "c36b34515fca",
-  "689bef530b99"
- ],
- [
-  "qc_premise",
-  "claims:2",
+  "claims:end",
   "",
   "67da11703800",
   "98226308690c",
+  "689bef530b99"
+ ],
+ [
+  "qc_premise",
+  "claims:end",
+  "",
+  "67da11703800",
+  "adc12d06b457",
   "689bef530b99"
  ],
  [

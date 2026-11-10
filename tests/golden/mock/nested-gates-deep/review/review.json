@@ -1691,6 +1691,7 @@
        "end_of_phase": {
         "checks": [
          "cause_order",
+         "premise",
          "isolation"
         ]
        },
@@ -3621,7 +3622,7 @@
     "description": "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
     "found": 0,
     "group": "soundness",
-    "repaired": true,
+    "repaired": false,
     "title": "Unstated premise"
    },
    "verdict_claim": {
@@ -5868,6 +5869,7 @@
      "end_of_phase": {
       "checks": [
        "cause_order",
+       "premise",
        "isolation"
       ]
      },

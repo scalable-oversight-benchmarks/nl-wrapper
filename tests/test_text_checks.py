@@ -1142,13 +1142,11 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
     assert qc.run_cause_order_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
 
 
-def test_an_unstated_premise_is_a_finding_one_claim_is_made_to_state():
-    """D-147, D-200: read from the claims, a cause that can act on its
-    outcome only through a fact neither claim states is a finding, repaired
-    by one of the two claims stating the fact. Each cause is listed with
-    its direction; an answer naming no fact, or an unknown id, raises
-    nothing. One cause that needs the fact on SEVERAL outcomes is recorded
-    for the whole-graph review, never repaired."""
+def test_an_unstated_premise_is_recorded_as_advisory():
+    """D-147: read from the claims, a cause that can act on its outcome
+    only through a fact neither claim states is recorded for the
+    whole-case review, never repaired. Each cause is listed with its
+    direction; an answer naming no fact, or an unknown id, raises nothing."""
     from nl_wrapper.schemas import PremiseLink, PremiseVerdict
     graph = {"edges": [{"source": "x", "target": "z", "up": 1.3, "down": 0.77},
                        {"source": "h", "target": "z", "up": 0.3, "down": 3.3},
@@ -1157,46 +1155,18 @@ def test_an_unstated_premise_is_a_finding_one_claim_is_made_to_state():
     assert qc.premise_links(graph) == {"z": [("h", "less likely"), ("x", "likelier")]}
     seen = []
     needs = PremiseVerdict(links=[
-        PremiseLink(cause="x", needs_fact=True, fact="the clerk saw the ledger.", why="w"),
+        PremiseLink(cause="x", needs_fact=True, fact="the clerk saw the ledger", why="w"),
         PremiseLink(cause="h", needs_fact=True, fact="", why="no fact named"),
         PremiseLink(cause="q", needs_fact=True, fact="an unknown id")])
     client = scripted_client(needs, needs, seen=seen)
     _keys, fails = qc.run_premise_check(client, graph, GL_xc, 1, setting="a river port")
     (f,) = fails
-    assert f["confirmed"] and "advisory" not in f and f["target"] == "z"
-    assert [(r["source"], r["fact"]) for r in f["links"]] == [("x", "the clerk saw the ledger.")]
+    assert f["confirmed"] and f["advisory"] and f["target"] == "z"
+    assert [(r["source"], r["fact"]) for r in f["links"]] == [("x", "the clerk saw the ledger")]
     assert "it makes Y less likely" in seen[0][2] and "it makes Y likelier" in seen[0][2]
     assert "a river port" in seen[0][1] and seen[0][0] == "qc_premise"
-    # one confirming judgment of two is no finding
-    once = PremiseVerdict(links=[PremiseLink(cause="x", needs_fact=True, fact="f", why="w")])
-    none = PremiseVerdict(links=[PremiseLink(cause="x")])
-    (u,) = qc.run_premise_check(scripted_client(once, none, none), graph, GL_xc, 1)[1]
-    assert u["advisory"] and not u.get("confirmed")
-    # the route: one of the two claims states the fact; the kind names the other
     row = next(g for g in stage2.CHECK_ROWS if g.name == "premise")
-    d = FakeView(claims=set(GL_xc), glossary=GL_xc, graph=graph, hyp_id="h",
-                 repair_pick=lambda nodes: sorted(nodes)[0])
-    ((key, kind, line),) = row.route(d, f)
-    assert (key, kind) == (("prop", "x"), "premise:z")
-    assert ("the case says claim x makes claim z likelier" in line
-            and "a fact neither states: the clerk saw the ledger. State that fact in your "
-                "claim" in line and "never in words that say whether claim z holds" in line)
-    # never the hypothesis: nothing to rewrite when it is the pick
-    assert row.route(FakeView(claims=set(GL_xc), glossary=GL_xc, graph=graph, hyp_id="x",
-                              repair_pick=lambda nodes: "x"), f) == []
-    # the run's split: a cause flagged on two outcomes is shared ground
-    two = {"edges": [{"source": "x", "target": "z", "up": 1.3, "down": 0.77},
-                     {"source": "x", "target": "y", "up": 1.3, "down": 0.77},
-                     {"source": "h", "target": "z", "up": 0.3, "down": 3.3}]}
-    both = PremiseVerdict(links=[
-        PremiseLink(cause="x", needs_fact=True, fact="the lots were in the store.", why="w"),
-        PremiseLink(cause="h", needs_fact=True, fact="the wheel was manned.", why="w")])
-    dv = FakeView(graph=two, workers=1, topic=None)
-    _ks, got = row.run(dv, scripted_client(both, both, both, both), GL_xc, None, False)
-    kinds = sorted((g["target"], [x["source"] for x in g["links"]], bool(g.get("shared")),
-                    bool(g.get("advisory"))) for g in got)
-    assert kinds == [("y", ["x"], True, True), ("z", ["h"], False, False),
-                     ("z", ["x"], True, True)]
+    assert row.route(_D_xc, f) == []
     fine = PremiseVerdict(links=[PremiseLink(cause="x"), PremiseLink(cause="h")])
     assert qc.run_premise_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
 

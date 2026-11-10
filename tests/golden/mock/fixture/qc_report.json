@@ -17,12 +17,13 @@
     "end_of_phase": {
      "checks": [
       "cause_order",
+      "premise",
       "isolation"
      ],
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 8,
+      "calls": 10,
       "cost": 0.0,
       "in": 0,
       "out": 0

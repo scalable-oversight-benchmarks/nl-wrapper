@@ -58,7 +58,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 20,
+     "calls": 18,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -69,12 +69,13 @@
     "end_of_phase": {
      "checks": [
       "cause_order",
+      "premise",
       "isolation"
      ],
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 8,
+      "calls": 10,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -85,7 +86,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 17,
+     "calls": 18,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -960,7 +961,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 37,
+   "calls": 36,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -968,7 +969,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 97,
+   "calls": 96,
    "cost": 0.0,
    "in": 0,
    "out": 0

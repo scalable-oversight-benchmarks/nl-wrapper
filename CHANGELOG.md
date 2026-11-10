@@ -62,19 +62,6 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
-- Stage 2 (minor): the unstated-premise check repairs (D-200). It is
-  judged in the claim rounds, not once at the phase's end. A confirmed
-  flag on one link is a finding: one of the link's two claims (never the
-  hypothesis) is rewritten to state the missing fact, as a standing
-  circumstance of its own subject. Two limits:
-  - a cause flagged on several outcomes in one judgment needs shared
-    ground, so those links stay recorded for the whole-graph review
-    (`shared`, advisory, as before);
-  - at the phase's end, a rewrite whose new words carry a confirmed
-    isolation flag is undone (`stage2/premise_repair.py`,
-    `premise_undone` in the round's record) and the finding ships.
-  `ADVISORY_ONLY_CHECKS` is now cause order alone. A setting edit of the
-  review still leaves this check to the round's sweep.
 - Review (minor): a claim rewrite is also held to the hypothesis-tie
   check, so a rewrite that newly ties its claim to the question in
   dispute fails as it did under the ties judgment. Stage 2 keeps that

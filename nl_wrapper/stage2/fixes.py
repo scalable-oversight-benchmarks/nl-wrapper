@@ -51,12 +51,10 @@ def _failure_claims(d: RepairView, f, fields=_ID_FIELDS):
 def implicated(d: RepairView, f):
     """The claims a failure BLAMES — every claim it names except the ones
     its judgment merely held fixed (isolation's `held`), plus an isolation
-    link's partners, an unstated premise's causes and a definition's
-    parts. Only these are ever rewritten: a claim no finding blames is
-    never touched."""
+    link's partners and a definition's parts. Only these are ever
+    rewritten: a claim no finding blames is never touched."""
     out = _failure_claims(d, f, tuple(k for k in _ID_FIELDS if k != "held"))
-    out |= {x[k] for x in f.get("links") or [] for k in ("other", "source")
-            if x.get(k) in d.glossary}
+    out |= {x["other"] for x in f.get("links") or [] if x.get("other") in d.glossary}
     if f.get("whole") in d.parts_of:
         out |= set(d.parts_of[f["whole"]])
     for o in f.get("overlaps") or []:
