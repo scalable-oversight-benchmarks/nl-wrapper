@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): the next round's reviewer is told that an
+  edit an earlier round tried and could not carry out may be proposed
+  again (its writer reads what the failed attempt wrote and why it
+  failed), and to propose an edit that changes the finding's texts where
+  the last one changed none of them. A refused edit is still proposed
+  again only if the case has changed (D-194).
 - Review (minor): two changes to an edit's second chances (D-194).
   - What a failed edit's last attempt wrote, and what was wrong with it,
     is kept (`History.failed_writes`) and told to the writer of the same

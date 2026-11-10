@@ -48,16 +48,20 @@ def run_review(client, doc, plist, leg, earlier=""):
 def earlier_rounds_text(h):
     """What earlier rounds did, for the editing review and the merge (D-50):
     the case it reads is their result. Their committed edits,
-    and the findings they left unedited with the reason, so a dead end is
-    not proposed again and a settled edit is not undone."""
+    and the findings they left unedited with the reason, so a refused edit
+    is not proposed again, a failed one may be (its writer reads why it
+    failed, D-194) and a settled edit is not undone."""
     if not h.rounds:
         return ""
     out = [f"EARLIER ROUNDS — this case was already reviewed and edited {len(h.rounds)} "
            f"time(s); the case above is the result. Never propose an edit that undoes an "
            f"earlier round's edit (a shift back, a second flip, the same swap); propose "
-           f"again an edit an earlier round refused or could not carry out only if the "
-           f"case has changed so that it would now work. Earlier findings are context, not "
-           f"findings of yours: raise a problem only as the case now stands."]
+           f"again an edit an earlier round refused only if the case has changed so that "
+           f"it would now work. An edit an earlier round tried and could not carry out may "
+           f"be proposed again: its writer is told what the failed attempt wrote and why "
+           f"it failed. Where the reason says the edit changed none of the texts the "
+           f"finding names, propose an edit that changes them. Earlier findings are "
+           f"context, not findings of yours: raise a problem only as the case now stands."]
     for r in h.rounds:
         out.append(f"Round {r['round']}:")
         for f in r["findings"]:
