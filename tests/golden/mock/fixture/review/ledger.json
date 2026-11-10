@@ -65,6 +65,7 @@
    "attempts": [
     {
      "action": "flip_sign",
+     "finding": "F1",
      "fix": "edited",
      "note": "Edited in round 1",
      "round": 1
@@ -178,6 +179,7 @@
    "attempts": [
     {
      "action": "flip_report",
+     "finding": "F5",
      "fix": "edited",
      "note": "Edited in round 1",
      "round": 1
@@ -285,6 +287,7 @@
    "attempts": [
     {
      "action": "shift_weight",
+     "finding": "F2",
      "fix": "edited",
      "note": "Edited in round 1",
      "round": 1
@@ -398,6 +401,7 @@
    "attempts": [
     {
      "action": "regen_relation",
+     "finding": "F3",
      "fix": "edited",
      "note": "Edited in round 1",
      "round": 1
@@ -511,6 +515,7 @@
    "attempts": [
     {
      "action": "shift_report",
+     "finding": "F4",
      "fix": "edited",
      "note": "Edited in round 1",
      "round": 1
@@ -612,6 +617,7 @@
    "attempts": [
     {
      "action": "regen_gate_text",
+     "finding": "F6",
      "fix": "edited",
      "note": "Edited in round 1",
      "round": 1

@@ -3167,6 +3167,7 @@
     "attempts": [
      {
       "action": "flip_sign",
+      "finding": "F1",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3280,6 +3281,7 @@
     "attempts": [
      {
       "action": "flip_report",
+      "finding": "F6",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3387,6 +3389,7 @@
     "attempts": [
      {
       "action": "shift_weight",
+      "finding": "F2",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3500,6 +3503,7 @@
     "attempts": [
      {
       "action": "swap_weights",
+      "finding": "F3",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3616,6 +3620,7 @@
     "attempts": [
      {
       "action": "regen_relation",
+      "finding": "F4",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3719,6 +3724,7 @@
     "attempts": [
      {
       "action": "shift_report",
+      "finding": "F5",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3820,6 +3826,7 @@
     "attempts": [
      {
       "action": "rewrite_claim",
+      "finding": "F7",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
@@ -3921,6 +3928,7 @@
     "attempts": [
      {
       "action": "regen_gate_text",
+      "finding": "F8",
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1

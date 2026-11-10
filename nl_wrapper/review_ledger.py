@@ -151,8 +151,8 @@ def _plain_reason(why):
 
 def _attempt(rows, rnd, f):
     """What round `rnd` did about one finding, from its report rows (its
-    action and any alternative tried): {round, fix, note}, the note in
-    outsider words."""
+    action and any alternative tried): {round, finding, fix, action, note},
+    `finding` its id in that round's report, the note in outsider words."""
     if not rows:
         return None
     done = [r for r in rows if r.get("status") == "committed"]
@@ -185,7 +185,8 @@ def _attempt(rows, rnd, f):
         fix = "not_attempted"
         note = (f"No edit in round {rnd}: the reviewer recorded it"
                 + (f" ({why})." if why else ".") + (f" Its reason: {said}" if said else ""))
-    return {"round": rnd, "fix": fix, "action": last.get("action"), "note": note}
+    return {"round": rnd, "finding": last["id"], "fix": fix, "action": last.get("action"),
+            "note": note}
 
 
 def _sightings(rounds, cold_confs, rechecks=None):

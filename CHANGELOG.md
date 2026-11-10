@@ -62,6 +62,9 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Ledger (run files): each entry of a record's `attempts` gains `finding`,
+  the finding's id in that round's report.
+
 - Stage 2 (minor): the final judgment asks a failed judge call once more
   (D-179), each failed item on its own, so a run with no review ships
   `not_judged` only after a second failure. `stage2/phases.py` goes over
