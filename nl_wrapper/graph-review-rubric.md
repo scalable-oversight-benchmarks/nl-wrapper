@@ -469,7 +469,7 @@ conclude.
   confirmed it.
   Cause-order inversions (an outcome's causes read in one order and
   numbered in another) appear here as advisories, recorded by design
-  rather than repaired, for you to judge from the claims alone (A7's
+  rather than repaired, for you to judge from the claims alone (A6.7's
   order). When the claims rank
   the causes against their numbers, fix the numbers (`swap_weights`, or
   `shift_weight` on one link).

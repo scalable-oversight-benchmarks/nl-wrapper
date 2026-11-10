@@ -16,7 +16,8 @@ OUTPUT. Return, as A9 and B4 describe:
   for a dismissed entry, the severity it would have if it were a defect)
   and reason;
 - findings: yours, each with id (F1, F2, …), severity (critical / major /
-  minor), category, items (claim ids and "x->y" links), quote (the words at
+  minor), category, items (claim ids, "x->y" links and report ids such as
+  "n7-ve"), quote (the words at
   fault), why_it_misleads, summary (one plain sentence for a reader who
   never saw this rubric: item ids allowed, no rubric terms), action and
   fallback (leave the fallback's type empty for none).
@@ -41,9 +42,10 @@ finding concerns; record: []."""
 _OUTPUT_COLD = """\
 OUTPUT. Return, as A9 describes: verdict ("ready" / "not_ready"),
 case_map_notes (the short map of the branches), and findings, each with
-id, severity, category, items, quote, why_it_misleads and summary (one
-plain sentence for a reader who never saw this rubric: item ids allowed,
-no rubric terms). Propose no edits."""
+id, severity, category, items (claim ids, "x->y" links and report ids
+such as "n7-ve"), quote, why_it_misleads and summary (one plain sentence
+for a reader who never saw this rubric: item ids allowed, no rubric
+terms). Propose no edits."""
 
 
 def review_system():
@@ -92,6 +94,9 @@ whole case:
   another, and a change to the edit would answer that (what it keeps, what
   it changes, how strong its suggested evidence is), state that change in
   one sentence the edit's writer can follow; otherwise leave it empty.
+The rationale is the reviewer's sketch of the change, not the text itself:
+a writer writes the text afterwards, and it is then checked. Judge the
+change it describes, never the wording of an example it gives.
 Give the reason in one sentence of at most 25 words: what in the case
 decides it."""
 

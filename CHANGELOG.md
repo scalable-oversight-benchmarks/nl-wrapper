@@ -62,6 +62,17 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, contract): three prompt fixes.
+  - The permission check is told that an edit's rationale is the
+    reviewer's sketch, not the text: a writer writes it afterwards and it
+    is checked. Its judges had refused edits on the wording of a sketch's
+    example ("creates a new problem" was 19 of 26 refusing grounds on 1.1.0).
+  - The rubric's editing part cited the cause-order rule as "A7's order";
+    it is A6.7.
+  - Both readings are told how to spell an item: claim ids, "x->y" links
+    and report ids such as "n7-ve". The cold reading had no spelling and
+    wrote "n6-n4" and "n16-n16-ve".
+
 - Review (minor): three fixes to edits that were blocked before they ran.
   - The bar on rewriting a link text a second time for a problem that
     persisted is gone (D-186, was D-161). Since the edit gate a failed
