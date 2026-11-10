@@ -62,16 +62,6 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
-- Stage 2 (minor, a fix to D-200's guard before any real run): the undo
-  of a claim made to state a missing fact now happens when the claim
-  rounds are done and BEFORE the phase's last pass, which judges the
-  claims put back and may still repair what it finds. It was after the
-  last judgment, so only the final judgment, which repairs nothing, read
-  the claim put back. Also: only a rewrite made for that finding alone is
-  ever undone (undoing a rewrite that also fixed another finding would
-  undo that fix); a link at the claim whose other claim changed meanwhile
-  is written again, not put back as it was; and the link's finding is
-  then recorded (`undone`), never repaired a second time.
 - Review (minor, contract): the rubric tells the reviewer which
   unstated-premise entries are left after stage 2's repair, and that one
   setting sentence is the edit where a cause needs the same fact on

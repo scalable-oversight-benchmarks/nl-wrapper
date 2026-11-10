@@ -629,8 +629,7 @@ def run_premise(d: RepairView, cl, gl, only, prime):
     of the outcomes judged here: that fact is shared ground, which one
     claim cannot carry without bearing on the others, so those links are
     recorded for the whole-graph review (a setting fact is its edit),
-    `shared` and advisory (D-200). So is a link whose repair was undone
-    for tying its claim to another (`premise_repair`): `undone`."""
+    `shared` and advisory (D-200)."""
     ks, fails = qc_checks.run_premise_check(cl, d.graph, gl, d.workers, only=only, prime=prime,
                                             setting=getattr(d.topic, "world", None))
     flagged = {}
@@ -643,17 +642,14 @@ def run_premise(d: RepairView, cl, gl, only, prime):
         if not f.get("confirmed"):
             out.append(f)
             continue
-        gone = [x for x in f["links"]
-                if frozenset((x["source"], f["target"])) in d.premise_undone]
-        shared = [x for x in f["links"] if x not in gone and len(flagged[x["source"]]) > 1]
-        own = [x for x in f["links"] if x not in gone and x not in shared]
+        own = [x for x in f["links"] if len(flagged[x["source"]]) == 1]
+        shared = [x for x in f["links"] if len(flagged[x["source"]]) > 1]
         if own:
             out.append({**f, "links": own, "note": qc_checks.premise_note(f["target"], own)})
-        for rows, mark in ((shared, "shared"), (gone, "undone")):
-            if rows:
-                out.append({**f, "links": rows, "advisory": True, mark: True,
-                            "note": "advisory (for the whole-case review): "
-                                    + qc_checks.premise_note(f["target"], rows)})
+        if shared:
+            out.append({**f, "links": shared, "advisory": True, "shared": True,
+                        "note": "advisory (for the whole-case review): "
+                                + qc_checks.premise_note(f["target"], shared)})
     return ks, out
 
 

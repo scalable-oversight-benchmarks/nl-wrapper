@@ -477,8 +477,7 @@ class Phases:
         before = self._text_families()
         rec = (self._apply(routed, modes=modes, fallbacks=fallbacks)
                if phase == "claims" else self._apply_texts(routed))
-        premise_repair.note(self, {k[1]: ratchet.kinds(k) for k in keys if k[0] == "prop"},
-                            before)
+        premise_repair.note(self, plan.items, before)
         planner.record(plan)
         for fid, ts in plan.accepted.items():
             claims = [k[1] for k in ts if k[0] == "prop"]
@@ -721,24 +720,18 @@ class _PhaseRun:
         self.excl_done = True
         d.ctx(f"{phase}:end")
         self.judge_end()
-        undone = premise_repair.undo_ties(d, self.end_res.get("isolation_gate"),
-                                          self.max_rounds)
         ex = {n: v for n, v in self.end_res.items() if v["failures"]}
-        if not ((ex or undone) and self.max_rounds > 0):
+        if not (ex and self.max_rounds > 0):
             return False
-        if undone:              # D-200: the next pass judges the claims put back
-            rec["premise_undone"] = undone
-            d.say(premise_repair.undone_line(phase, undone))
-        if ex:
-            n_ex = sum(len(v["failures"]) for v in ex.values())
-            d.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
-                  + (f" [{summary}]" if summary else "")
-                  + f", {adv} advisory — end of phase: {n_ex} "
-                    f"claim(s) that cannot both hold with another or are tied "
-                    f"to the question in dispute: repairing them")
-            d.ctx(f"{phase}:repair-{k}")
-            rec.update(d._repair_round(phase, ex, [], self.end_gates,
-                                       self.ratchet, self.planner))
+        n_ex = sum(len(v["failures"]) for v in ex.values())
+        d.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+              + (f" [{summary}]" if summary else "")
+              + f", {adv} advisory — end of phase: {n_ex} "
+                f"claim(s) that cannot both hold with another or are tied "
+                f"to the question in dispute: repairing them")
+        d.ctx(f"{phase}:repair-{k}")
+        rec.update(d._repair_round(phase, ex, [], self.end_gates,
+                                   self.ratchet, self.planner))
         rec["exclusion_round"] = True
         rec["usage"] = d.delta(u, d.usage())
         self.rounds.append(rec)
@@ -757,6 +750,13 @@ class _PhaseRun:
         if any(r.get("exclusion_round") for r in rounds) or not self.excl_done:
             self.judge_end()       # after the exclusion round: what it changed
         res_end = self.end_res
+        undone = (premise_repair.undo_ties(d, res_end.get("isolation_gate"))
+                  if self.max_rounds > 0 else [])
+        if undone:      # D-200: the final judgment reads the claims put back
+            rounds[-1]["premise_undone"] = undone
+            d.say(f"{phase} end: {len(undone)} claim(s) made to state a missing fact put "
+                  f"back — the new words tied "
+                  + "; ".join(f"{u['claim']} to {u['tied_to']}" for u in undone))
         self.first, self.last = {**self.first, **res_end}, {**self.last, **res_end}
         rounds[-1].setdefault("advisory", {}).update(
             {n: len(v["advisory"]) for n, v in res_end.items() if v.get("advisory")})
