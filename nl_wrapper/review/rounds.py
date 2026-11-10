@@ -258,6 +258,8 @@ def _record_dead_ends(st, planned):
             continue
         if p.status == "carry_over" and (p.reason or "").startswith("internal error"):
             continue                         # a bug, not a dead end (ruling Q1)
+        if p.deferred:
+            continue                         # never ran: not a dead end (D-171)
         if p.status == "carry_over" or (p.status == "refused"
                                         and p.reason.startswith("permission refused")):
             st.history.dead_ends.setdefault(edit_sig(p.action), []).append(
@@ -267,25 +269,41 @@ def _record_dead_ends(st, planned):
 def _round_record(st, planned, report):
     """One round, as the next editing review reads it (`earlier_rounds_text`)."""
     why = {p.finding.id: p.finding.why_it_misleads for p in planned}
+    deferred = {(p.finding.id, p.action.type) for p in planned if p.deferred and p.action}
     return {"round": st.history.round,
             "findings": [{**{k: r.get(k, "") for k in ("id", "severity", "category", "items",
                                                          "action", "outcome", "reason",
                                                          "amendment")},
-                          "why": why.get(r["id"], "")} for r in report["step1"]],
+                          "why": why.get(r["id"], ""),
+                          "deferred": (r["id"], r.get("action")) in deferred}
+                         for r in report["step1"]],
             "committed": len(st.edits)}
+
+
+#: an earlier finding's outcomes that leave it unedited for good
+SETTLED_OUTCOMES = ("refused", "carry_over", "record", "proposal")
 
 
 def _settled(history, f):
     """An earlier round's finding that `f` (a cold-review finding) restates
-    and that round left unedited for good: refused, failed, recorded, or a
-    structure proposal, matched on an item in common whatever its category
-    (D-160: a re-raised finding changes category between reads, so the
-    early stop never fired)."""
+    and that round left unedited for good (D-171, strict: a graph does not
+    ship on a stop the edits never earned). It must be:
+    - critical or major (a minor note never settles a major finding);
+    - refused, failed, recorded, or a structure proposal, with no edit for
+      it committed or only deferred that round (a deferral never ran);
+    - on the same items: at least half of the smaller item set in common,
+      whatever the category (D-160: a re-raised finding changes category)."""
     mine = {norm_item(i) for i in f.items}
     for r in history.rounds:
-        for g in r["findings"]:
-            if (g["outcome"] in ("refused", "carry_over", "record", "proposal")
-                    and mine & {norm_item(i) for i in g["items"]}):
+        rows = r["findings"]
+        live = {g["id"] for g in rows
+                if g.get("deferred") or g["outcome"] not in SETTLED_OUTCOMES}
+        for g in rows:
+            theirs = {norm_item(i) for i in g["items"]}
+            common = len(mine & theirs)
+            if (g["outcome"] in SETTLED_OUTCOMES and g["id"] not in live
+                    and g["severity"] in ("critical", "major")
+                    and common and 2 * common >= min(len(mine), len(theirs))):
                 return True
     return False
 

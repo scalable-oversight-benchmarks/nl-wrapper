@@ -152,6 +152,9 @@ class Planned:
     alts: list = field(default_factory=list)
     #: its unit failed on the review's impact limit (`OverImpact`)
     over_impact: bool = False
+    #: its unit was deferred: a text it rewrites was rewritten earlier this
+    #: round (`RewrittenThisRound`); never a settled edit (D-171)
+    deferred: bool = False
     #: the reason its merged unit failed, when it then ran on its own
     split_from: str = ""
     #: a refusal's amendment, and whether the edit was asked again with it
@@ -172,6 +175,11 @@ class Planned:
 
 class UnitFailed(Exception):
     pass
+
+
+class RewrittenThisRound(UnitFailed):
+    """A unit's text was already rewritten by an earlier unit of this round
+    (`stage.write_once`): the edit was deferred, never tried and failed."""
 
 
 class OverImpact(UnitFailed):

@@ -1975,6 +1975,45 @@ def test_rounds_stop_when_no_confirmed_cold_finding_is_left(plain_run, tmp_path)
     assert "earlier round refused" in R.stop_reason(h, res2, 1, 3, real)
 
 
+def test_the_early_stop_is_strict_about_what_an_earlier_round_settled():
+    """D-171 (connected-1080, 2026-11-10: the review stopped after round 1
+    on three false matches). An open finding is settled only by an earlier
+    critical or major finding on the same items (half the smaller set) that
+    the round left unedited for good, never by a deferred edit."""
+    from nl_wrapper.review.state import History
+    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
+
+    def row(fid, sev, items, outcome, action="regen_relation", deferred=False):
+        return {"id": fid, "severity": sev, "category": "x", "items": items,
+                "action": action, "outcome": outcome, "reason": "", "why": "",
+                "deferred": deferred}
+
+    def stops(rows, items):
+        h = History(of=3)
+        h.rounds.append({"round": 1, "findings": rows})
+        cold = ColdReviewResult(verdict="not_ready", findings=[ColdReviewFinding(
+            id="F1", severity="major", category="mechanism", items=items,
+            why_it_misleads="w")])
+        res = {"review": {"cold_review": cold.model_dump(), "edits": [{"x": 1}]}}
+        why = R.stop_reason(h, res, 1, 3, {"F1": {"real": True, "severity": "major"}})
+        return bool(why and "earlier round" in why)
+    # the same defect, refused: settled
+    assert stops([row("X1", "critical", ["n6", "n5", "n7"], "refused", "replace_fact")],
+                 ["n7", "n7-ve", "n5", "n6"])
+    # a minor note recorded on a shared item never settles a major finding
+    assert not stops([row("X9", "minor", ["n16-ve", "n15-ve"], "record", "record")],
+                     ["n16-ve", "n16"])
+    # one item in common out of four and three is another defect
+    assert not stops([row("X1", "critical", ["n6", "n5", "n7"], "refused")],
+                     ["n6->n4", "n6", "n1", "n11->n4"])
+    # refused, but its alternative was only deferred by the rewrite-once rule
+    assert not stops([row("X1", "critical", ["n6", "n5", "n7"], "refused", "replace_fact"),
+                      row("X1", "critical", ["n6", "n5", "n7"], "carry_over",
+                          "rewrite_claim", deferred=True)], ["n7", "n5", "n6"])
+    # a finding round 1 fixed and the cold read raises again is not settled
+    assert not stops([row("F8", "major", ["n13->n4"], "fixed")], ["n13->n4"])
+
+
 @needs_pf
 def test_a_failed_cold_read_after_the_edits_is_unknown_never_clean(plain_run, tmp_path):
     """The cold read after a round's edits gives no answer twice: the round

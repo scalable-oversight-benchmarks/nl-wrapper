@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): the early stop is strict (D-171). An open critical or
+  major finding counts as settled only by an earlier critical or major
+  finding on the same items (half the smaller item set) that the round
+  refused, failed or recorded for good; an edit the rewrite-once rule
+  deferred settles nothing and is no dead end. A round record's findings
+  carry `deferred`. MINOR: a review may run more rounds than before.
+
 - Review (patch, fix): a setting edit (`add_setting_fact`, D-162) no
   longer crashes the round. It marked itself edited with a one-part key,
   and annotating the round's document unpacked every key as (kind, item).

@@ -30,7 +30,7 @@ from .stage import (
     unit_feedback,
     write_once,
 )
-from .state import OverImpact, UnitFailed, gate_key, links_at
+from .state import OverImpact, RewrittenThisRound, UnitFailed, gate_key, links_at
 from .writers import (
     BARE_CURRENT,
     BARE_STRENGTH,
@@ -103,6 +103,7 @@ def execute_unit(st, unit):
             p.reason = ("internal error: " if bug else "unit failed: ") + _trunc(log[0], 300)
             p.failure_log = log
             p.over_impact = isinstance(exc, OverImpact)
+            p.deferred = isinstance(exc, RewrittenThisRound)
         return False
     st.doc = new_doc
     if impact is not None:

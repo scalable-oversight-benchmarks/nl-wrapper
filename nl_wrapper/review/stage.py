@@ -9,7 +9,7 @@ from .. import causal_graph
 from .actions import action_of
 from .catalogue import MODEL_MAX_TOTAL_BITS, REWRITE_CAP
 from .legality import touch_keys
-from .state import OverImpact, UnitFailed
+from .state import OverImpact, RewrittenThisRound, UnitFailed
 
 
 def refresh_numbers(st, doc):
@@ -172,8 +172,8 @@ def write_once(st, key):
     """Claim a text element for THE rewrite of this round: a second rewrite
     of the same element in a later unit is a bug, and fails that unit."""
     if key in st.written:
-        raise UnitFailed(f"{key} was already rewritten this round; a text is "
-                         f"rewritten once, with every finding about it")
+        raise RewrittenThisRound(f"{key} was already rewritten this round; a text is "
+                                 f"rewritten once, with every finding about it")
     n = st.history.rewrites.get(key, 0)
     if n >= REWRITE_CAP:
         raise UnitFailed(f"{key} was already rewritten {n} times in earlier rounds "
