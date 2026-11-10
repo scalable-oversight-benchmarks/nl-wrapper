@@ -478,11 +478,8 @@ conclude.
   the causes against their numbers, fix the numbers (`swap_weights`, or
   `shift_weight` on one link).
   Unstated-premise entries ("x -> y needs a fact neither claim states")
-  are links whose two claims, read alone, can act only through a fact the
-  case never states. Judge them from the claims. The ones left are those
-  a claim rewrite did not clear, and those where one cause needs the same
-  fact on several outcomes: there the fact is shared ground, and one
-  sentence in the setting (`add_setting_fact`) states it for all of them.
+  are recorded the same way: a link whose two claims, read alone, can act
+  only through a fact the case never states. Judge them from the claims.
   An isolation entry ("with x, y known either way, a informs b") holds the
   named claims fixed, true or false, and asks whether a still tells the
   judge anything about b. A drawn chain through a held claim is cut, so
