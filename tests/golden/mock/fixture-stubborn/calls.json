@@ -697,6 +697,14 @@
  ],
  [
   "qc_gate_effect",
+  "review:edits",
+  "",
+  "c6a225c6be85",
+  "5d1a241a5036",
+  "2e5c277932fe"
+ ],
+ [
+  "qc_gate_effect",
   "texts:1",
   "",
   "c6a225c6be85",
@@ -1284,7 +1292,7 @@
   "review:gate",
   "",
   "0d3d721f9d96",
-  "33eeb6f0e8f8",
+  "468563faa99c",
   "469a66e03bbc"
  ],
  [
@@ -1292,7 +1300,7 @@
   "review:gate",
   "",
   "0d3d721f9d96",
-  "33eeb6f0e8f8",
+  "468563faa99c",
   "469a66e03bbc"
  ],
  [
@@ -1300,7 +1308,7 @@
   "review:gate",
   "",
   "0d3d721f9d96",
-  "c7ac85e1a2a9",
+  "82b39e105e02",
   "469a66e03bbc"
  ],
  [
@@ -1308,7 +1316,7 @@
   "review:gate",
   "",
   "0d3d721f9d96",
-  "c7ac85e1a2a9",
+  "82b39e105e02",
   "469a66e03bbc"
  ],
  [
@@ -1316,7 +1324,7 @@
   "review:gate",
   "",
   "0d3d721f9d96",
-  "e7bf785c558b",
+  "b5799349765a",
   "469a66e03bbc"
  ],
  [
@@ -1324,7 +1332,7 @@
   "review:gate",
   "",
   "0d3d721f9d96",
-  "e7bf785c558b",
+  "b5799349765a",
   "469a66e03bbc"
  ],
  [
@@ -1332,7 +1340,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "203a0289094a",
+  "32c1758a6efa",
   "469a66e03bbc"
  ],
  [
@@ -1340,7 +1348,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "203a0289094a",
+  "32c1758a6efa",
   "469a66e03bbc"
  ],
  [
@@ -1348,7 +1356,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "2abd16802a99",
+  "6b9520ead447",
   "469a66e03bbc"
  ],
  [
@@ -1356,7 +1364,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "2abd16802a99",
+  "6b9520ead447",
   "469a66e03bbc"
  ],
  [
@@ -1364,7 +1372,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "8b7bb1459e1a",
+  "8f6cc364494d",
   "469a66e03bbc"
  ],
  [
@@ -1372,7 +1380,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "8b7bb1459e1a",
+  "8f6cc364494d",
   "469a66e03bbc"
  ],
  [
@@ -1380,7 +1388,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "a4bed2a9de48",
+  "90b7f5e3590d",
   "469a66e03bbc"
  ],
  [
@@ -1388,7 +1396,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "a4bed2a9de48",
+  "90b7f5e3590d",
   "469a66e03bbc"
  ],
  [
@@ -1396,7 +1404,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "d9fa0755fbf1",
+  "a6e163e58b24",
   "469a66e03bbc"
  ],
  [
@@ -1404,7 +1412,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "d9fa0755fbf1",
+  "a6e163e58b24",
   "469a66e03bbc"
  ],
  [
@@ -1412,7 +1420,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "e0b720ae5e80",
+  "b12c4d411b62",
   "469a66e03bbc"
  ],
  [
@@ -1420,7 +1428,7 @@
   "review:gate",
   "",
   "cd6e316fe03a",
-  "e0b720ae5e80",
+  "b12c4d411b62",
   "469a66e03bbc"
  ],
  [

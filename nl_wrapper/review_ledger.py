@@ -108,6 +108,24 @@ class Version:
         its = _norm_items(self.reader, f.get("items"))
         return self.reader.item_list(its, (f.get("category") or "").lower())
 
+    def texts_of(self, f):
+        """{label: text}, as `texts` words them, of the items a finding
+        names: each claim's wording AND its starting-credence text, each
+        link, gate and part text, each report; the setting when it names
+        none. What a re-check's judges are shown as the case now stands: a
+        finding on a credence or gate text read its claim's wording only
+        (13 of 45 in the 2026-11-10 replay)."""
+        every, out = self.texts(), {}
+        for x in self.items(f):
+            for label in {"claim": (f"claim {x['id']}", f"starting credence of {x['id']}"),
+                          "link": (f"link {x['id']}",), "part": (f"part {x['id']}",),
+                          "gate": (f"gate {x['id']}",),
+                          "report": (f"report {x['id']} (of {x.get('claim')})",)
+                          }.get(x["type"], ()):
+                if label in every:
+                    out[label] = every[label]
+        return out or {"the setting": every["the setting"]}
+
     def purview_key(self, f):
         """A short hash of `purview(f)`: equal on two versions when a
         judgment of the finding on one stands for the other."""

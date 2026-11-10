@@ -157,12 +157,13 @@ RECHECK_NOTE = ("This finding was raised on an earlier text of the case, and an 
                 "is still in the case as it now stands: the words it quotes may be gone.")
 
 
-def recheck_note(items):
+def recheck_note(texts):
     """A re-check's addition to the confirmation's message: the note, and
-    the items the finding names as the case now has them, so the judges
-    read the shipped words and not the finding's old quote."""
+    the texts of the items the finding names as the case now has them
+    ({label: text}, `review_ledger.Version.texts_of`), so the judges read
+    the shipped words and not the finding's old quote."""
     return (RECHECK_NOTE + "\n\nThe items it names, as they now stand:\n"
-            + "\n".join(f"- {x['id']}: \"{x.get('text') or ''}\"" for x in items))
+            + "\n".join(f"- {k}: {v}" for k, v in texts.items()))
 
 
 #: added to the confirmation's message when an edit's result is judged
@@ -185,15 +186,15 @@ GATE_FEARED_NOTE = ("An edit has just been made to fix another finding, and a ch
                     "stands.")
 
 
-def gate_note(items, changed, feared=False):
+def gate_note(texts, changed, feared=False):
     """The edit gate's addition to the confirmation's message: the note
     (`feared`: the one for a problem the permission check feared), the
-    items the finding names as they now stand, and every text of the case
-    this round has changed so far ({label: text}), so the judges read the
-    case as the edit left it."""
+    texts of the items the finding names as they now stand and every text
+    of the case this round has changed so far (both {label: text}), so the
+    judges read the case as the edit left it."""
     return ((GATE_FEARED_NOTE if feared else GATE_NOTE)
             + "\n\nThe items it names, as they now stand:\n"
-            + "\n".join(f"- {x['id']}: \"{x.get('text') or ''}\"" for x in items)
+            + "\n".join(f"- {k}: {v}" for k, v in texts.items())
             + "\n\nEverything changed in this round so far:\n"
             + "\n".join(f"- {k}: {v}" for k, v in changed.items()))
 

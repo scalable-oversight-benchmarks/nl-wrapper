@@ -524,6 +524,7 @@ def _recheck(d, doc, recs, log, what):
 
     def read_here(r):
         return any(j["kind"] == "reading" and j["on_shipped_text"] for j in r["judgments"])
+    now = review_ledger.Version(doc)
     d.ctx("review:recheck")
     fs = [ColdReviewFinding(id=f"R{n}", severity=f.get("severity") or "major",
                             category=f.get("category") or "other",
@@ -532,8 +533,8 @@ def _recheck(d, doc, recs, log, what):
           for n, f in enumerate(todo, 1)]
     got = confirm_findings(ReviewState(d=d, doc=doc, log=log), strip_for_cold(doc), fs,
                            workers=d.workers, only=True,
-                           note={x.id: recheck_note(r["items"]) for x, r in zip(fs, recs)
-                                 if not read_here(r)})
+                           note={x.id: recheck_note(now.texts_of(r["finding"]))
+                                 for x, r in zip(fs, recs) if not read_here(r)})
     out = [{"finding": f, "conf": got[x.id]} for f, x in zip(todo, fs)]
     lost = sum(not x["conf"]["verdicts"] for x in out)
     log(f"review: re-checked {what}: {len(out)} finding(s), "

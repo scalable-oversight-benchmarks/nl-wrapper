@@ -47,7 +47,7 @@ def judge(st, unit, new_doc):
             id=f.id, severity=f.severity, category=f.category or "other",
             items=list(f.items), quote=f.quote or "",
             why_it_misleads=f.why_it_misleads or ""))
-        notes[f.id] = gate_note(now.items(dumps[f.id]), changed)
+        notes[f.id] = gate_note(now.texts_of(dumps[f.id]), changed)
     # a problem the permission check feared the edit creates (D-187): a
     # finding of its own, on the edit's items
     feared = {f"{p.finding.id}+": p for p in unit if p.feared}
@@ -55,7 +55,7 @@ def judge(st, unit, new_doc):
         asked.append(ColdReviewFinding(
             id=fid, severity=p.finding.severity, category="other",
             items=list(p.finding.items), quote="", why_it_misleads=p.feared))
-        notes[fid] = gate_note(now.items(dumps[p.finding.id]), changed, feared=True)
+        notes[fid] = gate_note(now.texts_of(dumps[p.finding.id]), changed, feared=True)
     st.d.ctx("review:gate")
     got = confirm_findings(st, st.case0, asked, workers=st.d.workers, only=True, note=notes)
     st.d.ctx("review:edits")

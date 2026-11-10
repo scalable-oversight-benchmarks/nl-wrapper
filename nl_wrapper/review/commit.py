@@ -2,6 +2,7 @@
 commit or undo, with the plan following the edited claims."""
 
 from .. import causal_graph, errors
+from .. import qc as qc_checks
 from ..util import trunc as _trunc
 from . import gate
 from .claims import (
@@ -255,6 +256,27 @@ def _write_unit_texts(st, unit, notes):
     w.check_new_links()
     w.check_rewritten()
     w.check_setting()
+    w.check_necessity()
+
+
+def _necessity(d):
+    """{item: finding} of the necessity screen on the live texts."""
+    return {tuple(str(f.get(k)) for k in ("item", "gate", "source", "target", "node")): f
+            for f in qc_checks.necessity_screen(d.graph, d.relations, d.gate_texts,
+                                                d.evidence_texts)}
+
+
+def _held(st, check, key, what):
+    """A text the reviewer's own rewrite just wrote, judged by the check
+    that owns it (D-188): a flag fails the unit, its lines the second
+    attempt's feedback. No verdict lets it stand: the sweep judges every
+    edited text again."""
+    lines, found, err = run_recheck(st, check, key)
+    found = [f for f in found if not f.get("advisory")]
+    if found and not err:
+        why = said(lines, found)
+        raise UnitFailed(f"the rewritten {what} fails its check: {_trunc(why, 300)}",
+                         feedback=f"the rewritten {what} failed its check: {why}")
 
 
 def unique_blocks(notes):
@@ -291,6 +313,7 @@ class _UnitTexts:
         self.aligned = []
         self.flips = {tuple(p.action.items) for p in self.acts.get("flip_sign", [])}
         self.setting_before = None
+        self.necessity_before = set(_necessity(self.d))
 
     def setting(self):
         """A setting edit (D-162): the sentence appended to the World line
@@ -425,6 +448,7 @@ class _UnitTexts:
             if ("gate",) + key not in done:
                 write_once(st, ("gate",) + key)
                 regen_gate(st, key, note_for(st, notes, ("gate",) + key))
+                _held(st, "gate_text", key, f"gate text of {key[0]} on {key[1]}->{key[2]}")
                 done.add(("gate",) + key)
         for key in [k for k in d.gate_keys if (k[1], k[2]) in self.flips]:
             if ("gate",) + key not in done:
@@ -458,6 +482,8 @@ class _UnitTexts:
                 regen_observation(st, x, note)
                 report_passes_observation(
                     st, x, lambda fb, x=x, note=note: regen_observation(st, x, f"{note}\n{fb}"))
+                # a new report is held to its number as a new sentence is (D-188)
+                report_reads_at_its_number(st, x, rewritten=True)
             elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
                 flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
                 rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
@@ -487,6 +513,7 @@ class _UnitTexts:
             if ("cred", x) not in done:
                 write_once(st, ("cred", x))
                 regen_credence(st, x, note_for(st, notes, ("cred", x), unit_feedback(p)))
+                _held(st, "credence", x, f"starting-credence text of {x}")
                 done.add(("cred", x))
         for y in sorted(st._struct_outcomes):
             if ("cred", y) in done or y not in d.blurbs or y not in d.glossary:
@@ -499,6 +526,19 @@ class _UnitTexts:
                 write_once(st, ("cred", y))
                 regen_credence(st, y, "\n".join([*lines, note_for(st, notes, ("cred", y))]))
                 done.add(("cred", y))
+
+    def check_necessity(self):
+        """No text the unit wrote may say near-certainty words under a
+        faint, weak or moderate number (the necessity screen, zero calls;
+        D-188): 5 of the 13 regressions the 1.1.0 sweeps found on edited
+        texts were these."""
+        new = {k: f for k, f in _necessity(self.d).items() if k not in self.necessity_before}
+        if new:
+            what = "; ".join(" ".join(str(f.get("note") or "").split()) for f in new.values())
+            raise UnitFailed(f"a text the edit wrote says near-certainty words under a modest "
+                             f"number: {_trunc(what, 300)}",
+                             feedback="the new text says near-certainty words where its "
+                                      f"strength is modest: {what}. Say it without them.")
 
     def check_mechanisms(self):
         """Every link account the unit wrote is judged by the mechanism check

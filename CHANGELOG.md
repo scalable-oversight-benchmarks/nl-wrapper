@@ -62,6 +62,20 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor): the review's own rewrites are held to their checks, and
+  a re-check's judges see the text the finding is about (D-188).
+  - A starting-credence text and a gate text the reviewer rewrites are
+    judged by the credence and gate-text checks before the edit is kept; a
+    new report (`regen_observation`) is also read for its number. A flag
+    gives the edit its one more attempt with the check's lines; no verdict
+    lets it stand.
+  - No text a unit wrote may say near-certainty words under a faint, weak
+    or moderate number (the necessity screen, no calls).
+  - The re-check's and the edit gate's messages list every text of the
+    items a finding names: a claim's starting-credence text beside its
+    wording, each gate and part text. A finding on a credence or gate text
+    was shown the claim's wording only.
+
 - Review (minor): the permission check warns where it refused (D-187).
   A verdict that the edit "does not fix it" or "creates a new problem" no
   longer refuses the edit. The edit is made: a judge's suggested change

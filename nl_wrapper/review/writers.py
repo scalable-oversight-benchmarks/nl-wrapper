@@ -9,7 +9,7 @@ from ..schemas import (
     EditedClauses,
 )
 from .prompts import EDIT_SYSTEM
-from .recheck import run_recheck
+from .recheck import run_recheck, said
 from .state import UnitFailed
 
 
@@ -333,23 +333,28 @@ def report_passes_observation(st, x, rewrite):
                              (" ".join(lines) or found[0].get("note", "")).split())[:300]))
 
 
-def report_reads_at_its_number(st, x):
+def report_reads_at_its_number(st, x, rewritten=False):
     """After a report's strength sentence was rewritten bare — its number
     kept, or moved by a `shift_report` — does the report read at its
     number? Once the sentence carries strength only, the observation
     decides the reading (the band-word test), so a report that
     reads elsewhere needs its number moved: the unit fails, and the reading
     is kept for the `shift_report` that takes the finding over
-    (`alternative_units`)."""
-    _l, found, err = run_recheck(st, "evidence", x)
+    (`alternative_units`). `rewritten`: the review wrote a NEW report
+    (`regen_observation`, D-188): a miss is its writer's to answer, so the
+    failure carries the check's reading as `feedback` (one more attempt)."""
+    lines, found, err = run_recheck(st, "evidence", x)
     if err:
         raise UnitFailed(f"the report check of {x} gave no verdict")
     miss = next((f for f in found if f.get("kind") == "magnitude"), None)
     if miss is not None:
         st.report_readings[x] = miss.get("graded_factor")
-        raise UnitFailed(f"the report of {x} reads at {miss.get('graded_factor')}x, not its "
-                         f"number {miss.get('gold_factor')}x: its number must move to "
-                         f"the step it reads at")
+        raise UnitFailed(
+            f"the report of {x} reads at {miss.get('graded_factor')}x, not its "
+            f"number {miss.get('gold_factor')}x: its number must move to "
+            f"the step it reads at",
+            feedback=f"the new report of {x} does not read at its strength: "
+                     f"{said(lines, [miss])}" if rewritten else None)
 
 
 def fit_report_to_claim(st, x, instruction):

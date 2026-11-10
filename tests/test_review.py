@@ -2220,6 +2220,57 @@ def test_a_text_check_that_fails_gets_one_more_attempt_told_why(plain_run, tmp_p
 
 
 @needs_pf
+def test_the_reviews_own_rewrites_are_held_to_the_checks_that_own_them(plain_run, tmp_path,
+                                                                      monkeypatch):
+    """D-188: a starting-credence text, a gate text and a new report the
+    reviewer rewrites are judged by their own checks before the edit is
+    kept (a report also for its number), and no text a unit wrote may say
+    near-certainty words under a modest number. A flag gives the unit its
+    one more attempt, told what the check found; a second flag undoes it."""
+    real = R.recheck_item
+
+    def run(action, check, finding, always):
+        st, calls, _asked = _gated(plain_run, tmp_path, lambda n: None)
+        units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+            _finding(1, "major", action)]))
+        seen = []
+
+        def flag(st_, g, k):
+            if g == check and (always or not seen):
+                seen.append(k)
+                return (["- it reads too sure"], [finding], False)
+            return real(st_, g, k)
+        st.recheck = flag
+        ok = R.execute_unit(st, units[0])
+        told = [u for _k, u in calls if "an earlier attempt at this edit was made and undone" in u]
+        assert told and all("it reads too sure" in u for u in told), action.type
+        return ok, units[0][0]
+    st0 = _state(plain_run, tmp_path)
+    gate = next(iter(st0.d.gate_texts))
+    cases = [(ReviewAction(type="regen_credence", items=["A0"]), "credence", {"note": "n"}),
+             (ReviewAction(type="regen_gate_text", items=[gate[0], gate[2]]), "gate_text",
+              {"note": "n"}),
+             (ReviewAction(type="regen_observation", items=["A0"]), "evidence",
+              {"kind": "magnitude", "graded_factor": 2.0, "gold_factor": 6.9, "note": "n"})]
+    for action, check, finding in cases:
+        ok, p = run(action, check, finding, always=False)
+        assert ok, (action.type, p.reason)
+        ok, p = run(action, check, finding, always=True)
+        assert ok is False and p.status == "carry_over", action.type
+    # the necessity screen: zero calls, on what the unit wrote
+    from nl_wrapper.review import commit as C_
+    hits = iter([[], [{"item": "relation", "source": "A0", "target": "A1",
+                       "note": "if_true (weak) says 'must'"}], [], []])
+    monkeypatch.setattr(C_.qc_checks, "necessity_screen", lambda *a, **k: next(hits))
+    st, calls, _asked = _gated(plain_run, tmp_path, lambda n: None)
+    units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_relation", items=["A0", "A1"]))]))
+    assert R.execute_unit(st, units[0]) is True
+    assert any("near-certainty words where its strength is modest: if_true (weak) says 'must'"
+               in u for _k, u in calls)
+
+
+@needs_pf
 @pytest.mark.parametrize("verdict, labels, told", [
     ("fixed", {"fixed", "persisting"}, "edited, and judged fixed"),
     ("down", {"committed", "persisting"}, "edited; not judged since")])
@@ -2316,6 +2367,9 @@ def test_the_shipped_case_alone_gets_the_wide_re_check(plain_run, tmp_path):
     assert len(asked) == 4                                    # two judgments each
     edited = [u for u in asked if "raised on an earlier text of the case" in u]
     assert len(edited) == 2 and all("not_rechecked A0 misleads" in u for u in edited)
+    # the judges are shown every text of the item, its starting-credence
+    # text too, not the claim's wording alone
+    assert all("\n- claim A0: " in u and "\n- starting credence of A0: " in u for u in edited)
     assert any("round 2's case, the one that ships: 2 finding(s)" in str(x) for x in lines)
     # saved: asked once for this round, again for another
     assert R.recheck_shipped(st.d, st.doc, ledger, progress, lines.append) == got
