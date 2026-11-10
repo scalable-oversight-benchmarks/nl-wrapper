@@ -259,8 +259,10 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False,
     d, doc, qc = rebuild_decoration(folder, client, workers=workers, log=log,
                                     scratch=out)
     plan = plan_from_review(plan_from) if plan_from else None
+    # the saved progress belongs to the case, not to the pipeline's notes on
+    # it: a re-judged residual's note must not orphan finished rounds
     key = hashlib.sha256("\n".join([
-        doc, str(seed), str(report_only),
+        strip_for_cold(doc), str(seed), str(report_only),
         json.dumps(plan["result"], sort_keys=True) if plan else ""]).encode()).hexdigest()[:16]
     if report_only:
         progress = Progress(out, key, resume=resume, log=log)

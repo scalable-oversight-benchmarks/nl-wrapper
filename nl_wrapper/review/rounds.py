@@ -363,7 +363,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         if out is not None:
             rdir = Path(out) / f"round-{k}"
             rdir.mkdir(parents=True, exist_ok=True)
-            rkey = hashlib.sha256(f"{key}\n{k}\n{doc}".encode()).hexdigest()[:16]
+            rkey = hashlib.sha256(f"{key}\n{k}\n{strip_for_cold(doc)}".encode()).hexdigest()[:16]
             progress = Progress(rdir, rkey, resume=resume, log=log)
         done = progress.state.get("round_done") if progress else None
         if done:

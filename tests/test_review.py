@@ -2015,6 +2015,27 @@ def test_the_early_stop_is_strict_about_what_an_earlier_round_settled():
 
 
 @needs_pf
+def test_a_review_resumes_when_only_the_pipelines_notes_changed(plain_run, tmp_path):
+    """connected-1080 (2026-11-10): a resume re-judged a residual and its
+    note in the document changed, so the review refused its saved rounds.
+    The progress key reads the case without the pipeline's notes."""
+    import shutil
+    folder = tmp_path / "run"
+    shutil.copytree(plain_run, folder)
+    doc = (folder / DOCUMENT_FILE).read_text()
+    client, calls = _rounds_client(doc, final_finding=False)
+    out = tmp_path / "rv"
+    R.review_folder(folder, client, out=out, log=lambda *_: None, rounds=1)
+    j = json.loads(doc)
+    j["variables"][0].setdefault("metadata", {})["unresolved"] = ["a re-judged note"]
+    (folder / DOCUMENT_FILE).write_text(json.dumps(j, indent=2))
+    lines, n = [], len(calls)
+    R.review_folder(folder, client, out=out, log=lines.append, rounds=1, resume=True)
+    assert any("reused from saved progress" in str(x) for x in lines), lines[-5:]
+    assert not [c for c in calls[n:] if c[0].startswith("review")], calls[n:]
+
+
+@needs_pf
 def test_a_failed_cold_read_after_the_edits_is_unknown_never_clean(plain_run, tmp_path):
     """The cold read after a round's edits gives no answer twice: the round
     records it as failed (no crash), never as a clean case, and the next

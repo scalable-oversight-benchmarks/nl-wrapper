@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (patch, fix): the review's saved progress is keyed on the case
+  without the pipeline's notes (`metadata.unresolved`), so a note that
+  changes no longer orphans finished rounds. A review saved before this
+  change does not resume once (its key differs). Patch: no run's output
+  changes.
+
 - Checkpoints (minor, run files): a resume judges nothing a finished
   check phase already judged, and the decoration checkpoint keeps the
   entity register (new field `register`; older checkpoints read the
