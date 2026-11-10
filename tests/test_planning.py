@@ -32,6 +32,7 @@ from nl_wrapper.schemas import (
 )
 from nl_wrapper.stage1 import check as stage1_check
 from nl_wrapper.stage1 import plan as plan_mod
+from nl_wrapper.stage1 import select as select_mod
 from nl_wrapper.stage1 import slots, topics
 from nl_wrapper.stage1 import structure as S
 from nl_wrapper.stage1.check import (
@@ -324,9 +325,9 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
 
 def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
     """SHAPE FIRST: the shape audit alone judges the first plan; a
-    one-object strand goes to one shape replan, which rewrites all that
-    strand's slots and nothing else — before any slot call — and the
-    reshaped plan is audited once more. Entry-level findings (a broken
+    one-object strand goes to the shape replans (side by side, D-198), each
+    rewriting all that strand's slots and nothing else — before any slot
+    call — and each audited again. Entry-level findings (a broken
     link, a cross-reference) are the ENTRY audit's, beside
     each slot check: the shape audit's copies of them are dropped, and the
     slot replan takes them, one slot each. No territory is asked for,
@@ -368,8 +369,10 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
 
     plan, found, rounds = select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", max_rounds=1)
-    # the shape replan ran before the first slot call
+    # the shape replans ran before the first slot call
+    n = select_mod.SHAPE_REPLANS
     assert calls.index("branches_replan") < calls.index("plan_isolation")
+    assert calls[:calls.index("plan_isolation")].count("branches_replan") == n
     shape_fb = asks[1]
     assert "THE PLAN'S SHAPE was audited before any slot was checked" in shape_fb
     assert "\n[a1]\n    - reads as successive states of one object: one " \
@@ -382,13 +385,13 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
     assert ent["a1"] == "new a lighthouse lamp" and ent["a2"].startswith("new ")
     assert ent["b2"] == "a mill's gearing" and ent["u1"] == "a scale-testing rule"
     assert {h.branch_id: h.domain for h in plan.branch_hints} == {"a1": "dA", "b1": "dB"}
-    assert rounds[0]["shape"] == {"one_object": 1, "reshaped": True,
-                                  "strands": ["a1"], "left": 0}
+    assert rounds[0]["shape"] == {"one_object": 1, "reshaped": True, "strands": ["a1"],
+                                  "left": 0, "tried": [0] * n, "kept": 1}
     # the slot round never sees a strand's shape: the entry audit's
     # one-object strand is dropped; its replan takes the entry-level findings
     assert rounds[0]["one_object"] == 0
     assert rounds[0]["broken_links"] == rounds[0]["cross_refs"] == 1
-    slot_fb = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
+    slot_fb = asks[1 + n].split("THE PLAN CHECK FOUND", 1)[1]
     assert ("b1 holds off the hypothesis in the sketch, but the entries carry "
             "no such link: no weighbridge sways the case") in slot_fb
     assert "a2 points at b1, which the sketch does not link to it" in slot_fb
@@ -426,6 +429,7 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
     monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
+    monkeypatch.setattr(select_mod, "SHAPE_REPLANS", 1)     # the asks are counted
     from nl_wrapper.schemas import PlanFlag
     asks = []
 
@@ -550,9 +554,10 @@ def test_a_one_object_strand_needs_two_slots_kept_apart():
 
 
 def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
-    """One shape replan only: a strand still flagged by the shape re-check
-    is not reshaped again, nor touched by a slot round — it reaches the
-    claim writers as a plan note beside the slot findings."""
+    """One round of shape replans only: a strand every one of them leaves
+    flagged is not reshaped again, nor touched by a slot round — it reaches
+    the claim writers as a plan note beside the slot findings, and the run
+    says none cleared it (D-198)."""
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
     monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
@@ -577,13 +582,57 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
                 PlanFlag(where="b1", note="one mill's states")])
         return SubtopicAudit(reasoning="")
 
+    said = []
     _p, found, rounds = select_branch_subtopics(
-        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", max_rounds=2)
-    assert calls.count("branches_replan") == 1          # the shape replan only
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", max_rounds=2, log=said.append)
+    n = select_mod.SHAPE_REPLANS
+    assert calls.count("branches_replan") == n          # the shape replans only
     assert rounds[0]["shape"]["left"] == 1 and rounds[0]["one_object"] == 0
+    assert rounds[0]["shape"]["tried"] == [1] * n and rounds[0]["shape"]["kept"] == 1
+    assert any("NONE cleared it: 1 left as plan notes" in str(x) for x in said)
     assert [r["repaired"] for r in rounds] == [False]
     assert finding_lines(found, slots.sketch(G)) == {
         "[b1]": ["[b1] reads as successive states of one object: one mill's states"]}
+
+
+def test_the_shape_replan_kept_is_the_one_that_leaves_the_fewest_flags(monkeypatch):
+    """D-198: the shape replans are made side by side and each is audited
+    again; the one that leaves the fewest one-object strands is the plan,
+    whichever came back first. One replan failing leaves the others."""
+    monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
+    from nl_wrapper.schemas import PlanFlag
+    lock, made = threading.Lock(), []
+    flag = PlanFlag(where="b1", note="one mill's states")
+
+    def stub(kind, schema, system, user):
+        if kind == "plan_gate_alone":
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
+        if kind == "branches":
+            return _slot_plan()
+        if kind == "branches_replan":
+            with lock:
+                made.append(kind)
+                take = len(made)
+            if take == 2:
+                raise RuntimeError("timed out")
+            p = _slot_plan()
+            for e in p.branch_hints[1].slots:
+                e.entry = f"take {take} " + e.entry
+            return p
+        if kind == "plan_isolation":
+            return IsolationVerdict(links=[])
+        if system.startswith(SHAPE_AUDIT_SYSTEM):        # only take 3 clears it
+            return SubtopicAudit(reasoning="", one_object=[] if "take 3" in user else [flag])
+        return SubtopicAudit(reasoning="")
+
+    said = []
+    plan, found, rounds = select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", max_rounds=0, log=said.append)
+    assert slots.entries_of(plan)["b1"].startswith("take 3 ")
+    shape = rounds[0]["shape"]
+    assert shape["left"] == 0 and sorted(shape["tried"]) == [0, 1] and shape["kept"] in (1, 2, 3)
+    assert not finding_lines(found, slots.sketch(G))
+    assert not any("NONE cleared it" in str(x) for x in said)
 
 
 def test_claim_writers_see_only_their_own_planned_material():

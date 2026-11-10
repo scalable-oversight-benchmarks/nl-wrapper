@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Stage 1 (minor): a strand the shape audit flags as one object is
+  rethought by three shape replans made side by side, each audited
+  again; the one that leaves the fewest such strands is the plan
+  (`stage1.select.SHAPE_REPLANS`, D-198). It was one replan and one
+  re-check. The log says when none cleared it; check 0's `shape` record
+  adds `tried` (what each replan left) and `kept`.
 - Ledger (minor): two findings of one kind are one defect only when one's
   principal items (links, gates, parts, reports) are all among the
   other's. One shared item, where each names another too, no longer

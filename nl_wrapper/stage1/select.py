@@ -20,7 +20,7 @@ from pathlib import Path
 
 from ..handover import Stage1Result
 from ..schemas import BranchPlan, PlanFlag, Topic
-from ..util import natural_key
+from ..util import ThreadPool, natural_key
 from ..util import trunc as _trunc
 from . import slots, topics
 from .check import audit_plan, check_plan
@@ -28,6 +28,10 @@ from .findings import count_findings, def_items, finding_lines, hyp_pairs, n_lin
 from .plan import ask_plan
 from .replan import DEF_TRIED, plan_feedback, rejected_lessons, remember, shape_feedback
 from .state import PlanState, found_dump, found_load
+
+#: shape replans made side by side at the first one-object flag; the one
+#: that leaves the fewest such strands is kept (D-198)
+SHAPE_REPLANS = 3
 
 
 def select_branch_subtopics(client, graph, hypothesis, world, *,
@@ -37,8 +41,10 @@ def select_branch_subtopics(client, graph, hypothesis, world, *,
     (every strand and gate strand, one entry per slot), repaired in two
     separate phases. SHAPE FIRST: the shape audit (`audit_plan` scope
     "shape") judges each strand as a whole — a strand whose entries read one
-    object — and a strand it flags is rethought by one shape replan (all
-    its slots), audited once more; what is left is a plan note. Then the
+    object — and a strand it flags is rethought (all its slots) by
+    `SHAPE_REPLANS` shape replans made side by side, each audited again:
+    the one that leaves the fewest such strands is kept, and what it
+    leaves is a plan note (D-198). Then the
     SLOT rounds, which never see a strand's shape: each check runs the
     per-slot isolation calls in parallel beside the entry audit
     (cross-references, broken links, borrowed facts), and up to `max_rounds`
@@ -55,11 +61,12 @@ def select_branch_subtopics(client, graph, hypothesis, world, *,
     them per-slot notes). One record per slot check: {"round", "pairs",
     "argumentative", "one_object" (0), "cross_refs", "judged_slots",
     "repaired", "incumbent" (the check the next replan starts from),
-    "shape" on check 0 ({"one_object", "reshaped", "strands", "left"}),
+    "shape" on check 0 ({"one_object", "reshaped", "strands", "left",
+    "tried" (what each side-by-side replan left), "kept"}),
     and "kept" on the plan kept}.
 
     `state` (a `PlanState`) is saved after every step — the first plan, the
-    shape check, the shape replan and its re-check, each slot check and
+    shape check, the shape replans with their re-checks, each slot check and
     each replan — and a resumed one skips every step it already holds."""
     run = _PlanRun(client, graph, hypothesis, world, max_rounds=max_rounds,
                    say=log or (lambda *_a, **_k: None), state=state or PlanState(),
@@ -126,10 +133,32 @@ class _PlanRun:
         self.say(f"{label}: {len(one_obj)} one-object strand(s)")
         return one_obj
 
+    def reshape(self, fb, allowed):
+        """`SHAPE_REPLANS` shape replans made side by side, each audited
+        again: [(plan, the one-object flags it leaves)], best first (the
+        fewest flags; the earlier one on a tie), with its place among them
+        (D-198). A replan that failed is left out; all failing raises."""
+        def one(_i):
+            try:
+                plan = self.ask(feedback=fb, previous=self.plan, allowed=allowed)
+                return plan, audit_plan(self.client, self.sk, self.hypothesis, plan,
+                                        "shape")[1]
+            except Exception as exc:  # noqa: BLE001 — one replan lost is not the phase lost
+                return exc
+        with ThreadPool(max_workers=SHAPE_REPLANS) as ex:
+            got = list(ex.map(one, range(SHAPE_REPLANS)))
+        made = [(i, g) for i, g in enumerate(got, 1) if not isinstance(g, Exception)]
+        if not made:
+            raise got[0]
+        made.sort(key=lambda x: (len(x[1][1]), x[0]))
+        return made
+
     def shape_phase(self):
         """SHAPE FIRST: the shape audit alone; a strand it finds wrong as a
-        whole is rethought (every slot) before any slot is judged, and the
-        reshaped plan audited once more — what is left is a plan note.
+        whole is rethought (every slot) before any slot is judged:
+        `SHAPE_REPLANS` replans made side by side, each audited again, the
+        one that leaves the fewest one-object strands kept — what it leaves
+        is a plan note, and the run says so (D-198).
         Returns (the one-object flags left, the shape record)."""
         d, st = self.d, self.st
         if d["shape"] is None:
@@ -144,17 +173,22 @@ class _PlanRun:
             fb, allowed, strands = shape_feedback(shape, self.plan, self.sk)
             sh["shaped"]["strands"] = sorted(strands, key=natural_key)
             self.say(f"shape replan started: {len(strands)} strand(s) rethought — "
-                     f"{len(allowed)} slot(s); every other entry kept")
+                     f"{len(allowed)} slot(s); every other entry kept; {SHAPE_REPLANS} "
+                     f"replan(s) made side by side, each audited again")
             t0 = time.monotonic()
-            self.plan = self.ask(feedback=fb, previous=self.plan, allowed=allowed)
+            made = self.reshape(fb, allowed)
+            kept, (self.plan, shape) = made[0]
+            left = {i: len(flags) for i, (_plan, flags) in made}
             self.written(self.plan, "shape replan", t0)
-            sh["stage"] = "reshaped"
-            self.keep_plan(self.plan)
-        if sh["stage"] == "reshaped":
-            shape = self.shape_check("shape re-check")
+            self.say("shape re-check: one-object strand(s) left by each replan: "
+                     + ", ".join(f"{left[i]}" for i in sorted(left))
+                     + f"; replan {kept} kept"
+                     + (f" — NONE cleared it: {len(shape)} left as plan notes"
+                        if shape else ""))
             sh.update(stage="done", found=[x.model_dump() for x in shape])
-            sh["shaped"]["left"] = len(shape)
-            st.save()
+            sh["shaped"].update(left=len(shape), tried=[left[i] for i in sorted(left)],
+                                kept=kept)
+            self.keep_plan(self.plan)
         return shape, sh["shaped"]
 
     def start_rounds(self, shaped):
