@@ -105,6 +105,7 @@ class ReviewJson(TypedDict, total=False):
     cold_review: dict         # the cold read after the shipped round's edits
     sweep: QcReport           # the shipped round's sweep
     edits: list               # every committed edit up to the shipped round
+    gate_checks: list         # the shipped round's edit-gate verdicts (D-184)
     rounds: List[ReviewRound]
     stopped: str              # why the review stopped
     shipped_round: int        # the round whose case ships (D-174)

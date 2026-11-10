@@ -160,6 +160,27 @@ def recheck_note(items):
             + "\n".join(f"- {x['id']}: \"{x.get('text') or ''}\"" for x in items))
 
 
+#: added to the confirmation's message when an edit's result is judged
+#: right after it was made (the edit gate, D-184): the judges' case is the
+#: round's starting one, so the message carries everything changed since
+GATE_NOTE = ("An edit has just been made to fix this finding. The case above is as it "
+             "stood before this round's edits. Every text and number changed since is "
+             "listed below, and replaces what the case above shows. Judge whether the "
+             "defect is still in the case as it now stands: the words it quotes may be "
+             "gone.")
+
+
+def gate_note(items, changed):
+    """The edit gate's addition to the confirmation's message: the note,
+    the items the finding names as they now stand, and every text of the
+    case this round has changed so far ({label: text}), so the judges read
+    the case as the edit left it."""
+    return (GATE_NOTE + "\n\nThe items it names, as they now stand:\n"
+            + "\n".join(f"- {x['id']}: \"{x.get('text') or ''}\"" for x in items)
+            + "\n\nEverything changed in this round so far:\n"
+            + "\n".join(f"- {k}: {v}" for k, v in changed.items()))
+
+
 GRADE_TASK = """\
 You are GRADING one finding the case's automated checks raised about the
 case below, reading the whole case yourself by Part A of the rubric above.

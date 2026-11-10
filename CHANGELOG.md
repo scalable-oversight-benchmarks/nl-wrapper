@@ -62,6 +62,13 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (contract): a new line for the confirmation's message, used when
+  an edit's result is judged right after it is made (the edit gate, D-184):
+  it says the case shown is the round's starting one and lists the
+  finding's items as they now stand and every text and number the round
+  has changed so far (`prompts.GATE_NOTE`, `gate_note`). The mock answers
+  it "fixed". `review.json` gains `gate_checks`. Nothing asks it yet.
+
 - Review (minor, contract): the confirmation's and the permission check's
   judges give their reason in one sentence of at most 25 words (was one
   paragraph) (D-183). The reason travels to the next round's reviewer, cut
