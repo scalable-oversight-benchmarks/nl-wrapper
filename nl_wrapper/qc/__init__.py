@@ -178,6 +178,7 @@ from .premise import (  # noqa: F401  (the package's API)
     PREMISE_SYSTEM,
     check_premise,
     premise_links,
+    premise_note,
     premise_system,
     run_premise_check,
 )

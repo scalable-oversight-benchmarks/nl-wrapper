@@ -12,6 +12,7 @@ from .. import qc as qc_checks
 from ..client import SharedSlots
 from ..util import ThreadPool
 from ..util import trunc as _trunc
+from . import premise_repair
 from .common import pkey, point, split_advisory, split_judge_errors
 from .fixes import claim_items, fixes_of, implicated, is_passage
 from .memory import Ratchet
@@ -468,13 +469,15 @@ class Phases:
         # (P16): a definition misfit releases the material (D-45), a
         # passage edit takes only the replacement words from it (D-64), a
         # whole rewrite goes back to it (D-43)
-        routed = [(key, fb + self._anchor_lines(
-                      key, modes, ratchet.kinds(key, exclude=waiting[key] - mine[key])))
+        routed = [(key, fb + ([a] if key[0] == "prop" and (a := self.repair_anchor(
+                      key[1], premise_repair.anchor_how(modes, key[1], ratchet.kinds(
+                          key, exclude=waiting[key] - mine[key])))) else []))
                   for key, fb in routed]
         fallbacks = []
         before = self._text_families()
         rec = (self._apply(routed, modes=modes, fallbacks=fallbacks)
                if phase == "claims" else self._apply_texts(routed))
+        premise_repair.note(self, plan.items, before)
         planner.record(plan)
         for fid, ts in plan.accepted.items():
             claims = [k[1] for k in ts if k[0] == "prop"]
@@ -491,17 +494,6 @@ class Phases:
             out["claim_items_dropped"] = dropped
         self._blast = {}
         return out
-
-    def _anchor_lines(self, key, modes, kinds):
-        """[the claim's one planned-material anchor] for a claim item, by
-        how it is repaired (P16), or []."""
-        if key[0] != "prop":
-            return []
-        how = ("definition" if any(k.split(":", 1)[0] in ("definition", "definition_whole")
-                                   for k in kinds)
-               else modes.get(key[1]) or "whole")
-        a = self.repair_anchor(key[1], how)
-        return [a] if a else []
 
     def _text_families(self):
         """Every text family as {item: text}: what a repair round diffs."""
@@ -758,6 +750,13 @@ class _PhaseRun:
         if any(r.get("exclusion_round") for r in rounds) or not self.excl_done:
             self.judge_end()       # after the exclusion round: what it changed
         res_end = self.end_res
+        undone = (premise_repair.undo_ties(d, res_end.get("isolation_gate"))
+                  if self.max_rounds > 0 else [])
+        if undone:      # D-200: the final judgment reads the claims put back
+            rounds[-1]["premise_undone"] = undone
+            d.say(f"{phase} end: {len(undone)} claim(s) made to state a missing fact put "
+                  f"back — the new words tied "
+                  + "; ".join(f"{u['claim']} to {u['tied_to']}" for u in undone))
         self.first, self.last = {**self.first, **res_end}, {**self.last, **res_end}
         rounds[-1].setdefault("advisory", {}).update(
             {n: len(v["advisory"]) for n, v in res_end.items() if v.get("advisory")})

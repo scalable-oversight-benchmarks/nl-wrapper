@@ -66,8 +66,9 @@ WHY_OPEN = {
                     "review decides on it.",
     "advisory_only": "Stage 2 records cause order for the whole-graph review and never "
                      "repairs it.",
-    "premise_only": "Stage 2 records unstated premises for the whole-graph review and "
-                    "never repairs them.",
+    "premise_only": "One cause needs this fact on several outcomes: stage 2 repairs "
+                    "an unstated premise only where one link needs it, and leaves "
+                    "this for the whole-graph review.",
     "unwritten": "No text was written.",
 }
 

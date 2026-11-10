@@ -62,6 +62,8 @@ def check_setting(st, before, workers=8):
 
 def _judged_rows(d):
     """The judged checks a setting edit re-judges: every enabled check that
-    repairs (a measure-only or advisory-only one only records)."""
-    never = set(MEASURE_ONLY_CHECKS) | set(ADVISORY_ONLY_CHECKS)
+    repairs (a measure-only or advisory-only one only records). Not the
+    unstated-premise check: it reads the setting for EVERY outcome, and the
+    round's sweep judges those again."""
+    never = set(MEASURE_ONLY_CHECKS) | set(ADVISORY_ONLY_CHECKS) | {"premise"}
     return [g for g in CHECK_ROWS if g.enabled(d) and g.name not in never]

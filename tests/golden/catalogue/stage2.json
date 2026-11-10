@@ -1,7 +1,6 @@
 {
  "ADVISORY_ONLY_GATES": [
-  "cause_order",
-  "premise"
+  "cause_order"
  ],
  "MEASURE_ONLY_GATES": [
   "isolation"

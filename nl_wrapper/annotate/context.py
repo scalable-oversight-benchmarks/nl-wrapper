@@ -480,8 +480,9 @@ def planned_material_lines(topic, nid, repair=False):
 #: ONE anchor per repair message, chosen by the route (P16) — a whole
 #: rewrite goes back to the material (D-43), a passage edit takes only the
 #: replacement words from it (D-64), a definition repair keeps only its
-#: subject (D-45); a removal (`remove`) and a replaced fact (`replace_fact`)
-#: get none
+#: subject (D-45), a claim made to state a missing fact adds it and keeps
+#: the rest (D-200); a removal (`remove`) and a replaced fact
+#: (`replace_fact`) get none
 MATERIAL_ANCHORS = {
     "whole": ("- stay with YOUR PLANNED MATERIAL (above): where your text has "
               "drifted from it, go back to it; move away from it only where the "
@@ -495,6 +496,9 @@ MATERIAL_ANCHORS = {
                    "wrong, so it does not bind what you assert: keep its subject "
                    "— its people, institution, place and period — and move what "
                    "it says as far as fitting the definition needs."),
+    "premise": ("- the fact the finding names is not in YOUR PLANNED MATERIAL "
+                "(above): add it to your claim as it stands, and leave the rest "
+                "of your claim as written."),
 }
 
 

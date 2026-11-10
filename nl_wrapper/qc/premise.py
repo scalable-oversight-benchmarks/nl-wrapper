@@ -3,8 +3,10 @@ link account is written, can each cause act on its outcome, in the
 direction the case gives, without a fact neither claim states? A link
 whose two claims leave that fact out can only be written by bringing it
 in (a link text cannot fix its claims), so the finding is about the
-claims. ADVISORY ONLY for now: recorded for the whole-graph review, never
-repaired, judged once at the end of the claim phase."""
+claims. A confirmed flag is a finding the claim phase repairs (D-200:
+one of the two claims is rewritten to state the fact); stage 2 leaves a
+cause that needs the fact on several outcomes to the whole-graph review
+(`stage2.routes.run_premise`)."""
 from .judge import ADVISORY_NOTE, majority, run_jobs
 
 PREMISE_SYSTEM = """\
@@ -61,8 +63,8 @@ def check_premise(client, target, tgt_prop, causes, system=None):
     """Blind-judge one outcome's causes (`causes`: [(id, proposition,
     direction)]): a link whose claims need a fact neither states. Each flag
     is decided per cause by `majority`. Returns [] on pass, else one
-    ADVISORY entry for the confirmed links and/or one for the unconfirmed
-    (a confirmed one also says `confirmed`)."""
+    finding for the confirmed links (`confirmed`) and/or one ADVISORY
+    entry for the unconfirmed."""
     from ..describe import quote
     from ..schemas import PremiseVerdict
     lines = [f"Y (the outcome) — {target}: {quote(tgt_prop)}", "", "The causes of Y:"]
@@ -89,13 +91,16 @@ def check_premise(client, target, tgt_prop, causes, system=None):
                 for c, (fact, why) in sorted(n1.items()) if (c in confirmed) == done]
         if not rows:
             continue
-        tag = "advisory (for the whole-case review): " if done else ADVISORY_NOTE
-        out.append({"check": "premise_gate", "target": target, "advisory": True,
-                    **({"confirmed": True} if done else {}), "links": rows,
-                    "note": tag + "; ".join(
-                        f"{r['source']} -> {target} needs a fact neither claim states: "
-                        f"{r['fact']}" for r in rows)})
+        out.append({"check": "premise_gate", "target": target,
+                    **({"confirmed": True} if done else {"advisory": True}), "links": rows,
+                    "note": ("" if done else ADVISORY_NOTE) + premise_note(target, rows)})
     return out
+
+
+def premise_note(target, rows):
+    """A finding's line: each link and the fact it needs."""
+    return "; ".join(f"{r['source']} -> {target} needs a fact neither claim states: "
+                     f"{r['fact']}" for r in rows)
 
 
 def run_premise_check(client, graph, glossary, workers, only=None, prime=True,

@@ -621,3 +621,59 @@ def iso_hints(d: RepairView):
             if y in (d.iso_ctx.get(x) or ((), (), ()))[2]:
                 out.setdefault(x, {})[y] = note
     return out
+
+
+def run_premise(d: RepairView, cl, gl, only, prime):
+    """The unstated-premise check's run. A confirmed flag is a finding the
+    claim phase repairs, except where one cause needs the fact on SEVERAL
+    of the outcomes judged here: that fact is shared ground, which one
+    claim cannot carry without bearing on the others, so those links are
+    recorded for the whole-graph review (a setting fact is its edit),
+    `shared` and advisory (D-200)."""
+    ks, fails = qc_checks.run_premise_check(cl, d.graph, gl, d.workers, only=only, prime=prime,
+                                            setting=getattr(d.topic, "world", None))
+    flagged = {}
+    for f in fails:
+        if f.get("confirmed"):
+            for x in f.get("links") or []:
+                flagged.setdefault(x["source"], set()).add(f["target"])
+    out = []
+    for f in fails:
+        if not f.get("confirmed"):
+            out.append(f)
+            continue
+        own = [x for x in f["links"] if len(flagged[x["source"]]) == 1]
+        shared = [x for x in f["links"] if len(flagged[x["source"]]) > 1]
+        if own:
+            out.append({**f, "links": own, "note": qc_checks.premise_note(f["target"], own)})
+        if shared:
+            out.append({**f, "links": shared, "advisory": True, "shared": True,
+                        "note": "advisory (for the whole-case review): "
+                                + qc_checks.premise_note(f["target"], shared)})
+    return ks, out
+
+
+def route_premise(d: RepairView, f):
+    """A link whose two claims need a fact neither states: one of the two
+    (the usual pick; never the hypothesis) is rewritten to state it, as a
+    standing circumstance of its own subject (D-200). The kind names the
+    other claim."""
+    t, out = f["target"], []
+    ways = dict(qc_checks.premise_links(d.graph).get(t, ()))
+    for x in f.get("links") or []:
+        c = x["source"]
+        nn = d.repair_pick([c, t])
+        if nn not in d.claims or nn == d.hyp_id:
+            continue
+        other = t if nn == c else c
+        role = "the outcome" if nn == c else "a cause"
+        out.append((("prop", nn), f"premise:{other}",
+                    f"- the case says claim {c} makes claim {t} "
+                    f"{ways.get(c, 'likelier')}, and claim {other} "
+                    f"({q(d.glossary.get(other, ''))}) is {role} of yours. Read from the "
+                    f"two claims, that can only happen through a fact neither states: "
+                    f"{x.get('fact', '')} State that fact in your claim, in the fewest "
+                    f"words, as a standing circumstance of your claim's own people, "
+                    f"places or things: never as a further event, and never in words "
+                    f"that say whether claim {other} holds.{KEEP}"))
+    return out

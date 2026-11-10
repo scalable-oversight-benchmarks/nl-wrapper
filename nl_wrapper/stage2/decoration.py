@@ -54,6 +54,9 @@ class Decoration(Phases, Texts):
         # its last judgment was on other texts (`stale`). A resume restores
         # every gate's last judgments
         self.judged = {g.name: {} for g in CHECK_ROWS}
+        # the claims a repair round rewrote to state a missing fact, each
+        # with its text before (`premise_repair`, D-200)
+        self.premise_rewrites = {}
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
@@ -411,7 +414,8 @@ class Decoration(Phases, Texts):
         when the finding is about the material itself (D-43, now whole
         rewrites only); "passage" — only the replacement words come from it
         (D-64's anchor, the review's too); "definition" — it keeps only its
-        subject (D-45). The material itself is printed bare in the repair
+        subject (D-45); "premise" — the claim adds the missing fact and
+        keeps the rest (D-200). The material itself is printed bare in the repair
         message (`annotate.strand_lines`)."""
         return annotate.material_anchor(self.planned, nid, how)
 

@@ -259,7 +259,7 @@
    "Unstated premise",
    "soundness",
    "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.",
-   false
+   true
   ],
   "verdict_claim": [
    "Verdict wording",
@@ -278,7 +278,7 @@
   "advisory_only": "Stage 2 records cause order for the whole-graph review and never repairs it.",
   "final_pass": "Found by stage 2's last judgment, after its last repair: no repair was left to fix it.",
   "measure_only": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it.",
-  "premise_only": "Stage 2 records unstated premises for the whole-graph review and never repairs them.",
+  "premise_only": "One cause needs this fact on several outcomes: stage 2 repairs an unstated premise only where one link needs it, and leaves this for the whole-graph review.",
   "repairs": "Stage 2's repairs ran out.",
   "unwritten": "No text was written."
  },

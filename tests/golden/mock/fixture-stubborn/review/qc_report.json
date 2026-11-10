@@ -122,7 +122,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 25,
+     "calls": 27,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -239,13 +239,12 @@
     "end_of_phase": {
      "checks": [
       "cause_order",
-      "premise",
       "isolation"
      ],
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
-      "calls": 10,
+      "calls": 8,
       "cost": 0.0,
       "in": 0,
       "out": 0
@@ -258,7 +257,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 10,
+     "calls": 8,
      "cost": 0.0,
      "in": 0,
      "out": 0

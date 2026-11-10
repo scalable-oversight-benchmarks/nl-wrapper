@@ -28,10 +28,12 @@ from .routes import (
     route_gate_strand,
     route_isolation,
     route_negation,
+    route_premise,
     route_prop_variety,
     route_restatement,
     route_verdict,
     run_isolation,
+    run_premise,
 )
 from .text_routes import (
     route_band_words,
@@ -234,12 +236,11 @@ CLAIM_CHECKS = (
           route=lambda d, f: [],
           enabled=lambda d: bool(d.cause_pairs)),
     # each outcome's causes, read from the claims: can each act on it in
-    # the case's direction without a fact neither claim states — ADVISORY
-    # ONLY for now (D-147), never repaired: the whole-case review reads it
+    # the case's direction without a fact neither claim states (D-147).
+    # Repaired by a claim stating the fact; a cause that needs it on
+    # several outcomes is recorded for the whole-case review (D-200)
     Check("premise", "unstated-premise gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_premise_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime,
-              setting=getattr(d.topic, "world", None)),
+          run=run_premise,
           universe=lambda d, gl: {t for t, cs in qc_checks.premise_links(d.graph).items()
                                   if t in gl and any(c in gl for c, _w in cs)},
           fkey=lambda f: f.get("target"),
@@ -248,7 +249,7 @@ CLAIM_CHECKS = (
               (c, gl.get(c), w) for c, w in qc_checks.premise_links(d.graph).get(k, ())),
               getattr(d.topic, "world", None)),
           reads=lambda d, k: {k, *(c for c, _w in qc_checks.premise_links(d.graph).get(k, ()))},
-          route=lambda d, f: []),
+          route=route_premise),
     # each claim against every claim that is neither its cause nor
     # downstream of it, its causes known either way: by the local Markov
     # property they must not inform each other (qc.isolation_contexts). The
