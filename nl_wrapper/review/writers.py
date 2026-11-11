@@ -237,8 +237,9 @@ def rewrite_effect(st, x, instruction, *, bare=False):
 
 
 #: the review's text regenerations show the writer the text being fixed
-#: (P15) — except after a claim rewrite (`claim_cascade`), whose texts are
-#: written for the claim's new wording, not mended
+#: (P15, D-119), after a claim rewrite too (`claim_cascade` fits each text
+#: to the new wording, D-202) — except after a replaced fact, whose texts
+#: are written anew
 
 
 def regen_relations(st, keys, note, *, show_previous=True):

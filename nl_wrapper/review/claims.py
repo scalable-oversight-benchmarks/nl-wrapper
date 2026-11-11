@@ -206,10 +206,19 @@ def check_strength_after_rewrite(st, x):
                                       f"reads at its strength: {said([], [miss])}")
 
 
+#: what a link, gate or part writer is told after its claim was reworded
+#: (D-202): fit the text shown under YOUR PREVIOUS TEXT, do not write it anew
+FIT = ("- the claim {x} was reworded{gone}. Keep your previous text word for word, "
+       "except where it speaks of what the claim no longer says, or where the claim's "
+       "new wording makes it read wrongly: change only those words, so the text reads "
+       "on the claim as it now stands")
+
+
 def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
                   fresh_report=False):
-    """After claim x changed: rewrite every edge text at x (relations in and
-    out, gate texts on them, its part texts, its report's effect clause),
+    """After claim x changed: fit every edge text at x to its new wording
+    (relations in and out, gate texts on them, its part texts: `FIT`,
+    D-202), rewrite its report's effect clause,
     then re-check its starting-credence text and observation and rewrite
     them in the same step when flagged (A4). `before`: the claim's text
     before the rewrite — when the rewrite took words out, the report's
@@ -218,21 +227,28 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
     anew, with a source that bears on that fact, never fitted (D-126)."""
     d = st.d
     done = done if done is not None else set()
-    tell = f"- the claim {x} was rewritten; write this text for its current wording"
+    # a reworded claim's link, gate and part texts are FITTED: the writer
+    # sees each as it stands and changes only what the new wording requires
+    # (D-202); a replaced fact (`fresh_report`) gets new texts
+    fit = not fresh_report
+    gone = new_words(d.glossary.get(x), before) if before else []
+    plain = f"- the claim {x} was rewritten; write this text for its current wording"
+    tell = (FIT.format(x=x, gone=f" (it no longer says: {', '.join(gone)})" if gone else "")
+            if fit else plain)
     rel = [k for k in links_at(d, x) if k not in done]
     if rel:
         for k in rel:
             write_once(st, ("link",) + k)
         regen_relations(st, rel, "\n".join(
             [tell, *[note_for(st, notes, ("link",) + k) for k in rel]]),
-            show_previous=False)
+            show_previous=fit)
         done |= set(rel)
     for key in [k for k in d.gate_keys if (k[1], k[2]) in links_at(d, x) or x in k]:
         if ("gate",) + key in done or key not in d.gate_texts:
             continue
         write_once(st, ("gate",) + key)
         regen_gate(st, key, "\n".join([tell, note_for(st, notes, ("gate",) + key)]),
-                   show_previous=False)
+                   show_previous=fit)
         done.add(("gate",) + key)
     w = x if (all_parts and x in d.parts_of) else whole_of(d, x)
     if w is not None:
@@ -244,7 +260,7 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
                 write_once(st, ("part",) + k)
             regen_parts(st, w, keys, "\n".join(
                 [tell, *[note_for(st, notes, ("part",) + k) for k in keys]]),
-                show_previous=False)
+                show_previous=fit)
             done |= set(keys)
     obs_lines, cred_lines = [], []
     if x in d.evidence_texts:
@@ -269,7 +285,7 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
                                    f"must speak of the claim as it now stands"]
     if cred_lines:
         write_once(st, ("cred", x))
-        regen_credence(st, x, "\n".join([tell, *cred_lines, note_for(st, notes, ("cred", x))]),
+        regen_credence(st, x, "\n".join([plain, *cred_lines, note_for(st, notes, ("cred", x))]),
                        show_previous=False)
         done.add(("cred", x))
     if x in d.evidence_texts:
@@ -279,7 +295,7 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
         regen_observation(st, x, why)
         report_passes_observation(st, x, lambda fb: regen_observation(st, x, f"{why}\n{fb}"))
     elif obs_lines:
-        why = "\n".join([tell, *obs_lines, note_for(st, notes, ("report", x))])
+        why = "\n".join([plain, *obs_lines, note_for(st, notes, ("report", x))])
         fit_report_to_claim(st, x, why)
         report_passes_observation(st, x, lambda fb: fit_report_to_claim(st, x, f"{why}\n{fb}"))
     elif x in d.evidence_texts:

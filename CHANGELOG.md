@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change): after a claim is reworded, the link,
+  gate and part texts at it are fitted, not written from scratch: each
+  writer is shown its text as it stands and told to change only what the
+  claim's new wording requires, with the words the claim lost (D-202;
+  D-119 had left this one case without the previous text). A replaced
+  fact still gets new texts. On two 5-round reviews fitted texts kept
+  more of their wording, and nothing got worse; the gain is small.
 - Review (minor): an edit that left its finding standing always gets its
   second attempt. 1.2.0 skipped it when the edit had changed none of the
   texts its finding names (D-194); that test called a gate-text rewrite

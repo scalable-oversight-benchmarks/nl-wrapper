@@ -1074,6 +1074,35 @@ CLAIM_EDIT_VERDICTS = [
 
 
 @needs_pf
+def test_a_reworded_claims_link_texts_are_fitted_not_written_anew(plain_run, tmp_path):
+    """D-202: after a claim rewrite the links at the claim are FITTED: their
+    writer is shown each text as it stands and told to change only what the
+    claim's new wording requires, with the words the claim lost. (Before:
+    written from scratch; in a 5-round review a gate text that needed two
+    words changed came back with a new mechanism, flagged in four later
+    readings.)"""
+    st = _row_state(plain_run, tmp_path, "fit")
+    x = "K"
+    words = st.d.glossary[x].rstrip(".").split()
+    after = " ".join(words[:-1]) + "."
+    st.d.reannotate = lambda nid, feedback, *a, **kw: (
+        after if nid == x else st.d.annotations[nid])
+    st.recheck = lambda st_, g, k: ([], [], False)
+    seen, write = [], st.d.write_relations
+
+    def spy(cid, ks, feedback=None, previous=None, **kw):
+        seen.append((feedback, previous))
+        return write(cid, ks, feedback=feedback, previous=previous, **kw)
+    st.d.write_relations = spy
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert R.execute_unit(st, units[0]) and seen
+    for feedback, previous in seen:
+        assert previous and all(previous.values())
+        assert f"the claim {x} was reworded (it no longer says: " in feedback
+        assert "Keep your previous text word for word" in feedback
+
+
+@needs_pf
 def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_words(
         plain_run, tmp_path):
     """A major finding's claim rewrite may add words, held to the claim-edit

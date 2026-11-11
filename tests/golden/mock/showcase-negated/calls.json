@@ -196,6 +196,14 @@
   "review:edits",
   "",
   "ab88d13c2b19",
+  "2de3285415e1",
+  "8a93c513c4cc"
+ ],
+ [
+  "edge_reasons",
+  "review:edits",
+  "",
+  "ab88d13c2b19",
   "5cabb1248e9a",
   "142fa69a454b"
  ],
@@ -204,7 +212,7 @@
   "review:edits",
   "",
   "ab88d13c2b19",
-  "6cfda25422a4",
+  "6c72fe52bf37",
   "8a93c513c4cc"
  ],
  [
@@ -214,14 +222,6 @@
   "ab88d13c2b19",
   "d190ae1d6176",
   "142fa69a454b"
- ],
- [
-  "edge_reasons",
-  "review:edits",
-  "",
-  "ab88d13c2b19",
-  "d37f34919a30",
-  "8a93c513c4cc"
  ],
  [
   "entity_register",
