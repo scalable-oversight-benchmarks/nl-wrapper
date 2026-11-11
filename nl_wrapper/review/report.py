@@ -4,11 +4,11 @@ import json
 
 from .. import causal_graph, contracts, review_issues
 from .. import layout as L
+from ..issues import norm_item
 from ..util import natural_key
 from .catalogue import RECORD_ONLY_CATEGORIES
 from .hybrid import confirmation_note
 from .ledger import counts_text, item_label, severity_counts, split_md
-from .legality import norm_item
 
 
 def _items_of_unresolved(final):

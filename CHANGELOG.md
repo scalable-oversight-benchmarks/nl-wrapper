@@ -58,6 +58,10 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Internal (patch, a move): `norm_item` (one spelling for a link a finding
+  names) lives in `nl_wrapper.issues`, where the ledger and the review's
+  report both read it; the ledger no longer imports it late from the
+  review package. `nl_wrapper.review` no longer exports it.
 - Review (minor, a prompt change): a minor finding may take a claim
   rewrite, a definition-member rewrite or a report rewrite, held to the
   same checks as any other finding's (D-203). Before, its claim edit

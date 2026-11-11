@@ -15,6 +15,7 @@ import pytest
 from _support import needs_pf
 
 from nl_wrapper import calibration as C
+from nl_wrapper import issues
 from nl_wrapper import review as R
 from nl_wrapper.checkpoint import rebuild_decoration
 from nl_wrapper.errors import InputError
@@ -880,7 +881,7 @@ def test_a_report_edit_may_name_the_report_and_a_link_may_take_a_hyphen(
     _units, planned = _run(st, f)
     assert planned[0].status == "pending", planned[0].reason
     assert list(planned[0].action.items) == [var["evidence_for"]]
-    assert [R.norm_item(x) for x in ("n6-n4", "n6 → n4", "g|n6-n4", "n16-ve", "K")] == [
+    assert [issues.norm_item(x) for x in ("n6-n4", "n6 → n4", "g|n6-n4", "n16-ve", "K")] == [
         "n6->n4", "n6->n4", "g|n6->n4", "n16-ve", "K"]
 
 

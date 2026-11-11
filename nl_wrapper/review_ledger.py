@@ -75,12 +75,11 @@ NOTES = {
 
 def _norm_items(reader, items):
     """A finding's items in the issues file's spelling: links "a->b"
-    (`review.legality.norm_item`), a report by its id ("n16-n16-ve", a link
+    (`issues.norm_item`), a report by its id ("n16-n16-ve", a link
     to its own report, is the report)."""
-    from .review.legality import norm_item
     out = []
     for raw in items or []:
-        it = norm_item(raw)
+        it = issues.norm_item(raw)
         m = re.fullmatch(r"(\w+)-(?:>)?(\w+-ve)", it)
         if m and m.group(2) in reader.claim_of_ev:
             it = m.group(2)

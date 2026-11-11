@@ -84,6 +84,19 @@ def _impact(issue):
     return issue.get("impact", issue.get("severity"))
 
 
+def norm_item(i):
+    """An item as findings name it, one spelling for a link: "n5→n3" and
+    "n5-n3" read "n5->n3" (connected-1080's cold read wrote links with a
+    hyphen, 2026-11-10). A hyphen joins a link only between two claim ids
+    (each with a digit); a report id ("n16-ve") keeps its hyphen."""
+    head, bar, link = str(i).replace("→", "->").replace(" ", "").rpartition("|")
+    parts = link.split("-")
+    if "->" not in link and len(parts) == 2 and all(any(c.isdigit() for c in x)
+                                                     for x in parts):
+        link = "->".join(parts)
+    return head + bar + link
+
+
 def identity(issue):
     """One defect's identity — its kind and the items it involves — under
     which the pipeline's and the review's findings merge into one issue."""

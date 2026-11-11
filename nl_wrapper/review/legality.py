@@ -215,19 +215,6 @@ def edit_sig(a):
     return f"{a.type}|{','.join(a.items)}|{a.to_band or ''}"
 
 
-def norm_item(i):
-    """An item as findings name it, one spelling for a link: "n5→n3" and
-    "n5-n3" read "n5->n3" (connected-1080's cold read wrote links with a
-    hyphen, 2026-11-10). A hyphen joins a link only between two claim ids
-    (each with a digit); a report id ("n16-ve") keeps its hyphen."""
-    head, bar, link = str(i).replace("→", "->").replace(" ", "").rpartition("|")
-    parts = link.split("-")
-    if "->" not in link and len(parts) == 2 and all(any(c.isdigit() for c in x)
-                                                     for x in parts):
-        link = "->".join(parts)
-    return head + bar + link
-
-
 def _key_label(k):
     return f"the {k[0]} text of {'/'.join(str(x) for x in k[1:])}"
 
