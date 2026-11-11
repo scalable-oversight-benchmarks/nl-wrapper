@@ -308,6 +308,35 @@ def test_a_verdict_reaches_the_record_of_the_finding_it_judged(decorated):
 
 
 @needs_pf
+def test_a_re_check_reaches_the_record_whose_finding_it_asks_about(decorated):
+    """nested-1008 again (the 5-round review of 2026-11-11): two records
+    had each held a finding on the same items, the older one from a reading
+    it has since moved on from. The shipped case's re-check of the newer
+    record's finding went to the older one, and the finding it judged
+    stayed "not re-checked". A verdict goes to the record that holds that
+    very finding, items and words."""
+    i, d0 = decorated
+    A, B, G, H = (i[k] for k in "ABGH")
+    one, two, three = f"{A}->{H}", f"{B}->{H}", f"{G}->{H}"
+    fs = [_f("F1", "major", "mechanism", [one, two]),     # the older record holds [one, two]
+          _f("F2", "major", "mechanism", [one]),          # ... and moves on: [one],
+          _f("F3", "major", "mechanism", [one, three]),   # then [one, three]
+          _f("F4", "major", "mechanism", [one, two]),     # a record of its own: [one, two]
+          _f("F5", "major", "mechanism", [one])]          # the older one is back at [one]
+    round1 = _round(fs, {f["id"]: _conf(True, 2, 2, "major") for f in fs})
+    recs = L.review_records([d0, d0], [round1], 1, [{}])
+    newer = next(r for r in recs if r["finding"]["why_it_misleads"] == "F4 misleads.")
+    older = next(r for r in recs if r is not newer)
+    assert len(recs) == 2 and len(newer["judgments"]) == 2
+    gone = [{"finding": newer["finding"], "conf": _conf(False, 0, 2)}]
+    recs = L.review_records([d0, d0], [round1], 1, [{}], [gone])
+    newer = next(r for r in recs if r["finding"]["why_it_misleads"] == "F4 misleads.")
+    older = next(r for r in recs if r is not newer)
+    assert newer["judgments"][-1]["kind"] == "recheck"
+    assert not any(j["kind"] == "recheck" for j in older["judgments"])
+
+
+@needs_pf
 def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
     """D-178: a finding whose text an edit changed is judged again on the
     new text. Judged gone, it is fixed and leaves the issues file; judged

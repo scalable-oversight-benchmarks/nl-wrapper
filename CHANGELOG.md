@@ -81,11 +81,16 @@ turns that heading into its version.
   reading had widened an earlier record to hold the same item, that
   record took the verdict, and the finding it was made for ended "not
   re-checked" though it had been judged gone twice (nested-1008,
-  2026-11-11). Every sighting now joins the record that already holds a
-  finding on exactly its items, else the first as before. On the four
-  1.2.0 reviews this changes two ledgers: the not-re-checked issue is
-  fixed, and one record that had gathered findings on two links is two
-  records, one a link.
+  2026-11-11). Every sighting now joins the record that holds that very
+  finding (its items and its words); else the one whose finding now
+  names exactly its items; else one that held such a finding earlier;
+  else the first as before. (The first build went by items alone, and a
+  re-check still reached an older record that had once held a finding on
+  the same items: the same case's 5-round review.) On the four 1.2.0
+  reviews this changes three ledgers: the not-re-checked issue is fixed,
+  one record that had gathered findings on two links is two records, one
+  a link, and one finding moves to the record that names exactly its
+  link.
 
 ## 1.2.0 (2026-11-11)
 

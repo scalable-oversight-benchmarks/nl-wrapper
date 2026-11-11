@@ -326,16 +326,25 @@ def _same(a, b):
 
 
 def _record_for(recs, probe):
-    """The record a sighting joins: of those it is one defect with
-    (`_same`), the one that already holds a finding on exactly its items,
-    else the first. An edit gate's verdict and a re-check are sightings of
-    a finding some record holds, so they reach THAT record: by the first
-    match alone, a verdict on one report went to an earlier record a later
-    reading had widened to three reports, and the finding it judged stayed
-    "not re-checked" (nested-1008, 2026-11-11)."""
+    """The record a sighting joins, of those it is one defect with
+    (`_same`): the one that holds this very finding (its items and its
+    words: an edit gate's verdict and a re-check are sightings of a
+    finding some record already holds, D-201); else the one whose finding
+    now names exactly its items; else one that held such a finding
+    earlier; else the first. By the first match alone a verdict on one
+    report went to an earlier record a later reading had widened to three
+    reports; by items alone a re-check went to an older record that had
+    once held a finding on the same items, and the finding it judged
+    stayed "not re-checked" (nested-1008, 2026-11-11, twice)."""
     same = [r for r in recs if _same(r["_probe"], probe)]
-    exact = [r for r in same if frozenset(probe["raw"]) in r["_held"]]
-    return (exact or same or [None])[0]
+    raw = frozenset(probe["raw"])
+    for pick in (lambda r: (raw, probe["words"]) in r["_held"],
+                 lambda r: frozenset(r["_probe"]["raw"]) == raw,
+                 lambda r: any(items == raw for items, _w in r["_held"])):
+        hit = [r for r in same if pick(r)]
+        if hit:
+            return hit[0]
+    return same[0] if same else None
 
 
 def _voices(reader, ref, f, c, current, version):
@@ -412,7 +421,8 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
         current = of_version and here.purview(f) == final.purview(f)
         if v > shipped and not current:
             continue              # a later round's reading of a text that never shipped
-        probe = {"kind": kind, "raw": _norm_items(here.reader, f.get("items"))}
+        probe = {"kind": kind, "raw": _norm_items(here.reader, f.get("items")),
+                 "words": (f.get("quote") or "", f.get("why_it_misleads") or "")}
         # a problem an edit made is never the finding the edit fixed
         rec = None if made_for else _record_for(out, probe)
         if rec is None and reader is None and not made_for:
@@ -427,7 +437,7 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
         elif reader is not None and (current or not rec["_current"]):
             # the latest reading, of the shipped text when there is one
             rec.update(kind=kind, _f=f, _probe=probe, _current=current)
-        rec["_held"].add(frozenset(probe["raw"]))
+        rec["_held"].add((frozenset(probe["raw"]), probe["words"]))
         rec["judgments"] += _voices(reader, ref, f, c, current, v)
         if attempt and attempt["round"] <= shipped:
             rec["attempts"].append(attempt)
