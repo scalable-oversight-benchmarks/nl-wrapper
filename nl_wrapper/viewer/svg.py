@@ -2,6 +2,7 @@
 """The layered picture of a document as SVG (`render_svg`)."""
 import html
 
+from ..cg_tree import short_labels
 from .layout import EV_H, EV_W, NODE_H, NODE_W
 
 
@@ -123,11 +124,13 @@ def _svg_evidence(data, pos):
 
 
 def _svg_nodes(data, pos):
-    """The claims: the hypothesis highlighted, each with its starting
-    credence and posterior."""
+    """The claims: the hypothesis highlighted, each with its id, a few of
+    its own words (`cg_tree.short_labels`), its starting credence and
+    posterior."""
     out = []
     hyp = data.get("hypothesis")
     beliefs = data.get("beliefs") or {}
+    words = short_labels({nid: n.get("proposition") or "" for nid, n in data["nodes"].items()})
     for nid, n in data["nodes"].items():
         x, y = pos[nid]
         is_hyp = nid == hyp
@@ -147,9 +150,11 @@ def _svg_nodes(data, pos):
                    f'<rect x="{x - NODE_W / 2:.1f}" y="{y - NODE_H / 2:.1f}" width="{NODE_W}" '
                    f'height="{NODE_H}" rx="7" fill="{fill}" stroke="{stroke}" '
                    f'stroke-width="{2.4 if is_hyp else 1.4}"{dash}/>'
-                   f'<text x="{x:.1f}" y="{y - 3:.1f}" font-size="12.5" text-anchor="middle" '
+                   f'<text x="{x:.1f}" y="{y - 8:.1f}" font-size="12.5" text-anchor="middle" '
                    f'font-weight="{600 if is_hyp else 500}" fill="#1c1c1c" font-family="sans-serif">'
                    f'{_esc(nid)}</text>'
-                   f'<text x="{x:.1f}" y="{y + 13:.1f}" font-size="10" text-anchor="middle" '
+                   f'<text x="{x:.1f}" y="{y + 4:.1f}" font-size="9.5" text-anchor="middle" '
+                   f'fill="#333" font-family="sans-serif">{_esc(words.get(nid, ""))}</text>'
+                   f'<text x="{x:.1f}" y="{y + 16:.1f}" font-size="9" text-anchor="middle" '
                    f'fill="#666" font-family="sans-serif">{_esc(" · ".join(sub))}</text></g>')
     return out

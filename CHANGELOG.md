@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Outputs (viewer, patch): a claim's box in the picture shows its id and
+  a few of its own words (`cg_tree.short_labels`: the three words the
+  fewest other claims use, in the order the claim says them), in
+  `viewer.html` and `final-viewer.html`, the tree picture and the plain
+  one. Before, a box showed the id alone (D-191's "not done"). No model
+  call writes them, and no run file changes.
 - Internal (patch, a move): `norm_item` (one spelling for a link a finding
   names) lives in `nl_wrapper.issues`, where the ledger and the review's
   report both read it; the ledger no longer imports it late from the

@@ -181,6 +181,27 @@ def test_the_outsider_files(decorated, tmp_path):
         assert "In numbers" not in viewer.JS_FINAL and "as written" not in viewer.JS_FINAL
 
 
+def test_a_claims_box_shows_a_few_of_its_own_words():
+    """The picture's boxes: a claim's id and the few words that tell it
+    from the other claims (D-191 left the picture with ids only). A word
+    most claims share (the case's subject) is not one of them, filler words
+    never are, and the words keep the claim's own order."""
+    from nl_wrapper import cg_tree
+    claims = {"n1": "The Marchhouse cellar's 1911 lots were drawn from their bins and recorked.",
+              "n2": "The Marchhouse kitchen range flue ran up the cellar's lower vault wall.",
+              "n3": "The Marchhouse cellar's 1911 lots are counterfeit"}
+    words = cg_tree.short_labels(claims)
+    assert words == {"n1": "drawn bins recorked", "n2": "kitchen range flue", "n3": "counterfeit"}
+    long = cg_tree.short_labels({"n1": "Extraordinarily wrought-iron-bound consignments arrived"})
+    assert len(long["n1"]) <= cg_tree.LABEL_CHARS and long["n1"].endswith("…")
+    # the plain picture carries them too
+    from nl_wrapper.viewer import layout, render_svg
+    data = {"nodes": {k: {"proposition": v} for k, v in claims.items()}, "edges": {}, "conj": {},
+            "gates": {}, "evidence": {}, "hypothesis": "n3"}
+    pos, w, h = layout(data)
+    assert ">kitchen range flue<" in render_svg(data, pos, w, h)
+
+
 def test_the_review_merges_under_one_identity():
     """One defect, one issue: the identity is the kind and the items it
     involves, whatever order they come in."""

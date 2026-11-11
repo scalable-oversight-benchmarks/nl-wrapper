@@ -393,7 +393,7 @@ Object.keys(D.gates).sort(natural).forEach(k=>opt('hit:gate:'+k, pickLabel('gate
 Object.keys(D.conj).sort(natural).forEach(k=>opt('hit:conj:'+k, pickLabel('conj', k, D.conj[k])));
 Object.keys(D.evidence).sort(natural).forEach(k=>opt('hit:ev:'+k, pickLabel('ev', k, D.evidence[k])));
 sel.onchange=()=>{if(sel.value){fromIssues=false;select(sel.value);}};
-// what an item is, on hover: the graph shows ids only
+// what an item is, on hover: a box shows its id and a few of its words only
 const tip=document.createElement('div'); tip.id='tip'; document.body.appendChild(tip);
 function tipText(id){
   const [kind, k]=[id.split(':')[1], id.split(':').slice(2).join(':')];

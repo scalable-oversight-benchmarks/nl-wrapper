@@ -124,8 +124,9 @@ HINT = ("Click a claim, a link, a gate, a part or a report chip to read it here:
         "its description, what it connects to and any issue on it. A description "
         "is given three ways, <b>Numeric</b>, <b>Template</b> and <b>Fuzzy</b>: "
         "the same statement with exact numbers, with the scale's standard words, "
-        "and as the case tells it. The switch above the text picks one. Hover to "
-        "see what an id stands for. <b>Issues</b> (top right) "
+        "and as the case tells it. The switch above the text picks one. A box "
+        "shows a claim's id and a few of its own words; hover to read all of it. "
+        "<b>Issues</b> (top right) "
         "lists what was left open, by status and then by impact. Esc clears; ± and fit "
         "zoom; the picker lists every item.")
 

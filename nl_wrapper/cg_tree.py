@@ -13,9 +13,10 @@ decoration text in the panel. The hit geometry comes from pf's own
 the chip positions are read back from the text artists pf drew, since the
 renderer picks each chip's corner itself.
 
-Node boxes show the variable IDS (the panel carries the propositions):
-the document's names would be the full propositions and wrap into tall
-boxes. Evidence nodes keep their names (the chip shows bits only).
+Node boxes show each claim's ID and a few of its own words
+(`short_labels`: the words that tell it from the other claims); the panel
+carries the propositions, which would wrap into tall boxes. Evidence nodes
+keep their names (the chip shows bits only).
 """
 import io
 import json
@@ -25,9 +26,50 @@ import re
 DPI = 200
 
 
+#: words that tell no claim from another
+_PLAIN = frozenset("""a an and are as at be been before by for from had has have in into is it its
+of on or than that the their them then there these this those to was were which while who whose
+with without not no any all each every its his her own one two three
+got took came taken kept made put gave ran set went sat held began onto out off up down over under
+first new old such same other also only very much more most some""".split())
+
+#: a claim's words on the picture: this many, each at most this long
+LABEL_WORDS, LABEL_CHARS = 3, 26
+
+
+def short_labels(names):
+    """{claim id: a few of its own words}: for each claim up to `LABEL_WORDS`
+    of the words fewest other claims use, in the order it says them, so a reader
+    can tell the boxes apart without opening each (a claim's first words
+    are often the case's shared subject, the same on every box). No model
+    call: the words are the claim's own."""
+    def words(text):
+        return [w.strip("'’") for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", text or "")]
+    said = {i: [w for w in words(t) if w.lower() not in _PLAIN and len(w) > 2]
+            for i, t in names.items()}
+    used = {}
+    for ws in said.values():
+        for w in {w.lower().removesuffix("'s").removesuffix("’s") for w in ws}:
+            used[w] = used.get(w, 0) + 1
+    out = {}
+    for i, ws in said.items():
+        key = [w.removesuffix("'s").removesuffix("’s") for w in ws]
+        first = {}
+        for n, w in enumerate(key):
+            first.setdefault(w.lower(), n)
+        # a word a third of the claims share is the case's subject, not this claim's
+        own = [w for w in first if used[w] <= max(1, len(names) // 3)] or list(first)
+        pick = sorted(sorted(own, key=lambda w: (used[w], first[w]))[:LABEL_WORDS],
+                      key=lambda w: first[w])
+        label = " ".join(key[first[w]] for w in pick)
+        out[i] = label if len(label) <= LABEL_CHARS else label[:LABEL_CHARS - 1].rstrip() + "…"
+    return out
+
+
 def _graph_with_ids(document):
     """The document as a pf graph whose claim variables are NAMED by their
-    ids. `document` is the JSON text or dict."""
+    ids and a few of their own words (`short_labels`). `document` is the
+    JSON text or dict."""
     from .causal_graph import pf_api
     pf = pf_api()
     from probability_flow.evidence import Evidence
@@ -35,11 +77,13 @@ def _graph_with_ids(document):
     first = pf.CausalGraph.from_json(text)
     # pf names an evidence node "<parent name>:<label>" and checks the
     # document's name against that, so the chips are renamed with their claims
-    ev_name = {v.id: f"{v.about.id}:{v.label}" for v in first.variables
+    claims = {v.id: v.name for v in first.variables if not isinstance(v, Evidence)}
+    name = {i: f"{i}  {w}".rstrip() for i, w in short_labels(claims).items()}
+    ev_name = {v.id: f"{name[v.about.id]}:{v.label}" for v in first.variables
                if isinstance(v, Evidence)}
     doc = json.loads(text)
     for v in doc.get("variables", []):
-        v["name"] = ev_name.get(v["id"], v["id"])
+        v["name"] = ev_name.get(v["id"]) or name[v["id"]]
     return pf.CausalGraph.from_json(json.dumps(doc))
 
 
