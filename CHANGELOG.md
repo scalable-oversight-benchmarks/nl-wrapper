@@ -62,6 +62,11 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Tools (patch): `tools/generate_cg.py` accounts for the seven generator
+  knobs probability-flow 1.5.0 added, all left at pf's defaults: the
+  start and posterior tuning (`target_start`, `target_A` and their four
+  settings) stays off, and `co_constituent_links` stays
+  "no_constitutive". Nothing the tool generates changes.
 - Review (minor, a fix): when the sweep asks a failed judge call once
   more (D-179) and the second try CONFIRMS a flag of a recorded check
   (cause order, the unstated premise), the flag is kept. Those checks

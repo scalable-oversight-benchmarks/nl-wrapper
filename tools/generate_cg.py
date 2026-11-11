@@ -73,13 +73,21 @@ POLICY = {"conjunction_prob": 0.0, "disjunction_prob": 0.0,
 #: and evidence draws are pf's calibration; `definition_cpds` is AND / OR
 #: (all decoration writes); `evidence_observed` is set by --observations; the
 #: noisy-family knobs (`activation_range`, `leak_range`) are unused while
-#: those families are off. `tests` check every knob is in POLICY, a preset,
-#: or here, so a knob pf adds is never silently left to chance.
+#: those families are off. pf 1.5.0's tuning knobs (`target_start`,
+#: `target_A` and the four that only act when one of those is set) stay
+#: off: a benchmark set is tuned by pf's own builders, not here.
+#: `co_constituent_links` stays at pf's "no_constitutive" (a part built
+#: out of another part is refused; a causal link between two parts of one
+#: definition is allowed, and decoration handles it). `tests` check every
+#: knob is in POLICY, a preset, or here, so a knob pf adds is never
+#: silently left to chance.
 PF_DEFAULTS = ("p_cause", "prior_range", "baseline_range", "weight_bits_range",
                "p_attack", "activation_range", "leak_range", "evidence_observed",
                "evidence_depth_tilt", "evidence_baseline_range",
                "evidence_weight_bits_range", "p_evidence_against",
-               "definition_cpds", "hypothesis_name")
+               "definition_cpds", "hypothesis_name",
+               "target_start", "target_A", "tuning_scan", "tuning_max_gain",
+               "start_shift_bits", "start_bisection_steps", "co_constituent_links")
 
 PRESETS = {
     "small": {**POLICY},
