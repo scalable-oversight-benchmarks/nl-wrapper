@@ -131,6 +131,29 @@ def test_a_definition_overlap_is_a_pair_fix_and_a_misfit_one_group_edit():
 
 
 # ── G9 messages: what a repair line tells the writer ───────────────────────
+def test_a_very_small_factor_keeps_its_digits():
+    """benchmark-1 v2.5 has reports that cut their claim's odds 100,000
+    times over (a likelihood pinned at one in a million; the two graphs
+    run before topped out at 14). Four decimals made such a factor 0: the
+    case text read "multiplied by 0", and the report check's record of it
+    crashed the repair that read it back (a division by zero, found by a
+    mock run of effect-cone-narrow-k4-s2b2-11000)."""
+    from nl_wrapper import describe
+    from nl_wrapper.qc.factors import kept
+    from nl_wrapper.stage2 import route_evidence
+    assert describe.fmt_number(7.086e-06) == "0.0000071"
+    assert describe.fmt_number(0.0033370) == "0.0033"
+    assert describe.fmt_number(141123.0172) == "141123"
+    # the numbers every case so far has shown are printed as before
+    assert [describe.fmt_number(x) for x in (0.2276, 4.3939, 1.0, 0.5, 12.92088)] == [
+        "0.2276", "4.3939", "1", "0.5", "12.9209"]
+    assert kept(7.086e-06) == 7.086e-06 and kept(12.920884) == 12.9209 and kept(0.0) == 0.0
+    ((_k, _kind, line),) = route_evidence(
+        _view(claims={"s": "c1"}),
+        {"node": "s", "gold_factor": kept(7.086e-06), "graded_factor": kept(0.04)})
+    assert "it must lower the claim's odds by an overwhelming factor" in line
+
+
 def test_a_misread_link_names_each_clause_in_band_words():
     """P14 (D-118): the line is built from the finding's fields — which
     clause a blind reader misread, as what, and which read right — never a

@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Numbers (patch, a fix): a factor too small for four decimals keeps its
+  digits. A report that cuts its claim's odds 140,000 times over (a
+  likelihood of one in a million; benchmark-1 v2.5 has 18 such reports,
+  the graphs run before topped out at 14) was printed "multiplied by 0"
+  in the case's numeric sentence, and recorded as 0.0 by the report
+  check, whose repair then divided by zero and ended the run. The
+  sentence now keeps two significant digits below 0.01 and drops the
+  decimals from 1000 up; the record keeps four significant digits. The
+  repair line says "an overwhelming factor". Numbers every earlier case
+  showed print as before.
 - Tools (patch): `tools/judge_prompt_examples.py` plans the four checks
   stage 2 gained after the tool was built, wherever an example's case
   meets them in a run: the hypothesis tie (3 examples), the unstated

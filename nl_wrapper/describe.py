@@ -24,6 +24,7 @@ odds factors (`up` / `down`). Every rendering uses band words only; the
 enriched graph records the reading under a top-level `semantics` key
 (always "factors").
 """
+import math
 
 from . import calibration as C
 from . import pf_core
@@ -254,8 +255,17 @@ def constituent_template(operator, s, t, leak=0.0):
 
 def fmt_number(x):
     """An exact number for a numeric sentence: up to four decimals, no
-    trailing zeros."""
-    s = f"{float(x):.4f}".rstrip("0").rstrip(".")
+    trailing zeros. A number too small for four decimals keeps its first
+    two digits, and one of a thousand or more drops its decimals: a report
+    that cuts its claim's odds 140,000 times over read "multiplied by 0"
+    (benchmark-1 v2.5 has 18 such reports)."""
+    x = float(x)
+    if x != 0 and abs(x) < 0.01:
+        places = 1 - math.floor(math.log10(abs(x)))      # two significant digits
+        return f"{x:.{places}f}".rstrip("0").rstrip(".")
+    if abs(x) >= 1000:
+        return f"{x:.0f}"
+    s = f"{x:.4f}".rstrip("0").rstrip(".")
     return s or "0"
 
 

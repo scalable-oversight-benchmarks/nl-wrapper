@@ -322,7 +322,8 @@ def _report_move(factor):
     direction, word = C.factor_to_phrase(factor)
     if direction == "none":
         return "leave the claim's odds where they are"
-    return f"{'raise' if direction == 'up' else 'lower'} the claim's odds by a {word} factor"
+    verb, article = "raise" if direction == "up" else "lower", "an" if word[:1] in "aeiou" else "a"
+    return f"{verb} the claim's odds by {article} {word} factor"
 
 
 def route_evidence(d: RepairView, f):

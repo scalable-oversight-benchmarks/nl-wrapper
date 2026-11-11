@@ -445,8 +445,8 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     g_dir, g_word = C.factor_to_phrase(factor)
     out = {"check": "evidence_gate", "node": node_id, "text": text,
            "kind": kind or "magnitude", "observed": observed,
-           "gold_factor": round(factor, 4), "graded_factor": round(med, 4),
-           "estimates": [round(e, 4) for e in ests],
+           "gold_factor": kept(factor), "graded_factor": kept(med),
+           "estimates": [kept(e) for e in ests],
            "note": (f"evidence text graded at {med:g}x ({len(misses)} of "
                     f"{len(ests)} judgments off); the report "
                     f"{'raises' if g_dir == 'up' else 'lowers'} the odds by "
@@ -641,6 +641,14 @@ def run_credence_check(client, graph, glossary, blurbs, workers, only=None,
                          client, nid, glossary[nid], text, cred[nid], case_claims=glossary,
                          setting=setting, marks=marks))
     return run_jobs(jobs, workers, prime=prime)
+
+
+def kept(x):
+    """A factor as the record keeps it: four decimals, or four significant
+    digits when it is too small for that (a report's factor of 0.000007
+    was recorded as 0.0, and the repair that read it divided by zero)."""
+    x = float(x)
+    return round(x, 4) if x == 0 or abs(x) >= 0.01 else float(f"{x:.4g}")
 
 
 def run_evidence_check(client, graph, glossary, evidence_texts, workers,
