@@ -28,7 +28,11 @@ def said(lines, found):
 
 
 def recheck_item(st, gate_name, key):
-    """`run_recheck`'s judgment itself: the gate run on the one item."""
+    """`run_recheck`'s judgment itself: the gate run on the one item. An
+    unconfirmed flag is no finding. A CONFIRMED flag is one even where its
+    check marks it advisory (the recorded checks, cause order and the
+    unstated premise, mark every flag so): leaving those out read a
+    confirmed flag as a clean item."""
     d = st.d
     g = _gate_by_name(gate_name)
     if not g.enabled(d):
@@ -39,7 +43,7 @@ def recheck_item(st, gate_name, key):
         if errors.no_verdict(f):
             errored = True
             continue
-        if f.get("advisory"):
+        if f.get("advisory") and not f.get("confirmed"):
             continue
         found.append(f)
         lines += [line for _k, action_kind, line in g.route(d, f)]

@@ -62,6 +62,12 @@ The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
 file's shape changes, and files of earlier versions are not kept loading
 (new runs are generated instead).
 
+- Review (minor, a fix): when the sweep asks a failed judge call once
+  more (D-179) and the second try CONFIRMS a flag of a recorded check
+  (cause order, the unstated premise), the flag is kept. Those checks
+  mark every flag advisory, and the one-item judgment dropped anything
+  advisory, so the item read as judged clean. An unconfirmed flag is
+  still no finding.
 - Review (minor): a claim rewrite is also held to the hypothesis-tie
   check, so a rewrite that newly ties its claim to the question in
   dispute fails as it did under the ties judgment. Stage 2 keeps that

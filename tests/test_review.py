@@ -1627,6 +1627,34 @@ def test_a_failed_judge_call_of_the_sweep_is_asked_once_more(plain_run, tmp_path
                     if not f.get("carried_over")]) == remaining
 
 
+@needs_pf
+def test_a_recorded_checks_confirmed_flag_survives_the_retry(plain_run, tmp_path):
+    """The recorded checks (cause order, the unstated premise) mark every
+    flag advisory, the confirmed ones too. The one-item judgment the
+    sweep's retry uses left out anything advisory, so a flag the second try
+    CONFIRMED was dropped and the item read as judged clean (found
+    2026-11-11). A confirmed flag is a finding; an unconfirmed one is not."""
+    from nl_wrapper import qc
+    from nl_wrapper.schemas import PremiseLink, PremiseVerdict
+    st = _state(plain_run, tmp_path)
+    t, causes = next(iter(qc.premise_links(st.d.graph).items()))
+    real, votes = st.d.client._mock, []
+    flag = PremiseVerdict(links=[PremiseLink(cause=causes[0][0], needs_fact=True,
+                                             fact="the ferry serves the mill", why="w")])
+    clean = PremiseVerdict(links=[PremiseLink(cause=c) for c, _w in causes])
+
+    def mock(kind, schema, system, user):
+        if kind == "qc_premise":
+            return votes.pop(0)
+        return real(kind=kind, schema=schema, system=system, user=user)
+    st.d.client._mock = mock
+    votes[:] = [flag, flag]
+    _lines, found, err = R.recheck_item(st, "premise", t)
+    assert not err and [f["target"] for f in found] == [t] and found[0]["confirmed"]
+    votes[:] = [flag, clean, clean]                         # one judgment of three
+    assert R.recheck_item(st, "premise", t) == ([], [], False)
+
+
 # ── the Junction 9 editing test's fixes (2026-11-02) ────────────────────────
 
 @needs_pf
