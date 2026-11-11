@@ -1,4 +1,6 @@
 """Shared test helpers: tests that need probability-flow 1.x skip without it."""
+import os
+
 import pytest
 
 try:
@@ -8,6 +10,10 @@ except ImportError:          # pragma: no cover - depends on the environment
     pf, HAVE_PF = None, False
 
 needs_pf = pytest.mark.skipif(not HAVE_PF, reason="needs probability-flow 1.x")
+
+#: probability-flow's own hand-authored examples, beside its package ("" without pf)
+PF_EXAMPLES = (os.path.join(os.path.dirname(pf.__file__), "..", "examples")
+               if pf else "")
 
 
 # ── clients (cleanup F6: one copy each) ────────────────────────────────────

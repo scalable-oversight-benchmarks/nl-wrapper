@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+from _support import PF_EXAMPLES
 
 from nl_wrapper import annotate, pipeline, qc, reasons
 from nl_wrapper import describe as D
@@ -423,7 +424,7 @@ def test_a_surviving_collision_gets_a_second_repair_round():
 NOLOG = {"log": lambda *_: None}
 
 
-TWELVE = Path("/Users/chatrik/Claude/probability-flow/examples/twelve-angry-men.json")
+TWELVE = Path(PF_EXAMPLES) / "twelve-angry-men.json"
 
 
 # the leak words the user named (ruling 2026-10-12), plus the review case

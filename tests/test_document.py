@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 import pytest
-from _support import HAVE_PF, needs_pf, pf
+from _support import HAVE_PF, PF_EXAMPLES, needs_pf, pf
 
 from nl_wrapper import calibration as C
 from nl_wrapper import causal_graph as cg
@@ -43,10 +43,6 @@ def _failing_rows(rows, check):
         except (AssertionError, pytest.fail.Exception) as e:
             wrong[row] = str(e) or "assertion failed"
     return wrong
-
-
-PF_EXAMPLES = (os.path.join(os.path.dirname(pf.__file__), "..", "examples")
-               if pf else "")
 
 
 @needs_pf

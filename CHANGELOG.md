@@ -58,6 +58,10 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Tests (patch, a move): the tests find probability-flow's own examples
+  beside its package (`_support.PF_EXAMPLES`), one copy for the two test
+  files that read them. One test named them by an absolute path on the
+  author's machine and skipped itself everywhere else.
 - Numbers (patch, a fix): a factor too small for four decimals keeps its
   digits. A report that cuts its claim's odds 140,000 times over (a
   likelihood of one in a million; benchmark-1 v2.5 has 18 such reports,
