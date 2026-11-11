@@ -325,6 +325,19 @@ def _same(a, b):
     return 2 * len(ta & tb) > max(len(ta), len(tb))
 
 
+def _record_for(recs, probe):
+    """The record a sighting joins: of those it is one defect with
+    (`_same`), the one that already holds a finding on exactly its items,
+    else the first. An edit gate's verdict and a re-check are sightings of
+    a finding some record holds, so they reach THAT record: by the first
+    match alone, a verdict on one report went to an earlier record a later
+    reading had widened to three reports, and the finding it judged stayed
+    "not re-checked" (nested-1008, 2026-11-11)."""
+    same = [r for r in recs if _same(r["_probe"], probe)]
+    exact = [r for r in same if frozenset(probe["raw"]) in r["_held"]]
+    return (exact or same or [None])[0]
+
+
 def _voices(reader, ref, f, c, current, version):
     """One reading's judgments on a finding: the reading that raised it
     and, when it was put to the confirmers, their verdict. A re-check
@@ -401,12 +414,12 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
             continue              # a later round's reading of a text that never shipped
         probe = {"kind": kind, "raw": _norm_items(here.reader, f.get("items"))}
         # a problem an edit made is never the finding the edit fixed
-        rec = None if made_for else next((x for x in out if _same(x["_probe"], probe)), None)
+        rec = None if made_for else _record_for(out, probe)
         if rec is None and reader is None and not made_for:
             continue              # a re-check of a finding this case never had
         if rec is None:
             rec = {"kind": kind, "_probe": probe, "_f": f, "_current": current,
-                   "judgments": [], "attempts": []}
+                   "_held": set(), "judgments": [], "attempts": []}
             if made_for:
                 rec["_made"] = (f"Made by round {v}'s edit for {made_for}, which was kept: "
                                 f"it fixed a graver finding.")
@@ -414,12 +427,13 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
         elif reader is not None and (current or not rec["_current"]):
             # the latest reading, of the shipped text when there is one
             rec.update(kind=kind, _f=f, _probe=probe, _current=current)
+        rec["_held"].add(frozenset(probe["raw"]))
         rec["judgments"] += _voices(reader, ref, f, c, current, v)
         if attempt and attempt["round"] <= shipped:
             rec["attempts"].append(attempt)
     for rec in out:
         f = rec.pop("_f")
-        rec.pop("_probe"), rec.pop("_current")
+        rec.pop("_probe"), rec.pop("_current"), rec.pop("_held")
         # the finding as its latest reading stated it: what a re-check asks
         rec["finding"] = {k: f.get(k) for k in ("severity", "category", "items",
                                                  "why_it_misleads", "quote")}

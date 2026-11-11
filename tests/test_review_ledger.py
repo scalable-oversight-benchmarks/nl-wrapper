@@ -272,6 +272,42 @@ def test_the_reviews_files(decorated):
 
 
 @needs_pf
+def test_a_verdict_reaches_the_record_of_the_finding_it_judged(decorated):
+    """nested-1008, 2026-11-11: a finding on one report was edited and
+    judged gone, at the edit gate and again on the shipped case, and still
+    ended "not re-checked". An earlier record, widened by a later reading
+    to three reports, held that report too, and took both verdicts. A
+    verdict goes to the record that holds a finding on exactly its
+    items."""
+    i, d0 = decorated
+    A, B, G, H = (i[k] for k in "ABGH")
+    one, two, three = f"{A}->{H}", f"{B}->{H}", f"{G}->{H}"
+    d1 = _rewritten(d0, G, H)
+    wide = _f("F1", "major", "mechanism", [one, two])
+    narrow = _f("F2", "major", "mechanism", [three])
+    widened = _f("X1", "major", "mechanism", [one, two, three])
+    yes = _conf(True, 2, 2, "major")
+    round1 = _round([wide, narrow, widened], {"F1": yes, "F2": yes, "X1": yes},
+                    [_row("F2", "major", "mechanism", [three], "committed", "fixed")])
+    gone = {"finding": narrow, "conf": _conf(False, 0, 2), "at": "gate", "stands": True}
+    led = L.build([d0, d1], [round1], 1, [{}], sweep_final={}, pre_final={}, rechecks=[[gone]])
+    by = {len(r["finding"]["items"]): r for r in led["records"]}
+    assert sorted(by) == [1, 3]
+    assert by[1]["status"] == "fixed"
+    assert by[1]["judgments"][-1]["by"] == "the judges of round 1's edit: 0 of 2"
+    assert not any("judges" in j["by"] for j in by[3]["judgments"])
+    # the same for the shipped case's re-check, which asks by the record's own finding
+    first = L.build([d0, d1], [round1], 1, [{}], sweep_final={}, pre_final={})
+    todo = next(r for r in first["records"] if r["finding"]["items"] == [three])
+    assert todo["status"] == "not_rechecked"
+    led = L.build([d0, d1], [round1], 1, [{}], sweep_final={}, pre_final={},
+                  rechecks=[[{"finding": todo["finding"], "conf": _conf(False, 0, 2)}]])
+    by = {len(r["finding"]["items"]): r for r in led["records"]}
+    assert by[1]["status"] == "fixed"
+    assert not any("re-check" in j["by"] for j in by[3]["judgments"])
+
+
+@needs_pf
 def test_a_re_check_settles_a_finding_an_edit_changed(decorated):
     """D-178: a finding whose text an edit changed is judged again on the
     new text. Judged gone, it is fixed and leaves the issues file; judged

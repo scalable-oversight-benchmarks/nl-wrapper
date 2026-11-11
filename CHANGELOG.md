@@ -56,6 +56,20 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
+## Unreleased
+
+- Review (patch, a fix): an edit gate's verdict and the shipped case's
+  re-check reach the ledger record of the finding they judged. A verdict
+  joined the FIRST record it could be one defect with; when a later
+  reading had widened an earlier record to hold the same item, that
+  record took the verdict, and the finding it was made for ended "not
+  re-checked" though it had been judged gone twice (nested-1008,
+  2026-11-11). Every sighting now joins the record that already holds a
+  finding on exactly its items, else the first as before. On the four
+  1.2.0 reviews this changes two ledgers: the not-re-checked issue is
+  fixed, and one record that had gathered findings on two links is two
+  records, one a link.
+
 ## 1.2.0 (2026-11-11)
 
 The user's ruling, 2026-11-10: this release is 1.2.0 though the issues
