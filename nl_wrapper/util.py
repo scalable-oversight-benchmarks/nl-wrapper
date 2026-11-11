@@ -76,14 +76,57 @@ def call_slot():
         yield
 
 
+#: the usage counters of the tasks the current context is inside, the
+#: outermost first (`ThreadPool` opens one per task)
+_USAGE = contextvars.ContextVar("nl_wrapper_usage", default=())
+
+
+class _Usage:
+    """What one task and the tasks it started have used."""
+
+    def __init__(self):
+        self.lock, self.n = threading.Lock(), {}
+
+    def add(self, amounts):
+        with self.lock:
+            for k, v in amounts.items():
+                self.n[k] = self.n.get(k, 0) + v
+
+
+def count_usage(**amounts):
+    """One call's usage ({key: amount}), counted for every task the calling
+    context is inside. Every client calls it where it adds to its own
+    totals (`LLMClient.count`)."""
+    for u in _USAGE.get():
+        u.add(amounts)
+
+
+def task_usage():
+    """What the current `ThreadPool` task and the tasks it started have
+    used so far ({key: amount}, only the keys counted), or None outside
+    any task. Work running beside the task, in another one, is not in it:
+    a step that measures itself by two readings of the client's whole
+    total counted a parallel step's calls as its own."""
+    mine = _USAGE.get()
+    if not mine:
+        return None
+    with mine[-1].lock:
+        return dict(mine[-1].n)
+
+
 class ThreadPool(ThreadPoolExecutor):
     """A ThreadPoolExecutor whose tasks run in a copy of the submitting
     thread's context (contextvars): the call label (`client.call_context`)
     set where the work is handed out holds in its workers, and a label one
-    worker sets stays its own (stage 3's sweep beside the cold read)."""
+    worker sets stays its own (stage 3's sweep beside the cold read). Each
+    task has a usage counter of its own (`task_usage`), inside its
+    submitter's."""
 
     def submit(self, fn, /, *args, **kwargs):
-        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
+        def task():
+            _USAGE.set((*_USAGE.get(), _Usage()))
+            return fn(*args, **kwargs)
+        return super().submit(contextvars.copy_context().run, task)
 
 
 def pmap(thunks, workers, prime=False):

@@ -45,6 +45,43 @@ def _mock(kind, schema, system, user):
     return "pong"
 
 
+def test_a_step_counts_its_own_calls_not_the_work_beside_it():
+    """Usage was read off the client's whole total, so a step that measured
+    itself by two readings counted every call a parallel step made in
+    between (the sweep beside the cold review: about 1 golden run in 10).
+    `usage_here` is the current task's own count, its sub-tasks included;
+    outside any task it is the whole total."""
+    c = LLMClient(mock=_mock)
+
+    def call():
+        c.structured(kind="annotate", schema=NodeAnnotationWithFactors, system="s", user="u")
+    first_done, second_read = threading.Event(), threading.Event()
+
+    def one():                       # one call, while the other step is mid-measure
+        second_read.wait(5)
+        u0 = c.usage_here()
+        call()
+        first_done.set()
+        return c.usage_here()["calls"] - u0["calls"]
+
+    def two():                       # three calls, one of them in a sub-task
+        u0 = c.usage_here()
+        second_read.set()
+        first_done.wait(5)
+        call(), call()
+        with util.ThreadPool(max_workers=1) as inner:
+            inner.submit(call).result()
+        return c.usage_here()["calls"] - u0["calls"]
+    call()                           # before either step: in neither's count
+    u0 = c.usage_here()
+    with util.ThreadPool(max_workers=2) as ex:
+        a, b = ex.submit(one), ex.submit(two)
+        assert (a.result(), b.result()) == (1, 3)
+    assert c.usage_here()["calls"] - u0["calls"] == 4
+    assert c.usage_here() == c.usage_total() and c.usage_total()["calls"] == 5
+    assert set(util.ThreadPool(max_workers=1).submit(c.usage_here).result()) == set(u0)
+
+
 def test_the_mock_needs_no_key_and_a_real_client_names_it(monkeypatch):
     """Mock path: no provider key needed; structured calls and usage work.
     Anthropic is the only provider: its default model, an explicit model

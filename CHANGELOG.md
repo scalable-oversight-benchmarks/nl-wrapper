@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Usage (patch, a fix): a step counts its own calls. Each step measured
+  itself by two readings of the client's whole total, so calls made by
+  work running beside it were counted as its own: the review's sweep took
+  the cold review's calls (an end-of-phase `calls` of 2 for 1, about one
+  mock run in ten). Every `util.ThreadPool` task now has a usage count of
+  its own, its sub-tasks included; `client.usage_here()` reads it, and
+  the stage-2 passes and the review's rounds measure with it. A client
+  counts through `LLMClient.count`, the one place usage is added (the
+  harness's client too: claude-code-harness needs its matching commit).
+  `usage_total()` and the run's totals are unchanged.
 - Review (patch, a fix): an edit gate's verdict and the shipped case's
   re-check reach the ledger record of the finding they judged. A verdict
   joined the FIRST record it could be one defect with; when a later

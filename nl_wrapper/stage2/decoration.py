@@ -165,7 +165,9 @@ class Decoration(Phases, Texts):
         self._setctx(label)
 
     def usage(self):
-        u = self.client.usage_total()
+        """What this work has used so far (`client.usage_here`: the sweep
+        beside the cold review counts its own calls only)."""
+        u = self.client.usage_here()
         return {**{k: u.get(k, 0) for k in USAGE_KEYS}, "cost": u["cost"]}
 
     @staticmethod

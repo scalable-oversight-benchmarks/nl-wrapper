@@ -75,7 +75,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
     pre_final = (qc_report or {}).get("final") or {}
     st.pre_final = pre_final                       # the sweep keeps what it does not re-judge
     st.case0 = strip_for_cold(document)            # the edit gate's judges read this case
-    u0 = d.client.usage_total()
+    u0 = d.client.usage_here()
     d.ctx("review:setup")
     leg = legality(d)
     step1 = _step1(st, document, pre_final, leg, progress, plan_from, cold)
@@ -228,7 +228,7 @@ def _sweep_and_cold(st, new_doc, state, progress):
 
 def _review_record(st, result, plist, planned, swept, cold_after, report, u0):
     """The round's review.json record."""
-    u1 = st.d.client.usage_total()
+    u1 = st.d.client.usage_here()
     return {
         "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
@@ -342,7 +342,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         results.append(res)
         # the cold read's critical and major findings, confirmed (Q34): the
         # rounds table's count; the last round's are the outsider file's
-        u0 = d.client.usage_total()
+        u0 = d.client.usage_here()
         cold_conf = confirm_last_cold(d, res, progress, log=log)
         confs.append(cold_conf)
         # whether the round's own edits worked: the edit gate's verdicts
@@ -351,7 +351,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         rechecks.append(gate_verdicts(res))
         label_edits(res, history, k,
                     _ledger(document, qc_report, results, k, confs, rechecks))
-        conf_usage.append(_usage_delta(u0, d.client.usage_total()))
+        conf_usage.append(_usage_delta(u0, d.client.usage_here()))
         if out is not None:
             for name, text in output_files(res["document"], res["review"], res["qc_report"],
                                            res.get("markdown"), round_no=k).items():
@@ -455,9 +455,9 @@ def _close_review(d, document, qc_report, results, table, histories, stopped, co
         log(f"review: shipping round {b + 1}'s case — the least left open by the ledger "
             f"({mine['critical']} critical and {mine['major']} major unresolved, against "
             f"{final['critical']} and {final['major']} after round {len(results)})")
-    u0 = d.client.usage_total()
+    u0 = d.client.usage_here()
     rechecks[b] += recheck_shipped(d, last["next_document"], ledgers[b], progress, log)
-    conf_usage = sum_usage([conf_usage, _usage_delta(u0, d.client.usage_total())])
+    conf_usage = sum_usage([conf_usage, _usage_delta(u0, d.client.usage_here())])
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
               "plan_entries": history.plan_edits, "shipped_round": b + 1,
               "earlier_rounds": [r["review"] for r in results[:b]],
@@ -688,7 +688,7 @@ def _report_only(st, document, qc_report, plist, result, u0):
     legality but never staged; no permission check, no sweep, no cold
     review after edits. The document is returned unchanged."""
     _units, planned = prescreen(st, result)
-    u1 = st.d.client.usage_total()
+    u1 = st.d.client.usage_here()
     review = {
         "report_only": True,
         "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,

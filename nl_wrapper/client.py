@@ -56,7 +56,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
 from .salvage import repair_structured, schema_retry_line
-from .util import call_slot, call_with_retries
+from .util import call_slot, call_with_retries, count_usage, task_usage
 
 # provider -> its default model + the env var holding its key. The orchestral
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
@@ -85,6 +85,18 @@ LOG_FIELDS = [
 #: the stage/round label of the calls made in the current context (thread,
 #: or a util.ThreadPool task): `set_context` sets it, the call log reads it
 _CALL_CONTEXT = contextvars.ContextVar("nl_wrapper_call_context", default=None)
+
+
+def usage_here(client):
+    """`LLMClient.usage_here`, for any client with `usage_total`."""
+    mine = task_usage()
+    if mine is None:
+        return client.usage_total()
+    return {**_NO_USAGE, **mine}
+
+
+#: `usage_total`'s keys, at zero
+_NO_USAGE = {"calls": 0, "in": 0, "out": 0, "cache_write": 0, "cache_read": 0, "cost": 0.0}
 
 
 def call_context(default=""):
@@ -331,17 +343,24 @@ class LLMClient:
         return kw
 
     # ── running usage / cost ─────────────────────────────────────────────
+    def count(self, *, calls=1, tin=0, tout=0, cache_write=0, cache_read=0, cost=0.0):
+        """Count one call's usage: in this client's totals, and for every
+        task the call was made in (`util.count_usage`). The ONE place usage
+        is added; a backend that subclasses this client counts through it
+        too (the harness's)."""
+        amounts = {"calls": calls, "in": tin, "out": tout, "cache_write": cache_write,
+                   "cache_read": cache_read, "cost": cost}
+        with self._log_lock:
+            for k, v in amounts.items():
+                self._totals[k] += v
+        count_usage(**amounts)
+
     def _accrue(self, agent) -> None:
         tin, tout, cw, cr = _last_usage(agent)
-        with self._log_lock:
-            self._totals["calls"] += 1
-            self._totals["in"] += tin
-            self._totals["out"] += tout
-            self._totals["cache_write"] += cw
-            self._totals["cache_read"] += cr
-            # cost from orchestral's per-Agent accounting; a fresh Agent per
-            # call means get_total_cost() is exactly this call's cost.
-            self._totals["cost"] += float(agent.get_total_cost())
+        # cost from orchestral's per-Agent accounting; a fresh Agent per
+        # call means get_total_cost() is exactly this call's cost.
+        self.count(tin=tin, tout=tout, cache_write=cw, cache_read=cr,
+                   cost=float(agent.get_total_cost()))
 
     def usage_total(self):
         """Cumulative ``{calls, in, out, cache_write, cache_read, cost}``.
@@ -350,6 +369,13 @@ class LLMClient:
         tokens — the true input volume is in + cache_write + cache_read."""
         with self._log_lock:
             return dict(self._totals)
+
+    def usage_here(self):
+        """`usage_total`'s shape for the calls made by the current task and
+        the tasks it started (`util.task_usage`); the whole total outside
+        any task. What a step reads twice to measure itself: work running
+        beside it, in another task, is not counted as its own."""
+        return usage_here(self)
 
     # ── CSV logging ──────────────────────────────────────────────────────
     def set_context(self, label):
@@ -398,8 +424,7 @@ class LLMClient:
         start = time.monotonic()
         if self._mock is not None:
             out = self._mock(kind=kind, schema=schema, system=system, user=user)
-            with self._log_lock:
-                self._totals["calls"] += 1
+            self.count()
             self._log(kind=kind, mode="mock", output_kind="structured",
                       system=system, user=user, output=_to_text(out),
                       duration_s=round(time.monotonic() - start, 3))
@@ -652,6 +677,10 @@ class ModelRouter:
         if "cost" in tot:
             tot["cost"] = round(tot["cost"], 6)
         return tot
+
+    def usage_here(self):
+        """`LLMClient.usage_here`, over every client routed to."""
+        return usage_here(self)
 
     def usage_by_model(self):
         """{"provider/model": usage_total} per underlying client."""
