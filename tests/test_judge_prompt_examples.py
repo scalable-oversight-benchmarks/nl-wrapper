@@ -23,9 +23,18 @@ def test_the_dry_run_plans_every_good_example_or_says_why_not():
     assert all(r["label"] == "good" for r in rows if r["id"] in planner.planned)
     assert len(planner.planned) >= 60          # 73 of 82 at G9 (2026-11-07)
     said = []
-    _per, total = J.print_plan(planner, said.append)
+    per, total = J.print_plan(planner, said.append)
     assert total["lo"] <= total["point"] <= total["hi"]
     assert any("TOTAL" in line for line in said)
+    # the checks stage 2 gained after the first build are planned where an
+    # example's case meets them in a run: a claim beside a question in
+    # dispute it has no link to (the hypothesis tie), a claim of a link
+    # (the unstated premise). No example gives two causes unequal strengths
+    # or a gate a claim behind it, and the plan says so
+    assert {"hyp_tie", "premise", "cause_order", "gate_strand"} <= set(J.CHECKS)
+    assert "hyp_tie" in planner.planned["claims-73"]
+    assert per["hyp_tie"]["cases"] >= 3 and per["premise"]["cases"] >= 10
+    assert any("no registered example's case meets: cause_order, gate_strand" in x for x in said)
 
 
 @needs_pf

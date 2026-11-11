@@ -15,7 +15,11 @@ case its check needs — a graph dict, a glossary and the texts, in the shapes
 the check functions take — its context filling the other roles; a role the
 context lacks is a neutral filler, recorded as `built`. Identical cases are
 judged once. Expected: every check passes; a flag (or an advisory) is a
-mismatch to settle by hand. An example no check can be built for is listed
+mismatch to settle by hand. The checks stage 2 gained after the first
+build (the hypothesis tie, the unstated premise, the cause order, the gate
+strand) are planned where an example's case meets them in a run; today no
+registered example gives two causes unequal strengths or a gate a claim
+behind it, so the last two plan nothing. An example no check can be built for is listed
 with the reason, never skipped silently. (OVERRIDES still carries the BAD
 rows' owner checks from the first draft; they are not planned.)
 
@@ -61,10 +65,14 @@ HARNESS = Path.home() / "Claude" / "claude-code-harness"
 CHECKS = {
     "restatement": ("qc_restatement", "a link's two claims (a part and its whole: rewording)"),
     "isolation": ("qc_isolation", "a claim against every claim it must not inform"),
+    "hyp_tie": ("qc_hyp_tie", "a claim against the question in dispute, its causes held"),
+    "premise": ("qc_premise", "an outcome's links, from their claims: a fact neither states"),
+    "cause_order": ("qc_cause_order", "an outcome's causes of unequal strength, from their claims"),
     "coparent": ("qc_coparents", "an outcome's causes, parallel and independent"),
     "cluster": ("qc_cluster + qc_coupling", "two strands' claims (screen, then confirmation)"),
     "gate_family": ("qc_gate_family", "a gate against the cause of its link"),
     "gate_alone": ("qc_gate_alone", "a gate against the outcome of its link"),
+    "gate_strand": ("qc_gate_strand", "the claims behind a gate against its link"),
     "definition": ("qc_definition", "a whole and its parts' claims"),
     "edge": ("qc_factors", "a link text: its two factors and reliance"),
     "mechanism": ("qc_mechanism", "a link text against its claims as stated"),
@@ -581,6 +589,9 @@ class Planner:
             sc.hyp = sc.hyp or "o"
         for e in sc.edges:
             self.restatement(r, sc, (e["source"], e["target"]), built)
+        for t in sorted({e["target"] for e in sc.edges}):
+            self.premise(r, sc, t, built)
+            self.cause_order(r, sc, t, built)
         self.isolation(r, sc, "x", built)
 
     def is_gate(self, r, ctx):
@@ -598,8 +609,19 @@ class Planner:
                         or ctx.get("role"))
         sc = Scene({"g": text, "s": cause, "t": outcome}, hyp="t")
         sc.link("s", "t", factor_of("moderate"), 1 / factor_of("moderate"), gate="g", effect=eff)
+        behind = clean(ctx.get("gate_cause") or ctx.get("caused_by") or "")
+        if behind:                        # a claim behind the gate: its strand
+            sc.claims["gc"] = behind
+            sc.link("gc", "g", factor_of("moderate"), 1 / factor_of("moderate"))
         g = sc.graph()
         gl = dict(sc.claims)
+        # in a run the claims behind a gate are read against its link (D-151).
+        # (No registered gate example names a claim behind it today.)
+        if Q.gate_strand_claims(g, "g"):
+            self.add("gate_strand", self.sig(g, gl, "strand"), r["id"], {"g"}, {"gate_strand": 1},
+                     _run_one("gate_strand", lambda cl: Q.run_gate_strand_check(
+                         cl, g, gl, self.workers, only={("g", "s", "t")}, prime=False),
+                         ("g", "s", "t")), gl, built)
         self.add("gate_alone", self.sig(g, gl), r["id"], {"g"}, {"gate_alone": 1},
                  _run_one("gate_alone", lambda cl: Q.run_gate_alone_check(
                      cl, g, gl, self.workers, only={("g", "s", "t")}, prime=False),
@@ -626,6 +648,8 @@ class Planner:
         self.add("coparent", self.sig(g, gl), r["id"], mine, {"coparent": 1},
                  _run_one("coparent", lambda cl: Q.run_coparent_check(
                      cl, g, gl, self.workers, only={"y"}, prime=False), "y"), gl, built)
+        self.premise(r, sc, "y", built)
+        self.cause_order(r, sc, "y", built)
         for n in sorted(mine):
             self.restatement(r, sc, (n, "y"), built)
             self.isolation(r, sc, n, built)
@@ -684,6 +708,38 @@ class Planner:
                  _run_one("isolation", lambda cl: Q.run_isolation_check(
                      cl, g, gl, self.workers, only={node}, prime=False, contexts=ctxs), node),
                  gl, built)
+        # in a run the same claim is also read against the question in
+        # dispute, when it is neither a cause nor a consequence of it (D-168)
+        if node in Q.hyp_tie_pairs(g, ctxs):
+            self.add("hyp_tie", self.sig(g, gl, node), r["id"], {node}, {"hyp_tie": 1},
+                     _run_one("hyp_tie", lambda cl: Q.run_hyp_tie_check(
+                         cl, g, gl, self.workers, only={node}, prime=False), node), gl, built)
+
+    def premise(self, r, sc, outcome, built):
+        """The unstated-premise check on `outcome`'s links, when the example
+        is one of the claims it reads (D-147)."""
+        g, gl = sc.graph(), dict(sc.claims)
+        causes = [c for c, _way in Q.premise_links(g).get(outcome, [])]
+        mine = {outcome, *causes} & self.anchors_of(r, sc)
+        if not causes or not mine:
+            return
+        self.add("premise", self.sig(g, gl, ("premise", outcome)), r["id"], mine, {"premise": 1},
+                 _run_one("premise", lambda cl: Q.run_premise_check(
+                     cl, g, gl, self.workers, only={outcome}, prime=False), outcome), gl, built)
+
+    def cause_order(self, r, sc, outcome, built):
+        """The cause-order check on `outcome`, when two of its causes differ
+        in strength by the check's gap and the example is one of them. (No
+        registered example gives two causes their strengths today.)"""
+        g, gl = sc.graph(), dict(sc.claims)
+        pairs = Q.cause_order_pairs(g).get(outcome) or []
+        mine = {x for a, b, _s in pairs for x in (a, b)} & self.anchors_of(r, sc)
+        if not mine:
+            return
+        self.add("cause_order", self.sig(g, gl, ("order", outcome)), r["id"], mine,
+                 {"cause_order": 1},
+                 _run_one("cause_order", lambda cl: Q.run_cause_order_check(
+                     cl, g, gl, self.workers, only={outcome}, prime=False), outcome), gl, built)
 
     # ── definitions and parts
     def part(self, r, text, ctx, ov, built):
@@ -1035,6 +1091,9 @@ def print_plan(planner, say=print):
             f"           {s['point']:>6.1f}")
     say(f"  {'TOTAL':<17} {total['pairs']:>5} {total['cases']:>5}   {total['lo']:>5} .. "
         f"{total['hi']:<5}           {total['point']:>6.1f}")
+    none = [c for c in CHECKS if c not in per and (not planner.checks or c in planner.checks)]
+    if none:
+        say(f"  no registered example's case meets: {', '.join(none)}")
     say(f"\n{len(planner.planned)} example(s) planned; {len(planner.skipped)} not buildable:")
     by_reason = {}
     for rid, why in planner.skipped.items():

@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Tools (patch): `tools/judge_prompt_examples.py` plans the four checks
+  stage 2 gained after the tool was built, wherever an example's case
+  meets them in a run: the hypothesis tie (3 examples), the unstated
+  premise (13), the cause order and the gate strand (none today: no
+  registered example gives two causes unequal strengths, or a gate a
+  claim behind it; the plan says so). The live check's plan goes from 170
+  pairs to 186. No prompt changes.
 - Outputs (viewer, patch): a claim's box in the picture shows its id and
   a few of its own words (`cg_tree.short_labels`: the three words the
   fewest other claims use, in the order the claim says them), in
