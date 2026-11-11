@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor): an edit that left its finding standing always gets its
+  second attempt. 1.2.0 skipped it when the edit had changed none of the
+  texts its finding names (D-194); that test called a gate-text rewrite
+  a miss for a finding naming the gate claim and its link (nested-1008),
+  and the user dropped it (2026-11-11) rather than widen it. The reviewer
+  is no longer told of that reason. With this entry the next release is
+  1.3.0.
 - Usage (patch, a fix): a step counts its own calls. Each step measured
   itself by two readings of the client's whole total, so calls made by
   work running beside it were counted as its own: the review's sweep took

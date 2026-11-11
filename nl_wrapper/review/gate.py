@@ -11,10 +11,6 @@ from .prompts import gate_note
 from .state import UnitFailed
 from .sweep import document_text, strip_for_cold
 
-#: added to a gate failure's reason when the edit changed no text its
-#: finding names (the next round's reviewer reads it, D-194)
-MISSED = " (the edit changed none of the texts the finding names)"
-
 
 def baseline(st):
     """The round's starting case, as the round's confirmations read it
@@ -26,13 +22,7 @@ def baseline(st):
         st.texts0 = review_ledger.Version(st.case0).texts()
 
 
-def texts_now(st):
-    """Every text of the case as the state now holds it ({label: text}):
-    what a unit finds, for `judge` to tell what the unit itself changed."""
-    return review_ledger.Version(document_text(st)).texts()
-
-
-def judge(st, unit, new_doc, before=None):
+def judge(st, unit, new_doc):
     """Each finding the unit was made for, put to the confirmers on the
     case as the unit leaves it: the round's starting case (the prompt) with
     every text and number changed since in the message (`gate_note`), and
@@ -45,10 +35,7 @@ def judge(st, unit, new_doc, before=None):
     finding was minor, it fails the unit; confirmed MINOR for a critical or
     major finding, the edit is kept and the problem recorded (`"kept"`).
     No verdict (the calls failed twice) lets it stand: the
-    shipped case's re-check asks again. `before` (`texts_now`, taken before
-    the unit ran): a unit that left its finding standing and changed NONE
-    of the texts the finding names gets no second attempt (`again` False,
-    D-194): the same edit cannot reach the defect. Returns [{"finding", "conf", "purview"}],
+    shipped case's re-check asks again. Returns [{"finding", "conf", "purview"}],
     `purview` the hash of what the verdict rests on (D-181)."""
     findings = list({p.finding.id: p.finding for p in unit}.values())
     now = review_ledger.Version(document_text(st, doc=new_doc))
@@ -74,7 +61,7 @@ def judge(st, unit, new_doc, before=None):
     st.d.ctx("review:gate")
     got = confirm_findings(st, st.case0, asked, workers=st.d.workers, only=True, note=notes)
     st.d.ctx("review:edits")
-    out, standing, reached = [], [], False
+    out, standing = [], []
     worst = len(SEVERITY_RANK)
     for f in findings:
         c = got[f.id]
@@ -83,8 +70,6 @@ def judge(st, unit, new_doc, before=None):
                           <= SEVERITY_RANK.get(f.severity, worst)):
             standing += [" ".join(v["reason"].split()) for v in c["verdicts"]
                          if v.get("real") and v.get("reason")] or ["the defect is still there"]
-            reached |= before is None or any(
-                before.get(k) != v for k, v in now.texts_of(dumps[f.id]).items())
     created = []
     for fid, p in feared.items():
         c = got[fid]
@@ -103,14 +88,9 @@ def judge(st, unit, new_doc, before=None):
     if standing or created:
         why, new = list(dict.fromkeys(standing)), list(dict.fromkeys(created))
         said = " | ".join(why)
-        # the edit changed no text its finding names: written again, the
-        # same edit cannot reach the defect
-        missed = bool(why) and not new and not reached
         raise UnitFailed(
             (f"the edit left its finding standing: {said}" if why else "")
-            + (MISSED if missed else "")
             + ("; " if why and new else "")
             + (f"the edit created a new problem: {' | '.join(new)}" if new else ""),
-            feedback="\n".join([*why, *(f"it created a new problem: {x}" for x in new)]),
-            again=not missed)
+            feedback="\n".join([*why, *(f"it created a new problem: {x}" for x in new)]))
     return out

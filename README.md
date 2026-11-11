@@ -319,8 +319,7 @@ A **round**:
   edit gate). An edit that fails either is undone and made once more, its
   writer told what was wrong; failing again, it is undone for good, and
   the same edit's writer in a later round is told what it wrote and why
-  it failed. There is no second attempt when the edit changed none of the
-  texts its finding names. A new report that is sound but reads at another
+  it failed. A new report that is sound but reads at another
   strength is kept, and its number moves to that strength. An edit that
   leaves the defect at a lower severity is kept;
 - every pipeline check re-judges what the edits changed, and a cold review

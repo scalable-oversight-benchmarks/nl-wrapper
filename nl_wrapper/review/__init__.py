@@ -91,7 +91,6 @@ from .claims import (  # noqa: F401  (the package's API)
 from .commit import (  # noqa: F401  (the package's API)
     execute_unit,
 )
-from .gate import MISSED as GATE_MISSED  # noqa: F401  (the package's API)
 from .hybrid import (  # noqa: F401  (the package's API)
     COLD_KIND,
     COLD_KIND_LAST,

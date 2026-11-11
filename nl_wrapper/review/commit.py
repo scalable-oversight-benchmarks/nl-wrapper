@@ -89,12 +89,11 @@ def execute_unit(st, unit):
         w["note"] for w in (st.history.failed_writes.get(edit_sig(p.action)) for p in unit)
         if w and w["round"] < st.history.round))
     st.retry_note = earlier
-    before = gate.texts_now(st)
     for attempt in (1, 2):
         st._unit_written, st._unit_links = set(), set()
         try:
             new_doc, numbers, structure, impact = _stage_and_write(st, unit, notes)
-            checks = gate.judge(st, unit, new_doc, before)
+            checks = gate.judge(st, unit, new_doc)
             break
         except Exception as exc:  # noqa: BLE001 — nothing half-done is committed
             note = _attempt_note(st, unit, exc, snap)

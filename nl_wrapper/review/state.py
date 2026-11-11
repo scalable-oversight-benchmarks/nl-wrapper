@@ -203,9 +203,8 @@ class UnitFailed(Exception):
     text it wrote, in the writer's words, when one more attempt told so
     might pass (a judged check on the new text, or the edit gate: D-184);
     None for a failure no rewrite answers (a limit, a lost call, a number).
-    `again` False: the feedback is for a LATER round's writer only, and
-    this round makes no second attempt (the edit gate, when the edit
-    changed no text its finding names: D-194)."""
+    `again` False: this round makes no second attempt (a new report kept
+    for its number to move, D-195)."""
 
     def __init__(self, message, feedback=None, again=True):
         super().__init__(message)

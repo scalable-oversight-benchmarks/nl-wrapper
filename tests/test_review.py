@@ -2372,13 +2372,14 @@ def test_an_edit_that_leaves_its_finding_standing_is_made_once_more_then_undone(
 
 
 @needs_pf
-def test_an_edit_that_missed_its_findings_text_is_not_made_again_this_round(plain_run,
-                                                                           tmp_path):
-    """D-194: an edit the gate judges to have left its finding standing,
-    having changed NONE of the texts the finding names (here a finding on
-    two claims, answered by a rewrite of the link between them), gets no
-    second attempt: written again, the same edit cannot reach the defect.
-    The reason says so, for the next round's reviewer."""
+def test_an_edit_that_changed_none_of_its_findings_texts_is_still_made_once_more(plain_run,
+                                                                                tmp_path):
+    """D-194 as amended 2026-11-11: an edit the gate judges to have left
+    its finding standing gets its second attempt whatever it changed (here
+    a finding on two claims, answered by a rewrite of the link between
+    them). The first build skipped it when the edit changed none of the
+    texts the finding names, and counted a gate-text rewrite as missing a
+    finding that named the gate claim and its link (nested-1008)."""
     from nl_wrapper.schemas import ConfirmVerdict
     still = ConfirmVerdict(real=True, severity="major", reason="the claim is unchanged")
     st, calls, asked = _gated(plain_run, tmp_path, lambda n: still)
@@ -2386,9 +2387,9 @@ def test_an_edit_that_missed_its_findings_text_is_not_made_again_this_round(plai
     units, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
         _finding(1, "major", ReviewAction(type="regen_relation", items=list(k)))]))
     assert R.execute_unit(st, units[0]) is False
-    assert len(asked) == 2                                  # two judges, ONE attempt
-    assert R.GATE_MISSED in units[0][0].reason
-    assert not [u for _k, u in calls if "an earlier attempt at this edit" in u]
+    assert len(asked) == 4                                  # two judges, two attempts
+    assert "changed none of the texts" not in units[0][0].reason
+    assert [u for _k, u in calls if "an earlier attempt at this edit" in u]
 
 
 @needs_pf
