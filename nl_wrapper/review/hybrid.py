@@ -63,8 +63,7 @@ def earlier_rounds_text(h):
            f"again an edit an earlier round refused only if the case has changed so that "
            f"it would now work. An edit an earlier round tried and could not carry out may "
            f"be proposed again: its writer is told what the failed attempt wrote and why "
-           f"it failed. Where the reason says the edit changed none of the texts the "
-           f"finding names, propose an edit that changes them. Earlier findings are "
+           f"it failed. Earlier findings are "
            f"context, not findings of yours: raise a problem only as the case now stands."]
     for r in h.rounds:
         out.append(f"Round {r['round']}:")
