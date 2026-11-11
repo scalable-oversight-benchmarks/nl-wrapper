@@ -86,7 +86,6 @@ from .claims import (  # noqa: F401  (the package's API)
     new_words,
     rewrite_claim_text,
     rewrite_definition,
-    subtract_only,
 )
 from .commit import (  # noqa: F401  (the package's API)
     execute_unit,
@@ -131,6 +130,7 @@ from .permission import (  # noqa: F401  (the package's API)
     permission,
 )
 from .plan import (  # noqa: F401  (the package's API)
+    MINOR_RESTRICTED,
     alternative_units,
     gate_rewrite_for,
     prescreen,

@@ -187,18 +187,23 @@ def _why_not_structure(st, f, a):
     return why
 
 
+#: the restricted edits a minor finding may take (D-203); the setting
+#: sentence and a fact replacement need a critical or major finding
+MINOR_RESTRICTED = ("rewrite_claim", "rewrite_definition", "regen_observation")
+
+
 def _why_not_edit(st, f, a, k):
     """Why a text or number edit of kind `k` is refused for finding `f`, or
     None."""
     why = check_action(st, a)
     if why is None and k in ("restricted", "number") and \
             f.severity not in ("critical", "major") and \
-            a.type not in ("rewrite_claim", "rewrite_definition"):
+            a.type not in MINOR_RESTRICTED:
         # a minor finding changes nothing a judge concludes: the model
-        # never moves for prose; a claim or definition-member edit that only
-        # REMOVES words is the exception (`subtract_only`) # D-68, G9 REV-19.
-        # A starting-credence text is a text edit, open to minor findings
-        # (D-154)
+        # never moves for prose (D-68). A claim, definition-member or
+        # report rewrite is open to it (D-203), held to the same checks as
+        # any other; a starting-credence text is a text edit, open to it
+        # already (D-154)
         why = f"{k} edits need a critical or major finding"
     cat = (f.category or "").lower()
     if why is None and k != "record" and cat in RECORD_ONLY_CATEGORIES \

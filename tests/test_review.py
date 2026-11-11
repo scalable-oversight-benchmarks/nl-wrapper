@@ -582,11 +582,12 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
         _finding(1, "critical", ReviewAction(type="rewrite_claim", items=[whole])),
         _finding(2, "major", ReviewAction(type="rewrite_claim", items=[parts[0]])),
         _finding(3, "minor", ReviewAction(type="regen_credence", items=[leaf])),
-        # a minor finding's claim edit only removes words: admitted
+        # a minor finding's claim edit is admitted like any other (D-203)
         _finding(4, "minor", ReviewAction(type="rewrite_claim", items=[leaf])),
-        # a definition member's minor edit is a rewrite_definition that only
-        # removes words, like a claim's (G9 REV-19)
+        # so is a definition member's, as a rewrite_definition
         _finding(5, "minor", ReviewAction(type="rewrite_claim", items=[parts[1]])),
+        # and a report rewrite
+        _finding(7, "minor", ReviewAction(type="regen_observation", items=[leaf])),
         # a starting-credence text is a text edit, open to a minor finding
         # and taking no restricted slot (D-149, D-154)
         ReviewFinding(id="F6", severity="minor", category="credence_text", items=[leaf],
@@ -597,9 +598,11 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
     assert by["F1"].action.type == by["F2"].action.type == "rewrite_definition"
     assert by["F3"].status == "pending" and by["F6"].status == "pending"
     assert R.action_kind(by["F6"].action) == "edge_text"
-    assert by["F4"].status == "pending" and R.subtract_only(by["F4"])
+    assert by["F4"].status == "pending"
     assert by["F5"].status == "pending" and by["F5"].action.type == "rewrite_definition"
-    assert R.subtract_only(by["F5"])
+    assert by["F7"].status == "pending" and by["F7"].action.type == "regen_observation"
+    assert set(R.MINOR_RESTRICTED) == {"rewrite_claim", "rewrite_definition",
+                                       "regen_observation"}
     # insinuation and era findings are advisory: recorded only
     findings = [ReviewFinding(id=f"E{i}", severity="major", category=cat, items=[leaf],
                               action=ReviewAction(type="rewrite_claim", items=[leaf]))
@@ -1103,11 +1106,12 @@ def test_a_reworded_claims_link_texts_are_fitted_not_written_anew(plain_run, tmp
 
 
 @needs_pf
-def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_words(
+def test_a_claim_rewrites_new_words_are_checked_whatever_the_findings_severity(
         plain_run, tmp_path):
-    """A major finding's claim rewrite may add words, held to the claim-edit
-    check under every verdict and failed only by a claim it NEWLY informs;
-    a minor finding's only removes words."""
+    """A claim rewrite may add words, held to the claim-edit check under
+    every verdict and failed only by a claim it NEWLY informs; a minor
+    finding's is the same passage edit (D-203: it used to only remove
+    words)."""
     from nl_wrapper.schemas import ClaimEditCheck
     assert R.new_words("The ferry crossed at dawn", "The ferry crossed") == []
     assert R.new_words("the boat left the mill", "the boats left the granary") == ["granary"]
@@ -1160,10 +1164,9 @@ def test_a_claim_rewrites_new_words_are_checked_and_a_minor_one_only_removes_wor
             units, _ = _run(st, _finding(1, "minor",
                                          ReviewAction(type="rewrite_claim", items=[x])))
             ok = R.execute_unit(st, units[0])
-            assert "replace nothing and add nothing" in seen[0]
-            if new_words:
-                assert not ok and "only removes words" in units[0][0].reason
-            else:
+            assert "change only the words at fault" in seen[0]
+            assert "only removes words" not in (units[0][0].reason or "")
+            if not new_words:
                 assert ok and st.d.glossary[x] == after
                 assert st.edits[-1]["claim_checks"][x]["kind"] == "subtractive"
     failed |= _failing_rows([(f"minor, new_words={n}", n) for n in (False, True)],
@@ -1353,15 +1356,15 @@ def test_a_review_claim_edit_has_one_anchor_by_its_mode(plain_run, tmp_path, mon
     d.repair_anchor = lambda x, how: stage2.Decoration.repair_anchor(d, x, how)
     d.set_text = lambda k, v: d.glossary.__setitem__(k[1], v)
     st = SimpleNamespace(d=d, edited=set(), claim_modes={}, say=lambda m: None)
-    for mode in ("passage", "remove", "replace"):
+    for mode in ("passage", "replace"):
         R.rewrite_claim_text(st, "K", "- note\n" + R.CLAIM_RULES[mode], mode=mode)
-    (p, pm, pmat), (r, rm, rmat), (x, xm, xmat) = calls
+    (p, pm, pmat), (x, xm, xmat) = calls
     assert "leave the rest of your claim as written" in p and pmat
-    assert "PLANNED MATERIAL" not in r and rmat
     assert "PLANNED MATERIAL" not in x and xmat is False
-    assert pm == rm == xm == "passage"
+    assert pm == xm == "passage"
+    assert sorted(R.CLAIM_RULES) == ["passage", "replace"]
     assert all(rule.endswith(".") for rule in R.CLAIM_RULES.values())
-    assert "Change only what this finding names" not in p + r + x
+    assert "Change only what this finding names" not in p + x
 
 
 @needs_pf

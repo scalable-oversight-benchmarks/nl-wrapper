@@ -37,7 +37,7 @@ def rewrite_claim_text(st, x, note, *, mode="passage"):
     replace the ones at fault come from the claim's stage-1 entry where
     they can; a claim that drifted off its material elsewhere stays as
     written, and words the finding names INSIDE the material are not
-    taken back); "remove" — none (nothing replaces the words, CL-05);
+    taken back);
     "replace" (`replace_fact`) — none, and no material shown at all: the
     fact at fault came from the plan (D-64)."""
     d = st.d
@@ -152,11 +152,6 @@ def check_claim_edit(st, x, before, *, replacing=False):
     if rows:
         out["informs"] = sorted(rows)       # flags the round began with
     return out
-
-
-#: a minor finding's claim edit that brought in words, told to its second
-#: attempt (D-184)
-ONLY_REMOVE = "this edit may only remove words, and it brought in new ones: {words}"
 
 
 def check_strength_after_rewrite(st, x):
@@ -383,20 +378,6 @@ def check_gates_at(st, x):
 CLAIM_EDITS = ("rewrite_claim", "rewrite_definition", "replace_fact")
 
 
-def subtract_only(p):
-    """A claim or definition-member edit of a minor finding only removes
-    words (D-65; a minor `rewrite_claim` on a definition member becomes a
-    `rewrite_definition`, G9 REV-19)."""
-    return (p.action.type in ("rewrite_claim", "rewrite_definition")
-            and p.finding.severity == "minor")
-
-
-#: the instruction every review claim edit carries (claims and definition
-#: members alike)
-_REMOVE_RULE = ("- remove the words at fault and nothing else; replace nothing and add "
-                "nothing: the claim must read as a whole sentence with those words gone.")
-
-
 #: a gate's replacement fact must still gate (review handoff §5: in the
 #: model a gate DOES change its outcome, through the link it gates — a fact
 #: that ties to nothing gates nothing)
@@ -421,29 +402,21 @@ _PASSAGE_RULE = ("- change only the words at fault: remove them, replace them wi
                  "other word.")
 
 
-CLAIM_RULES = {"passage": _PASSAGE_RULE, "remove": _REMOVE_RULE, "replace": _REPLACE_RULE}
+CLAIM_RULES = {"passage": _PASSAGE_RULE, "replace": _REPLACE_RULE}
 
 
-def rewrite_definition(st, target, note, notes, *, remove=False):
+def rewrite_definition(st, target, note, notes):
     """`rewrite_definition` (spec §6.6): rewrite the target, sanity-check the
     whole structure (the definition check), fix the SAME target again with the
-    check's findings if flagged, re-check once; only then cascade. `remove`:
-    a minor finding's edit, which only removes words (D-65, G9 REV-19)."""
+    check's findings if flagged, re-check once; only then cascade."""
     d = st.d
     w = target if target in d.parts_of else whole_of(d, target)
     write_once(st, ("claim", target))
-    mode = "remove" if remove else "passage"
-    note = "\n".join([note_for(st, notes, ("claim", target), note), CLAIM_RULES[mode]])
+    note = "\n".join([note_for(st, notes, ("claim", target), note), CLAIM_RULES["passage"]])
     before = d.glossary.get(target)
 
     def rewrite(text):
-        rewrite_claim_text(st, target, text, mode=mode)
-        if remove and new_words(before, d.glossary.get(target)):
-            raise UnitFailed(f"the edit of {target} for a minor finding brought in new words "
-                             f"({', '.join(new_words(before, d.glossary.get(target)))}): "
-                             "a minor finding's claim edit only removes words",
-                             feedback=ONLY_REMOVE.format(
-                                 words=", ".join(new_words(before, d.glossary.get(target)))))
+        rewrite_claim_text(st, target, text)
         st.claim_checks[target] = check_claim_edit(st, target, before)
     # a passage edit with the new-words check, like a claim rewrite # D-65
     rewrite(note)

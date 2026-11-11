@@ -6009,21 +6009,6 @@
  },
  {
   "family": "review",
-  "id": "review-60",
-  "prompt": "rubric B3 rewrite_claim",
-  "source": "nl_wrapper/graph-review-rubric.md:B3 rewrite_claim",
-  "text": "a borrowed object's reference, an insinuating detail",
-  "text_kind": "phrase",
-  "label": "illustration",
-  "breaks": "",
-  "context": {
-   "role": "words a minor finding's claim edit may remove"
-  },
-  "context_built": false,
-  "risk": ""
- },
- {
-  "family": "review",
   "id": "review-61",
   "prompt": "rubric B3 replace_fact",
   "source": "nl_wrapper/graph-review-rubric.md:B3 replace_fact",

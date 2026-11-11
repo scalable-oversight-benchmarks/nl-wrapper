@@ -58,6 +58,17 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change): a minor finding may take a claim
+  rewrite, a definition-member rewrite or a report rewrite, held to the
+  same checks as any other finding's (D-203). Before, its claim edit
+  could only remove words and it could take no report rewrite; that rule
+  and its code are gone (the "remove" claim-edit mode, the refusal of an
+  edit that brought in words). The setting sentence, a fact replacement,
+  numbers and structure still need a critical or major finding. The
+  rubric's restricted-edits passage and its `rewrite_claim` row say so.
+  Over ten review rounds on two graphs the reviewer used this for 18 of
+  100 minor findings, 10 edits were kept, and no later confirmed finding
+  quoted anything they wrote.
 - Review (minor, a prompt change): after a claim is reworded, the link,
   gate and part texts at it are fitted, not written from scratch: each
   writer is shown its text as it stands and told to change only what the

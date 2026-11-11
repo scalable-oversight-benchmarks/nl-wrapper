@@ -10,16 +10,13 @@ from . import gate
 from .claims import (
     CLAIM_EDITS,
     CLAIM_RULES,
-    ONLY_REMOVE,
     check_claim_edit,
     check_gates_at,
     check_replaced_gate,
     check_strength_after_rewrite,
     claim_cascade,
-    new_words,
     rewrite_claim_text,
     rewrite_definition,
-    subtract_only,
 )
 from .legality import (
     action_direction,
@@ -358,23 +355,15 @@ class _UnitTexts:
                         + acts.get("replace_fact", []), key=lambda p: p.index):
             x = p.action.items[0]
             if p.action.type == "rewrite_definition":
-                done |= rewrite_definition(st, x, unit_feedback(p), notes,
-                                           remove=subtract_only(p))
+                done |= rewrite_definition(st, x, unit_feedback(p), notes)
             else:
                 write_once(st, ("claim", x))
                 before = d.glossary.get(x)
-                mode = ("replace" if p.action.type == "replace_fact" else
-                        "remove" if subtract_only(p) else "passage")
+                mode = "replace" if p.action.type == "replace_fact" else "passage"
                 rewrite_claim_text(st, x, "\n".join([
                     note_for(st, notes, ("claim", x), unit_feedback(p)), CLAIM_RULES[mode]]),
                     mode=mode)
                 # judged before the cascade: a refused rewrite costs no link text
-                if mode == "remove" and new_words(before, d.glossary.get(x)):
-                    raise UnitFailed(f"the edit of {x} for a minor finding brought in new words "
-                                     f"({', '.join(new_words(before, d.glossary.get(x)))}): "
-                                     "a minor finding's claim edit only removes words",
-                                     feedback=ONLY_REMOVE.format(words=", ".join(
-                                         new_words(before, d.glossary.get(x)))))
                 st.claim_checks[x] = check_claim_edit(st, x, before,
                                                        replacing=(mode == "replace"))
                 done |= claim_cascade(st, x, notes, done=done, before=before,

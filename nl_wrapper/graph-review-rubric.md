@@ -567,16 +567,17 @@ hypothesis's starting-credence text):
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_report_effect(x)` | the report's effect sentence ("Given this, …"), rewritten to carry its scale word only, when it adds a fact the observation does not state (A6.12); when the observation alone supports a different step, `shift_report` comes first (the sentence then follows the new number) |
 
-**Restricted edits** (critical or major findings only — except a claim or
-definition-member edit that only removes words — when no number, text or
-structure edit resolves them; at most 7 a round; never the hypothesis's
-own wording):
+**Restricted edits** (when no number, text or structure edit resolves the
+finding; at most 7 a round; never the hypothesis's own wording). A minor
+finding may take a claim rewrite, a definition-member rewrite or a report
+rewrite; `add_setting_fact` and `replace_fact` need a critical or major
+finding:
 
 | Action | Changes |
 |---|---|
 | `add_setting_fact` with `shared_fact` | adds ONE sentence to the case's setting, the World line every text and several judges read; nothing in it is removed. Only for a fault no claim edit can fix: the case never fixes its period, place or governing authority (an era finding), or every claim leans on a standing fact of the world that no claim states (what counts as a master's own work). The sentence states that fact plainly in at most 40 words, names no claim and never answers the question in dispute. Every check that reads the setting is judged again, and the edit is undone if a text that passed now fails. At most one a round; `items` may name the claims the finding concerns |
 | `regen_observation(x)` | x's report: its observation and effect sentence. Also the way to separate two reports that observe the same object. |
-| `rewrite_claim(x)` | x's wording, as the smallest change (below: remove, replace or add the words at fault); every link text around x is rewritten to fit. For a minor finding it may only remove words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
+| `rewrite_claim(x)` | x's wording, as the smallest change (below: remove, replace or add the words at fault); every link text around x is fitted to the new wording |
 | `replace_fact(g)` | ONLY a gate claim alone in its side branch, when the fault is the fact it asserts: the gate is on its outcome's own subject, so taking the words out leaves nothing (a gate claim "the toll bridge is kept by the county's road gang" against an outcome "the bridge's planking was relaid by the county road gang"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how its link's cause acts on the outcome and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and the kind of fact that replaces them |
 | `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), then a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4). A whole whose wording covers more ways than its parts give (it would hold in ways none of them is) is narrowed to them: the model holds it almost only through its parts (a whole "the workshop's staff changed during the year" against three parts that each name one departure) |
 
