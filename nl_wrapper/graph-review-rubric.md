@@ -597,6 +597,12 @@ The three link edits (`shift_weight`, `swap_weights`, `flip_sign`) work on
 links touching the hypothesis too; the hypothesis has no report. Outcomes
 of one cause read out of order are fixed with `shift_weight`.
 
+A swap exchanges two links, and a finding takes one. Where an outcome's
+causes read out of order in a way one swap cannot mend (three causes,
+each read in another's place), raise one finding for each swap it needs,
+each naming its two links. They are carried out as one edit, in the order
+you give them, the second on the strengths the first leaves.
+
 **Text rewrites** (links, gates, parts, report sentences and
 starting-credence texts; when no number change resolves it; never the
 hypothesis's starting-credence text):

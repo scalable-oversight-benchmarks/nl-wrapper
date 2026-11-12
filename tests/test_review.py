@@ -2045,6 +2045,34 @@ def test_a_swap_and_a_shift_rewrite_their_links_strength_words(plain_run, tmp_pa
 
 
 @needs_pf
+def test_two_swaps_that_share_a_link_are_one_unit_carried_out_in_turn(plain_run, tmp_path):
+    """The user, 2026-11-13: three causes of one outcome, each read in
+    another's place, need two swaps that share a link, and a finding takes
+    one. The rubric asks for one finding for each swap: they are one unit
+    (they touch the same link), and the second swap acts on the strengths
+    the first left."""
+    st = _state(plain_run, tmp_path)
+    causes = {}
+    for a, t in sorted(st.d.emap):
+        causes.setdefault((t, st.d.emap[(a, t)]["up"] > 1), []).append(a)
+    (y, _up), (a, b, c) = next(((k, ps[:3]) for k, ps in causes.items() if len(ps) >= 3),
+                               ((None, None), (None, None, None)))
+    if y is None:
+        pytest.skip("no outcome with three causes of one direction on the showcase")
+    w0 = {x: st.d.emap[(x, y)]["up"] for x in (a, b, c)}
+    st.recheck = lambda st_, g, k: ([], [], False)
+    units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="swap_weights", items=[y, a, b])),
+        _finding(2, "major", ReviewAction(type="swap_weights", items=[y, b, c]))]))
+    R.build_notes(st, planned)
+    assert [p.status for p in planned] == ["pending", "pending"] and len(units) == 1
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    w1 = {x: st.d.emap[(x, y)]["up"] for x in (a, b, c)}
+    assert len(set(w0.values())) == 3
+    assert w1 == pytest.approx({a: w0[b], b: w0[c], c: w0[a]})
+
+
+@needs_pf
 def test_a_report_shifts_four_steps_a_link_two_and_each_four_over_every_round(plain_run,
                                                                              tmp_path):
     """2026-11-02: a report's reading follows its observation, not its scale

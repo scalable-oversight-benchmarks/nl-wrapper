@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change, D-215): the rubric says that a swap
+  exchanges two links and a finding takes one, so causes read out of
+  order in a way one swap cannot mend (three causes, each read in
+  another's place) get one finding for each swap. Such findings share a
+  link, so they were already one unit with the swaps carried out in turn;
+  the reviewer was not told. Before, one finding took one swap, a pair
+  stayed out of order and the edit gate undid the unit.
 - Review and stage 1 (minor, prompt changes and one rule, D-212 to D-214):
   three rulings from the findings audit.
   - Two causes of one outcome whose accounts assume opposite things: the
