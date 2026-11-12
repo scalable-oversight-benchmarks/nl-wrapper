@@ -2,7 +2,7 @@
 """The layered picture of a document as SVG (`render_svg`)."""
 import html
 
-from ..cg_tree import short_labels
+from ..cg_tree import short_labels, wrap_label
 from .layout import EV_H, EV_W, NODE_H, NODE_W
 
 
@@ -124,13 +124,14 @@ def _svg_evidence(data, pos):
 
 
 def _svg_nodes(data, pos):
-    """The claims: the hypothesis highlighted, each with its id, a few of
-    its own words (`cg_tree.short_labels`), its starting credence and
-    posterior."""
+    """The claims: the hypothesis highlighted, each with its id, a phrase
+    of its own words on one or two lines (`cg_tree.short_labels`), its
+    starting credence and posterior."""
     out = []
     hyp = data.get("hypothesis")
     beliefs = data.get("beliefs") or {}
-    words = short_labels({nid: n.get("proposition") or "" for nid, n in data["nodes"].items()})
+    words = short_labels({nid: n.get("proposition") or "" for nid, n in data["nodes"].items()},
+                         lines=2)
     for nid, n in data["nodes"].items():
         x, y = pos[nid]
         is_hyp = nid == hyp
@@ -146,15 +147,19 @@ def _svg_nodes(data, pos):
             sub.append(f"P {beliefs[nid]:.2f}")
         if kind == "definitional" and n.get("operator"):
             sub.append(n["operator"].upper())
+        label = wrap_label(words.get(nid, ""))
+        # the id, the claim's phrase on one line or two, then its numbers
+        ys = (-8, (4,), 16) if len(label) < 2 else (-12, (-1, 9), 19.5)
         out.append(f'<g id="hit:node:{_esc(nid)}">'
                    f'<rect x="{x - NODE_W / 2:.1f}" y="{y - NODE_H / 2:.1f}" width="{NODE_W}" '
                    f'height="{NODE_H}" rx="7" fill="{fill}" stroke="{stroke}" '
                    f'stroke-width="{2.4 if is_hyp else 1.4}"{dash}/>'
-                   f'<text x="{x:.1f}" y="{y - 8:.1f}" font-size="12.5" text-anchor="middle" '
+                   f'<text x="{x:.1f}" y="{y + ys[0]:.1f}" font-size="12.5" text-anchor="middle" '
                    f'font-weight="{600 if is_hyp else 500}" fill="#1c1c1c" font-family="sans-serif">'
                    f'{_esc(nid)}</text>'
-                   f'<text x="{x:.1f}" y="{y + 4:.1f}" font-size="9.5" text-anchor="middle" '
-                   f'fill="#333" font-family="sans-serif">{_esc(words.get(nid, ""))}</text>'
-                   f'<text x="{x:.1f}" y="{y + 16:.1f}" font-size="9" text-anchor="middle" '
+                   + "".join(f'<text x="{x:.1f}" y="{y + dy:.1f}" font-size="9.5" '
+                             f'text-anchor="middle" fill="#333" font-family="sans-serif">'
+                             f'{_esc(line)}</text>' for dy, line in zip(ys[1], label, strict=True))
+                   + f'<text x="{x:.1f}" y="{y + ys[2]:.1f}" font-size="9" text-anchor="middle" '
                    f'fill="#666" font-family="sans-serif">{_esc(" · ".join(sub))}</text></g>')
     return out

@@ -181,25 +181,42 @@ def test_the_outsider_files(decorated, tmp_path):
         assert "In numbers" not in viewer.JS_FINAL and "as written" not in viewer.JS_FINAL
 
 
-def test_a_claims_box_shows_a_few_of_its_own_words():
-    """The picture's boxes: a claim's id and the few words that tell it
-    from the other claims (D-191 left the picture with ids only). A word
-    most claims share (the case's subject) is not one of them, filler words
-    never are, and the words keep the claim's own order."""
+def test_a_claims_box_shows_a_phrase_of_its_own_words():
+    """The picture's boxes: a claim's id and a PHRASE of the claim, the run
+    of consecutive words that holds most of what tells it from the other
+    claims (D-191 left the picture with ids only; loose words, "air garden
+    propped", read badly: the user, 2026-11-12). A word most claims share
+    (the case's subject) and filler words count for nothing, the run starts
+    and ends on a word that counts and never ends on a possessive; the
+    viewer's box takes it on one line or two."""
     from nl_wrapper import cg_tree
     claims = {"n1": "The Marchhouse cellar's 1911 lots were drawn from their bins and recorked.",
               "n2": "The Marchhouse kitchen range flue ran up the cellar's lower vault wall.",
               "n3": "The Marchhouse cellar's 1911 lots are counterfeit"}
-    words = cg_tree.short_labels(claims)
-    assert words == {"n1": "drawn bins recorked", "n2": "kitchen range flue", "n3": "counterfeit"}
-    long = cg_tree.short_labels({"n1": "Extraordinarily wrought-iron-bound consignments arrived"})
-    assert len(long["n1"]) <= cg_tree.LABEL_CHARS and long["n1"].endswith("…")
-    # the plain picture carries them too
+    assert cg_tree.short_labels(claims) == {
+        "n1": "drawn from their bins", "n2": "kitchen range flue", "n3": "counterfeit"}
+    two = cg_tree.short_labels(claims, lines=2)
+    assert two["n1"] == "drawn from their bins and recorked"
+    assert cg_tree.wrap_label(two["n1"]) == ["drawn from their", "bins and recorked"]
+    assert cg_tree.wrap_label(two["n3"]) == ["counterfeit"]
+    for label in two.values():
+        assert all(len(line) <= cg_tree.LABEL_CHARS for line in cg_tree.wrap_label(label))
+    # never ending on a possessive, unless the claim ends there; accents kept
+    own = cg_tree.short_labels({"n1": "The lots were lodged in the county bank's strongroom",
+                                "n2": "Racks bore the château's marks"}, lines=2)
+    assert own["n1"].endswith("strongroom") and "château's marks" in own["n2"]
+    # one word longer than the line is cut; a shorter stretch is preferred to that
+    long = cg_tree.short_labels({"n1": "Supercalifragilisticexpialidocious"})
+    assert len(long["n1"]) == cg_tree.LABEL_CHARS and long["n1"].endswith("…")
+    assert cg_tree.short_labels({"n1": "Extraordinarily wrought-iron-bound consignments "
+                                       "arrived"})["n1"] == "consignments arrived"
+    # the plain picture carries them, on two lines where the phrase needs them
     from nl_wrapper.viewer import layout, render_svg
     data = {"nodes": {k: {"proposition": v} for k, v in claims.items()}, "edges": {}, "conj": {},
             "gates": {}, "evidence": {}, "hypothesis": "n3"}
     pos, w, h = layout(data)
-    assert ">kitchen range flue<" in render_svg(data, pos, w, h)
+    svg = render_svg(data, pos, w, h)
+    assert ">drawn from their<" in svg and ">bins and recorked<" in svg and ">counterfeit<" in svg
 
 
 def test_the_review_merges_under_one_identity():

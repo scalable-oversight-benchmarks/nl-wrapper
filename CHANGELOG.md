@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Outputs (viewer, patch): a claim's box in the picture shows a PHRASE of
+  the claim, on one or two lines: the run of consecutive words that holds
+  most of what tells the claim from the others ("air louvres onto the /
+  garden were propped open"). Before, it showed up to three loose words in
+  the claim's order ("air garden propped"). Both pictures show it (the tree
+  picture's boxes grow to fit). No model call writes them and no run file
+  changes.
 - Review (minor, a rule and a prompt change, D-211): a finding may carry
   further rewrites (`also`), one for each other text it names that
   carries the fault itself: text and report rewrites only

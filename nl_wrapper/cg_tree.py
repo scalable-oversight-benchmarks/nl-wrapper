@@ -13,9 +13,9 @@ decoration text in the panel. The hit geometry comes from pf's own
 the chip positions are read back from the text artists pf drew, since the
 renderer picks each chip's corner itself.
 
-Node boxes show each claim's ID and a few of its own words
-(`short_labels`: the words that tell it from the other claims); the panel
-carries the propositions, which would wrap into tall boxes. Evidence nodes
+Node boxes show each claim's ID and a phrase of its own words
+(`short_labels`: the run of words that tells it from the other claims); the
+panel carries the propositions, which would wrap into tall boxes. Evidence nodes
 keep their names (the chip shows bits only).
 """
 import io
@@ -31,44 +31,98 @@ _PLAIN = frozenset("""a an and are as at be been before by for from had has have
 of on or than that the their them then there these this those to was were which while who whose
 with without not no any all each every its his her own one two three
 got took came taken kept made put gave ran set went sat held began onto out off up down over under
-first new old such same other also only very much more most some""".split())
+first new old such same other also only very much more most some
+after above across against along around beneath beside between during instead through toward
+towards until upon within""".split())
 
-#: a claim's words on the picture: this many, each at most this long
-LABEL_WORDS, LABEL_CHARS = 3, 26
+#: a claim's words on the picture: at most this many characters a line
+LABEL_CHARS = 26
+#: how much a stretch of words loses for starting late in its claim (the
+#: claim's own point tends to come right after its subject)
+_LATE = 0.5
 
 
-def short_labels(names):
-    """{claim id: a few of its own words}: for each claim up to `LABEL_WORDS`
-    of the words fewest other claims use, in the order it says them, so a reader
-    can tell the boxes apart without opening each (a claim's first words
-    are often the case's shared subject, the same on every box). No model
-    call: the words are the claim's own."""
-    def words(text):
-        return [w.strip("'’") for w in re.findall(r"[A-Za-z][A-Za-z'’-]*", text or "")]
-    said = {i: [w for w in words(t) if w.lower() not in _PLAIN and len(w) > 2]
+def _fits(words, chars, lines):
+    """Whether `words` wrap into at most `lines` lines of `chars`."""
+    n, room = 1, chars
+    for w in words:
+        if len(w) > chars:
+            return False
+        if len(w) > room:
+            n, room = n + 1, chars
+        room -= len(w) + 1
+    return n <= lines
+
+
+def short_labels(names, chars=LABEL_CHARS, lines=1):
+    """{claim id: a stretch of its own words}: the run of CONSECUTIVE words,
+    fitting `lines` lines of `chars` characters, that holds the most of
+    what tells the claim from the others, so a box reads as a phrase of the
+    claim ("garden were propped open") and not as loose words ("air garden
+    propped"). A word counts for less the more claims use it, and for
+    nothing when a third of them do (the case's shared subject) or when it
+    is a filler; the run starts and ends on a word that counts, and never
+    ends on a possessive. No model call: the words are the claim's own."""
+    def key(w):
+        return w.lower().removesuffix("'s").removesuffix("’s")
+    toks = {i: [w.strip("'’") if not w.endswith(("s'", "s’")) else w
+                for w in re.findall(r"[^\W_][\w'’-]*", t or "")]
             for i, t in names.items()}
     used = {}
-    for ws in said.values():
-        for w in {w.lower().removesuffix("'s").removesuffix("’s") for w in ws}:
-            used[w] = used.get(w, 0) + 1
+    for ws in toks.values():
+        for k in {key(w) for w in ws}:
+            used[k] = used.get(k, 0) + 1
+    shared = max(1, len(names) // 3)
+
+    def weight(w):
+        k = key(w)
+        if k in _PLAIN or len(k) <= 2 or used[k] > shared:
+            return 0.0
+        return 1.0 / used[k]
+
+    def owns(w):
+        return w.endswith(("'s", "’s", "s'", "s’"))
     out = {}
-    for i, ws in said.items():
-        key = [w.removesuffix("'s").removesuffix("’s") for w in ws]
-        first = {}
-        for n, w in enumerate(key):
-            first.setdefault(w.lower(), n)
-        # a word a third of the claims share is the case's subject, not this claim's
-        own = [w for w in first if used[w] <= max(1, len(names) // 3)] or list(first)
-        pick = sorted(sorted(own, key=lambda w: (used[w], first[w]))[:LABEL_WORDS],
-                      key=lambda w: first[w])
-        label = " ".join(key[first[w]] for w in pick)
-        out[i] = label if len(label) <= LABEL_CHARS else label[:LABEL_CHARS - 1].rstrip() + "…"
+    for i, ws in toks.items():
+        w8 = [weight(w) for w in ws]
+        if not any(w8):                     # nothing of its own: every word counts alike
+            w8 = [0.0 if key(w) in _PLAIN or len(key(w)) <= 2 else 1.0 for w in ws]
+        best, top = "", -1.0
+        for a in range(len(ws)):
+            if not w8[a]:
+                continue
+            for b in range(a, len(ws)):
+                if not _fits(ws[a:b + 1], chars, lines):
+                    break
+                score = sum(w8[a:b + 1]) * (1 - _LATE * a / len(ws))
+                last = b == len(ws) - 1
+                if w8[b] and (last or not owns(ws[b])) and score > top + 1e-9:
+                    best, top = " ".join(ws[a:b + 1]), score
+        if not best:                        # one word longer than the line, or no words
+            word = next((w for w, x in zip(ws, w8, strict=True) if x), "")
+            best = word if len(word) <= chars else word[:chars - 1] + "…"
+        out[i] = best
     return out
+
+
+def wrap_label(text, chars=LABEL_CHARS):
+    """`text` on one line, or on two of at most `chars` each, broken at the
+    word boundary that best evens them (a text `short_labels` made for two
+    lines always has one)."""
+    if len(text) <= chars:
+        return [text]
+    ws, best = text.split(), None
+    for n in range(1, len(ws)):
+        one, two = " ".join(ws[:n]), " ".join(ws[n:])
+        if len(one) <= chars and len(two) <= chars:
+            if best is None or abs(len(one) - len(two)) < abs(len(best[0]) - len(best[1])):
+                best = [one, two]
+    return best or [text[:chars - 1] + "…"]
 
 
 def _graph_with_ids(document):
     """The document as a pf graph whose claim variables are NAMED by their
-    ids and a few of their own words (`short_labels`). `document` is the
+    ids and a phrase of their own words (`short_labels`). `document` is the
     JSON text or dict."""
     from .causal_graph import pf_api
     pf = pf_api()
@@ -78,7 +132,8 @@ def _graph_with_ids(document):
     # pf names an evidence node "<parent name>:<label>" and checks the
     # document's name against that, so the chips are renamed with their claims
     claims = {v.id: v.name for v in first.variables if not isinstance(v, Evidence)}
-    name = {i: f"{i}  {w}".rstrip() for i, w in short_labels(claims).items()}
+    # the two-line phrase: the picture's boxes wrap and grow to their text
+    name = {i: f"{i}  {w}".rstrip() for i, w in short_labels(claims, lines=2).items()}
     ev_name = {v.id: f"{name[v.about.id]}:{v.label}" for v in first.variables
                if isinstance(v, Evidence)}
     doc = json.loads(text)
