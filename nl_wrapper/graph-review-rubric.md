@@ -533,21 +533,32 @@ Prefer, in order:
 6. **propose** `delete_edge`, `delete_part` or `delete_gate`.
 
 Pick ONE action per finding, plus an optional fallback, used when your
-action is refused or fails when carried out. A legal `add_edge` or
+action is refused or fails when carried out (and, for a finding over
+several texts, the further rewrites of `also`, below). A legal `add_edge` or
 `delete_node`, as action or fallback, is tried before a claim rewrite
 (`rewrite_claim`, `replace_fact`, `rewrite_definition`); the rewrite runs
 only if it fails. Name a target step by its scale word (`to_band`), never
 a number.
 
-Choose the edit that mends the most findings with the fewest changed
-words. Before giving each finding an edit of its own, look for findings
-that share a source: one clause of a gate's claim, one link's account, one
-report. One edit there is better than an edit for each. Give it to every
-finding it mends, as the same action on the same item: they are carried
-out as one edit, and its writer reads every one of those findings. Where a
-finding names several texts, edit the one that carries the fault at its
-source: an edit that leaves the fault standing in another text the finding
-names is undone.
+Choose the smallest set of edits that clears all the findings, or the
+most of them, with the fewest changed words. Before giving each finding
+an edit of its own, look for findings that share a source: one clause of a
+gate's claim, one link's account, one report. One edit there is better
+than an edit for each. Give it to every finding it mends, as the same
+action on the same item: they are carried out as one edit, and its writer
+reads every one of those findings.
+
+Where a finding names several texts, look first for the one edit that
+removes the fault at its source. Where each of those texts carries the
+fault itself (a term of art in three reports; one unstated fact that
+three links lean on), one rewrite does not clear the finding, and an edit
+that leaves the fault standing in another text the finding names is
+undone. Give the action for one text and list a rewrite for each of the
+others under `also`: text and report rewrites only (`regen_relation`,
+`regen_gate_text`, `regen_part_text`, `regen_credence`,
+`regen_report_effect`, `regen_observation`). They are carried out as one
+edit and judged once. List no rewrite for a text that an edit you have
+already chosen will mend.
 
 Your rationale is what the edit's writer reads, and the checks after it
 judge what the writer makes of it. Suggest only what passes them:

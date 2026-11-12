@@ -169,6 +169,9 @@ class Planned:
     reason: str = ""
     size: int = 0
     fallback_used: bool = False
+    #: one of the finding's further rewrites (`ReviewFinding.also`, D-211):
+    #: it stays in one unit with the finding's chosen edit
+    also: bool = False
     #: the finding's other legal candidates, tried in order when a model
     #: edit's unit fails (an add_edge chosen over a claim rewrite; a text
     #: rewrite when a number edit moves the hypothesis too far)

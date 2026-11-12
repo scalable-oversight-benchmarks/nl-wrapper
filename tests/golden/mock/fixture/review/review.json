@@ -587,6 +587,7 @@
        "to_band": "",
        "type": "flip_sign"
       },
+      "also": [],
       "category": "sign",
       "fallback": {
        "also_resolves": [],
@@ -619,6 +620,7 @@
        "to_band": "moderate",
        "type": "shift_weight"
       },
+      "also": [],
       "category": "relative_strength",
       "fallback": {
        "also_resolves": [],
@@ -651,6 +653,7 @@
        "to_band": "",
        "type": "regen_relation"
       },
+      "also": [],
       "category": "non_parent_mechanism",
       "fallback": {
        "also_resolves": [],
@@ -682,6 +685,7 @@
        "to_band": "substantial",
        "type": "shift_report"
       },
+      "also": [],
       "category": "relative_strength",
       "fallback": {
        "also_resolves": [],
@@ -713,6 +717,7 @@
        "to_band": "",
        "type": "flip_report"
       },
+      "also": [],
       "category": "report_direction",
       "fallback": {
        "also_resolves": [],
@@ -744,6 +749,7 @@
        "to_band": "",
        "type": "delete_gate"
       },
+      "also": [],
       "category": "gate_alone",
       "fallback": {
        "also_resolves": [],
@@ -776,6 +782,7 @@
        "to_band": "",
        "type": "record"
       },
+      "also": [],
       "category": "prose",
       "fallback": {
        "also_resolves": [],
@@ -3740,6 +3747,7 @@
      "to_band": "",
      "type": "flip_sign"
     },
+    "also": [],
     "category": "sign",
     "fallback": {
      "also_resolves": [],
@@ -3772,6 +3780,7 @@
      "to_band": "substantial",
      "type": "shift_weight"
     },
+    "also": [],
     "category": "relative_strength",
     "fallback": {
      "also_resolves": [],
@@ -3804,6 +3813,7 @@
      "to_band": "",
      "type": "regen_relation"
     },
+    "also": [],
     "category": "non_parent_mechanism",
     "fallback": {
      "also_resolves": [],
@@ -3835,6 +3845,7 @@
      "to_band": "powerful",
      "type": "shift_report"
     },
+    "also": [],
     "category": "relative_strength",
     "fallback": {
      "also_resolves": [],
@@ -3866,6 +3877,7 @@
      "to_band": "",
      "type": "flip_report"
     },
+    "also": [],
     "category": "report_direction",
     "fallback": {
      "also_resolves": [],
@@ -3897,6 +3909,7 @@
      "to_band": "",
      "type": "delete_gate"
     },
+    "also": [],
     "category": "gate_alone",
     "fallback": {
      "also_resolves": [],
@@ -3929,6 +3942,7 @@
      "to_band": "",
      "type": "record"
     },
+    "also": [],
     "category": "prose",
     "fallback": {
      "also_resolves": [],

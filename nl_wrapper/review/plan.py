@@ -8,6 +8,7 @@ from ..schemas import (
 from ..util import trunc as _trunc
 from .bands import band_index, current_band, report_band
 from .catalogue import (
+    ALSO_ACTIONS,
     BAND_NAMES,
     CLAIM_REWRITES,
     K_SHIFT_REPORT,
@@ -104,12 +105,44 @@ def prescreen(st, result):
         chosen, why_not, proposed = _choose(st, f, i, _candidates(st, f), planned)
         if chosen is not None:
             planned.append(chosen)
+            planned += _also(st, f, i, chosen)
         elif not proposed:
             planned.append(Planned(finding=f, index=i, status="record",
                                    reason="; ".join(why_not)))
     _refuse_contradictions(st, [p for p in planned if p.status == "pending"])
     units = _merge_units(st, [p for p in planned if p.status == "pending"])
     return _admit(units), planned
+
+
+def _also(st, f, i, chosen):
+    """The finding's further rewrites (`ReviewFinding.also`, D-211): one for
+    each OTHER text it names that carries the fault itself, carried out in
+    the chosen edit's unit and judged with it. A finding took one action,
+    and one that named several texts had one mended and the edit undone
+    because the others still carried the fault. Text and report rewrites
+    only (`ALSO_ACTIONS`), each held to its own legality; one whose text the
+    finding's edits already rewrite is dropped, with the reason on the
+    chosen edit."""
+    if chosen.status != "pending" or not f.also:
+        return []
+    taken, out, dropped = set(touch_keys(st, chosen.action)[0]), [], []
+    for a in f.also:
+        if not a or not a.type:
+            continue
+        a = _report_on_claim(st, a)
+        why = (f"{a.type} is not a text or report rewrite" if a.type not in ALSO_ACTIONS
+               else _why_not_edit(st, f, a, action_kind(a)))
+        keys = set(touch_keys(st, a)[0]) if why is None else set()
+        if why is None and keys & taken:
+            why = "this finding's edits already rewrite its text"
+        if why is not None:
+            dropped.append(f"also {a.type} {list(a.items)} dropped: {why}")
+            continue
+        taken |= keys
+        out.append(Planned(finding=f, index=i, action=a, also=True, size=action_size(st, a)))
+    if dropped:
+        chosen.reason = "; ".join(x for x in (chosen.reason, *dropped) if x)
+    return out
 
 
 def _candidates(st, f):
@@ -270,8 +303,13 @@ def _merge_units(st, live):
             i = parent[i]
         return i
     owner = {}
+    # a finding's further rewrites stay with its chosen edit (D-211)
+    tied = {p.finding.id for p in live if p.also}
     for i, p in enumerate(live):
-        for k in touch_keys(st, p.action)[0]:
+        keys = set(touch_keys(st, p.action)[0])
+        if p.finding.id in tied:
+            keys.add(("finding", p.finding.id))
+        for k in keys:
             if k in owner:
                 parent[find(i)] = find(owner[k])
             else:
@@ -322,10 +360,18 @@ def split_failed(units):
             continue
         if any((p.reason or "").startswith("internal error") for p in u):
             continue
+        # a finding's further rewrites are one edit with its chosen one
+        # (D-211): split apart, each would leave the fault in the others
+        tied, groups = {p.finding.id for p in u if p.also}, {}
         for p in sorted(u, key=lambda p: (p.severity, weight.get(action_kind(p.action), 4),
                                           p.index)):
-            p.split_from, p.status, p.reason = p.reason, "pending", ""
-            out.append([p])
+            groups.setdefault(p.finding.id if p.finding.id in tied else id(p), []).append(p)
+        if len(groups) < 2:
+            continue
+        for group in groups.values():
+            for p in group:
+                p.split_from, p.status, p.reason = p.reason, "pending", ""
+            out.append(group)
     return out
 
 

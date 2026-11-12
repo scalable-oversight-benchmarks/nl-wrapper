@@ -19,8 +19,10 @@ OUTPUT. Return, as A9 and B4 describe:
   minor), category, items (claim ids, "x->y" links and report ids such as
   "n7-ve"), quote (the words at
   fault), why_it_misleads, summary (one plain sentence for a reader who
-  never saw this rubric: item ids allowed, no rubric terms), action and
-  fallback (leave the fallback's type empty for none).
+  never saw this rubric: item ids allowed, no rubric terms), action,
+  fallback (leave the fallback's type empty for none) and also (further
+  text or report rewrites of this same finding, one for each other text
+  it names that carries the fault itself; an empty list for none, B2).
 An action has `type` (an action of Part B, or "record"), `items` in the
 action's order, `to_band` for shift_weight, shift_report and add_edge (one
 of faint, weak, moderate, substantial, powerful, dramatic, overwhelming),

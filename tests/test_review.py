@@ -1172,6 +1172,70 @@ def test_a_reworded_claims_report_is_judged_against_the_new_wording(plain_run, t
 
 
 @needs_pf
+def test_a_finding_over_several_texts_takes_a_rewrite_for_each_as_one_unit(plain_run, tmp_path):
+    """D-211 (the user, 2026-11-12): a finding took ONE action, so one that
+    named several texts had one mended and the edit undone because the
+    others still carried the fault (12 units in three reviews). Its further
+    rewrites (`also`) are text or report rewrites, each held to its own
+    legality; they stay in one unit with the chosen edit, through a split
+    of a failed unit too, and the edit gate judges the finding once."""
+    from nl_wrapper.client import LLMClient
+    st = _row_state(plain_run, tmp_path, "also")
+    base, calls = oracle_mock(json.loads(st.doc)), []
+
+    def mock(kind, schema, system, user):
+        calls.append((kind, user))
+        return base(kind=kind, schema=schema, system=system, user=user)
+    st.d.client = LLMClient(mock=mock)
+    st.recheck = lambda st_, g, k: ([], [], False)
+    k1, k2, k3 = sorted(st.d.relations)[:3]
+    claim = next(n for n in sorted(st.d.blurbs) if n != st.d.hyp_id and n not in (*k1, *k2))
+
+    def finding(i, action, also=()):
+        return ReviewFinding(id=f"F{i}", severity="minor", category="underdescribed",
+                             items=[f"{a}->{b}" for a, b in (k1, k2)], why_it_misleads="w",
+                             action=action, also=list(also))
+    f1 = finding(1, ReviewAction(type="regen_relation", items=list(k1)), also=[
+        ReviewAction(type="regen_relation", items=list(k2)),
+        ReviewAction(type="regen_relation", items=list(k1)),              # its text again
+        ReviewAction(type="shift_weight", items=list(k3), to_band="weak"),   # not a rewrite
+        ReviewAction(type="regen_credence", items=[claim])])
+    units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[f1]))
+    assert len(units) == 1
+    assert [(p.action.type, tuple(p.action.items), p.also) for p in units[0]] == [
+        ("regen_relation", k1, False), ("regen_relation", k2, True),
+        ("regen_credence", (claim,), True)]
+    assert "this finding's edits already rewrite its text" in planned[0].reason
+    assert "shift_weight is not a text or report rewrite" in planned[0].reason
+    # a failed unit that is one finding's rewrites is never split; with
+    # another finding's edit in it, that edit leaves and the rewrites stay together
+    for p in units[0]:
+        p.status, p.reason = "carry_over", "unit failed: x"
+    assert R.split_failed(units) == []
+    f2 = finding(2, ReviewAction(type="regen_relation", items=list(k2)))
+    units2, _ = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[f1, f2]))
+    assert len(units2) == 1 and len(units2[0]) == 4
+    for p in units2[0]:
+        p.status, p.reason = "carry_over", "unit failed: x"
+    assert sorted(sorted(p.finding.id for p in u) for u in R.split_failed(units2)) == [
+        ["F1", "F1", "F1"], ["F2"]]
+    # carried out as one edit: both accounts and the starting text are
+    # written, and the edit gate puts the finding to its judges once
+    units, _ = _run(st, f1)
+    written, write = [], st.d.write_relations
+
+    def spy(cid, ks, feedback=None, previous=None, **kw):
+        written.extend(tuple(k) for k in ks)
+        return write(cid, ks, feedback=feedback, previous=previous, **kw)
+    st.d.write_relations = spy
+    assert R.execute_unit(st, units[0]) is True
+    assert st.edits[-1]["findings"] == ["F1"]
+    assert sorted(written) == sorted([k1, k2])
+    gate = [u for kind, u in calls if kind == "review_confirm" and R.GATE_NOTE in u]
+    assert len(gate) == 2 and all("- F1 (underdescribed)" in u for u in gate)
+
+
+@needs_pf
 def test_the_reviewers_own_text_rewrites_ask_for_the_smallest_change(plain_run, tmp_path):
     """D-208 (the user, after the findings audit: the fixes that would have
     done were deletions of a few words): a text the reviewer asks to have

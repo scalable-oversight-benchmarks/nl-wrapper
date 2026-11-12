@@ -39,6 +39,11 @@ ALL_ACTIONS = (*NUMBER_ACTIONS, *EDGE_TEXT_ACTIONS, *RESTRICTED_ACTIONS,
 STRUCTURE_EXECUTED = ("add_edge", "delete_node")
 
 
+#: what a finding's further rewrites may be (`ReviewFinding.also`, D-211):
+#: one text or one report each, never a claim, a number or the structure
+ALSO_ACTIONS = ("regen_relation", "regen_gate_text", "regen_part_text", "regen_credence",
+                "regen_report_effect", "regen_observation")
+
 #: the edits that rewrite a claim's own words: a legal executed structure
 #: edit is tried before any of them (ruling Q37) # D-68
 CLAIM_REWRITES = ("rewrite_claim", "replace_fact", "rewrite_definition")

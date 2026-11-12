@@ -114,7 +114,8 @@ def execute_unit(st, unit):
     st.written |= st._unit_written
     record_round_moves(st, unit)
     plan = _plan_follows(st, snap)
-    st.edits.append({"round": st.history.round, "findings": [p.finding.id for p in unit],
+    st.edits.append({"round": st.history.round,
+                     "findings": list(dict.fromkeys(p.finding.id for p in unit)),
                      "actions": [{"type": p.action.type, "items": list(p.action.items),
                                   "to_band": p.action.to_band} for p in unit],
                      "numbers": numbers, "structure": structure, "impact": impact,

@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a rule and a prompt change, D-211): a finding may carry
+  further rewrites (`also`), one for each other text it names that
+  carries the fault itself: text and report rewrites only
+  (`regen_relation`, `regen_gate_text`, `regen_part_text`,
+  `regen_credence`, `regen_report_effect`, `regen_observation`), each held
+  to its own legality and the round's limits. They are carried out in one
+  unit with the finding's chosen edit, stay together when a failed unit is
+  split, and the edit gate judges the finding once. The rubric asks for
+  the smallest set of edits that clears all the findings, or the most.
+  Before, a finding took one action: one that named several texts had one
+  mended and the edit undone because the others still carried the fault
+  (12 units undone in three reviews, about three failed for good each).
+  The reviewer's answer gains the field `also` (an empty list when not
+  used); a unit's record names each of its findings once.
 - Tools (patch): `tools/rollup.py <folders> [--max-major N] [--json out]`
   makes one table over a set's run folders: whether each graph finished,
   its issues by severity, calls and minutes, each review round's confirmed

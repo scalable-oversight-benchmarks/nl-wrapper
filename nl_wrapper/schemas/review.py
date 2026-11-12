@@ -39,6 +39,10 @@ class ReviewFinding(BaseModel):
     # used when `action` is refused or fails when carried out; a legal
     # add_edge / delete_node runs before a claim rewrite (Q37, D-68)
     fallback: ReviewAction = ReviewAction()
+    # further rewrites of this finding, one for each OTHER text it names
+    # that carries the fault itself; carried out in the action's unit and
+    # judged with it (text and report rewrites only, D-211)
+    also: List[ReviewAction] = []
 
 
 class FindingStance(BaseModel):
