@@ -264,18 +264,19 @@ def test_prescreen_admits_by_severity_then_size_within_the_limit(plain_run, tmp_
     admitted = [p for u in units for p in u]
     assert len(admitted) == R.LIMITS["number"] == 10
     assert admitted[0].finding.id == f"F{last}"                    # the critical one first
-    # a minor finding never moves the model (2026-10-28)
-    assert planned[0].status == "record" and "critical or major" in planned[0].reason
+    # a minor finding's one-step shift stands in the same line, last (D-224)
+    assert planned[0].finding.severity == "minor" and planned[0].status == "not_applied"
     dropped = [p for p in planned if p.status == "not_applied"]
-    assert len(dropped) == len(links) - 1 - 10
+    assert len(dropped) == len(links) - 10
     # the slots refused edits hold go to the edits over the limit (user,
     # 2026-11-09; G4 5.5 R2), by the same priority, until none is left
     assert R.refill(st, planned) == []                   # nothing refused yet
     for p in admitted[:1]:
         p.status, p.reason = "refused", "permission refused (the edit does not fix it): x"
     more = R.refill(st, planned)
-    assert [p.finding.id for u in more for p in u] == [dropped[0].finding.id]
-    assert dropped[0].status == "pending" and R.refill(st, planned) == []
+    first = next(p for p in dropped if p.finding.severity == "major")   # before the minor
+    assert [p.finding.id for u in more for p in u] == [first.finding.id]
+    assert first.status == "pending" and R.refill(st, planned) == []
 
 
 # ── stage-then-commit ──────────────────────────────────────────────────────
@@ -3934,3 +3935,39 @@ def test_a_failed_unit_of_several_edits_runs_each_edit_on_its_own():
         ("major", "shift_weight"), ("major", "regen_relation"), ("major", "rewrite_claim"),
         ("critical", "regen_relation")])
     assert [u[0].index for u in R.split_failed([mixed])] == [3, 2, 1, 0]
+
+
+@needs_pf
+def test_a_minor_finding_may_shift_a_strength_one_step_and_no_further(plain_run, tmp_path):
+    """D-224 (user, 2026-11-13: "Allow strengths one step off to take a
+    shift edit ... The cause order thing stays 2 or more bands apart"): a
+    minor finding's `shift_weight` or `shift_report` is admitted when it
+    moves its strength exactly one scale step. Two steps is a major
+    finding's edit; a flip or a swap needs one too. Before, the reviewer
+    recorded such findings ("no number edit is allowed for a minor
+    finding") and they shipped."""
+    st = _state(plain_run, tmp_path)
+    mid = [(k, R.link_band(e)) for k, e in st.d.emap.items()
+           if R.link_band(e) is not None and 2 <= R.link_band(e) <= 4]
+    (k1, c1), (k2, c2), (k3, _c3) = mid[:3]
+    x = next(n for n in st.d.evidence_texts
+             if 1 <= R.report_band(causal_graph_lr(st, n))[1] <= 5)
+    rc = R.report_band(causal_graph_lr(st, x))[1]
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "minor", ReviewAction(type="shift_weight", items=list(k1),
+                                          to_band=R.BAND_NAMES[c1 + 1])),
+        _finding(2, "minor", ReviewAction(type="shift_report", items=[x],
+                                          to_band=R.BAND_NAMES[rc - 1])),
+        _finding(3, "minor", ReviewAction(type="shift_weight", items=list(k2),
+                                          to_band=R.BAND_NAMES[c2 + 2])),
+        _finding(4, "minor", ReviewAction(type="flip_sign", items=list(k3))),
+    ])
+    _units, planned = R.prescreen(st, res)
+    by = {p.finding.id: p for p in planned}
+    assert by["F1"].status == by["F2"].status == "pending"
+    assert by["F3"].status == "record"
+    assert "a minor finding's shift_weight moves one step only" in by["F3"].reason
+    assert by["F4"].status == "record"
+    assert "number edits need a critical or major finding" in by["F4"].reason
+    assert R.MINOR_NUMBER == ("shift_weight", "shift_report")
+    assert "a minor finding may take" in R.legality_text(R.legality(st.d))

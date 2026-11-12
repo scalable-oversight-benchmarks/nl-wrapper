@@ -576,7 +576,8 @@ judge what the writer makes of it. Suggest only what passes them:
 
 ## B3. The actions
 
-**Number edits** (critical or major findings only; at most 10 a round).
+**Number edits** (critical or major findings; a minor finding may take a
+one-step shift, below; at most 10 a round).
 The written account is kept; only its strength words are rewritten to the
 new step: a link's two halves, or a report's effect sentence ("Given
 this, …"), which then carries the scale word and nothing else (no reason,
@@ -595,6 +596,15 @@ refused swap is recorded).
 | `shift_report(x, to=step)` | moves x's report to `step` (up to 4 steps, and at most 4 from its step before the review, every round together), same direction | the observation, read alone with its claim, conveys a stronger or weaker step than its number: name that step |
 | `flip_sign(x, y)` | reverses the link's direction, same strength; its direction words are then fixed | ONLY a clear sign mismatch (A6.1); quote the words |
 | `flip_report(x)` | makes the report count the other way, same strength | ONLY a clear sign mismatch (A6.2); quote the words |
+
+A minor finding takes one number edit and no other: where a link's
+account or a report reads ONE step from its number and the text is
+otherwise sound, `shift_weight` or `shift_report` moves the number that
+one step, to the step the text conveys. A swap, a flip, and a shift of two
+steps or more need a critical or major finding. The order of one
+outcome's causes is still a finding only when their scale words sit two or
+more steps apart (A6.7): one step between two links is no reason to shift
+or swap either.
 
 The three link edits (`shift_weight`, `swap_weights`, `flip_sign`) work on
 links touching the hypothesis too; the hypothesis has no report. Outcomes
@@ -742,7 +752,7 @@ carried out, to see whether the rewrite alone fixes the problem; say in
 your rationale what the rewrite must change.
 
 **`record`**: no change. Use it for minor findings that no text
-rewrite fixes, the categories recorded only (B1), and anything the actions
+rewrite or one-step shift fixes, the categories recorded only (B1), and anything the actions
 cannot fix.
 
 ## B4. Output (editing review)

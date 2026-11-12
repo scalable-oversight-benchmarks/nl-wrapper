@@ -105,7 +105,8 @@ def legality_text(leg):
             out.append(f"  {g} on {gi['link']}; side branch {', '.join(gi['cluster'])}; "
                        + ("delete_gate may be proposed" if gi["delete_gate_proposable"]
                           else "delete_gate NOT legal (other claims in its side branch)"))
-    out.append("NUMBER EDITS: critical or major findings only.")
+    out.append("NUMBER EDITS: critical or major findings; a minor finding may take "
+               "shift_weight or shift_report by ONE step.")
     out.append("STRUCTURE EDITS: add_edge and delete_node are CARRIED OUT (critical or "
                "major findings; legality is checked in code); delete_edge, delete_part "
                "and delete_gate are proposals only.")

@@ -129,6 +129,7 @@ from .permission import (  # noqa: F401  (the package's API)
     permission,
 )
 from .plan import (  # noqa: F401  (the package's API)
+    MINOR_NUMBER,
     MINOR_RESTRICTED,
     alternative_units,
     gate_rewrite_for,

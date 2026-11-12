@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a rule and the rubric change, D-224): a MINOR finding
+  may take a number edit when it is a `shift_weight` or `shift_report`
+  of exactly ONE scale step: a link or a report whose text reads one
+  step from its number has the number moved to the step the text
+  conveys. Before, every number edit needed a critical or major finding
+  and the reviewer recorded these ("no number edit is allowed for a
+  minor finding"). A swap, a flip, and a shift of two steps or more
+  still need a critical or major finding, and the order of one outcome's
+  causes is still a finding only at two or more steps apart. A refused
+  minor shift says "a minor finding's shift_weight moves one step only".
+  The rubric's B3 and the legality note say the same. Such a shift
+  counts against the round's 10 number edits (after every critical and
+  major finding's) and against the 1.5 bits the review may move the
+  hypothesis. Not yet seen on a run.
 - Writers (minor, prompt changes, D-223): the starting-text writer and
   the report writer are told, in their message, when their claim is a
   DEFINITION'S WHOLE, with its rule (all of its parts, or any one) and

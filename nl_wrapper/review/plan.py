@@ -6,6 +6,7 @@ from ..schemas import (
     ReviewAction,
 )
 from ..util import trunc as _trunc
+from .actions import action_of
 from .bands import band_index, current_band, report_band
 from .catalogue import (
     ALSO_ACTIONS,
@@ -227,6 +228,19 @@ def _why_not_structure(st, f, a):
 #: the restricted edits a minor finding may take (D-203); the setting
 #: sentence and a fact replacement need a critical or major finding
 MINOR_RESTRICTED = ("rewrite_claim", "rewrite_definition", "regen_observation")
+#: the number edits a minor finding may take (D-224): a link's or a
+#: report's strength that reads ONE step from its number moves that one
+#: step. A swap, a flip, and a shift of two steps or more need a critical
+#: or major finding (a gap that wide is major by the rubric's A5)
+MINOR_NUMBER = ("shift_weight", "shift_report")
+
+
+def minor_shift(st, a):
+    """Whether `a` is a shift of exactly one scale step: the one number
+    edit a minor finding may take (D-224)."""
+    rec = action_of(a) if a.type in MINOR_NUMBER else None
+    moves = rec.band_target(st, a) if rec else {}
+    return bool(moves) and all(abs(bi - current_band(st, q)) == 1 for q, bi in moves.items())
 
 
 def _why_not_edit(st, f, a, k):
@@ -235,13 +249,16 @@ def _why_not_edit(st, f, a, k):
     why = check_action(st, a)
     if why is None and k in ("restricted", "number") and \
             f.severity not in ("critical", "major") and \
-            a.type not in MINOR_RESTRICTED:
+            a.type not in MINOR_RESTRICTED and not minor_shift(st, a):
         # a minor finding changes nothing a judge concludes: the model
-        # never moves for prose (D-68). A claim, definition-member or
-        # report rewrite is open to it (D-203), held to the same checks as
-        # any other; a starting-credence text is a text edit, open to it
-        # already (D-154)
-        why = f"{k} edits need a critical or major finding"
+        # never moves for prose (D-68), except by one step where a
+        # strength reads one step from its number (D-224). A claim,
+        # definition-member or report rewrite is open to it (D-203), held
+        # to the same checks as any other; a starting-credence text is a
+        # text edit, open to it already (D-154)
+        why = (f"a minor finding's {a.type} moves one step only"
+               if a.type in MINOR_NUMBER else
+               f"{k} edits need a critical or major finding")
     cat = (f.category or "").lower()
     if why is None and k != "record" and cat in RECORD_ONLY_CATEGORIES \
             and a.type not in RECORD_ONLY_EDITS.get(cat, ()):
@@ -468,7 +485,8 @@ def alternative_units(st, planned):
                 continue
             if check_action(st, a) is not None or k == "record":
                 continue
-            if k == "number" and p.finding.severity not in ("critical", "major"):
+            if k == "number" and p.finding.severity not in ("critical", "major") \
+                    and not minor_shift(st, a):
                 continue
             if k in used and used[k] >= LIMITS[k]:
                 continue
