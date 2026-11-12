@@ -22,7 +22,15 @@ order (an outcome's causes ranked by the claims against their links).
 
 from .. import calibration as C
 from .geometry import cause_order_pairs, claim_list, link_consistency_targets, link_strength_band
-from .judge import ADVISORY_NOTE, advisory, finalize, majority, run_jobs, split_by_confirmed
+from .judge import (
+    ADVISORY_NOTE,
+    advisory,
+    finalize,
+    in_setting,
+    majority,
+    run_jobs,
+    split_by_confirmed,
+)
 
 MECHANISM_SYSTEM = """\
 You are checking one LINK ACCOUNT from a fictional case file: a cause
@@ -144,9 +152,9 @@ def run_mechanism_check(client, glossary, relations, workers, only=None,
 LINK_CONSISTENCY_SYSTEM = """\
 You will be given an outcome claim Y from a fictional case file, the
 claims the case puts forward as its causes, and the case's account of how
-each cause acts on Y. Each account is meant to stand on its own. Assume
-this world runs under the same physical, causal, and statistical
-regularities as the real world.
+each cause acts on Y. Each account is meant to stand on its own. THE
+CASE'S SETTING follows these instructions. Assume this world works as the
+real one does, except for what the setting says exists or works there.
 
 Look for a pair of accounts that ASSUME OPPOSITE THINGS about the same
 unstated fact — something no listed claim states, which one account takes
@@ -162,7 +170,7 @@ note (one line); empty when the accounts agree. Then reasoning (brief),
 last."""
 
 
-def check_link_consistency(client, target, tgt_prop, causes, accounts):
+def check_link_consistency(client, target, tgt_prop, causes, accounts, system=None):
     """Judge one outcome's link accounts together (`causes`: {id:
     proposition}, `accounts`: {id: relation text}): a pair that assumes
     opposite things about one unstated fact is a finding, decided per pair
@@ -188,7 +196,8 @@ def check_link_consistency(client, target, tgt_prop, causes, accounts):
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_link_consistency",
                                      schema=LinkConsistencyVerdict,
-                                     system=LINK_CONSISTENCY_SYSTEM, user=user),
+                                     system=system or in_setting(LINK_CONSISTENCY_SYSTEM),
+                                     user=user),
         lambda v: set(conflicts(v)))
     c1 = conflicts(vs[0])
     if not c1:
@@ -203,10 +212,10 @@ def check_link_consistency(client, target, tgt_prop, causes, accounts):
 
 
 def run_link_consistency_check(client, graph, glossary, relations, workers,
-                              only=None, prime=True):
+                              only=None, prime=True, setting=None):
     """Gate every outcome with two or more written link accounts
     (`check_link_consistency`). Returns (checked outcomes, failures)."""
-    jobs = {}
+    jobs, system = {}, in_setting(LINK_CONSISTENCY_SYSTEM, setting)
     for t, ss in link_consistency_targets(graph, relations).items():
         if t not in glossary or (only is not None and t not in only):
             continue
@@ -214,15 +223,15 @@ def run_link_consistency_check(client, graph, glossary, relations, workers,
         accounts = {s: relations[(s, t)] for s in ss}
         jobs[t] = ({"check": "link_consistency_gate", "target": t},
                    lambda t=t, causes=causes, accounts=accounts: check_link_consistency(
-                       client, t, glossary[t], causes, accounts))
+                       client, t, glossary[t], causes, accounts, system=system))
     return run_jobs(jobs, workers, prime=prime)
 
 
 CAUSE_ORDER_SYSTEM = """\
 You will be given an outcome claim Y from a fictional case file and the
 claims the case puts forward as CAUSES of it, each acting on Y on its own.
-Assume this world runs under the same physical, causal, and statistical
-regularities as the real world.
+THE CASE'S SETTING follows these instructions. Assume this world works as
+the real one does, except for what the setting says exists or works there.
 
 For each listed PAIR of causes, judge from the claims alone which would
 move the odds of Y more at its stronger side: whichever of its turning out
@@ -240,7 +249,7 @@ exactly as listed, stronger ("first", "second" or "comparable"), and why
 (one line) — then reasoning (brief)."""
 
 
-def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
+def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None, system=None):
     """Blind-judge the order of one outcome's causes (`causes`: {id:
     proposition}) on the listed `pairs` [(a, b, numerically stronger)].
     A pair the judge ranks the other way round — the numerically weaker
@@ -273,7 +282,8 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_cause_order",
                                      schema=CauseOrderVerdict,
-                                     system=CAUSE_ORDER_SYSTEM, user=user),
+                                     system=system or in_setting(CAUSE_ORDER_SYSTEM),
+                                     user=user),
         lambda v: set(inversions(v)))
     inv1 = inversions(vs[0])
     if not inv1:
@@ -304,7 +314,7 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
 
 
 def run_cause_order_check(client, graph, glossary, workers, only=None,
-                         prime=True):
+                         prime=True, setting=None):
     """Gate the cause order of every outcome with a pair of causes whose
     links differ by at least CAUSE_ORDER_GAP bands (`check_cause_order`).
     `only` restricts to the given outcome ids. Returns (checked outcomes,
@@ -324,5 +334,6 @@ def run_cause_order_check(client, graph, glossary, workers, only=None,
         causes = {x: glossary[x] for x in bands.get(t, {}) if x in glossary}
         jobs[t] = ({"check": "cause_order_gate", "target": t},
                    lambda t=t, pairs=pairs, causes=causes: check_cause_order(
-                       client, t, glossary[t], causes, pairs, bands=bands.get(t, {})))
+                       client, t, glossary[t], causes, pairs, bands=bands.get(t, {}),
+                       system=in_setting(CAUSE_ORDER_SYSTEM, setting)))
     return run_jobs(jobs, workers, prime=prime)

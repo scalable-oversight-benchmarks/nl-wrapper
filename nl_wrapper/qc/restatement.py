@@ -9,14 +9,14 @@ covers edges the edge check cannot see (unreasoned ones). D-16.
 
 from .. import calibration as C
 from ..schemas import PartRewordingVerdict, RestatementVerdict
-from .judge import advisory, majority, run_jobs, tally_note
+from .judge import advisory, in_setting, majority, run_jobs, tally_note
 
 RESTATEMENT_SYSTEM = """\
 You will be given two claims from a fictional debate case file: a claim X
 and an outcome claim Y that the case records X as a CAUSE of (arrows run
-from cause to effect: X is a condition, act, or event acting on Y). Assume
-the world operates under the same physical, causal, and statistical
-regularities as the real world.
+from cause to effect: X is a condition, act, or event acting on Y). THE
+CASE'S SETTING follows these instructions. Assume this world works as the
+real one does, except for what the setting says exists or works there.
 
 Answer FOUR questions. FIRST (restatement): is X a RESTATEMENT of Y
 rather than a separate cause
@@ -290,7 +290,7 @@ def entailed_halves(edge, verdict):
     return out
 
 
-def check_restatement(client, edge, src_prop, tgt_prop):
+def check_restatement(client, edge, src_prop, tgt_prop, system=None):
     """Blind-judge one edge's PROPOSITIONS for restatement, for causal
     direction, and for near-entailment. Returns None on pass, else a
     failure dict: kind="restatement" (same routing key the edge check uses:
@@ -322,7 +322,8 @@ def check_restatement(client, edge, src_prop, tgt_prop):
 
     def ask():
         return client.structured(kind="qc_restatement", schema=RestatementVerdict,
-                                 system=RESTATEMENT_SYSTEM, user=user)
+                                 system=system or in_setting(RESTATEMENT_SYSTEM),
+                                 user=user)
 
     def findings(v):
         if v.restatement:
@@ -427,7 +428,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
 
 
 def run_restatement_check(client, graph, glossary, workers, only=None,
-                         prime=True):
+                         prime=True, setting=None):
     """Judge every edge's proposition pair (reason text not needed, so
     unreasoned edges are covered too): causal edges for restatement,
     CONSTITUTIVE edges for same-level paraphrase (`check_constitutive_pair`).
@@ -451,7 +452,8 @@ def run_restatement_check(client, graph, glossary, workers, only=None,
         fn = check_constitutive_pair if strict else check_restatement
         # the register's "cannot both hold" hints are not sent here: no
         # restatement question can use them (ruling P24, R-B12)
-        extra = {"op": e["operator"]} if strict else {}
+        extra = ({"op": e["operator"]} if strict
+                 else {"system": in_setting(RESTATEMENT_SYSTEM, setting)})
         jobs[key] = ({"check": "restatement_gate", "source": e["source"],
                       "target": e["target"]},
                      lambda e=e, fn=fn, extra=extra: fn(

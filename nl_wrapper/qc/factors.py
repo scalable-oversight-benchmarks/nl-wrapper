@@ -14,14 +14,15 @@ import math
 from .. import calibration as C
 from ..pf_core import edge_gates as _edge_gates
 from .geometry import claim_list, claim_marks
-from .judge import advisory, majority, run_jobs, tally_note
+from .judge import advisory, in_setting, majority, run_jobs, tally_note
 
 _FACTOR_CHECK_BODY = """\
 You will be given two claims, X and Y, describing a fictional world, and
 the case file's account of how X acts on Y. Arrows run from CAUSE to
 EFFECT: X is put forward as a causal factor acting on the outcome Y.
-Assume this world operates under the same physical, causal, and
-statistical regularities as the real world; ignore narrative conventions.
+THE CASE'S SETTING follows these instructions. Assume this world works as
+the real one does, except for what the setting says exists or works
+there; ignore narrative conventions.
 
 The account has two clauses: "Should the cause hold, …" says what X
 turning out TRUE does to the odds of Y; "Should it not, …" says what X
@@ -76,13 +77,14 @@ empty when, with X settled, nothing else matters. This question does not
 change UP or DOWN: estimate those from the account as written."""
 
 
-def edge_case_system(glossary, marks=None):
+def edge_case_system(glossary, marks=None, setting=None):
     """The edge check's system prompt: the factor instructions, the reliance
     question, the closing, then THE CASE'S CLAIMS — every claim (`marks`:
     `geometry.claim_marks`, the question in dispute and the gates), the
     same for every edge of one pass, so the list sits in the cached
     prefix."""
     lines = [_FACTOR_CHECK_BODY + EDGE_RELIANCE_RULES + _EDGE_FIELDS, "",
+             f"THE CASE'S SETTING: {setting or '(none given)'}", "",
              "THE CASE'S CLAIMS", ""]
     lines += claim_list(glossary, marks)
     return "\n".join(lines)
@@ -150,7 +152,7 @@ def _classify_factors(est, up, down):
 
 def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                   *, label="edge_gate", context=None, case_claims=None,
-                  own_gates=(), marks=None):
+                  own_gates=(), marks=None, setting=None):
     """Blind-judge one two-clause relation: does (propositions + relation
     text, no numbers) recover BOTH q-corrected odds factors — the UP factor
     from the "Should the cause hold" clause and the DOWN factor from the
@@ -180,8 +182,9 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         user = context + "\n" + user
     from ..schemas import FactorEstimate, GateFactorEstimate
 
-    system, schema = ((edge_case_system(case_claims, marks), FactorEstimate)
-                      if case_claims else (FACTOR_CHECK_SYSTEM, GateFactorEstimate))
+    system, schema = ((edge_case_system(case_claims, marks, setting), FactorEstimate)
+                      if case_claims
+                      else (in_setting(FACTOR_CHECK_SYSTEM, setting), GateFactorEstimate))
     others = (set(case_claims or ()) - {edge["source"], edge["target"]}
               - set(own_gates or ()))
 
@@ -251,7 +254,7 @@ _SEVERITY = {"magnitude": 0, "direction": 1}
 
 
 def run_edge_check(client, graph, glossary, relations, workers,
-                  only=None, prime=True):
+                  only=None, prime=True, setting=None):
     """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`): the judge recovers the two odds
     factors (`check_factors`) and says whether, with the cause settled, the
@@ -269,12 +272,12 @@ def run_edge_check(client, graph, glossary, relations, workers,
                      lambda e=e, k=key: check_factors(
                          client, e, glossary[e["source"]], glossary[e["target"]], relations[k],
                          e["up"], e["down"], case_claims=glossary, own_gates=_edge_gates(e),
-                         marks=marks))
+                         marks=marks, setting=setting))
     return run_jobs(jobs, workers, prime=prime)
 
 
 def run_gate_text_check(client, graph, glossary, gate_texts, workers,
-                       only=None, prime=True):
+                       only=None, prime=True, setting=None):
     """Gate every gate text ({(gate, source, target): {"text", ...}}): the
     judge, told the gate holds, must recover the GATED factor pair from
     the two clauses. Returns (checked keys, failures)."""
@@ -302,13 +305,14 @@ def run_gate_text_check(client, graph, glossary, gate_texts, workers,
         def job(key=key, g=g, gt=gt, edge=edge, ctx=ctx, normal=normal):
             out = [_with_gate(check_factors(
                 client, edge, glossary[key[1]], glossary[key[2]], gt["text"],
-                g["up"], g["down"], label="gate_text_gate", context=ctx), key[0])]
+                g["up"], g["down"], label="gate_text_gate", context=ctx,
+                setting=setting), key[0])]
             # the change the text describes must be the gate's effect, by a
             # mechanism the gate claim produces (r3's n4: a switch-off
             # mechanism for a REVERSED link)
             eff = check_gate_effect(client, glossary[key[0]], glossary[key[1]],
                                     glossary[key[2]], normal, gt["text"],
-                                    g.get("effect"))
+                                    g.get("effect"), setting=setting)
             if eff is not None:
                 out.append({**eff, "gate": key[0], "source": key[1],
                             "target": key[2]})
@@ -323,8 +327,9 @@ GATE_EFFECT_SYSTEM = """\
 You will be given one causal link from a fictional case file — a cause X
 acting on an outcome Y — how the link works normally, a GATE claim, and
 the case's account of the link WHILE THE GATE HOLDS ("While “<the gate
-claim>” holds, should X hold, … Should it not, …"). Assume this world runs on the
-same physical, causal and social regularities as the real world.
+claim>” holds, should X hold, … Should it not, …"). THE CASE'S SETTING
+follows these instructions. Assume this world works as the real one does,
+except for what the setting says exists or works there.
 
 Answer two questions.
 
@@ -359,7 +364,8 @@ def _norm_change(text):
     return t if t in (*CHANGE_OF.values(), "no different") else ""
 
 
-def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effect):
+def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effect,
+                      setting=None):
     """Judge whether a gate text describes its gate's effect, through a
     mechanism the gate claim produces. A mismatch (or a mechanism that does
     not fit) is decided by `majority`; unconfirmed, advisory. Returns None
@@ -372,7 +378,7 @@ def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effec
 
     def ask():
         v = client.structured(kind="qc_gate_effect", schema=GateEffectVerdict,
-                              system=GATE_EFFECT_SYSTEM, user=user)
+                              system=in_setting(GATE_EFFECT_SYSTEM, setting), user=user)
         got = _norm_change(v.change)
         bad = (got and got != want) or not v.mechanism_fits
         return bad, got, v.note
@@ -403,8 +409,9 @@ EVIDENCE_FACTOR_CHECK_SYSTEM = """\
 You will be given a claim from a fictional case file (quoted), then its
 REPORT on file: a FACT about it — what some record, test, witness, log, or
 instrument reported; this report is true — followed by a sentence,
-"Given this, …", saying how that fact bears on the claim. Assume the
-fictional world operates under the same regularities as the real world.
+"Given this, …", saying how that fact bears on the claim. THE CASE'S
+SETTING follows these instructions. Assume this world works as the real
+one does, except for what the setting says exists or works there.
 
 Estimate the ONE odds multiplier the report conveys: the factor the claim's
 odds are multiplied by given this report. Above 1 means the report raises
@@ -415,7 +422,7 @@ output, in this order: factor (a positive number), then reasoning
 (brief)."""
 
 
-def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
+def check_evidence(client, node_id, claim_prop, text, factor, observed=True, setting=None):
     """Blind-grade one evidence text: the judge recovers the ONE odds factor
     the text conveys (`factor`: LR+ for a positive report, LR- for a
     negative one), and it must land within the factor bands' tolerance in
@@ -429,7 +436,8 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
 
     def _ask(_i=0):
         est = client.structured(kind="qc_evidence", schema=EvidenceFactorEstimate,
-                                system=EVIDENCE_FACTOR_CHECK_SYSTEM, user=user)
+                                system=in_setting(EVIDENCE_FACTOR_CHECK_SYSTEM, setting),
+                                user=user)
         return float(est.factor)
 
     def ok(f):
@@ -459,9 +467,10 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
 _CREDENCE_CHECK_BODY = """\
 You will be given a claim (quoted) describing a fictional world, and the
 case's starting-credence text for it: how far the claim should be
-believed before anything else in the case is revealed. Assume this world
-operates under the same physical, causal, and statistical regularities as
-the real world; ignore narrative conventions.
+believed before anything else in the case is revealed. THE CASE'S SETTING
+follows these instructions. Assume this world works as the real one does,
+except for what the setting says exists or works there; ignore narrative
+conventions.
 
 Estimate the ONE probability the text conveys: how likely the claim is
 to be true, before any other evidence in the case is revealed. Read the
@@ -512,8 +521,7 @@ def credence_case_system(glossary, setting=None, marks=None):
     pass (the cached prefix)."""
     lines = [_CREDENCE_CHECK_BODY + CREDENCE_CASE_RULES + _CREDENCE_CASE_FIELDS,
              "", "THE CASE", ""]
-    if setting:
-        lines += [f"The setting: {setting}", ""]
+    lines += [f"THE CASE'S SETTING: {setting or '(none given)'}", ""]
     lines += ["The case's claims:"]
     lines += claim_list(glossary, marks)
     return "\n".join(lines)
@@ -558,7 +566,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
     from ..schemas import CredenceEstimate
     user = credence_user(claim_prop, blurb)
     system = (credence_case_system(case_claims, setting, marks) if case_claims
-              else CREDENCE_CHECK_SYSTEM)
+              else in_setting(CREDENCE_CHECK_SYSTEM, setting))
     others = set(case_claims or ()) - {node_id}
 
     def ask():
@@ -652,7 +660,7 @@ def kept(x):
 
 
 def run_evidence_check(client, graph, glossary, evidence_texts, workers,
-                      only=None, prime=True):
+                      only=None, prime=True, setting=None):
     ev = graph.get("evidence") or {}
     jobs = {}
     for nid, et in evidence_texts.items():
@@ -664,5 +672,5 @@ def run_evidence_check(client, graph, glossary, evidence_texts, workers,
         jobs[nid] = ({"check": "evidence_gate", "node": nid},
                      lambda nid=nid, et=et: check_evidence(
                          client, nid, glossary[nid], et["text"], ev[nid]["factor"],
-                         observed=ev[nid].get("observed")))
+                         observed=ev[nid].get("observed"), setting=setting))
     return run_jobs(jobs, workers, prime=prime)

@@ -131,6 +131,7 @@ from .judge import (  # noqa: F401  (the package's API)
     finalize,
     graded,
     hint_line,
+    in_setting,
     majority,
     run_guarded,
     run_guarded_jobs,

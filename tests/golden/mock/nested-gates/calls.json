@@ -875,7 +875,7 @@
   "qc_cause_order",
   "claims:end",
   "",
-  "00254de77fbe",
+  "c89919de971a",
   "0a3aea9495bb",
   "3b89f0437867"
  ],
@@ -1339,7 +1339,7 @@
   "qc_credence",
   "review:edits",
   "",
-  "3323af423f00",
+  "1ba3447f8105",
   "0aa0fafc846c",
   "e894d71f28ef"
  ],
@@ -1347,7 +1347,7 @@
   "qc_credence",
   "review:edits",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "63b8bb1f35e1",
   "e894d71f28ef"
  ],
@@ -1355,7 +1355,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "06bded4af3bf",
   "45aa03065658"
  ],
@@ -1363,7 +1363,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "1d703a9630ed",
   "120184248fd0"
  ],
@@ -1371,7 +1371,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "396aa73d02a8",
   "45aa03065658"
  ],
@@ -1379,7 +1379,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "3c0e034c22b3",
   "24985e95e54d"
  ],
@@ -1387,7 +1387,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "3f06e6e01f13",
   "d14965a58841"
  ],
@@ -1395,7 +1395,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "449b2d8bb99c",
   "fcd2038b95e5"
  ],
@@ -1403,7 +1403,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "49a688098b4c",
   "ff4486b5c60a"
  ],
@@ -1411,7 +1411,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "4baf4aa6d4d8",
   "eb80180e685f"
  ],
@@ -1419,7 +1419,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "51a0a8f6d1cf",
   "264e64266797"
  ],
@@ -1427,7 +1427,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "526bd660e89f",
   "f0bca7a45aed"
  ],
@@ -1435,7 +1435,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "6b469bf52239",
   "264e64266797"
  ],
@@ -1443,7 +1443,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "80dff1bc831a",
   "d14965a58841"
  ],
@@ -1451,7 +1451,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "90f792a01219",
   "0f224f904222"
  ],
@@ -1459,7 +1459,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "970fc91a1ad7",
   "741f0c6eb810"
  ],
@@ -1467,7 +1467,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "a7e98b2eac70",
   "fb4f27c70eac"
  ],
@@ -1475,7 +1475,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "b857d9235640",
   "ff4486b5c60a"
  ],
@@ -1483,15 +1483,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
-  "bf3986cd601b",
-  "e894d71f28ef"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "c5c77601bcb7",
   "120184248fd0"
  ],
@@ -1499,7 +1491,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
+  "1ba3447f8105",
   "cd52f2a745ea",
   "741f0c6eb810"
  ],
@@ -1507,159 +1499,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "0b2f029ad7fb",
-  "d3eb7e5d5e62",
-  "0f70f34baec3"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "06bded4af3bf",
-  "45aa03065658"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "1d703a9630ed",
-  "120184248fd0"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "396aa73d02a8",
-  "45aa03065658"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "3c0e034c22b3",
-  "24985e95e54d"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "3f06e6e01f13",
-  "d14965a58841"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "449b2d8bb99c",
-  "fcd2038b95e5"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "49a688098b4c",
-  "ff4486b5c60a"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "4baf4aa6d4d8",
-  "eb80180e685f"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "51a0a8f6d1cf",
-  "264e64266797"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "526bd660e89f",
-  "f0bca7a45aed"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "6b469bf52239",
-  "264e64266797"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "80dff1bc831a",
-  "d14965a58841"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "90f792a01219",
-  "0f224f904222"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "970fc91a1ad7",
-  "741f0c6eb810"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "a7e98b2eac70",
-  "fb4f27c70eac"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "b857d9235640",
-  "ff4486b5c60a"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "c5c77601bcb7",
-  "120184248fd0"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
-  "cd52f2a745ea",
-  "741f0c6eb810"
- ],
- [
-  "qc_credence",
-  "texts:1",
-  "",
-  "3323af423f00",
+  "1ba3447f8105",
   "d0a69ccc74a6",
   "e894d71f28ef"
  ],
@@ -1667,7 +1507,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "3323af423f00",
+  "1ba3447f8105",
   "d3eb7e5d5e62",
   "0f70f34baec3"
  ],
@@ -1675,7 +1515,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "06bded4af3bf",
   "45aa03065658"
  ],
@@ -1683,7 +1523,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "1d703a9630ed",
   "120184248fd0"
  ],
@@ -1691,7 +1531,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "396aa73d02a8",
   "45aa03065658"
  ],
@@ -1699,7 +1539,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "3c0e034c22b3",
   "24985e95e54d"
  ],
@@ -1707,7 +1547,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "3f06e6e01f13",
   "d14965a58841"
  ],
@@ -1715,7 +1555,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "449b2d8bb99c",
   "fcd2038b95e5"
  ],
@@ -1723,7 +1563,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "49a688098b4c",
   "ff4486b5c60a"
  ],
@@ -1731,7 +1571,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "4baf4aa6d4d8",
   "eb80180e685f"
  ],
@@ -1739,7 +1579,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "51a0a8f6d1cf",
   "264e64266797"
  ],
@@ -1747,7 +1587,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "526bd660e89f",
   "f0bca7a45aed"
  ],
@@ -1755,7 +1595,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "6b469bf52239",
   "264e64266797"
  ],
@@ -1763,7 +1603,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "80dff1bc831a",
   "d14965a58841"
  ],
@@ -1771,7 +1611,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "90f792a01219",
   "0f224f904222"
  ],
@@ -1779,7 +1619,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "970fc91a1ad7",
   "741f0c6eb810"
  ],
@@ -1787,7 +1627,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "a7e98b2eac70",
   "fb4f27c70eac"
  ],
@@ -1795,7 +1635,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "b857d9235640",
   "ff4486b5c60a"
  ],
@@ -1803,7 +1643,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "c5c77601bcb7",
   "120184248fd0"
  ],
@@ -1811,7 +1651,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "cccf5b1be545",
   "e894d71f28ef"
  ],
@@ -1819,7 +1659,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
   "cd52f2a745ea",
   "741f0c6eb810"
  ],
@@ -1827,7 +1667,167 @@
   "qc_credence",
   "texts:1",
   "",
-  "fd44c271a73e",
+  "6d9cbf7f6e09",
+  "d3eb7e5d5e62",
+  "0f70f34baec3"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "06bded4af3bf",
+  "45aa03065658"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "1d703a9630ed",
+  "120184248fd0"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "396aa73d02a8",
+  "45aa03065658"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "3c0e034c22b3",
+  "24985e95e54d"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "3f06e6e01f13",
+  "d14965a58841"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "449b2d8bb99c",
+  "fcd2038b95e5"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "49a688098b4c",
+  "ff4486b5c60a"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "4baf4aa6d4d8",
+  "eb80180e685f"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "51a0a8f6d1cf",
+  "264e64266797"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "526bd660e89f",
+  "f0bca7a45aed"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "6b469bf52239",
+  "264e64266797"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "80dff1bc831a",
+  "d14965a58841"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "90f792a01219",
+  "0f224f904222"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "970fc91a1ad7",
+  "741f0c6eb810"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "a7e98b2eac70",
+  "fb4f27c70eac"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "b857d9235640",
+  "ff4486b5c60a"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "bf3986cd601b",
+  "e894d71f28ef"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "c5c77601bcb7",
+  "120184248fd0"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
+  "cd52f2a745ea",
+  "741f0c6eb810"
+ ],
+ [
+  "qc_credence",
+  "texts:1",
+  "",
+  "c4eb6aaa99fb",
   "d3eb7e5d5e62",
   "0f70f34baec3"
  ],
@@ -1835,7 +1835,7 @@
   "qc_evidence",
   "review:edits",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "0f3d8ec939f0",
   "2dc96e4f7c6e"
  ],
@@ -1843,7 +1843,7 @@
   "qc_evidence",
   "review:edits",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "85cb3712a5a9",
   "19dacb098717"
  ],
@@ -1851,7 +1851,7 @@
   "qc_evidence",
   "review:edits",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "de47b433d1a8",
   "551ae2c65f48"
  ],
@@ -1859,7 +1859,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "0c3febf378e6",
   "db0159d4ee78"
  ],
@@ -1867,7 +1867,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "17e591877501",
   "1b2e27976e5a"
  ],
@@ -1875,7 +1875,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "29a4f3f186d5",
   "0fc2bf336319"
  ],
@@ -1883,7 +1883,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "2e7a293cabff",
   "2b1f885747d9"
  ],
@@ -1891,7 +1891,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "310442115219",
   "e2e97637cd9f"
  ],
@@ -1899,7 +1899,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "3ae1567e4cd8",
   "58fd1baa7a40"
  ],
@@ -1907,7 +1907,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "4870bc9bc982",
   "9132bc6940b1"
  ],
@@ -1915,7 +1915,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "4871617e7b29",
   "618c42260d26"
  ],
@@ -1923,7 +1923,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "4ec0d2aed137",
   "8c1fce0b0825"
  ],
@@ -1931,7 +1931,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "635dbb1feccd",
   "2dc96e4f7c6e"
  ],
@@ -1939,7 +1939,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "6966056fbc29",
   "ec75a180da4d"
  ],
@@ -1947,7 +1947,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "6cf796b628d5",
   "4c0a1f75e9ff"
  ],
@@ -1955,7 +1955,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "792f29f16f88",
   "ab5bec23731e"
  ],
@@ -1963,7 +1963,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "79499e16e045",
   "9f22ef124ef3"
  ],
@@ -1971,7 +1971,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "85cb3712a5a9",
   "19dacb098717"
  ],
@@ -1979,7 +1979,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "a0205e982cc6",
   "3a0e07c14ecb"
  ],
@@ -1987,7 +1987,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "c6cca9bc61b3",
   "2dc96e4f7c6e"
  ],
@@ -1995,7 +1995,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "ca56e2c49d07",
   "852ab23f4dc9"
  ],
@@ -2003,7 +2003,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "f271e16595f7",
   "0b566f599a19"
  ],
@@ -2011,7 +2011,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "fdbf1f50665c",
   "9d66896247c8"
  ],
@@ -2019,39 +2019,7 @@
   "qc_factors",
   "review:edits",
   "",
-  "0b00e6d6a076",
-  "012907cdb2a3",
-  "798f4b2e461a"
- ],
- [
-  "qc_factors",
-  "review:edits",
-  "",
-  "0b00e6d6a076",
-  "49fb77821147",
-  "944100f634e9"
- ],
- [
-  "qc_factors",
-  "review:edits",
-  "",
-  "740caa693802",
-  "e65a3d6c4a54",
-  "944100f634e9"
- ],
- [
-  "qc_factors",
-  "review:edits",
-  "",
-  "740caa693802",
-  "f91381260e0b",
-  "798f4b2e461a"
- ],
- [
-  "qc_factors",
-  "review:edits",
-  "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "886ad64b9193",
   "c90a01932a01"
  ],
@@ -2059,303 +2027,47 @@
   "qc_factors",
   "review:edits",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "aec4fe01f3d3",
   "c90a01932a01"
  ],
  [
   "qc_factors",
-  "texts:1",
+  "review:edits",
   "",
-  "0b00e6d6a076",
-  "10edb07a9dd0",
-  "2fcf930d9320"
+  "1be86fb81d19",
+  "e65a3d6c4a54",
+  "944100f634e9"
  ],
  [
   "qc_factors",
-  "texts:1",
+  "review:edits",
   "",
-  "0b00e6d6a076",
-  "10edb07a9dd0",
-  "2fcf930d9320"
+  "1be86fb81d19",
+  "f91381260e0b",
+  "798f4b2e461a"
  ],
  [
   "qc_factors",
-  "texts:1",
+  "review:edits",
   "",
-  "0b00e6d6a076",
-  "1488aed8ef88",
-  "653ad6ec9916"
+  "5fd9269799d7",
+  "012907cdb2a3",
+  "798f4b2e461a"
  ],
  [
   "qc_factors",
-  "texts:1",
+  "review:edits",
   "",
-  "0b00e6d6a076",
-  "2d9d9866c201",
-  "fa9fd19cb2d2"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "548a54d92187",
-  "86fe38804b69"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "56ffd8bc9f05",
-  "124fc30a7d42"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "9b99c8bcf542",
-  "3f3cfbae6d82"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "a5e5f52df329",
-  "4cf235109d59"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "b40bacf8cd88",
-  "ad01ba712012"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "bb4a5f179563",
-  "3b5fdf842315"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "fd85b603733c",
-  "7d864fa31061"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "0b00e6d6a076",
-  "ff27fa7e19b6",
-  "d6b5a9546fa4"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "10edb07a9dd0",
-  "2fcf930d9320"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "1488aed8ef88",
-  "653ad6ec9916"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "2d9d9866c201",
-  "fa9fd19cb2d2"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "548a54d92187",
-  "86fe38804b69"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "56ffd8bc9f05",
-  "124fc30a7d42"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "9b99c8bcf542",
-  "3f3cfbae6d82"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "a5e5f52df329",
-  "4cf235109d59"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "b40bacf8cd88",
-  "ad01ba712012"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "bb4a5f179563",
-  "3b5fdf842315"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "fd85b603733c",
-  "7d864fa31061"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "740caa693802",
-  "ff27fa7e19b6",
-  "d6b5a9546fa4"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "10edb07a9dd0",
-  "2fcf930d9320"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "1488aed8ef88",
-  "653ad6ec9916"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "2d9d9866c201",
-  "fa9fd19cb2d2"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "548a54d92187",
-  "86fe38804b69"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "56ffd8bc9f05",
-  "124fc30a7d42"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "9b99c8bcf542",
-  "3f3cfbae6d82"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "a5e5f52df329",
-  "4cf235109d59"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "b40bacf8cd88",
-  "ad01ba712012"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "bb4a5f179563",
-  "3b5fdf842315"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "d856bd5bcc84",
+  "5fd9269799d7",
+  "49fb77821147",
   "944100f634e9"
  ],
  [
   "qc_factors",
   "texts:1",
   "",
-  "7e38ab5adcce",
-  "e8c54fdc53e6",
-  "798f4b2e461a"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "fd85b603733c",
-  "7d864fa31061"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "7e38ab5adcce",
-  "ff27fa7e19b6",
-  "d6b5a9546fa4"
- ],
- [
-  "qc_factors",
-  "texts:1",
-  "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "1eccd5aab9f6",
   "1c5d12c2ba61"
  ],
@@ -2363,7 +2075,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "286a502d9f85",
   "c90a01932a01"
  ],
@@ -2371,7 +2083,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "926bb85fa1b5",
   "c90a01932a01"
  ],
@@ -2379,7 +2091,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "97c5cc8f77ae",
   "dc478eb21cdd"
  ],
@@ -2387,7 +2099,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "d153c01c34e9",
   "c90a01932a01"
  ],
@@ -2395,9 +2107,297 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "fe1601fd1bef",
   "c90a01932a01"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "10edb07a9dd0",
+  "2fcf930d9320"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "1488aed8ef88",
+  "653ad6ec9916"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "2d9d9866c201",
+  "fa9fd19cb2d2"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "548a54d92187",
+  "86fe38804b69"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "56ffd8bc9f05",
+  "124fc30a7d42"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "9b99c8bcf542",
+  "3f3cfbae6d82"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "a5e5f52df329",
+  "4cf235109d59"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "b40bacf8cd88",
+  "ad01ba712012"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "bb4a5f179563",
+  "3b5fdf842315"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "fd85b603733c",
+  "7d864fa31061"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "1be86fb81d19",
+  "ff27fa7e19b6",
+  "d6b5a9546fa4"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "10edb07a9dd0",
+  "2fcf930d9320"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "10edb07a9dd0",
+  "2fcf930d9320"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "1488aed8ef88",
+  "653ad6ec9916"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "2d9d9866c201",
+  "fa9fd19cb2d2"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "548a54d92187",
+  "86fe38804b69"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "56ffd8bc9f05",
+  "124fc30a7d42"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "9b99c8bcf542",
+  "3f3cfbae6d82"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "a5e5f52df329",
+  "4cf235109d59"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "b40bacf8cd88",
+  "ad01ba712012"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "bb4a5f179563",
+  "3b5fdf842315"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "fd85b603733c",
+  "7d864fa31061"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "5fd9269799d7",
+  "ff27fa7e19b6",
+  "d6b5a9546fa4"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "10edb07a9dd0",
+  "2fcf930d9320"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "1488aed8ef88",
+  "653ad6ec9916"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "2d9d9866c201",
+  "fa9fd19cb2d2"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "548a54d92187",
+  "86fe38804b69"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "56ffd8bc9f05",
+  "124fc30a7d42"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "9b99c8bcf542",
+  "3f3cfbae6d82"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "a5e5f52df329",
+  "4cf235109d59"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "b40bacf8cd88",
+  "ad01ba712012"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "bb4a5f179563",
+  "3b5fdf842315"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "d856bd5bcc84",
+  "944100f634e9"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "e8c54fdc53e6",
+  "798f4b2e461a"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "fd85b603733c",
+  "7d864fa31061"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "ac3bbaf090c5",
+  "ff27fa7e19b6",
+  "d6b5a9546fa4"
  ],
  [
   "qc_gate_alone",
@@ -2467,7 +2467,7 @@
   "qc_gate_effect",
   "review:edits",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "3451eb1c6467",
   "2e5c277932fe"
  ],
@@ -2475,7 +2475,7 @@
   "qc_gate_effect",
   "review:edits",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "7eb8d2ac772e",
   "2e5c277932fe"
  ],
@@ -2483,7 +2483,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "4ec45c670806",
   "282ee591e109"
  ],
@@ -2491,7 +2491,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "a249ba76cf49",
   "2e5c277932fe"
  ],
@@ -2499,7 +2499,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "a88eef823512",
   "282ee591e109"
  ],
@@ -2507,7 +2507,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "bc09a785896e",
   "2e5c277932fe"
  ],
@@ -2515,7 +2515,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "beb8c3dd842e",
   "2e5c277932fe"
  ],
@@ -2523,7 +2523,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "f91b811ffbd0",
   "2e5c277932fe"
  ],
@@ -3259,7 +3259,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "470e8a52fbd7",
   "d51c06932fff"
  ],
@@ -3267,7 +3267,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "767cd1745441",
   "d51c06932fff"
  ],
@@ -3275,7 +3275,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "cc78dc4c79f2",
   "d51c06932fff"
  ],
@@ -3283,7 +3283,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "e43191b0fcdb",
   "d51c06932fff"
  ],
@@ -3291,7 +3291,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "e9c542f9d6af",
   "d51c06932fff"
  ],
@@ -4067,7 +4067,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "1ee281caab68",
   "689bef530b99"
  ],
@@ -4075,7 +4075,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "37097b961bf5",
   "689bef530b99"
  ],
@@ -4083,7 +4083,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "43d73ef8d697",
   "689bef530b99"
  ],
@@ -4091,7 +4091,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "45565ca5cc45",
   "689bef530b99"
  ],
@@ -4099,7 +4099,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "50ac9e4e3f57",
   "689bef530b99"
  ],
@@ -4107,7 +4107,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "58aa15f2ba89",
   "689bef530b99"
  ],
@@ -4115,7 +4115,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "5e444c09c749",
   "689bef530b99"
  ],
@@ -4123,7 +4123,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "b287676583d1",
   "689bef530b99"
  ],
@@ -4131,7 +4131,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "c0961457bc9b",
   "689bef530b99"
  ],
@@ -4139,7 +4139,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "d3df137c365f",
   "689bef530b99"
  ],
@@ -4147,7 +4147,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "dc57632e7b29",
   "689bef530b99"
  ],
@@ -4155,7 +4155,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "e5bb2b90f552",
   "689bef530b99"
  ],
@@ -4163,7 +4163,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "14808dfea8b7",
   "228bccc69843"
  ],
@@ -4171,7 +4171,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "47c487a7c1be",
   "228bccc69843"
  ],
@@ -4179,7 +4179,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "53042a7ffb0d",
   "228bccc69843"
  ],
@@ -4187,7 +4187,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "557c35794f13",
   "228bccc69843"
  ],
@@ -4195,7 +4195,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "582901e29934",
   "228bccc69843"
  ],
@@ -4203,7 +4203,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "5e738deb6d49",
   "228bccc69843"
  ],
@@ -4211,7 +4211,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "62c833805442",
   "228bccc69843"
  ],
@@ -4219,7 +4219,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "6515cc06031c",
   "228bccc69843"
  ],
@@ -4227,7 +4227,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "69646a95fcbd",
   "228bccc69843"
  ],
@@ -4235,7 +4235,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "6f448ca69905",
   "228bccc69843"
  ],
@@ -4243,7 +4243,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "7487372e63a0",
   "228bccc69843"
  ],
@@ -4251,7 +4251,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "915f523fc0f2",
   "228bccc69843"
  ],
@@ -4259,7 +4259,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "9f69bbb62072",
   "228bccc69843"
  ],
@@ -4267,7 +4267,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "b889e564b47b",
   "228bccc69843"
  ],
@@ -4275,7 +4275,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "c52983431d9b",
   "228bccc69843"
  ],
@@ -4283,7 +4283,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "ea60ac42aeaf",
   "228bccc69843"
  ],
@@ -4291,7 +4291,7 @@
   "qc_restatement",
   "claims:1",
   "",
-  "3d23c24b8f3c",
+  "4c5729bfcf92",
   "f8bc1049815f",
   "228bccc69843"
  ],

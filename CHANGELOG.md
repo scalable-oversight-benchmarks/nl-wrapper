@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Checks (minor, prompt changes, D-221): every stage-2 judge that was
+  told to assume "the same regularities as the real world" is now shown
+  THE CASE'S SETTING after its instructions and told that the world works
+  as the real one does EXCEPT for what the setting says exists or works
+  there: the restatement, link-strength (edge), gate-text and
+  gate-effect, report-strength (evidence), starting-credence,
+  link-consistency, cause-order and unstated-premise judges (the
+  mechanism judge already read it). Before, most of them saw the claims
+  alone: on a world where hedge-magic is licensed the restatement judge
+  ruled that a curse can cause nothing, and stage 2 spent three claim
+  passes rewriting sound claims. Those checks' fingerprints now carry
+  the setting, so a setting edit by the review judges them again. The
+  credence check's case prompt labels the setting THE CASE'S SETTING, as
+  the others do.
 - Topics (minor): ten bank topics whose hypothesis said what CAUSED
   something ("the withering was caused by the gardener's curse", "the
   frigate ran aground because her chart had been altered") now ask

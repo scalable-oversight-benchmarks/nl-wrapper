@@ -275,7 +275,7 @@
   "qc_cause_order",
   "claims:end",
   "",
-  "00254de77fbe",
+  "c89919de971a",
   "15f5ec497ddd",
   "3b89f0437867"
  ],
@@ -347,7 +347,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "1afe55f37cd0",
   "9cdb768b64f6"
  ],
@@ -355,7 +355,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "21b4c2ddbe8a",
   "0f70f34baec3"
  ],
@@ -363,7 +363,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "56b2d3565083",
   "3044e93a4584"
  ],
@@ -371,7 +371,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "659a051c1b43",
   "f3b7777a2ad7"
  ],
@@ -379,7 +379,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "a0747f2f0daf",
   "9ba0638c7f88"
  ],
@@ -387,7 +387,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "b546c619ad1b",
   "28eb3cda0666"
  ],
@@ -395,7 +395,7 @@
   "qc_credence",
   "texts:1",
   "",
-  "a50dd632af5e",
+  "85e032584817",
   "c1c8a0f2c161",
   "24985e95e54d"
  ],
@@ -411,7 +411,7 @@
   "qc_evidence",
   "review:edits",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "22eb1ba26ed1",
   "7bd3aac260f5"
  ],
@@ -419,7 +419,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "215d75d16e33",
   "f3d331db3e2b"
  ],
@@ -427,7 +427,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "70e3f10159fe",
   "f3d331db3e2b"
  ],
@@ -435,7 +435,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "7603713cb52c",
   "f3d331db3e2b"
  ],
@@ -443,7 +443,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "85b2de1b261f",
   "f3d331db3e2b"
  ],
@@ -451,7 +451,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "98a7e09d690e",
   "f3d331db3e2b"
  ],
@@ -459,7 +459,7 @@
   "qc_evidence",
   "texts:1",
   "",
-  "85fb38166c0b",
+  "cc451bbf21bd",
   "9eeabf84713c",
   "f3d331db3e2b"
  ],
@@ -467,7 +467,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "8604c9bbc46d",
+  "18df04d5ce35",
   "a0c1583d233f",
   "c90a01932a01"
  ],
@@ -475,7 +475,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d6f388af45f3",
+  "a3dfaef385e4",
   "3fa1a1e2cb32",
   "7500229a9867"
  ],
@@ -483,7 +483,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d6f388af45f3",
+  "a3dfaef385e4",
   "4cda619720c1",
   "d9b0bd3c1c9a"
  ],
@@ -491,7 +491,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d6f388af45f3",
+  "a3dfaef385e4",
   "4de23d1e74b3",
   "5c064be8f090"
  ],
@@ -499,7 +499,7 @@
   "qc_factors",
   "texts:1",
   "",
-  "d6f388af45f3",
+  "a3dfaef385e4",
   "9ebd4b88f425",
   "289d2aef6b70"
  ],
@@ -515,7 +515,7 @@
   "qc_gate_effect",
   "review:edits",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "9d96c887aaf5",
   "2e5c277932fe"
  ],
@@ -523,7 +523,7 @@
   "qc_gate_effect",
   "texts:1",
   "",
-  "c6a225c6be85",
+  "3274230834e6",
   "bf2eaf6ea8e3",
   "2e5c277932fe"
  ],
@@ -595,7 +595,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "26a8666bf063",
   "d51c06932fff"
  ],
@@ -603,7 +603,7 @@
   "qc_link_consistency",
   "texts:1",
   "",
-  "5727c3aee6cd",
+  "0858157a8d57",
   "6d181e28c6ad",
   "d51c06932fff"
  ],
@@ -691,7 +691,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "0f745827b443",
   "689bef530b99"
  ],
@@ -699,7 +699,7 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "6d7565c1eb06",
   "689bef530b99"
  ],
@@ -707,33 +707,9 @@
   "qc_premise",
   "claims:end",
   "",
-  "b793e037eac6",
+  "73b1cdd59b27",
   "d6e49522b894",
   "689bef530b99"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "3d23c24b8f3c",
-  "3fa52a6587dc",
-  "228bccc69843"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "3d23c24b8f3c",
-  "88d2f714a289",
-  "228bccc69843"
- ],
- [
-  "qc_restatement",
-  "claims:1",
-  "",
-  "3d23c24b8f3c",
-  "eea6e39bb400",
-  "228bccc69843"
  ],
  [
   "qc_restatement",
@@ -750,6 +726,30 @@
   "4b0a85b7d127",
   "3501ab148951",
   "adf050fa109a"
+ ],
+ [
+  "qc_restatement",
+  "claims:1",
+  "",
+  "4c5729bfcf92",
+  "3fa52a6587dc",
+  "228bccc69843"
+ ],
+ [
+  "qc_restatement",
+  "claims:1",
+  "",
+  "4c5729bfcf92",
+  "88d2f714a289",
+  "228bccc69843"
+ ],
+ [
+  "qc_restatement",
+  "claims:1",
+  "",
+  "4c5729bfcf92",
+  "eea6e39bb400",
+  "228bccc69843"
  ],
  [
   "qc_screening",

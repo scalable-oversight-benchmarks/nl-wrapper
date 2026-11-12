@@ -2152,3 +2152,45 @@ def test_a_connectors_claims_are_named_to_the_definition_judge_and_read():
     assert 'Part n5 leads to part n17 in the case through n3 ("claim n3 holds")' in msg16
     msg10 = next(u for u in seen if 'The whole: "claim n10 holds"' in u)
     assert "Part n11 leads to part n4 in the case (a causal path)" in msg10
+
+
+
+def test_a_judge_told_how_the_world_works_is_shown_its_setting(tmp_path):
+    """D-221 (the user, 2026-11-13; the single-graph test): the restatement
+    judge saw two claims and "the same regularities as the real world", so
+    in a world where hedge-magic is licensed it ruled that a curse can
+    cause nothing and flagged a sound rival cause through five claim
+    passes; the reviewer, who reads the setting, dismissed it. Every judge
+    that is told how the world works now gets THE CASE'S SETTING after its
+    instructions, and its fingerprint moves with the setting."""
+    from nl_wrapper import stage2
+    from nl_wrapper.qc import factors, links, premise, restatement
+    told = [restatement.RESTATEMENT_SYSTEM, premise.PREMISE_SYSTEM,
+            links.LINK_CONSISTENCY_SYSTEM, links.CAUSE_ORDER_SYSTEM,
+            factors.FACTOR_CHECK_SYSTEM, factors.GATE_EFFECT_SYSTEM,
+            factors.EVIDENCE_FACTOR_CHECK_SYSTEM, factors.CREDENCE_CHECK_SYSTEM]
+    for s in told:
+        one = " ".join(s.split())
+        assert "THE CASE'S SETTING follows these instructions" in one
+        assert "except for what the setting says exists or works there" in one
+        assert "regularities as the real world" not in one
+    setting = "A valley where hedge-magic is licensed."
+    seen = []
+
+    def stub(kind, schema, system, user):
+        seen.append((kind, system))
+        return RestatementVerdict(restatement=False)
+    gl = {"x": "The gardener swore a curse.", "h": "The orchards withered."}
+    graph = {"nodes": [{"id": "x"}, {"id": "h"}], "edges": [{"source": "x", "target": "h"}]}
+    qc.run_restatement_check(LLMClient(mock=stub), graph, gl, 1, setting=setting)
+    assert seen and all(s.endswith(f"THE CASE'S SETTING: {setting}") for _k, s in seen)
+    assert qc.in_setting("x").endswith("THE CASE'S SETTING: (none given)")
+    # the rows whose judge reads the setting carry it in their fingerprint,
+    # so a setting edit by the review judges them again (D-162)
+    rows = {g.name: g for g in stage2.CHECK_ROWS}
+    src = Path(stage2.table.__file__).read_text()
+    for name in ("restatement", "cause_order", "premise", "edge", "mechanism",
+                 "link_consistency", "credence", "evidence", "gate_text"):
+        assert name in rows
+        block = src.split(f'Check("{name}",', 1)[1].split("Check(", 1)[0]
+        assert block.count('getattr(d.topic, "world", None)') >= 2, name     # run and fp

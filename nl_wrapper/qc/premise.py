@@ -5,15 +5,15 @@ whose two claims leave that fact out can only be written by bringing it
 in (a link text cannot fix its claims), so the finding is about the
 claims. ADVISORY ONLY for now: recorded for the whole-graph review, never
 repaired, judged once at the end of the claim phase."""
-from .judge import ADVISORY_NOTE, majority, run_jobs
+from .judge import ADVISORY_NOTE, in_setting, majority, run_jobs
 
 PREMISE_SYSTEM = """\
 You will be given an outcome claim Y from a fictional case file and the
 claims the case puts forward as CAUSES of it, each with the way the case
 says it acts on Y: it makes Y likelier, or it makes Y less likely. No
 account of how it does so is written yet. THE CASE'S SETTING follows these
-instructions. Assume this world runs under the same physical, causal, and
-statistical regularities as the real world.
+instructions. Assume this world works as the real one does, except for
+what the setting says exists or works there.
 
 For each listed cause X, ask: is there a believable process by which X,
 exactly as stated, acts on Y in the way given, using only the two claims,
@@ -54,7 +54,7 @@ def premise_links(graph):
 def premise_system(setting=None):
     """The judge's system prompt: its instructions, then the case's
     setting (the World line) — one prefix for the check's run."""
-    return f"{PREMISE_SYSTEM}\n\nTHE CASE'S SETTING: {setting or '(none given)'}"
+    return in_setting(PREMISE_SYSTEM, setting)
 
 
 def check_premise(client, target, tgt_prop, causes, system=None):

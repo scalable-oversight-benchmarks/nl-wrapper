@@ -1208,7 +1208,7 @@ def test_credence_grounds_lean_on_a_claim_or_invent_a_fact():
     f = qc.check_credence(scripted_client(lean, lean, seen=seen), "x", GL_xc["x"], "b", 0.7,
                           case_claims=GL_xc, setting="A harbour town")
     assert f["kind"] == "grounds" and f["leans_on"] == ["h"] and f["confirmed"]
-    assert "The setting: A harbour town" in seen[0][1] and GL_xc["h"] in seen[0][1]
+    assert "THE CASE'S SETTING: A harbour town" in seen[0][1] and GL_xc["h"] in seen[0][1]
     ((item, kind, _l),) = route_credence(_D_xc, f)
     assert item == ("blurb", "x") and kind == "grounds:h"
     made_up = CredenceEstimate(probability=0.7, grounds="invented")

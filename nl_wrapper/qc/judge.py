@@ -127,6 +127,14 @@ def hint_line(note, pair=None):
             f"Judge it yourself: it may be a misreading.")
 
 
+def in_setting(system, setting=None):
+    """A judge's instructions with THE CASE'S SETTING (the World line) after
+    them (D-221): the prompt tells the judge the world works as the real one
+    does EXCEPT for what the setting says exists or works there. The line
+    sits at the end, so the instructions before it are one cached prefix."""
+    return f"{system}\n\nTHE CASE'S SETTING: {setting or '(none given)'}"
+
+
 def majority(judge, flags):
     """`judge(i)` -> one verdict; `flags(verdict)` -> the findings it raises
     (hashable keys: a kind, a part id, a pair). Only the FIRST judgment's

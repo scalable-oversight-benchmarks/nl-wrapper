@@ -172,13 +172,15 @@ CLAIM_CHECKS = (
     # propositions only: restatement, causal direction, near-entailment
     Check("restatement", "restatement gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {
               (e["source"], e["target"]) for e in d.graph["edges"]
               if e["source"] in gl and e["target"] in gl}
           | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
           fkey=_pair,
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
+          # the two claims and the setting (the judge is told what works there)
+          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]), getattr(d.topic, "world", None)),
           reads=lambda d, k: set(k),
           route=route_restatement),
     # the collider family the co-parent check cannot see and the anchor
@@ -214,7 +216,8 @@ CLAIM_CHECKS = (
     # whole-case review reads it
     Check("cause_order", "cause-order gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
                                   if t in gl and all(x in gl for a, b, _s in ps
                                                      for x in (a, b))},
@@ -223,7 +226,8 @@ CLAIM_CHECKS = (
           # judge reads the bands, and a number edit (the review's
           # shift_weight / swap_weights) changes the order it judges (D-141)
           fp=lambda d, k, gl: (gl.get(k), tuple(
-              (c, gl.get(c)) for c in d.cause_ids.get(k, ())), _cause_bands(d, k)),
+              (c, gl.get(c)) for c in d.cause_ids.get(k, ())), _cause_bands(d, k),
+              getattr(d.topic, "world", None)),
           reads=lambda d, k: {k, *d.cause_ids.get(k, ())},
           route=lambda d, f: [],
           enabled=lambda d: bool(d.cause_pairs)),
@@ -312,12 +316,13 @@ TEXT_CHECKS = (
     Check("edge", "edge gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_edge_check(
               cl, d.graph, gl, d.relations, d.workers, only=only,
-              prime=prime),
+              prime=prime, setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: set(d.relations),
           fkey=_pair,
-          # every claim rides in the judge's system prompt (the
-          # screening-off question)
-          fp=lambda d, k, gl: (case_fp(gl), d.relations.get(k)),
+          # every claim and the setting ride in the judge's system prompt
+          # (the screening-off question)
+          fp=lambda d, k, gl: (case_fp(gl), getattr(d.topic, "world", None),
+                               d.relations.get(k)),
           route=route_edge,
           enabled=lambda d: bool(d.relations)),
     # each link account against its two claims as stated: a nearby version
@@ -339,13 +344,15 @@ TEXT_CHECKS = (
     # views of the same unstated fact
     Check("link_consistency", "link-consistency gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_check(
-              cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
+              cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
               d.graph, d.relations) if t in gl},
           fkey=lambda f: f.get("target"),
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (s, gl.get(s), d.relations.get((s, k))) for s in
-              qc_checks.link_consistency_targets(d.graph, d.relations).get(k, ()))),
+              qc_checks.link_consistency_targets(d.graph, d.relations).get(k, ())),
+              getattr(d.topic, "world", None)),
           route=route_link_consistency,
           enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
@@ -365,10 +372,10 @@ TEXT_CHECKS = (
     Check("evidence", "evidence gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_check(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
-              prime=prime),
+              prime=prime, setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: set(d.evidence_texts),
           fkey=lambda f: f.get("node"),
-          fp=lambda d, k, gl: (gl.get(k),
+          fp=lambda d, k, gl: (gl.get(k), getattr(d.topic, "world", None),
                                (d.evidence_texts.get(k) or {}).get("text")),
           route=route_evidence,
           enabled=lambda d: bool(d.evidence_texts)),
@@ -395,10 +402,10 @@ TEXT_CHECKS = (
     Check("gate_text", "gate-text gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_check(
               cl, d.graph, gl, d.gate_texts, d.workers, only=only,
-              prime=prime),
+              prime=prime, setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: set(d.gate_texts),
           fkey=lambda f: (f.get("gate"), f.get("source"), f.get("target")),
-          fp=lambda d, k, gl: (tuple(gl.get(x) for x in k),
+          fp=lambda d, k, gl: (tuple(gl.get(x) for x in k), getattr(d.topic, "world", None),
                                (d.gate_texts.get(k) or {}).get("text")),
           route=route_gate_text,
           enabled=lambda d: bool(d.gate_texts)),
