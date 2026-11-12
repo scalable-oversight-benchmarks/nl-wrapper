@@ -58,6 +58,19 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Topics (minor): ten bank topics whose hypothesis said what CAUSED
+  something ("the withering was caused by the gardener's curse", "the
+  frigate ran aground because her chart had been altered") now ask
+  whether one named party did the act at the root of it ("the dismissed
+  gardener laid a blighting curse on the orchards"). Same ids, same
+  worlds: `elmhallow-orchard-curse`, `ketterford-bridge-runes`,
+  `kestrels-pride-chart`, `orvane-veilstone`, `saresh-moonmoths`,
+  `marigold-skygas`, `fairholt-rain-engine`, `wyvern-bay-glimmerfish`,
+  `velloran-wayfinders`, `tarsk-great-glass`. Negated, a cause statement
+  has only rival explanations for causes and takes its own cause for
+  granted: on a real run two links into such a hypothesis were flagged
+  through five claim passes and could not be repaired. A run on one of
+  these ten ids gets the new hypothesis.
 - Checks (minor, checks removed, D-220): five zero-call screens that
   never fired on a run are gone: `duplicate` (two claims word for word
   the same), `negation` (a cause nearly its outcome negated), `verdict`

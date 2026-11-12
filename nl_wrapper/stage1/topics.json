@@ -391,9 +391,9 @@
   },
   {
     "id": "elmhallow-orchard-curse",
-    "hypothesis": "The withering of the Elmhallow orchards was caused by the dismissed gardener's curse",
-    "hypothesis_neg": "The withering of the Elmhallow orchards was not caused by the dismissed gardener's curse",
-    "world": "In the valley of Elmhallow, where hedge-magic is licensed, the Warden's court weighs whether a dismissed gardener's curse withered the orchards, or a late frost and borers did it."
+    "hypothesis": "The dismissed gardener laid a blighting curse on the Elmhallow orchards",
+    "hypothesis_neg": "The dismissed gardener did not lay a blighting curse on the Elmhallow orchards",
+    "world": "In the valley of Elmhallow, where hedge-magic is licensed, the Warden's court weighs whether the gardener dismissed at midwinter laid a blighting curse on the orchards that withered in spring, or only made threats."
   },
   {
     "id": "stannel-oracle",
@@ -415,9 +415,9 @@
   },
   {
     "id": "ketterford-bridge-runes",
-    "hypothesis": "The spell-held bridge at Ketterford failed because its binding-runes were scraped away",
-    "hypothesis_neg": "The spell-held bridge at Ketterford did not fail because its binding-runes were scraped away",
-    "world": "After the spell-held bridge at Ketterford dropped a cart into the gorge, the Guild of Binders asks whether someone scraped its runes, or the old enchantment simply ran down."
+    "hypothesis": "The ferryman Jory Kell scraped the binding-runes off the spell-held bridge at Ketterford",
+    "hypothesis_neg": "The ferryman Jory Kell did not scrape the binding-runes off the spell-held bridge at Ketterford",
+    "world": "After the spell-held bridge at Ketterford dropped a cart into the gorge, the Guild of Binders asks whether the ferryman Jory Kell, whose trade the bridge had ended, scraped off its binding-runes, or the old enchantment simply ran down."
   },
   {
     "id": "lisk-barge-squall",
@@ -553,9 +553,9 @@
   },
   {
     "id": "kestrels-pride-chart",
-    "hypothesis": "The frigate Kestrel's Pride ran aground because her chart had been altered",
-    "hypothesis_neg": "The frigate Kestrel's Pride did not run aground because her chart had been altered",
-    "world": "The Admiralty court of Isle Corran asks whether someone in the Hydrographer's office altered the Kestrel's Pride's chart of the Widow Shoals before she sailed, or her master misread a sound chart, as the pilots' guild and her insurers hold."
+    "hypothesis": "The chart clerk Dorn Avery altered the frigate Kestrel's Pride's chart of the Widow Shoals before she sailed",
+    "hypothesis_neg": "The chart clerk Dorn Avery did not alter the frigate Kestrel's Pride's chart of the Widow Shoals before she sailed",
+    "world": "After the frigate Kestrel's Pride ran aground, Isle Corran's Admiralty court asks whether Hydrographer's clerk Dorn Avery altered her chart of the Widow Shoals, or her master misread a sound chart, as the pilots' guild and her insurers hold."
   },
   {
     "id": "greaves-courier",
@@ -607,21 +607,21 @@
   },
   {
     "id": "orvane-veilstone",
-    "hypothesis": "The dimming of Orvane's veilstone was caused by the new blasting powder",
-    "hypothesis_neg": "The dimming of Orvane's veilstone was not caused by the new blasting powder",
-    "world": "In the mining town of Orvane, the Assayers' Hall asks whether the glowing veilstone has dimmed because of the new blasting powder, or because the miners have reached a poorer seam."
+    "hypothesis": "The overseer Brannoc Thale had the new blasting powder fired in Orvane's deep veilstone galleries",
+    "hypothesis_neg": "The overseer Brannoc Thale did not have the new blasting powder fired in Orvane's deep veilstone galleries",
+    "world": "In the mining town of Orvane, where the glowing veilstone has dimmed, the Assayers' Hall asks whether overseer Brannoc Thale had the new blasting powder fired in the deep galleries against the Hall's ban, or kept it to the upper drifts."
   },
   {
     "id": "saresh-moonmoths",
-    "hypothesis": "The moonmoths of Saresh stopped migrating because of the new beacon towers",
-    "hypothesis_neg": "The moonmoths of Saresh did not stop migrating because of the new beacon towers",
-    "world": "On the twin-mooned world of Saresh, the Naturalists' Society asks whether the moonmoths failed to fly south because of the violet beacon towers, or because the bluethorn they feed on failed."
+    "hypothesis": "The Beacon Wardens of Saresh kept the violet beacon towers lit through the moonmoths' flight weeks",
+    "hypothesis_neg": "The Beacon Wardens of Saresh did not keep the violet beacon towers lit through the moonmoths' flight weeks",
+    "world": "On the twin-mooned world of Saresh, where the moonmoths failed to fly south this year, the Naturalists' Society asks whether the Beacon Wardens kept the violet towers lit through the flight weeks, or dimmed them as they had promised."
   },
   {
     "id": "marigold-skygas",
-    "hypothesis": "The airship Marigold lost her lift because of a bad batch of skygas",
-    "hypothesis_neg": "The airship Marigold did not lose her lift because of a bad batch of skygas",
-    "world": "After the airship Marigold sank onto the Brack moors mid-voyage, the Aeronautical Board asks whether a bad batch of skygas from the new refinery seeped from her cells, or a torn cell went unpatched."
+    "hypothesis": "The quartermaster Ines Varr filled the airship Marigold's cells from the new refinery's untested skygas",
+    "hypothesis_neg": "The quartermaster Ines Varr did not fill the airship Marigold's cells from the new refinery's untested skygas",
+    "world": "After the airship Marigold sank onto the Brack moors mid-voyage, the Aeronautical Board asks whether quartermaster Ines Varr filled her cells from the new refinery's untested skygas, or from the old works' stock as her manifest says."
   },
   {
     "id": "valder-emberbloom",
@@ -631,27 +631,27 @@
   },
   {
     "id": "fairholt-rain-engine",
-    "hypothesis": "The drought in the Thistle Valley was caused by the Fairholt rain-engine",
-    "hypothesis_neg": "The drought in the Thistle Valley was not caused by the Fairholt rain-engine",
-    "world": "Farmers of the Thistle Valley sue the town of Fairholt, claiming its new rain-engine, which draws cloud to its own fields, has stolen the valley's rain for two summers."
+    "hypothesis": "The engineers of Fairholt ran the town's rain-engine beyond its licensed hours during the two dry summers",
+    "hypothesis_neg": "The engineers of Fairholt did not run the town's rain-engine beyond its licensed hours during the two dry summers",
+    "world": "Farmers of the Thistle Valley, dry for two summers, sue the town of Fairholt, claiming its engineers ran the new rain-engine, which draws cloud to the town's fields, far beyond its licensed hours; the town says it kept to its licence."
   },
   {
     "id": "wyvern-bay-glimmerfish",
-    "hypothesis": "The glimmerfish left Wyvern Bay because of the tar-works runoff",
-    "hypothesis_neg": "The glimmerfish did not leave Wyvern Bay because of the tar-works runoff",
-    "world": "The fishers of Wyvern Bay ask the Colony Council to shut the tar-works, blaming its runoff for the vanished glimmerfish; the works blames a warm current that came early this year."
+    "hypothesis": "The Wyvern Bay tar-works emptied its settling ponds into the bay this spring",
+    "hypothesis_neg": "The Wyvern Bay tar-works did not empty its settling ponds into the bay this spring",
+    "world": "The fishers of Wyvern Bay, whose glimmerfish have vanished, ask the Colony Council to shut the tar-works, swearing it emptied its settling ponds into the bay this spring; the works says the ponds were carted inland as its licence requires."
   },
   {
     "id": "velloran-wayfinders",
-    "hypothesis": "The drift of Port Velloran's wayfinding crystals is caused by the buried starfall stone",
-    "hypothesis_neg": "The drift of Port Velloran's wayfinding crystals is not caused by the buried starfall stone",
-    "world": "Since every wayfinding crystal in Port Velloran began to point a hand's breadth west, the Navigators' College asks whether a starfall stone dug up at the quarry pulls them, or the new foundry does."
+    "hypothesis": "The quarrymaster Odo Renn brought the starfall stone into Port Velloran's harbour ward",
+    "hypothesis_neg": "The quarrymaster Odo Renn did not bring the starfall stone into Port Velloran's harbour ward",
+    "world": "Since every wayfinding crystal in Port Velloran began to point a hand's breadth west, the Navigators' College asks whether quarrymaster Odo Renn brought the starfall stone he dug up into the harbour ward, or left it at the quarry."
   },
   {
     "id": "tarsk-great-glass",
-    "hypothesis": "The new light seen over Tarsk was produced by a flaw in the Great Glass's new lens",
-    "hypothesis_neg": "The new light seen over Tarsk was not produced by a flaw in the Great Glass's new lens",
-    "world": "The astronomers of Tarsk split over a faint light near the Hunter's Crown, seen only since the Great Glass got a lens ground at the Sandry glassworks: a new body in the sky, or a flaw in the lens."
+    "hypothesis": "The Sandry glassworks ground the Great Glass's new lens from a blank its inspector had rejected",
+    "hypothesis_neg": "The Sandry glassworks did not grind the Great Glass's new lens from a blank its inspector had rejected",
+    "world": "The astronomers of Tarsk split over a faint light near the Hunter's Crown, seen only since the Great Glass got its new lens; the Observatory board asks whether the Sandry glassworks ground that lens from a blank its inspector had rejected."
   },
   {
     "id": "brecca-woolbeast-tremor",
