@@ -604,7 +604,7 @@ hypothesis's starting-credence text):
 | Action | Rewrites |
 |---|---|
 | `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
-| `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together, when they assume opposite things about one fact the case never states ("the parish's fixed grant leaves nothing for new bells" against "the bells are recast as each one cracks"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. `regen_relation` on one of the two leaves the other's assumption standing |
+| `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together, when they assume opposite things about one fact the case never states ("the parish's fixed grant leaves nothing for new bells" against "the bells are recast as each one cracks"). This is the fallback. First choice: separate the two mechanisms, so that neither account needs the fact (`regen_relation` on the account that leans on it, the other under `also` when both do): each account kept to what its own cause is about, one about the method, the other about who used it. Give `align_links` as the fallback, and as the action only when both mechanisms need the fact. Then decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. A `regen_relation` that rewords one account and keeps its assumption leaves the two opposed |
 | `regen_gate_text(g→y)` | the gate's text about the link it controls, whenever that text is at fault: it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). When the claim's condition cannot produce the gate's change (it filters, where the gate switches its link off), the claim is at fault, whether the text is true to it or says more than it does: leave the text and mend the claim (step 2 below). For a gate claim at fault, see the restricted edits below |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_credence(x)` | x's starting-credence text |
@@ -636,6 +636,11 @@ words that make the tie.
 The test for a gate claim, before an edit and after it: picture the
 cause's own subject gone from the case. The gate's fact must then have
 nothing left to act on: it moves neither the outcome nor any other claim.
+
+It should be plain from the gate claim how its condition changes the way
+the link's cause acts on the outcome. Never gain that plainness by making
+the claim bear more directly on the link's cause or outcome: a gate claim
+whose change takes its gate text to explain is the smaller fault.
 
 Mend the claim in this order, and stop at the first step that passes the
 test:

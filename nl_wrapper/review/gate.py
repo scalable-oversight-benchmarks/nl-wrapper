@@ -6,8 +6,9 @@ still in the case? (`judge`: the confirmers, as a re-check asks them.)"""
 from .. import review_ledger
 from ..schemas import ColdReviewFinding
 from .catalogue import CLAIM_REWRITES, SEVERITY_RANK
+from .claims import content_words, new_words
 from .hybrid import confirm_findings
-from .prompts import gate_note, report_follows
+from .prompts import gate_note, report_borrowed, report_follows
 from .state import UnitFailed
 from .sweep import document_text, strip_for_cold
 
@@ -36,7 +37,8 @@ def judge(st, unit, new_doc):
     major finding, the edit is kept and the problem recorded (`"kept"`).
     A claim the unit reworded has its REPORT judged the same way (D-205,
     `report_questions`): does the observation still show what the claim
-    dropped, or not show what it gained.
+    dropped, or not show what it gained. So is a reworded claim that now
+    uses words only another claim's report used (D-213).
     No verdict (the calls failed twice) lets it stand: the
     shipped case's re-check asks again. Returns [{"finding", "conf", "purview"}],
     `purview` the hash of what the verdict rests on (D-181)."""
@@ -107,12 +109,41 @@ def judge(st, unit, new_doc):
     return out
 
 
+def borrowed_words(texts0, texts, x):
+    """{claim: [words]}: the content words the reworded claim x gained that
+    another claim's report uses, and that no claim, the setting or x's own
+    report used when the round began (D-213). The check on a claim edit's
+    new words holds them against the other CLAIMS; a person or record taken
+    from another claim's report passed it (the audit's A31). No call: it
+    decides only whether the gate asks. `texts0`, `texts`: the case as the
+    round began and as the unit leaves it (`Version.texts`)."""
+    def stems(text):
+        return {w.rstrip("s") for w in content_words(str(text).rsplit('" [', 1)[0])}
+    gained = new_words(texts0.get(f"claim {x}"), texts.get(f"claim {x}"))
+    own = f"(of {x})"
+    known = set()
+    for k, v in texts0.items():
+        if k == "the setting" or k.startswith("claim ") or (
+                k.startswith("report ") and k.endswith(own)):
+            known |= stems(v)
+    gained = [w for w in gained if w.rstrip("s") not in known]
+    out = {}
+    for k, v in texts.items():
+        if gained and k.startswith("report ") and not k.endswith(own):
+            hit = [w for w in gained if w.rstrip("s") in stems(v)]
+            if hit:
+                out[k.rsplit("(of ", 1)[1].rstrip(")")] = hit
+    return out
+
+
 def report_questions(st, unit, texts):
     """{finding id: (planned edit, the question, its items)}: one for each
     claim the unit reworded that has a report (D-205). A reworded claim's
     report is fitted, its observation kept where it can be; the write-time
     checks then ask whether the report breaks a rule, not whether it still
     shows THIS claim. The question is put both ways (`report_follows`).
+    One more, "<finding>~", for a reworded claim that now uses words only
+    another claim's report used (D-213, `borrowed_words`).
     `texts`: the case as the unit leaves it."""
     out = {}
     for p in unit:
@@ -124,4 +155,9 @@ def report_questions(st, unit, texts):
                        if k.startswith("report ") and k.endswith(f"(of {x})")), None)
         if report and old and new and old != new:
             out[f"{p.finding.id}="] = (p, report_follows(x, old, new), [report, x])
+        took = borrowed_words(st.texts0, texts, x) if old and new and old != new else {}
+        if took:
+            theirs = [k.split()[1] for k in texts
+                      if k.startswith("report ") and k.rsplit("(of ", 1)[1].rstrip(")") in took]
+            out[f"{p.finding.id}~"] = (p, report_borrowed(x, new, took), [*theirs, x])
     return out

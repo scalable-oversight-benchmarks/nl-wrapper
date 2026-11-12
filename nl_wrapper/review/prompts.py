@@ -215,11 +215,11 @@ GATE_FEARED_NOTE = ("An edit has just been made to fix another finding, and a ch
 
 #: the gate's note for its question about a reworded claim's report (D-205)
 GATE_REPORT_NOTE = ("An edit has just reworded a claim to fix another finding, and the "
-                    "problem above is what such an edit can leave in the claim's report. "
+                    "problem above is what such an edit can leave between the claim and a report. "
                     "The case above is as it stood before this round's edits. Every text "
                     "and number changed since is listed below, and replaces what the case "
                     "above shows. Judge whether that problem is in the case as it now "
-                    "stands: read the report against the claim as it is now worded.")
+                    "stands: read the report it names against the claim as it is now worded.")
 
 
 def report_follows(claim, old, new):
@@ -232,6 +232,18 @@ def report_follows(claim, old, new):
             f"the report a fact the claim no longer makes. Or the claim now states "
             f"something the observation does not show, so the report counts for more "
             f"than what it observed.")
+
+
+def report_borrowed(claim, new, borrowed):
+    """The gate's question about a reworded claim that now uses words only
+    ANOTHER claim's report used (D-213), as a finding's account. `borrowed`:
+    {that report's claim: [the words]}."""
+    took = "; ".join(f"{', '.join(ws)} (the report of {z})" for z, ws in borrowed.items())
+    return (f"The claim {claim} was reworded and now reads: {new}. Its new words include "
+            f"some that only another claim's report used until now: {took}. If they name "
+            f"the same person, record, object or place as that report, the report now "
+            f"shows something about {claim} too, and a judge who reads it moves a claim "
+            f"the model gives that report no link to.")
 
 
 def gate_note(texts, changed, feared=False, report=False):

@@ -157,7 +157,9 @@ it make the link's SOURCE likelier or less likely: a rule, custom or
 requirement that presupposes the source's condition, or would bring it
 about, tells about it (an approval needed before a procedure changes says
 something about whether it changed). A gate holds or fails whatever the
-source does.
+source does. It should be plain from the entry how its condition changes
+the way the source acts on the outcome. Never gain that plainness by
+making the entry bear more directly on the link's source or outcome.
 
 LITERAL, NEVER ARGUMENTATIVE. An entry states what is so or what happened
 to places, objects, records, procedures and arrangements: never a

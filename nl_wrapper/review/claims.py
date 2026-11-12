@@ -68,16 +68,18 @@ _FUNCTION_WORDS = frozenset(
 _WORD_RE = re.compile(r"[a-z][a-z'-]*")
 
 
+def content_words(text):
+    """A text's content words, lower-cased, in order."""
+    return [w for w in _WORD_RE.findall((text or "").lower()) if w not in _FUNCTION_WORDS]
+
+
 def new_words(before, after):
     """The content words `after` has that `before` lacks (a plural and its
     singular count as one word: compared without a final "s", shown as
     written, G9 MSG-36)."""
-    def words(text):
-        return [w for w in _WORD_RE.findall((text or "").lower())
-                if w not in _FUNCTION_WORDS]
-    old = {w.rstrip("s") for w in words(before)}
+    old = {w.rstrip("s") for w in content_words(before)}
     seen, out = set(), []
-    for w in words(after):
+    for w in content_words(after):
         stem = w.rstrip("s")
         if stem not in old and stem not in seen:
             seen.add(stem)

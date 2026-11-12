@@ -89,7 +89,7 @@ from .claims import (  # noqa: F401  (the package's API)
 from .commit import (  # noqa: F401  (the package's API)
     execute_unit,
 )
-from .gate import report_questions  # noqa: F401  (the package's API)
+from .gate import borrowed_words, report_questions  # noqa: F401  (the package's API)
 from .hybrid import (  # noqa: F401  (the package's API)
     COLD_KIND,
     COLD_KIND_LAST,

@@ -58,6 +58,27 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review and stage 1 (minor, prompt changes and one rule, D-212 to D-214):
+  three rulings from the findings audit.
+  - Two causes of one outcome whose accounts assume opposite things: the
+    rubric's first choice is now to SEPARATE the two mechanisms, so that
+    neither account needs the fact (`regen_relation`, the other account
+    under `also`), each kept to what its own cause is about. `align_links`
+    with its shared fact is the fallback, and the action only when both
+    mechanisms need the fact. Before, `align_links` was the only route.
+  - A claim rewrite that takes words from ANOTHER claim's report: when a
+    reworded claim gains content words that, as the round began, only
+    another claim's report used (no claim, the setting or its own report),
+    the edit gate asks the confirmers one more finding, "<finding>~", on
+    that report and the claim: does the report now show something about
+    this claim too. Judged like the report question of D-205. A zero-call
+    screen (`review.borrowed_words`) decides whether it is asked: two
+    confirmation calls when it is. Before, the check on a claim edit's new
+    words read the other claims only.
+  - Gate claims: the plan's gate paragraph and the rubric's gate-claim
+    test say that it should be plain from the claim how its condition
+    changes the way the link's cause acts on the outcome, never gained by
+    making the claim bear more directly on the link's cause or outcome.
 - Outputs (viewer, patch): a claim's box in the picture shows a PHRASE of
   the claim, on one or two lines: the run of consecutive words that holds
   most of what tells the claim from the others ("air louvres onto the /

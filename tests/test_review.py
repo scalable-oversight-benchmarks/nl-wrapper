@@ -1172,6 +1172,80 @@ def test_a_reworded_claims_report_is_judged_against_the_new_wording(plain_run, t
 
 
 @needs_pf
+def test_a_reworded_claim_that_takes_words_from_another_claims_report_is_judged(
+        plain_run, tmp_path):
+    """D-213 (the user, 2026-11-13): the check on a claim edit's new words
+    holds them against the other CLAIMS, so a `replace_fact` took its new
+    fact's person from another claim's REPORT and passed (the audit's A31).
+    A zero-call screen finds such words; when it does, the edit gate puts
+    one more finding to the confirmers ("<finding>~", on that report and
+    the claim), judged like the report question of D-205."""
+    from nl_wrapper import review_ledger
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ConfirmVerdict
+    t0 = {"the setting": '"A parish quarrels over its bells."',
+          "claim a": '"The bells were recast."', "claim b": '"The grant was cut."',
+          "report ra (of a)": '"The founder kept a daybook. Given this, it is likely." [n]',
+          "report rb (of b)": '"The head gardener saw the letters. Given this, it is so." [n]'}
+
+    def reworded(text):
+        return dict(t0, **{"claim a": f'"{text}"'})
+    assert R.borrowed_words(
+        t0, reworded("The bells were recast on the word of the head gardener."), "a"
+    ) == {"b": ["gardener", "head"]}
+    # a plural counts as its singular; the report's number in words is not read
+    assert R.borrowed_words(t0, reworded("The bells were recast after a letter."), "a") == {
+        "b": ["letter"]}
+    assert R.borrowed_words(t0, reworded("The bells were likely recast."), "a") == {}
+    # words the setting, a claim or its own report used are not borrowed
+    assert R.borrowed_words(
+        t0, reworded("The parish bells were recast, the grant cut, by the daybook."), "a") == {}
+    assert R.borrowed_words(t0, t0, "a") == {}
+    x = "K"
+
+    def run(found):
+        st = _row_state(plain_run, tmp_path, f"borrowed-{found}")
+        # another claim's report names someone no other text does
+        ev = st.d.evidence_texts["A0"]
+        for key in ("observation", "text"):
+            if ev.get(key):
+                ev[key] = ev[key].replace("archive", "gardener")
+        texts = review_ledger.Version(R.document_text(st)).texts()
+        before, word = st.d.glossary[x], "gardener"
+        after = f'{before.rstrip(".")} of the {word}.'
+        assert R.borrowed_words(texts, dict(texts, **{f"claim {x}": f'"{after}"'}), x) == {
+            "A0": [word]}
+        base, asked = oracle_mock(json.loads(st.doc)), []
+
+        def mock(kind, schema, system, user):
+            if kind == "review_confirm" and "only another claim's report used" in user:
+                asked.append(user)
+                if found:
+                    return ConfirmVerdict(real=True, severity=found,
+                                          reason="the report now shows this claim too")
+            return base(kind=kind, schema=schema, system=system, user=user)
+        st.d.client = LLMClient(mock=mock)
+        st.d.reannotate = lambda nid, feedback, *a, **kw: (
+            after if nid == x else st.d.annotations[nid])
+        st.recheck = lambda st_, g, k: ([], [], False)
+        units, planned = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim",
+                                                                    items=[x])))
+        ok = R.execute_unit(st, units[0])
+        assert asked and all(R.GATE_REPORT_NOTE in u and word in u and after in u
+                             and re.search(rf"THE FINDING:\n- F1~ \(other\) \[.*{x}\]", u)
+                             for u in asked)
+        return ok, planned[0], st
+    ok, p, st = run(None)
+    assert ok and "F1~" in {g["finding"] for g in st.gate_checks}
+    ok, p, st = run("major")
+    assert ok is False and not st.edits
+    assert "the edit created a new problem: the report now shows this claim too" in p.reason
+    ok, p, st = run("minor")
+    made = next(g for g in st.gate_checks if g["finding"] == "F1~")
+    assert ok and made["kept"] and made["of"] == "F1" and made["items"][-1] == x
+
+
+@needs_pf
 def test_a_finding_over_several_texts_takes_a_rewrite_for_each_as_one_unit(plain_run, tmp_path):
     """D-211 (the user, 2026-11-12): a finding took ONE action, so one that
     named several texts had one mended and the edit undone because the
