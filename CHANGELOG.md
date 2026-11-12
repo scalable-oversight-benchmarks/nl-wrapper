@@ -58,6 +58,14 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Tools (patch): `tools/rollup.py <folders> [--max-major N] [--json out]`
+  makes one table over a set's run folders: whether each graph finished,
+  its issues by severity, calls and minutes, each review round's confirmed
+  majors, and how far the review moved the hypothesis's fully revealed
+  probability against the range the benchmark built the graph for. It
+  ends with the graphs worth a look (not finished, an internal error, a
+  failed check, a critical issue, a hypothesis that crossed one half or
+  left its range). No model call.
 - Review (minor, a rule and a prompt change, D-210): `add_edge` may join
   the hypothesis and a claim of a main branch, for a critical or major
   finding, with every other rule of a new link in place (no cycle, an
