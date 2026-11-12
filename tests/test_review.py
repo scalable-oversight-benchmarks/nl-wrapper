@@ -2563,10 +2563,11 @@ def test_the_rounds_run_to_the_cap_unless_a_round_leaves_nothing_open(plain_run,
     _patch(monkeypatch, "settled", lambda res, ledger: False)
     client, calls = _rounds_client(doc, final_finding=False)
     res = R.review_folder(plain_run, client, out=tmp_path / "rv2", log=lambda *_: None)
-    assert [r["round"] for r in res["review"]["rounds"]] == [1, 2]
-    assert res["review"]["stopped"] == "the round cap (2)"
+    assert R.ROUNDS == 3                    # the default cap (D-222)
+    assert [r["round"] for r in res["review"]["rounds"]] == [1, 2, 3]
+    assert res["review"]["stopped"] == "the round cap (3)"
     kinds = [c[0] for c in calls]
-    assert kinds.count(R.COLD_KIND) == 2 * two and kinds.count(R.COLD_KIND_LAST) == two
+    assert kinds.count(R.COLD_KIND) == 3 * two and kinds.count(R.COLD_KIND_LAST) == two
     assert not hasattr(R, "stop_reason")
 
 

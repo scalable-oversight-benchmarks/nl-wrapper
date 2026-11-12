@@ -63,19 +63,21 @@ MODEL_MAX_TOTAL_BITS = 1.5
 
 
 #: rounds (D-55): the review runs again on its own output, at
-#: most this many times (`review_rounds`; the stopping rules there)
-ROUNDS = 2
+#: most this many times (`review_rounds`; the stopping rules there). 3
+#: since D-222: a round that leaves no open critical or major finding ends
+#: the review (D-216), so the third runs only where one is left
+ROUNDS = 3
 
 
 #: how often one text element may be rewritten, every round together. A
-#: safety limit for longer reviews: at the default ROUNDS = 2 it cannot
-#: bind # D-55
+#: safety limit for longer reviews: at the default ROUNDS = 3 it stops a
+#: fourth rewrite of one text # D-55
 REWRITE_CAP = 3
 
 
 #: an identical edit refused (by the permission check) or failed in this
-#: many earlier rounds is recorded, not tried again. Like REWRITE_CAP, it
-#: binds only from a third round on
+#: many earlier rounds is recorded, not tried again: it binds from the
+#: third round on
 DEAD_END_CAP = 2
 
 

@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a default changes, D-222): `stage3.rounds` defaults to 3
+  (was 2). A round that leaves no open critical or major finding still
+  ends the review (D-216), so the third round runs only where the second
+  left one open; the best round's case still ships (D-174). A review
+  that goes to three rounds makes about an eighth more calls than one of
+  two. `stage3.rounds = 2` gives the old behaviour.
 - Checks (minor, prompt changes, D-221): every stage-2 judge that was
   told to assume "the same regularities as the real world" is now shown
   THE CASE'S SETTING after its instructions and told that the world works
