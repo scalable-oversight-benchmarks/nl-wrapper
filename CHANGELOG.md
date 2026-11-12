@@ -58,6 +58,17 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a vote rule): the confirmation asks a third judgment
+  whenever its first two differ, on whether the finding is real OR on its
+  severity, and takes the middle of the three on the scale not real,
+  minor, major, critical (`qc.graded`, D-207). Before, a third came only
+  on a "real" split, and two confirming judges who differed on severity
+  gave the harsher (ruling Q14b), so one judge of three could make a
+  major. On the user's 41 graded findings that rule alone made 5 of 23
+  majors under the old wording; a third judgment is asked on 4 to 6 of 42
+  findings more than before. The edit gate and the re-checks vote the
+  same way (they share the function). The permission check's yes-or-no
+  vote is unchanged.
 - Review (minor, a prompt change): what "major" means (rubric A5, D-206).
   Major is now a connection that is in the texts' own words (what they
   state or show, read plainly, settles or moves another claim or another

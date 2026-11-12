@@ -132,6 +132,7 @@ from .judge import (  # noqa: F401  (the package's API)
     as_rows,
     balanced,
     finalize,
+    graded,
     hint_line,
     majority,
     run_guarded,

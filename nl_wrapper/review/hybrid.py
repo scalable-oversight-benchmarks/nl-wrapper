@@ -219,9 +219,11 @@ def free_id(taken):
 def confirm_findings(st, doc, findings, workers=8, *, only=False, note=None):
     """EVERY finding, judged on its own (D-176: minor ones and those that
     propose no edit too, so nothing one reading raised goes unjudged): two
-    judgments, a third when they split on whether it is real
-    (`qc.balanced`). A finding confirmed real takes the severity most of its
-    confirming judgments gave (the HARSHER on a tie, ruling Q14b); one not
+    judgments, a third when they differ on whether it is real OR on its
+    severity, and then the middle of the three on the scale not real,
+    minor, major, critical (`qc.graded`, D-207; before, a third only on a
+    "real" split and the HARSHER severity on a tie, ruling Q14b, so one
+    judge of three could make a major). A finding not
     confirmed is recorded, never edited, and dismissed from the issues
     file. Returns {finding id: record}; findings are changed in place
     (severity, or action and fallback set to record). `only`: change
@@ -241,7 +243,14 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False, note=None):
         def one(_i):
             return st.client.structured(kind="review_confirm", schema=ConfirmVerdict,
                                         system=system, user=user)
-        return qc_checks.balanced(one, lambda v: v.real)
+
+        def level(v):
+            # not real 0, minor 1, major 2, critical 3; a judgment that
+            # calls it real and names no severity keeps the finding's own
+            if not v.real:
+                return 0
+            return 3 - rank.get(v.severity if v.severity in rank else f.severity, rank["major"])
+        return qc_checks.graded(one, level)
 
     todo = list(findings)
     # a finding an earlier round rejected, on claims whose texts have not
@@ -270,16 +279,11 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False, note=None):
                 f"not confirmed: rejected in round {kept[f.id]}, and nothing it reads "
                 "has changed since"))
             f.fallback = ReviewAction()
+    by_level = {3 - r: s for s, r in rank.items()}
     for f, vs in zip(judged, res, strict=True):
-        real, vs = (False, []) if vs is failed else vs
-        sev = None
-        if real:
-            sevs = [v.severity for v in vs if v.real and v.severity in rank]
-            if sevs:
-                best = max(sevs.count(s) for s in set(sevs))
-                sev = min((s for s in set(sevs) if sevs.count(s) == best), key=rank.get)
-        out[f.id] = {"real": real, "severity_before": f.severity,
-                     "severity": sev or (f.severity if real else None),
+        lvl, vs = (0, []) if vs is failed else vs
+        real, sev = lvl > 0, by_level.get(lvl)
+        out[f.id] = {"real": real, "severity_before": f.severity, "severity": sev,
                      "verdicts": [v.model_dump() for v in vs]}
         if only:
             continue

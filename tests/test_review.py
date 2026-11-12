@@ -3227,10 +3227,11 @@ def _vote_state(answers):
     return SimpleNamespace(client=scripted_client(*answers), d=d, hybrid=None)
 
 
-def test_the_votes_take_two_judgments_a_third_on_a_split_and_the_harsher_severity():
+def test_the_votes_take_two_judgments_and_a_third_whenever_they_differ():
     """Permission was `qc.majority` (one clean judgment passed, one refusal
-    needed two more); now two judgments always, a third on a split. A
-    severity tie goes to the harsher reading."""
+    needed two more); now two judgments always, a third on a split. The
+    confirmation asks a third judgment on a severity split too and takes
+    the middle of the three (D-207; a tie went to the harsher reading)."""
     from nl_wrapper import qc
     from nl_wrapper.review.state import Planned
     from nl_wrapper.schemas import ConfirmVerdict, PermissionVerdict
@@ -3260,15 +3261,31 @@ def test_the_votes_take_two_judgments_a_third_on_a_split_and_the_harsher_severit
     assert p.status == "refused" and len(p.permission) == 3
     p = ask([verdict(True), verdict(True)])
     assert p.status == "pending" and len(p.permission) == 2
-    # confirmation: a severity tie goes to the harsher reading
-    f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
-                      why_it_misleads="w",
-                      action=ReviewAction(type="regen_relation", items=["A", "B"]))
-    st = _vote_state([ConfirmVerdict(real=True, severity="major"),
-                      ConfirmVerdict(real=True, severity="critical")])
-    out = R.confirm_findings(st, "{}", [f], workers=1)
-    assert out["F1"]["real"] and out["F1"]["severity"] == "critical"
-    assert f.severity == "critical"
+    # the graded vote: two alike settle it; two that differ get a third, and
+    # the middle of the three is the answer
+    assert qc.graded(votes(2, 2), int) == (2, [2, 2])
+    assert qc.graded(votes(2, 3, 2), int) == (2, [2, 3, 2])
+    assert qc.graded(votes(0, 2, 1), int) == (1, [0, 2, 1])
+    assert qc.graded(votes(0, 1, 0), int) == (0, [0, 1, 0])
+
+    # confirmation (D-207): a severity split asks a third judge too, and one
+    # judge of three no longer makes a major or a critical
+    def confirm(*verdicts):
+        f = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A"],
+                          why_it_misleads="w",
+                          action=ReviewAction(type="regen_relation", items=["A", "B"]))
+        got = R.confirm_findings(_vote_state(list(verdicts)), "{}", [f], workers=1)["F1"]
+        return got["real"], got["severity"], len(got["verdicts"]), f.severity, f.action.type
+    yes, no = (lambda s: ConfirmVerdict(real=True, severity=s)), ConfirmVerdict(real=False)
+    assert confirm(yes("major"), yes("major")) == (True, "major", 2, "major", "regen_relation")
+    assert confirm(yes("major"), yes("critical"), yes("major"))[:4] == (True, "major", 3, "major")
+    assert confirm(yes("major"), yes("critical"), yes("critical"))[:4] == (True, "critical", 3,
+                                                                          "critical")
+    assert confirm(yes("minor"), yes("major"), no)[:4] == (True, "minor", 3, "minor")
+    assert confirm(yes("major"), no, yes("minor"))[:4] == (True, "minor", 3, "minor")
+    assert confirm(yes("major"), no, no) == (False, None, 3, "major", "record")
+    # a judgment that calls it real and names no severity keeps the finding's own
+    assert confirm(yes(""), yes("major"))[:3] == (True, "major", 2)
     # a confirmation whose call fails is asked once more (D-179); failing
     # twice, it has no verdict and its finding is recorded
     for fails, real in ((1, True), (2, False)):

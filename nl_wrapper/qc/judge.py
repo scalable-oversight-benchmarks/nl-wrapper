@@ -165,6 +165,21 @@ def balanced(judge, decide):
     return sum(bool(decide(v)) for v in verdicts) * 2 > len(verdicts), verdicts
 
 
+def graded(judge, level):
+    """The GRADED vote (the user, 2026-11-12, D-207): two judgments; a third
+    when they differ, on anything `level` tells apart; the answer is then
+    the middle of the three. `judge(i)` -> one verdict; `level(verdict)` ->
+    its place on an ordered scale. Returns (the level decided, every
+    verdict taken). One judge of three can no longer set the answer, as
+    the harsher of two could."""
+    with _one_judgment():
+        verdicts = [judge(0), judge(1)]
+        if level(verdicts[0]) != level(verdicts[1]):
+            verdicts.append(judge(2))
+    levels = sorted(level(v) for v in verdicts)
+    return levels[len(levels) // 2], verdicts
+
+
 def tally_note(verdicts, flagged):
     """"k of n" for a report note: how many judgments raised the finding."""
     k = sum(1 for v in verdicts if flagged(v))
