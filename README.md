@@ -96,9 +96,14 @@ A probability-flow 1.4 causal-graph document (`"format":
   CPD;
 - **virtual evidence**: one report per claim (the hypothesis has none).
 
+A claim's probability table is one of three kinds, and nl-wrapper
+decorates no other: a root's prior; an additive table (pf's independent
+evidence: each cause adds its weight in log-odds); a logical `and` / `or`
+definition.
+
 Before any model call the run refuses what it cannot decorate (no
-hypothesis, a non-binary claim, a table CPD over parents, an operator other
-than `and` / `or`, categorical evidence) and lists every reason at once.
+hypothesis, a non-binary claim, a table CPD over parents, a noisy CPD, an
+operator other than `and` / `or`, categorical evidence).
 
 **Generating graphs.** `tools/generate_cg.py` wraps pf's generator with
 presets (`small`, `medium`, `large`) and `--spec` overrides. It skips seeds

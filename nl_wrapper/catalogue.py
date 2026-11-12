@@ -24,7 +24,7 @@ GROUPS = {
 }
 
 #: {kind: (title, group, description, repaired)} — the pipeline's kinds; the
-#: review adds its own here (docs/issues-format.md, "Decided for the review side")
+#: review adds its own here
 KINDS = {
     "link_strength": ("Link strength", "numbers", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.", True),
     "starting_credence": ("Starting credence", "numbers", "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.", True),

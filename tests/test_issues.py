@@ -1,4 +1,4 @@
-"""The issues file for outsiders (nl_wrapper.issues; docs/issues-format.md):
+"""The issues file for outsiders (nl_wrapper.issues):
 built from the QC report's final section and the decorated document, with
 public kinds, the three statuses, items quoted from the document, plain
 summaries; the outsider files (final-graph.json with metadata.issues,

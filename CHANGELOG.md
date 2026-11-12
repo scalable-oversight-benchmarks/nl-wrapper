@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Docs (patch): the code no longer cites the two internal format
+  documents; the
+  README says which probability tables a graph may hold: a root's prior,
+  an additive (log-odds) table and a logical `and` / `or` definition. A
+  graph with any other is refused before any model call, a noisy table
+  among them.
 - Running (minor, a default changes, D-218): `run.end` defaults to
   `"stage3.end"`: a run ends with the review, at most `stage3.rounds` (2)
   rounds. `run.end = "stage2.end"` stops before it. Before, the review
@@ -1167,8 +1173,8 @@ release the live example check ran (165 pairs, 1 register fix).
 - Docs only: the README's checks table and code map are corrected (a stale
   second copy of the code map is gone), and its Docs section names the
   developer docs. Code comments that cited design notes now point at
-  their new places (`docs/ARCHITECTURE.md`, `docs/document-format.md`,
-  `docs/history/`, `docs/stale/`). No behaviour changed.
+  their new places (`docs/ARCHITECTURE.md`, `docs/history/`,
+  `docs/stale/`). No behaviour changed.
 - Code moved: the API path's structured-reply recovery
   (`repair_structured`, `schema_retry_line`) leaves `client.py` for its own
   module, `nl_wrapper/salvage.py`. `client.py` now fits the 800-line limit.

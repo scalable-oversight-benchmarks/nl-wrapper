@@ -1,6 +1,6 @@
 """The issues file for outsiders (`nl-wrapper/issues`, version 1): what is
 still wrong with a decorated graph, for someone running debates or judges
-on it — not someone tuning the pipeline. Format: docs/issues-format.md.
+on it — not someone tuning the pipeline.
 
 Shared by both writers: the pipeline (`pipeline_issues`, for the decorated
 document) and the whole-graph review (which adds its own kinds to `KINDS`

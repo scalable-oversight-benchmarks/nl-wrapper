@@ -1,5 +1,6 @@
 """The decorated document: the 1.x causal-graph document written through
-pf's writer in the decoration format (docs/document-format.md), every item
+pf's writer in the decoration format (the README, "What gets written"),
+every item
 carrying `metadata.decorations = {numeric, template, fuzzy}` and, when it
 shipped with an unresolved QC issue, `metadata.unresolved`."""
 from . import catalogue, causal_graph, describe, reasons

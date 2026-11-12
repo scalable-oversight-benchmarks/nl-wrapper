@@ -1,4 +1,4 @@
-"""The pieces the review's outsider files are built from (docs/issues-format.md):
+"""The pieces the review's outsider files are built from:
 how the review's findings name the document's items (`Reader`), the kind of
 each finding (`kind_for`), when two findings are one defect (`same_defect`),
 the reviewer's rulings on stage 2's flags (`stance_rows`), what the review

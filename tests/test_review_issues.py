@@ -1,5 +1,5 @@
 """The pieces the review's outsider files are built from
-(nl_wrapper.review_issues; docs/issues-format.md): review categories mapped
+(nl_wrapper.review_issues): review categories mapped
 onto the pipeline's kinds, stage 2's duplicates of one defect, the `changes`
 block. The findings themselves: tests/test_review_ledger.py."""
 
