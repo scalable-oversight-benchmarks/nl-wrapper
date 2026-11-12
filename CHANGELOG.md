@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change, D-217): the rubric's gate steps say what
+  to do when a gate's fact is sound and a neighbouring link's account
+  runs through the very thing the fact takes away: that account is
+  rewritten (`regen_relation`), as the finding's action or under `also`
+  beside an edit of the gate.
 - Review (minor, a rule change, D-216): the rounds end after a round that
   leaves no open critical and no open major finding in its ledger
   (unresolved or not re-checked; disputed ones and minors do not keep it
