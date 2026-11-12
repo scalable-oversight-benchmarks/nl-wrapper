@@ -391,14 +391,13 @@ def test_a_surviving_collision_gets_a_second_repair_round():
     rep = res["qc"]["pass-1"]["blurb_variety"]
     assert rep["checked"] == 3          # every claim, the hypothesis included
     assert rep["failures"] and rep["remaining"] == [], rep
-    # named-source reuse is a failure anywhere; the shared wording between
-    # these NON-co-parent nodes is a warning
+    # named-source reuse is a failure anywhere. The shared wording between
+    # these NON-co-parent nodes was a warning until D-219: no run records
+    # the variety screens' warnings any more (333 of them in 57 runs,
+    # nearly all scale wording, and no edit ever came of one)
     assert {f["kind"] for f in rep["failures"]} == {"named_source"}
-    # the first reading's warning is kept for reference; the shipped text,
-    # once repaired, carries none
-    assert {f["kind"] for f in rep["warnings_pass1"]} == {"shared_phrase"}
-    assert rep["warnings"] == []
-    assert res["qc"]["final"]["warnings"]["blurb_variety"] == []
+    assert not rep.get("warnings") and not rep.get("warnings_pass1")
+    assert not res["qc"]["final"]["warnings"]["blurb_variety"]
     texts = res["qc"]["texts"]
     assert texts["repair_rounds"] == 2
     assert [r["findings"].get("blurb_variety", 0) for r in texts["rounds"]][:2] != [0, 0]
@@ -791,21 +790,14 @@ def test_every_limit_is_enforced_at_4_40_and_an_effect_clause_needs_a_subject():
     assert not wrong, wrong
 
 
-def test_model_vocabulary_and_repeated_endings_and_closings_are_warned():
-    """s145 opus-20-oct review: "shelf edge" is geography, not the model's
-    vocabulary."""
+def test_the_model_vocabulary_screen_of_the_prompt_examples():
+    """The screen the prompt examples are held to (no run calls it since
+    D-219). s145 opus-20-oct review: "shelf edge" is geography, not the
+    model's vocabulary."""
     v = qc.model_vocabulary({"n19/evidence": "a prior gathering", "n1": "a plain fact"})
     assert [(w["item"], w["words"]) for w in v] == [("n19/evidence", ["prior"])]
-    clauses = {f"e{i}": f"clause {i} mildly raising those odds" for i in range(5)}
-    clauses.update({f"f{i}": f"clause by route {w}" for i, w in
-                    enumerate(("one", "two", "three", "four", "five"))})
-    (w,) = qc.repeated_endings(clauses, "relation clauses")
-    assert w["ending"] == "those odds" and len(w["items"]) == 5
-    blurbs = {f"n{i}": f"keepers do this rarely; this is unlikely at stage {i}" for i in range(5)}
-    blurbs["n9"] = "an even chance, by most accounts"
-    (c,) = qc.repeated_closings(blurbs, "blurbs")
-    assert c["opening"] == "this" and len(c["items"]) == 5
-    assert qc.repeated_closings({"a": "x; this", "b": "y; this"}, "blurbs") == []   # too few
+    for gone in ("repeated_endings", "repeated_closings", "blurb_echoes"):
+        assert not hasattr(qc, gone)
     # "edge" in its ordinary senses is spared
     texts = {"a": "Flares were seen seaward of the shelf edge.",
              "b": "She lay at the edge of the reef, by the water's edge.",

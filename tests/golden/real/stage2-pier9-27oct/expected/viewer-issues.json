@@ -80,14 +80,6 @@
    "unjudged": []
   },
   {
-   "desc": "A starting-credence text that says nothing beyond its band.",
-   "items": [],
-   "key": "blurb_echo",
-   "never_repaired": false,
-   "title": "Empty starting-credence text",
-   "unjudged": []
-  },
-  {
    "desc": "One named source vouching for two claims, in starting-credence texts or reports.",
    "items": [],
    "key": "blurb_variety",

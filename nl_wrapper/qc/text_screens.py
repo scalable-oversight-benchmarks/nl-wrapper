@@ -1,13 +1,7 @@
 """The zero-call screens over the generated texts: inference language, band
-words and necessity words, starting-credence echoes and source variety,
-part-text leaks, and the prose warnings (model vocabulary, repeated
-endings).
+words and necessity words, source variety and part-text leaks; and the
+model-vocabulary screen the prompt examples are held to.
 
-- An empty starting-credence text: the writer falls back to "Going in,
-  this <band predicate>." when its blurbs fail validation twice, and a
-  model blurb can shrink to the band alone. What is left once the band
-  words and the stance vocabulary are removed must be at least
-  ECHO_MIN_WORDS words.
 - Source variety, the one GLOBAL cross-item constraint on blurbs: one
   source (or same-type source) vouching for several claims re-correlates
   channels the graph treats as independent. Two collision species:
@@ -15,9 +9,8 @@ endings).
   failure) and `shared_phrase` (two cores sharing a `min_ngram`-word run: a
   failure for co-parent pairs, a warning elsewhere). Only the model-written
   CORE is compared, and windows made entirely of prescribed language
-  (attribution verbs, hedge adverbs, rumor-tier nouns) are ignored.
-- The prose warnings (D-26): model vocabulary and repeated endings,
-  reported and never repaired.
+  (attribution verbs, hedge adverbs, rumor-tier nouns) are ignored. A run
+  acts on the failures only: the warnings are not recorded (D-219).
 """
 import re
 
@@ -268,30 +261,6 @@ def band_word_screen(graph, glossary, relations=None, gate_texts=None,
     return fails
 
 
-ECHO_MIN_WORDS = 3
-
-
-_ECHO_STOP = wordlist("echo_stop", frozenset)
-
-
-def blurb_echoes(cores):
-    """Starting-credence texts ({id: text without its claim frame}) that
-    say nothing beyond their band. Zero API calls."""
-    out = []
-    for nid, core in sorted(cores.items()):
-        text = str(core or "")
-        for ph, _i in C.band_words(text, "credence"):
-            text = re.sub(re.escape(ph), " ", text, flags=re.I)
-        content = [w for w in re.findall(r"[a-z]+", text.lower())
-                   if w not in _ECHO_STOP]
-        if len(content) < ECHO_MIN_WORDS:
-            out.append({"check": "blurb_echo", "node": nid, "text": core,
-                        "note": "the starting-credence text only states its "
-                                "band — no reason why the claim starts where "
-                                "it does"})
-    return out
-
-
 def blurb_core(filled):
     """The model-written core of a FILLED blurb (reasons.fill_blurb shape:
     `“claim”: core SUFFIX`) — frame quote and suffix stripped. The suffix
@@ -501,12 +470,12 @@ def _vocab_stem(word):
 
 
 def model_vocabulary(texts, world_texts=()):
-    """One warning per text ({tag: text}) that uses the model's vocabulary
-    (node, edge, factor, bits, prior, weight, posterior, likelihood ratio)
-    — often in an ordinary sense ("a prior gathering"), so never more than
-    a warning. A word the case's own world uses (`world_texts`: its claims,
-    its world and hypothesis lines) is the world's vocabulary there too
-    (D-26)."""
+    """One row per text ({tag: text}) that uses the model's vocabulary
+    (node, edge, factor, bits, prior, weight, posterior, likelihood ratio).
+    The prompt examples are held to it (`tests/test_prompt_examples.py`);
+    no run calls it since D-219 (as a run's warning it was never acted
+    on). A word the case's own world uses (`world_texts`) is the world's
+    vocabulary there too (D-26)."""
     world = {_vocab_stem(m.group(0))
              for t in world_texts for m in _MODEL_VOCAB_RE.finditer(str(t or ""))}
     out = []
@@ -517,46 +486,8 @@ def model_vocabulary(texts, world_texts=()):
                                    if not _ordinary_edge(text, m)
                                    and _vocab_stem(m.group(0)) not in world))
         if words:
-            out.append({"check": "prose_warnings", "kind": "model_vocabulary",
+            out.append({"check": "model_vocabulary", "kind": "model_vocabulary",
                         "item": tag, "words": words,
                         "note": f"{tag} uses " + ", ".join(repr(w) for w in words)})
     return out
 
-
-#: an ending is "repeated" when this share of the texts (and at least
-#: `REPEAT_MIN` of them) end in the same last words # D-26
-REPEAT_SHARE, REPEAT_MIN, REPEAT_WORDS = 0.3, 4, 2
-
-
-def repeated_endings(texts, family):
-    """A warning per ending shared by many texts of one family ({tag:
-    text}): the last REPEAT_WORDS words, punctuation stripped."""
-    tails = {}
-    for tag, text in texts.items():
-        words = re.findall(r"[\w'’-]+", str(text or "").lower())
-        if len(words) >= REPEAT_WORDS:
-            tails.setdefault(" ".join(words[-REPEAT_WORDS:]), []).append(tag)
-    n = len(texts)
-    return [{"check": "prose_warnings", "kind": "repeated_ending",
-             "family": family, "ending": tail, "items": sorted(tags),
-             "note": f"{len(tags)} of {n} {family} end '…{tail}'"}
-            for tail, tags in sorted(tails.items())
-            if len(tags) >= REPEAT_MIN and len(tags) >= REPEAT_SHARE * n]
-
-
-def repeated_closings(texts, family):
-    """A warning when many texts of one family close on a clause of the
-    same shape: the first word of the last ";"-separated clause (D-26)."""
-    opens = {}
-    for tag, text in texts.items():
-        head, sep, last = str(text or "").rpartition(";")
-        words = re.findall(r"[\w'’-]+", last.lower()) if sep else []
-        if words:
-            opens.setdefault(words[0], []).append(tag)
-    n = len(texts)
-    return [{"check": "prose_warnings", "kind": "repeated_closing",
-             "family": family, "opening": w, "items": sorted(tags),
-             "note": f"{len(tags)} of {n} {family} close on a clause "
-                     f"opening '{w} …'"}
-            for w, tags in sorted(opens.items())
-            if len(tags) >= REPEAT_MIN and len(tags) >= REPEAT_SHARE * n]

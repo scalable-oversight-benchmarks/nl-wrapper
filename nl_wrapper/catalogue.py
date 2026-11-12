@@ -98,7 +98,6 @@ CHECKS = {
     'verdict': Check('verdict_claim'),
     'claim_inference': Check('inference_in_claim'),
     'prop_variety': Check('shared_invented_entity', title='Shared entity across strands'),
-    'blurb_echo': Check('empty_starting_credence', description='A starting-credence text that says nothing beyond its band.'),
     'blurb_variety': Check('reused_source'),
     'stale_blurb_frames': Check('empty_starting_credence', title='Stale starting-credence text', description='A starting-credence text that quotes an outdated version of its claim.'),
     'inference_language': Check('inference_language'),
@@ -107,8 +106,6 @@ CHECKS = {
     'dangling_observation': Check('dangling_reference', title='Dangling report reference', description='A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only.', evidence=True),
     'constituent_screen': Check('part_reveals_parts', title='Part-text leak', description="A part's text that points at the definition's other parts (“also”, “both”, “the other”)."),
     'entity_sources': Check('reused_source', title='Shared report source', description='One source behind the reports on two claims.'),
-    'entity_names': Check(None, viewer=False),
-    'prose_warnings': Check(None, viewer=False),
     'unreasoned_edges': Check('missing_text', title='Missing link account', description='A link left without its account: generation failed.'),
     'coparent_gate': Check('coupled_causes'),
     'cluster_gate': Check('cross_strand_coupling', description='Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them.'),
@@ -140,8 +137,9 @@ ADVISORY_ONLY_CHECKS = {"cause_order", "premise"}
 #: the observation check's finding kinds that concern ANOTHER claim
 OBSERVATION_OTHERS = {"bears_beyond", "presupposes_other", "shared_source"}
 
-#: what an outsider never gets (counted in `not_shown`)
-EXCLUDED = {"entity_names": "entity names", "prose_warnings": "prose warnings"}
+#: what an outsider never gets (counted in `not_shown`): nothing today
+#: (the warning-only screens it held are gone, D-219)
+EXCLUDED = {}
 
 #: the pipeline's order of checks (the QC viewer lists them so)
 ORDER = [c for c in CHECKS if c != "unwritten"]
@@ -230,7 +228,6 @@ _TARGETS = {
     "link_consistency_gate": lambda f: [("edge", (s, f.get("target")))
                                         for c in f.get("conflicts") or []
                                         for s in c.get("pair") or []],
-    "blurb_echo": lambda f: [("node", f.get("node"))],
     "constituent_screen": lambda f: [("edge", (f.get("part"), f.get("whole")))],
 }
 

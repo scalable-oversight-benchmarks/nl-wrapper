@@ -35,7 +35,6 @@ from .routes import (
 )
 from .text_routes import (
     route_band_words,
-    route_blurb_echo,
     route_blurb_variety,
     route_constituent,
     route_constituent_screen,
@@ -563,8 +562,6 @@ STEP1_DETS = (
     Det("prop_variety", "prop-variety net",
          check=lambda d, gl: [f for f in d.pv_check(gl)
                               if f["level"] == "failure"],
-         warnings=lambda d, gl: [f for f in d.pv_check(gl)
-                                 if f["level"] == "warning"],
          count=lambda d, gl: len(gl) - 1,
          route=route_prop_variety),
 )
@@ -579,21 +576,8 @@ STEP1_DETS = (
 BLURB_VARIETY = Det(
     "blurb_variety", "blurb variety net",
     check=lambda d, gl: [f for f in d.variety_all() if f["level"] == "failure"],
-    warnings=lambda d, gl: [f for f in d.variety_all()
-                            if f["level"] == "warning"],
     count=lambda d, gl: len(d.blurbs) + len(d.evidence_texts),
     route=route_blurb_variety)
-
-
-# a starting-credence text that says nothing beyond its band (the
-# writer's fallback, or a blurb shrunk to the band alone)
-BLURB_ECHO = Det(
-    "blurb_echo", "starting-credence echo screen",
-    check=lambda d, gl: qc_checks.blurb_echoes(
-        {nid: reasons.strip_blurb_frame(b, gl[nid])
-         for nid, b in d.blurbs.items() if b and nid in gl}),
-    count=lambda d, gl: len(d.blurbs),
-    route=route_blurb_echo)
 
 
 # a blurb whose frame quotes a proposition that has since been rewritten
@@ -650,59 +634,14 @@ NECESSITY_SCREEN = Det(
     route=route_necessity_words)
 
 
-# the entity register's rules (one judged extraction, then zero calls): one
-# source behind two reports FAILS; names / places / strands WARN
+# the entity register's rule (one judged extraction, then zero calls): one
+# source behind two reports FAILS. Its name and strand notes are hints for
+# the coupling and restatement judges, never a listed warning (D-219)
 ENTITY_SOURCES = Det(
     "entity_sources", "entity-source check",
     check=lambda d, gl: qc_checks.entity_shared_sources(d.entity_register),
     count=lambda d, gl: len(d.evidence_texts),
     route=route_entity_sources)
-
-
-ENTITY_NAMES = Det(
-    "entity_names", "entity-name check",
-    check=lambda d, gl: [],
-    warnings=lambda d, gl: qc_checks.entity_name_warnings(
-        d.entity_register, d.n2s, lowers=d.report_lowers,
-        gate_pairs=qc_checks.gate_link_end_pairs(d.graph)),
-    count=lambda d, gl: len(d.entity_register.entities) if d.entity_register else 0,
-    route=lambda d, f: [])
-
-
-def _prose_warnings(d, gl):
-    """Model vocabulary in any generated text, and endings repeated across
-    relation clauses or blurbs (warnings only)."""
-    texts = {}
-    for (s, t), r in d.relations.items():
-        head, _, tail = r.partition("Should it not,")
-        texts[f"{s}->{t}/if_true"] = head.replace("Should the cause hold,", "")
-        texts[f"{s}->{t}/if_false"] = tail
-    clauses = dict(texts)
-    blurbs = {nid: reasons.strip_blurb_frame(b, gl.get(nid, ""))
-              for nid, b in d.blurbs.items() if b}
-    texts.update({f"{nid}/blurb": b for nid, b in blurbs.items()})
-    for nid, v in d.evidence_texts.items():
-        texts[f"{nid}/evidence"] = f"{v.get('observation', '')} {v.get('effect', '')}"
-    for k, v in d.gate_texts.items():
-        texts[f"{k[0]}|{k[1]}->{k[2]}/gate"] = v.get("text", "")
-    for (s, t), v in d.constituent_texts.items():
-        texts[f"{s}->{t}/part"] = v
-    world = [*gl.values(), getattr(d.topic, "world", ""),
-             getattr(d.topic, "hypothesis", "")]
-    return (qc_checks.model_vocabulary(texts, world_texts=world)
-            + qc_checks.repeated_endings(clauses, "relation clauses")
-            + qc_checks.repeated_endings(blurbs, "blurbs")
-            + qc_checks.repeated_closings(blurbs, "blurbs"))
-
-
-# model vocabulary and repeated endings (r3 review): WARNINGS only
-PROSE_WARNINGS = Det(
-    "prose_warnings", "prose warnings",
-    check=lambda d, gl: [],
-    warnings=_prose_warnings,
-    count=lambda d, gl: (len(d.relations) + len(d.blurbs)
-                         + len(d.evidence_texts) + len(d.gate_texts)),
-    route=lambda d, f: [])
 
 
 # an observation whose demonstrative ("for that quarter", "those
@@ -728,11 +667,11 @@ CONSTITUENT_SCREEN = Det(
 #: the text phase's zero-call checks, in the order their findings are
 #: listed (and merged into repairs); the entity checks read the register
 TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
-             BLURB_ECHO, BLURB_VARIETY, DANGLING_OBSERVATION, CONSTITUENT_SCREEN,
-             ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
+             BLURB_VARIETY, DANGLING_OBSERVATION, CONSTITUENT_SCREEN,
+             ENTITY_SOURCES)
 
 
-REGISTER_DETS = {"entity_sources", "entity_names"}
+REGISTER_DETS = {"entity_sources"}
 
 
 #: gates whose judgment reads the register (its cross-strand hints): in a

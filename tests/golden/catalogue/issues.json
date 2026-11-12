@@ -1,8 +1,5 @@
 {
- "EXCLUDED": {
-  "entity_names": "entity names",
-  "prose_warnings": "prose warnings"
- },
+ "EXCLUDED": {},
  "GROUPS": {
   "independence": [
    "Independence",
@@ -284,7 +281,6 @@
  },
  "_CHECK_KIND": {
   "band_words": "band_words",
-  "blurb_echo": "empty_starting_credence",
   "blurb_variety": "reused_source",
   "cause_order_gate": "cause_order",
   "claim_inference": "inference_in_claim",
@@ -321,7 +317,6 @@
  },
  "kind_of": {
   "band_words": "band_words",
-  "blurb_echo": "empty_starting_credence",
   "blurb_variety": "reused_source",
   "cause_order_gate": "cause_order",
   "claim_inference": "inference_in_claim",
@@ -335,7 +330,6 @@
   "definition_gate": "definition_misfit",
   "duplicate": "duplicate_claim",
   "edge_gate": "link_strength",
-  "entity_names": null,
   "entity_sources": "reused_source",
   "evidence_gate": "report_strength",
   "gate_alone_gate": "gate_alone",
@@ -352,7 +346,6 @@
   "observation_gate": "report_restates_claim",
   "premise_gate": "unstated_premise",
   "prop_variety": "shared_invented_entity",
-  "prose_warnings": null,
   "restatement_gate": "restatement",
   "stale_blurb_frames": "empty_starting_credence",
   "unreasoned_edges": "missing_text",

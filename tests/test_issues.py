@@ -55,7 +55,7 @@ def _final(i):
         "judge_failures": {"credence_gate": [{"item": A, "error": "judge call failed"}]},
         "final_pass": {"checks": {"restatement_gate": {"rejudged": 1, "failures": 1,
                                                        "advisory": 0, "gate_errors": 0}}},
-        "warnings": {"entity_names": [{"kind": "name_conflict"}]},
+        "warnings": {"necessity_words": [{"kind": "necessity"}]},
         "issues": 3}}
 
 
@@ -281,7 +281,6 @@ TARGET_CASES = [
     ("isolation_gate", {"node": "a", "links": [{"other": "b"}]}, [("node", "a"), ("node", "b")]),
     ("link_consistency_gate", {"target": "t", "conflicts": [{"pair": ["a", "b"]}]},
      [("edge", ("a", "t")), ("edge", ("b", "t"))]),
-    ("blurb_echo", {"node": "a"}, [("node", "a")]),
     ("constituent_screen", {"part": "p", "whole": "w"}, [("edge", ("p", "w"))]),
     # the common way (`_any_targets`)
     ("evidence_gate", {"node": "a"}, [("evidence", "a")]),

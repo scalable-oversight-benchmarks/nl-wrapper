@@ -325,7 +325,7 @@ def test_the_check_and_call_catalogues():
     routing and effort."""
     from nl_wrapper import catalogue, client, stage2
     checks = [*stage2.QC_DET, *stage2.QC_CHECKS, "unwritten", "unreasoned_edges",
-              "stale_blurb_frames", "entity_names", "prose_warnings"]
+              "stale_blurb_frames"]
     check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
         "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "IMPACTS", "WHY_OPEN",
         "EXCLUDED")} | {"kind_of": {c: issues.kind_of(c) for c in checks}})

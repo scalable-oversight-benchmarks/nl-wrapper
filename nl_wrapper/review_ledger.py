@@ -603,12 +603,10 @@ def _status(rec, shipped):
 
 
 def _warnings(final):
-    """The warning-only screens' notes (entity names, prose, shared
-    phrases): rule-based hints with too many false alarms to be issues.
-    The ledger lists them; no issues file does."""
+    """The notes of the screens that can warn without failing: rule-based
+    hints, never issues. The ledger lists them; no issues file does."""
     out = []
-    pools = {**(final.get("warnings") or {}),
-             **{k: final.get(k) or [] for k in ("entity_names", "prose_warnings")}}
+    pools = final.get("warnings") or {}
     for check, rows in pools.items():
         for w in rows if isinstance(rows, list) else []:
             if isinstance(w, dict):

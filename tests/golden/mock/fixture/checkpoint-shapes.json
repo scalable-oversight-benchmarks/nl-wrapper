@@ -181,13 +181,6 @@
     "warnings": "list",
     "warnings_pass1": "list"
    },
-   "blurb_echo": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "blurb_variety": {
     "checked": "int",
     "failures": "list",
@@ -313,13 +306,6 @@
     "final_gate_errors": "list",
     "gate_errors": "list",
     "remaining": "list"
-   },
-   "entity_names": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    },
    "entity_sources": {
     "checked": "int",
@@ -457,13 +443,6 @@
     "remaining": "list"
    },
    "prop_variety": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
-   "prose_warnings": {
     "checked": "int",
     "failures": "list",
     "remaining": "list",
@@ -678,13 +657,6 @@
     "warnings": "list",
     "warnings_pass1": "list"
    },
-   "blurb_echo": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "blurb_variety": {
     "checked": "int",
     "failures": "list",
@@ -810,13 +782,6 @@
     "final_gate_errors": "list",
     "gate_errors": "list",
     "remaining": "list"
-   },
-   "entity_names": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    },
    "entity_sources": {
     "checked": "int",
@@ -954,13 +919,6 @@
     "remaining": "list"
    },
    "prop_variety": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
-   "prose_warnings": {
     "checked": "int",
     "failures": "list",
     "remaining": "list",

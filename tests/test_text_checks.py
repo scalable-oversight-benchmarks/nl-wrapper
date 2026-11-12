@@ -472,7 +472,9 @@ def test_one_run_repairs_or_marks_every_injected_fault():
     # the claims-only read, the first read with the reports, and a re-read
     # once the report changed
     assert len(regs) == 3 and "/source]" not in regs[0]
-    assert "entity_names" in p1
+    # the register's name notes are hints for the judges, never a listed
+    # warning (D-219)
+    assert "entity_names" not in p1 and "prose_warnings" not in p1
 
 
 def test_qc_round_limits():
@@ -1169,14 +1171,6 @@ def test_an_unstated_premise_is_recorded_as_advisory():
     assert row.route(_D_xc, f) == []
     fine = PremiseVerdict(links=[PremiseLink(cause="x"), PremiseLink(cause="h")])
     assert qc.run_premise_check(scripted_client(fine), graph, GL_xc, 1)[1] == []
-
-
-def test_echo_screen_catches_a_band_only_starting_credence_text():
-    cores = {"a": "Going in, this is very unlikely to be true, but is possible.",
-             "b": "very unlikely, starting out.",
-             "c": "Deep moorings are costly and placed for long programmes; this "
-                  "is very unlikely from the outset."}
-    assert [f["node"] for f in qc.blurb_echoes(cores)] == ["a", "b"]
 
 
 def test_definition_parts_and_the_converse():

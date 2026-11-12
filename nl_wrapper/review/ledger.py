@@ -2,7 +2,6 @@
 P-entries, their severity counts, and the list the reviewer reads."""
 import re
 
-from .. import calibration as C
 from ..stage2 import (
     CHECK_ROWS,
 )
@@ -101,31 +100,12 @@ def findings_list(d, qc_final):
     return tidy_ledger(out)
 
 
-#: words a shared phrase may consist of without being a finding: the scale
-#: vocabulary and the stance furniture every starting-credence text carries
-_SCALE_WORDS = frozenset(
-    w for b in (*C.CREDENCE_BINS, *C.FACTOR_BINS) for phrase in (b[2], *b[3])
-    for w in phrase.lower().split()) | frozenset("""
-    a an the this that it is be to of in at on from for as by with going start
-    outset begin beginning first starting out very not has have its claim
-    likely unlikely chance even possible plausible""".split())
-
-
-_SHARED_RE = re.compile(r"share the wording '([^']*)'")
-
-
 def tidy_ledger(entries):
-    """Drop the variety warnings whose shared phrase is only scale wording
-    (D-60), then fold every remaining WARNING of one check into one entry,
-    and renumber."""
-    kept = []
-    for p in entries:
-        m = _SHARED_RE.search(p["note"]) if p["status"] == "warning" else None
-        if m and set(m.group(1).lower().split()) <= _SCALE_WORDS:
-            continue
-        kept.append(p)
+    """Fold every WARNING of one check into one entry, and renumber. (The
+    variety screens' shared-phrase warnings, most of them scale wording,
+    were dropped here until D-219 stopped recording them.)"""
     out, folded = [], {}
-    for p in kept:
+    for p in entries:
         if p["status"] != "warning":
             out.append(p)
             continue

@@ -881,7 +881,6 @@ def _qc_report(i):
         "duplicate": [],
         "stale_blurb_frames": [{"check": "stale_blurb_frames", "kind": "stale_frame",
                                 "node": A, "note": "quotes an outdated version of its claim"}],
-        "entity_names": [],
         "cluster_gate": {
             "remaining": [{"check": "cluster_gate", "nodes": [A, C], "texts": {A: "a", C: "c"},
                            "carrier": "one shared yard", "note": "both rest on the yard",
@@ -944,7 +943,6 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
                if x["target"] == H and x["source"] in (A, B))
     stale, = kinds["stale_blurb_frames"]["items"]
     assert stale["refs"] == [[f"node:{A}", A]] and "outdated" in stale["head"]
-    assert "entity_names" not in kinds                  # warns only: never "clean"
     assert kinds["credence_gate"]["items"] == [] and kinds["duplicate"]["items"] == []
     assert kinds["cluster_gate"]["desc"] and kinds["isolation_gate"]["never_repaired"]
     assert viewer.issues(None, data) is None

@@ -254,9 +254,8 @@ What is still flagged then ships as an issue (`qc_report.json`'s `final`,
 | necessity words | near-certainty ("requires", "the only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
 | source variety, dangling report reference | one named source behind two texts; a report pointing at something ("for that year", "those entries") neither it nor its own claim states — any period its claim states anchors a time reference | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
-| starting-credence echo, stale frame | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out"), or quotes an outdated version of its claim | rewrite the text with a reason |
+| stale frame | a starting-credence text that quotes an outdated version of its claim | rewrite the text |
 | entity register (one extraction call) | one source — under any name — behind several reports (a place is where a source is, never a source) | rewrite the reports |
-| warnings only | names given two forms or places, an invented thing in two strands, model vocabulary (not a word the case's own claims use), endings repeated across texts | reported |
 
 **Judged checks** — blind: the judge sees the text, never the numbers.
 Every judged check uses the same rule: one judgment; if it flags, one
@@ -376,8 +375,7 @@ end = "stage3.end"               # or "stage3.round1.review": judge, no edits
   with every judgment on it (each reading, each confirmation, stage 2's
   check, the reviewer's ruling), what each round did about it, whether
   anything judged it on the shipped text, and the issue it became. It also
-  lists the dismissed findings, the warning-only screens' notes and stage
-  1's open plan notes. The issues file is built from it;
+  lists the dismissed findings and stage 1's open plan notes. The issues file is built from it;
 - `reviewed-graph.json`;
 - our summary of every finding still standing (`review-summary.json` / `.md`);
 - the full record (`review.json`, `review.md`);

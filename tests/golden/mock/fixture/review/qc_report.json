@@ -44,7 +44,6 @@
  },
  "final": {
   "band_words": [],
-  "blurb_echo": [],
   "blurb_variety": [],
   "cause_order_gate": {
    "advisory": [],
@@ -164,7 +163,6 @@
    "gate_errors": [],
    "remaining": []
   },
-  "entity_names": [],
   "entity_sources": [],
   "evidence_gate": {
    "advisory": [],
@@ -230,7 +228,6 @@
    "remaining": []
   },
   "prop_variety": [],
-  "prose_warnings": [],
   "restatement_gate": {
    "advisory": [],
    "gate_errors": [],
@@ -242,138 +239,17 @@
   "verdict": [],
   "warnings": {
    "band_words": [],
-   "blurb_echo": [],
    "blurb_variety": [],
    "claim_inference": [],
    "constituent_screen": [],
    "dangling": [],
    "dangling_observation": [],
    "duplicate": [],
-   "entity_names": [],
    "entity_sources": [],
    "inference_language": [],
    "necessity_words": [],
    "negation": [],
    "prop_variety": [],
-   "prose_warnings": [
-    {
-     "check": "prose_warnings",
-     "item": "v0->v5/if_false",
-     "kind": "model_vocabulary",
-     "note": "v0->v5/if_false uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v0->v5/if_true",
-     "kind": "model_vocabulary",
-     "note": "v0->v5/if_true uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v0/evidence",
-     "kind": "model_vocabulary",
-     "note": "v0/evidence uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v1/evidence",
-     "kind": "model_vocabulary",
-     "note": "v1/evidence uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v2/evidence",
-     "kind": "model_vocabulary",
-     "note": "v2/evidence uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v3->v5/if_false",
-     "kind": "model_vocabulary",
-     "note": "v3->v5/if_false uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v3->v5/if_true",
-     "kind": "model_vocabulary",
-     "note": "v3->v5/if_true uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v3/evidence",
-     "kind": "model_vocabulary",
-     "note": "v3/evidence uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v4/evidence",
-     "kind": "model_vocabulary",
-     "note": "v4/evidence uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v4|v0->v5/gate",
-     "kind": "model_vocabulary",
-     "note": "v4|v0->v5/gate uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v5->v6/if_false",
-     "kind": "model_vocabulary",
-     "note": "v5->v6/if_false uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v5->v6/if_true",
-     "kind": "model_vocabulary",
-     "note": "v5->v6/if_true uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    },
-    {
-     "check": "prose_warnings",
-     "item": "v6/evidence",
-     "kind": "model_vocabulary",
-     "note": "v6/evidence uses 'factor'",
-     "words": [
-      "factor"
-     ]
-    }
-   ],
    "stale_blurb_frames": [],
    "verdict": []
   }
@@ -531,12 +407,6 @@
    "left_at_end": 0,
    "warnings_first": 0
   },
-  "blurb_echo": {
-   "checked": 7,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
-  },
   "blurb_variety": {
    "checked": 13,
    "failed_first": 0,
@@ -621,12 +491,6 @@
    "failed_first": 0,
    "gate_errors_first": 0,
    "left_at_end": 0
-  },
-  "entity_names": {
-   "checked": 0,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
   },
   "entity_sources": {
    "checked": 6,
@@ -734,12 +598,6 @@
    "failed_first": 0,
    "left_at_end": 0,
    "warnings_first": 0
-  },
-  "prose_warnings": {
-   "checked": 17,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 13
   },
   "restatement_gate": {
    "advisory_first": 0,

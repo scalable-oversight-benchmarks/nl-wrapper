@@ -18,17 +18,6 @@ def route_stale_frame(d: RepairView, f):
              f"write a fresh blurb for the claim as it now stands")]
 
 
-def route_blurb_echo(d: RepairView, f):
-    nid = f["node"]
-    if nid not in d.claims:
-        return []
-    return [(("blurb", nid), "echo",
-             f"- your blurb for {nid} only states its band ({q(f['text'])}); "
-             f"give the reason, from how such things usually go in a world "
-             f"like this one, that this claim starts where it does, and carry "
-             f"the band word inside that sentence")]
-
-
 def _partner(d: RepairView, key):
     """A variety partner as the writer knows it: the report on a claim
     (key "<claim>/evidence") or a claim's blurb (G9 MSG-28)."""

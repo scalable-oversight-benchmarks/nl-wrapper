@@ -193,15 +193,10 @@ from .restatement import (  # noqa: F401  (the package's API)
     run_restatement_check,
 )
 from .text_screens import (  # noqa: F401  (the package's API)
-    ECHO_MIN_WORDS,
     INFERENCE_PHRASES,
     NECESSITY_MAX_BAND,
-    REPEAT_MIN,
-    REPEAT_SHARE,
-    REPEAT_WORDS,
     band_word_screen,
     blurb_core,
-    blurb_echoes,
     blurb_variety,
     constituent_identity_phrases,
     constituent_leak_phrases,
@@ -211,6 +206,4 @@ from .text_screens import (  # noqa: F401  (the package's API)
     model_vocabulary,
     necessity_phrases,
     necessity_screen,
-    repeated_closings,
-    repeated_endings,
 )

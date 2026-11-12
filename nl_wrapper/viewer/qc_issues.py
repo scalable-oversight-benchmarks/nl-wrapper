@@ -65,8 +65,6 @@ _LABELS = {"texts": "claims", "offending_texts": "claims", "offending": "coupled
            "unknown": "left unknown", "carrier_in": "carrier lies in"}
 
 
-# zero-call checks that only ever warn: never listed as clean
-_WARNINGS_ONLY = {"entity_names", "prose_warnings"}
 
 
 def _measuring():
@@ -182,8 +180,8 @@ def issues(report, data):
         if cards is None:
             continue
         unjudged = _unjudged(key, coverage, cards, refs)
-        if not cards and not unjudged and key in _WARNINGS_ONLY:
-            continue
+        if not cards and not unjudged and key not in ISSUE_KINDS:
+            continue          # a key the catalogue does not know, with nothing to show
         title, desc = ISSUE_KINDS.get(key, (key.replace("_gate", "").replace("_", " ").capitalize(), ""))
         cards.sort(key=lambda c: list(ISSUE_STATUS).index(c["status"]))
         kinds.append({"key": key, "title": title, "desc": desc, "never_repaired": key in never,

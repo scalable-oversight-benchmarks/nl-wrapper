@@ -715,26 +715,29 @@ def test_a_gate_follows_a_shifted_link_and_trades_its_clauses_on_a_flip(plain_ru
     assert R.fix_gate_direction(st, ("no", "such", "gate")) is None
 
 
-def test_the_ledger_drops_scale_wording_warnings_and_folds_the_rest():
+def test_the_ledger_folds_one_checks_warnings_into_one_entry():
+    """Every warning of one check is one entry. (Until D-219 the variety
+    screens' scale-wording warnings were dropped here first; no run
+    records those warnings now.)"""
     def w(check, note, items):
         return {"ref": "?", "check": check, "status": "warning", "items": items,
                 "note": note, "record_only": False}
     entries = [
-        w("blurb_variety", "blurbs share the wording 'is unlikely at the' — sources", ["n1", "n3"]),
-        w("blurb_variety", "blurbs share the wording 'from the barrow bank' — sources", ["n15"]),
-        w("blurb_variety", "blurbs share the wording 'the meridian's loss' — sources", ["n18"]),
+        w("necessity_words", "a faint link says 'requires'", ["n1", "n3"]),
+        w("necessity_words", "a weak link says 'only'", ["n15"]),
+        w("necessity_words", "a weak link says 'must'", ["n18"]),
         {"ref": "?", "check": "edge_gate", "status": "residual", "items": ["a->b"],
          "note": "off", "record_only": False},
     ]
     out = R.ledger.tidy_ledger(entries)
     assert [p["ref"] for p in out] == ["P1", "P2"]
-    bv = next(p for p in out if p["check"] == "blurb_variety")
-    assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
+    bv = next(p for p in out if p["check"] == "necessity_words")
+    assert bv["note"].startswith("3 warnings") and set(bv["items"]) == {"n1", "n3", "n15", "n18"}
     # a fold with no items says none
     folded = R.ledger.tidy_ledger([
-        {"ref": "P1", "check": "prose_warnings", "status": "warning", "items": [],
+        {"ref": "P1", "check": "necessity_words", "status": "warning", "items": [],
          "note": "a", "record_only": False},
-        {"ref": "P2", "check": "prose_warnings", "status": "warning", "items": [],
+        {"ref": "P2", "check": "necessity_words", "status": "warning", "items": [],
          "note": "b", "record_only": False}])
     assert "(items:" not in folded[0]["note"]
 

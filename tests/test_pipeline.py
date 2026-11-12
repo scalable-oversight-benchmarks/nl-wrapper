@@ -1093,12 +1093,14 @@ def test_an_advisory_is_never_repaired_and_the_final_one_is_the_latest():
     def stub2(kind, schema, system, user):
         if kind == "prior_blurbs" and "- node-1 (" in user and not seen["blurbs"]:
             seen["blurbs"] += 1
-            # the first blurb states only its band: the echo screen repairs it
+            # the first blurb uses another band's reserved word: the band-word
+            # screen has it rewritten
             out = base(kind=kind, schema=schema, system=system, user=user)
             return BlurbList(blurbs=[
                 b if b.node_id != "node-1" else
                 NodeBlurb(node_id="node-1",
-                          blurb="this is unlikely, starting out, from the very outset.")
+                          blurb="this is unlikely, starting out, however probable "
+                                "the clerks once thought it.")
                 for b in out.blurbs])
         if kind == "qc_credence" and "node-1 holds" in user.split("\n")[0]:
             seen["credence"] += 1

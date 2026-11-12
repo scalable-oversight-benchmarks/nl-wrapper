@@ -5,10 +5,6 @@
    "Band words",
    "A text that uses a word reserved for another strength band."
   ],
-  "blurb_echo": [
-   "Empty starting-credence text",
-   "A starting-credence text that says nothing beyond its band."
-  ],
   "blurb_variety": [
    "Reused source",
    "One named source vouching for two claims, in starting-credence texts or reports."

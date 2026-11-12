@@ -58,6 +58,25 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Checks (minor, checks removed, D-219): four zero-call outputs that made
+  noise and no repair are gone from every run. Counted over the runs on
+  disk (57 stage-2 reports, 75 review rounds):
+  - the prose warnings (model vocabulary, repeated endings and closings):
+    27 warnings, no repair; the reviewer dismissed 17 of the 19 entries
+    it was shown;
+  - the entity-name warnings (a name in two strands, a name conflict):
+    63 warnings, no repair; dismissed 43 of 51 times. The register's
+    name notes still reach the coupling and restatement judges as hints;
+  - the two variety screens' shared-phrase WARNINGS: 333, nearly all
+    scale wording ("so this is unlikely"); the reviewer was shown 110
+    folded entries and no edit came of one. Their failures stay (a name
+    or source shared across strands: 16 repairs in 8 runs);
+  - the screen for a starting-credence text that only states its band: it
+    never fired.
+  `qc_report.json` loses the keys `blurb_echo`, `entity_names` and
+  `prose_warnings`; the review's pipeline entries and the ledger's
+  warning notes lose those rows; `nl_wrapper/wordlists/echo_stop.txt` is
+  deleted. `qc.model_vocabulary` stays as the prompt examples' screen.
 - Tools (patch): `tools/plan_fidelity.py` stops with a plain message when
   the folder holds no stage-2 checkpoint (a review-only run folder),
   where it raised a traceback.

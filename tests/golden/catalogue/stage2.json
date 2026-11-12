@@ -13,7 +13,6 @@
   "verdict",
   "claim_inference",
   "prop_variety",
-  "blurb_echo",
   "blurb_variety",
   "stale_blurb_frames",
   "inference_language",
@@ -21,9 +20,7 @@
   "necessity_words",
   "dangling_observation",
   "constituent_screen",
-  "entity_sources",
-  "entity_names",
-  "prose_warnings"
+  "entity_sources"
  ],
  "QC_GATES": [
   "coparent_gate",
@@ -79,7 +76,8 @@
   },
   {
    "name": "prop_variety",
-   "title": "prop-variety net"
+   "title": "prop-variety net",
+   "warnings": null
   },
   {
    "name": "stale_blurb_frames",
@@ -101,13 +99,9 @@
    "title": "necessity-word screen"
   },
   {
-   "name": "blurb_echo",
-   "title": "starting-credence echo screen",
-   "warnings": null
-  },
-  {
    "name": "blurb_variety",
-   "title": "blurb variety net"
+   "title": "blurb variety net",
+   "warnings": null
   },
   {
    "name": "dangling_observation",
@@ -123,14 +117,6 @@
    "name": "entity_sources",
    "title": "entity-source check",
    "warnings": null
-  },
-  {
-   "name": "entity_names",
-   "title": "entity-name check"
-  },
-  {
-   "name": "prose_warnings",
-   "title": "prose warnings"
   }
  ],
  "gates": [
