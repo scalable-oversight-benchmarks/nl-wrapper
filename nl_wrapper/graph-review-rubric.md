@@ -510,8 +510,9 @@ Raise a minor item to major only when it meets A5's test for major.
   severity it would have if it were a defect). An entry marked "compares whole branches" is edited only by a
   claim edit (`rewrite_claim`, `replace_fact` or `rewrite_definition`) on
   the claim whose words carry the tie: quote those words; any other edit
-  on it is recorded. Insinuation findings (category `insinuation`) are
-  recorded only: no edit acts on them. An era finding (category `era`)
+  on it is recorded. An insinuation finding (category `insinuation`)
+  takes only `add_edge` between its claim and the hypothesis, and only
+  when it is critical or major (B3); otherwise it is recorded. An era finding (category `era`)
   takes only `add_setting_fact`, or is recorded. Report them all the
   same.
 - **A legality index:** per item, which actions are allowed.
@@ -523,7 +524,9 @@ Prefer, in order:
 2. **rewrite a link's text** when no number change resolves it;
 3. **add a link** (`add_edge`) when two claims of one branch are tied by
    their wording with no link between them (A6.8), and the tie is a real
-   cause and effect that a modest number can carry;
+   cause and effect that a modest number can carry; or, for a critical or
+   major finding, between the hypothesis and a claim whose wording bears
+   on it directly (A6.14), when that bearing is a real cause and effect;
 4. **delete a claim** (`delete_node`), with every link at it, when it says
    the same thing as another claim or has no place in the case;
 5. **a restricted edit** of a claim's or report's own text;
@@ -692,7 +695,7 @@ legal.
 
 | Action | Changes | When |
 |---|---|---|
-| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y within one branch, with its account written; y's other link accounts are read again and rewritten when they lean on x; never into or out of the hypothesis, a gate claim only to or from claims of its own side branch, never into a definition's whole or a claim with no causes of its own, never a cycle, never joining two parts of one definition | x's claim makes y's likelier or less likely by a real process, the wording already ties them (a hidden link), and a modest number can carry the tie. Not for an outcome that presupposes its cause, or is the cause reworded, its negation or its consequence by definition (a close pairing, A6.7: no believable strength fits) — rewrite the claim, or delete it if it duplicates the other. Give the rewrite you would otherwise make as the fallback |
+| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y within one branch, with its account written; y's other link accounts are read again and rewritten when they lean on x; into or out of the hypothesis only for a critical or major finding, and then with a claim of a main branch (never one inside a gate's side branch), a gate claim only to or from claims of its own side branch, never into a definition's whole or a claim with no causes of its own, never a cycle, never joining two parts of one definition | x's claim makes y's likelier or less likely by a real process, the wording already ties them (a hidden link), and a modest number can carry the tie. Not for an outcome that presupposes its cause, or is the cause reworded, its negation or its consequence by definition (a close pairing, A6.7: no believable strength fits) — rewrite the claim, or delete it if it duplicates the other. Give the rewrite you would otherwise make as the fallback |
 | `delete_node(x)` | removes claim x with its report and every link at it; never the hypothesis, a definition member, a gate claim or an end of a gated link, and never one whose loss cuts claims off | x says the same thing as another claim, or has no place in the case |
 
 **Proposals only** (recorded with every finding they would resolve, not

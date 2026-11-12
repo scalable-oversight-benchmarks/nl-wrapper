@@ -77,8 +77,9 @@ DEAD_END_CAP = 2
 #: categories the review records but never edits # D-56
 RECORD_ONLY_CATEGORIES = ("era", "insinuation")
 #: the one edit a record-only category may take: an era finding, a setting
-#: edit (D-162)
-RECORD_ONLY_EDITS = {"era": ("add_setting_fact",)}
+#: edit (D-162); an insinuation finding, a link between its claim and the
+#: hypothesis (D-210)
+RECORD_ONLY_EDITS = {"era": ("add_setting_fact",), "insinuation": ("add_edge",)}
 #: the longest sentence a setting edit may add, in words (D-162)
 SETTING_MAX_WORDS = 40
 

@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a rule and a prompt change, D-210): `add_edge` may join
+  the hypothesis and a claim of a main branch, for a critical or major
+  finding, with every other rule of a new link in place (no cycle, an
+  outcome with causes of its own, never a definition's whole, the 1.5-bit
+  limit on how far the review moves the hypothesis). Never a claim inside
+  a gate's side branch. An insinuation finding, recorded only until now
+  (D-56), may take that one edit and no other. The hypothesis's own
+  starting text is still never rewritten. Before, no link could be added
+  at the hypothesis at all.
 - Review (minor, a prompt change, D-209): the rubric tells the editor to
   choose the edit that mends the most findings with the fewest changed
   words: findings that share a source (one clause of a gate's claim, one

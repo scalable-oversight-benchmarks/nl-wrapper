@@ -358,10 +358,17 @@ def _add_edge_why(d, hyp, nodes, a):
     if len(it) != 2 or any(x not in nodes for x in it):
         return "add_edge takes two claims"
     x, y = it
-    if hyp in (x, y):
-        return "no link may be added at the hypothesis"
     cx, cy = nodes[x].get("cluster"), nodes[y].get("cluster")
-    if cx is None or cx != cy:
+    if hyp in (x, y):
+        # a link at the hypothesis (D-210; a critical or major finding's,
+        # `plan`): the hypothesis stands outside every branch, so its other
+        # end is a claim of a MAIN branch, never one inside a gate's side
+        # branch, whose claims bear on the case through their gate alone
+        other = cy if x == hyp else cx
+        if other is None or "." in str(other):
+            return ("a link at the hypothesis joins it to a claim of a main branch, never "
+                    "one inside a gate's side branch")
+    elif cx is None or cx != cy:
         return "a link may be added only within one cluster"
     if (x, y) in d.emap or (y, x) in d.emap:
         return "the two claims are already linked"

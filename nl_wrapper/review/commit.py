@@ -556,7 +556,10 @@ class _UnitTexts:
                 _held(st, "credence", x, f"starting-credence text of {x}")
                 done.add(("cred", x))
         for y in sorted(st._struct_outcomes):
-            if ("cred", y) in done or y not in d.blurbs or y not in d.glossary:
+            # the hypothesis's starting text is never the review's to
+            # rewrite, a new link into it included (D-210)
+            if ("cred", y) in done or y not in d.blurbs or y not in d.glossary \
+                    or y == d.hyp_id:
                 continue
             lines, _f, err = run_recheck(st, "credence", y)
             if err:

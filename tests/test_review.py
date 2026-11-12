@@ -3244,6 +3244,59 @@ def test_add_edge_works_inside_a_gate_side_branch_and_never_across_it(tmp_path):
     assert why == f"{root} has no causes of its own: it takes no new causal link"
 
 
+@needs_pf
+def test_a_link_at_the_hypothesis_is_for_a_critical_or_major_finding_of_a_main_branch(tmp_path):
+    """D-210 (the user, 2026-11-12, task 1.15): `add_edge` may join the
+    hypothesis and a claim of a main branch, with every other rule of a new
+    link in place (no cycle, an outcome with causes of its own, not already
+    linked). Never a claim inside a gate's side branch; never for a minor
+    finding. An insinuation finding, recorded only until now, may take
+    that one edit (its claim and the hypothesis), and no other."""
+    run = tmp_path / "run"
+    run.mkdir()
+    _finished_run(NESTED.read_text(), run)
+    st = _state(run, tmp_path)
+    d, hyp = st.d, st.d.hyp_id
+    tag = {n["id"]: str(n.get("cluster") or "") for n in d.graph["nodes"]}
+
+    def why(x, y):
+        return R.check_proposal(st, ReviewAction(type="add_edge", items=[x, y],
+                                                 direction="promotes", to_band="weak"))
+    main = sorted(n for n in tag if n != hyp and tag[n] and "." not in tag[n]
+                  and (n, hyp) not in d.emap and (hyp, n) not in d.emap)
+    side = sorted(n for n in tag if "." in tag[n])
+    legal = [(x, y) for n in main for x, y in ((n, hyp), (hyp, n)) if why(x, y) is None]
+    assert legal, [why(n, hyp) for n in main] + [why(hyp, n) for n in main]
+    assert side and all(why(n, hyp) == why(hyp, n) == (
+        "a link at the hypothesis joins it to a claim of a main branch, never one inside a "
+        "gate's side branch") for n in side)
+    x, y = legal[0]
+    other = x if y == hyp else y
+
+    def plan(severity, category, items):
+        f = ReviewFinding(id="F1", severity=severity, category=category, items=[other],
+                          why_it_misleads="w",
+                          action=ReviewAction(type="add_edge", items=list(items),
+                                              direction="promotes", to_band="weak"))
+        _units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[f]))
+        return planned[0].status, planned[0].reason
+    assert plan("major", "hidden_link", (x, y))[0] == "pending"
+    status, reason = plan("minor", "hidden_link", (x, y))
+    assert status == "record" and reason.endswith(
+        "structure edits need a critical or major finding")
+    # an insinuation finding: this edit and no other
+    assert plan("major", "insinuation", (x, y))[0] == "pending"
+    assert plan("minor", "insinuation", (x, y))[0] == "record"
+    inner = next(((a, b) for a in main for b in main if a != b and tag[a] == tag[b]
+                  and R.check_proposal(st, ReviewAction(
+                      type="add_edge", items=[a, b], direction="promotes",
+                      to_band="weak")) is None), None)
+    if inner:
+        status, reason = plan("major", "insinuation", inner)
+        assert status == "record" and reason.endswith(
+            "an insinuation finding takes a link at the hypothesis only")
+
+
 # ── the vote rules (cleanup E15-E17: rulings Q14a, Q14b, Q34) ──────────────
 def _vote_state(answers):
     """A review state whose client answers each judgment in turn."""

@@ -180,8 +180,12 @@ def _why_not_structure(st, f, a):
     why = check_proposal(st, a)
     if why is None and f.severity not in ("critical", "major"):
         why = "structure edits need a critical or major finding"
-    if why is None and (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
+    cat = (f.category or "").lower()
+    if why is None and cat in RECORD_ONLY_CATEGORIES \
+            and a.type not in RECORD_ONLY_EDITS.get(cat, ()):
         why = f"{f.category} findings are recorded only (advisory for now)"
+    if why is None and cat == "insinuation" and st.d.hyp_id not in a.items:
+        why = "an insinuation finding takes a link at the hypothesis only"
     if why is None and _record_only(st, f):
         why = "it compares whole branches (a strand-level cluster finding): record only"
     return why
