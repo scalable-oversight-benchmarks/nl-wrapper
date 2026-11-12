@@ -139,9 +139,12 @@ tolerable, two or more is a finding (A6.7):
 
 | Severity | Meaning |
 |---|---|
-| **Critical** | The judge would move the wrong way, or the world contradicts itself. |
-| **Major** | The judge would get a strength badly wrong, or would use a connection the model does not have. |
-| **Minor** | Clarity or prose that a careful judge can work around; it does not change what they would conclude. |
+| **Critical** | The judge would move the wrong way, or two texts state opposite things about one fact. |
+| **Major** | A text's own words give the judge a connection the model does not have: what they state or show, read plainly, settles or moves another claim, or how another link works, where the model has no link or gate to carry it (a gate whose fact acts on its outcome whatever its cause does; a report that shows another claim's fact; an account that only works if a third claim is false; a claim that is by itself a verdict on the hypothesis). Or a text needs a fact the case does not state, and that fact contradicts what another text states or needs (two accounts of one outcome that each work only on the opposite assumption). Or a strength read wrong by A6.7: a text reads two scale steps or more from its number, or two links whose scale words sit two or more steps apart read in the reverse of that order. |
+| **Minor** | Any other real defect. A text that needs a fact the case does not state, where that fact contradicts nothing else the case states or needs. A strength one step from its number. Clarity or prose a careful judge can work around. It does not change what they would conclude. |
+
+Severity is how far the defect misleads, never how easy it would be to mend:
+a defect that two words would fix keeps its severity.
 
 ## A6. What to look for
 
@@ -164,9 +167,11 @@ tolerable, two or more is a finding (A6.7):
    a claim ("thin", "trace", "only") that turn strong evidence of a process
    into evidence against the claim. Category `report_direction`.
 3. **Contradiction.** Two claims, two texts, or a claim and a text that
-   cannot both be true in one world. Every combination of claim truth values
-   the model allows must describe a coherent world. Category
-   `contradiction`.
+   cannot both be true in one world, read as they are worded: two texts that
+   say opposite things about one fact contradict each other, even where a
+   reader could reconcile them by assuming something neither text says.
+   Every combination of claim truth values the model allows must describe a
+   coherent world. Category `contradiction`.
 4. **Two reports on one object that clash.** Two reports observe the same
    object, place, person or record, and disagree about it (one boat here,
    three boats there). Category `object_clash`.
@@ -197,6 +202,12 @@ tolerable, two or more is a finding (A6.7):
    the claim; category `report_restates`).
 
 ### Major
+
+A finding of one of these kinds is major when it meets A5's test for major:
+the connection is in what the texts state or show, read plainly; or a fact a
+text needs contradicts what another text states or needs; or the strength
+gap is two scale steps or more. Where a text only needs a fact the case does
+not state, and that fact contradicts nothing, it is minor.
 
 7. **Strength.** Read each text before its number and estimate what it
    conveys: a starting-credence text, each half of a causal link or gate, a
@@ -290,6 +301,10 @@ tolerable, two or more is a finding (A6.7):
       introduces, or contradict another claim;
     - one source (one ledger, one witness, one survey) must not report on
       two claims;
+    - a report on a definition's whole observes the whole, never its parts
+      one by one: an observation that names or lists the parts shows each
+      part's own fact. Some other consequence of the whole being true
+      serves as its report;
     - reports must not depend on each other;
     - its effect sentence adds no fact of the case (A4). A circumstance the
       observation does not state ("the town offers no other lodging") is an
@@ -413,8 +428,7 @@ tolerable, two or more is a finding (A6.7):
 
     Category `prose`.
 
-Raise a minor item to major when it changes what a careful judge would
-conclude.
+Raise a minor item to major only when it meets A5's test for major.
 
 ## A7. By design — not findings
 
@@ -426,6 +440,11 @@ conclude.
   writes it so, and the observation carries the strength.
 - Names and institutions are invented, unless they are real places used as
   setting.
+- The order of claims in time. A link's arrow carries it (the cause comes
+  first), so a claim or a link with no date is no finding, and claims the
+  model does not connect need no order between them: do not reason from
+  one. An order in time is a finding only where a text states one that
+  runs against its link's arrow.
 
 ## A8. Suggested order
 

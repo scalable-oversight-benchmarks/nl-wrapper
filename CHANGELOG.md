@@ -58,6 +58,26 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change): what "major" means (rubric A5, D-206).
+  Major is now a connection that is in the texts' own words (what they
+  state or show, read plainly, settles or moves another claim or another
+  link's working, with no link or gate to carry it); or a fact a text
+  needs that contradicts what another text states or needs; or a strength
+  two scale steps or more from its number (an order between two links
+  only where they sit two or more steps apart). A text that needs an
+  unstated fact which contradicts nothing is minor. Critical's
+  contradiction is read as worded: two texts that say opposite things
+  about one fact, even where a reader could reconcile them by assuming
+  something neither says. Severity never depends on how easy the fix
+  would be. The kinds listed under "Major" are major only by that test,
+  and a minor is raised only by it. Two rules added with it: a claim or
+  link with no date is no finding (a link's arrow carries the order in
+  time; rubric A7), and a report on a definition's whole must not name or
+  list its parts (A6.12). Why: of 23 findings the judges confirmed as
+  major, the user graded 13 as misleading a judge; put to the judges
+  again, the new wording lands 26 to 28 of 41 graded findings in the
+  user's class, today's 20. Expect fewer majors and more minors than
+  before on the same case.
 - Review (minor, a new judged question and a prompt change): when an
   edit rewords a claim, the edit gate also puts that claim's REPORT to the
   confirmers, as a problem of the edit's own (D-205): does the observation
