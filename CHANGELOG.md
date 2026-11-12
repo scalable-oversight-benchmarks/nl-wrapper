@@ -85,6 +85,15 @@ turns that heading into its version.
   granted: on a real run two links into such a hypothesis were flagged
   through five claim passes and could not be repaired. A run on one of
   these ten ids gets the new hypothesis.
+- Topics (minor): two more bank topics, which said HOW a given event
+  came about, ask whether the act was done, so that the negation takes
+  nothing for granted. `lisk-barge-squall`: "the squall that sank the
+  barge was raised by the banished sea-witch" is now "the banished
+  sea-witch called up a squall against the Duke of Lisk's barge".
+  `orsk-seer`: "found the stolen chapel silver by true sight" is now
+  "saw in a true sighting where the stolen chapel silver lay". Same ids;
+  each world sentence now states the event as given (the barge sank;
+  she led the wardens to the silver).
 - Checks (minor, checks removed, D-220): five zero-call screens that
   never fired on a run are gone: `duplicate` (two claims word for word
   the same), `negation` (a cause nearly its outcome negated), `verdict`

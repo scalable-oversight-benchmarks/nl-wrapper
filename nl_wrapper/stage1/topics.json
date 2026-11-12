@@ -307,9 +307,9 @@
   },
   {
     "id": "orsk-seer",
-    "hypothesis": "The seer Wenna Ruel found the stolen chapel silver by true sight",
-    "hypothesis_neg": "The seer Wenna Ruel did not find the stolen chapel silver by true sight",
-    "world": "In the mountain realm of Orsk, where seers are licensed and many are frauds, the Guild of Sight tries whether Wenna Ruel found the stolen chapel silver by true sight or was told where it lay."
+    "hypothesis": "The seer Wenna Ruel saw in a true sighting where the stolen chapel silver lay",
+    "hypothesis_neg": "The seer Wenna Ruel did not see in a true sighting where the stolen chapel silver lay",
+    "world": "In the mountain realm of Orsk, where seers are licensed and many are frauds, the Guild of Sight tries whether Wenna Ruel, who led the wardens to the stolen chapel silver, saw in a true sighting where it lay or was told."
   },
   {
     "id": "arbon-siege-plans",
@@ -421,9 +421,9 @@
   },
   {
     "id": "lisk-barge-squall",
-    "hypothesis": "The squall that sank the Duke of Lisk's barge was raised by the banished sea-witch",
-    "hypothesis_neg": "The squall that sank the Duke of Lisk's barge was not raised by the banished sea-witch",
-    "world": "In the coastal duchy of Lisk, the Duke's inquiry asks whether the squall that sank his pleasure barge was called up by the sea-witch he had banished, or blew in off the open sea as squalls do."
+    "hypothesis": "The banished sea-witch called up a squall against the Duke of Lisk's barge",
+    "hypothesis_neg": "The banished sea-witch did not call up a squall against the Duke of Lisk's barge",
+    "world": "In the coastal duchy of Lisk, after a squall sank the Duke's pleasure barge, his inquiry asks whether the sea-witch he had banished called up a squall against it, or kept to her exile while the weather blew in off the open sea as squalls do."
   },
   {
     "id": "brassholm-golem",
