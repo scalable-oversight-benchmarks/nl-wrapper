@@ -45,6 +45,7 @@ from .state import OverImpact, RewrittenThisRound, UnitFailed, gate_key, links_a
 from .writers import (
     BARE_CURRENT,
     BARE_STRENGTH,
+    SMALLEST,
     fix_gate_direction,
     fix_relation_direction,
     fix_relation_strength,
@@ -438,7 +439,7 @@ class _UnitTexts:
         st, notes, done, acts = self.st, self.notes, self.done, self.acts
         for k in sorted({tuple(p.action.items) for p in acts.get("regen_relation", [])} - done):
             write_once(st, ("link",) + k)
-            regen_relations(st, [k], note_for(st, notes, ("link",) + k))
+            regen_relations(st, [k], "\n".join([SMALLEST, note_for(st, notes, ("link",) + k)]))
             done.add(k)
         for k in sorted(self.flips - done):
             write_once(st, ("link",) + k)
@@ -460,7 +461,8 @@ class _UnitTexts:
             key = gate_key(d, *p.action.items)
             if ("gate",) + key not in done:
                 write_once(st, ("gate",) + key)
-                regen_gate(st, key, note_for(st, notes, ("gate",) + key))
+                regen_gate(st, key, "\n".join([SMALLEST,
+                                                note_for(st, notes, ("gate",) + key)]))
                 _held(st, "gate_text", key, f"gate text of {key[0]} on {key[1]}->{key[2]}")
                 done.add(("gate",) + key)
         for key in [k for k in d.gate_keys if (k[1], k[2]) in self.flips]:
@@ -475,7 +477,8 @@ class _UnitTexts:
             k = tuple(p.action.items)
             if k not in done:
                 write_once(st, ("part",) + k)
-                regen_parts(st, k[1], [k], note_for(st, notes, ("part",) + k))
+                regen_parts(st, k[1], [k], "\n".join([SMALLEST,
+                                                       note_for(st, notes, ("part",) + k)]))
                 done.add(k)
 
     def reports(self):
@@ -548,7 +551,8 @@ class _UnitTexts:
             x = p.action.items[0]
             if ("cred", x) not in done:
                 write_once(st, ("cred", x))
-                regen_credence(st, x, note_for(st, notes, ("cred", x), unit_feedback(p)))
+                regen_credence(st, x, "\n".join([
+                    SMALLEST, note_for(st, notes, ("cred", x), unit_feedback(p))]))
                 _held(st, "credence", x, f"starting-credence text of {x}")
                 done.add(("cred", x))
         for y in sorted(st._struct_outcomes):

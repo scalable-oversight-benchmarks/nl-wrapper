@@ -242,6 +242,17 @@ def rewrite_effect(st, x, instruction, *, bare=False):
 #: are written anew
 
 
+#: the first line of the note for a text the REVIEWER asked to have
+#: rewritten (a link's account, a gate's text, a part's text, a
+#: starting-credence text): the writer is shown the text as it stands, and
+#: until 2026-11-12 nothing told it to keep the rest (the user's fixes in
+#: the findings audit were deletions of a few words; the review wrote each
+#: text anew) # D-208
+SMALLEST = ("- make the smallest change that mends this: keep your previous text word for "
+            "word and change only the words that carry the fault. Write the whole text "
+            "anew only where the whole of it is at fault")
+
+
 def regen_relations(st, keys, note, *, show_previous=True):
     d = st.d
     by_claim = {}

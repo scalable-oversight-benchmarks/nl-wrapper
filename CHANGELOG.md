@@ -58,6 +58,18 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review and stage 2 (minor, two prompt changes, D-208):
+  - a text the reviewer asks to have rewritten (a link's account, a
+    gate's text, a part's text, a starting-credence text) goes to its
+    writer with the instruction to make the smallest change: keep the
+    previous text word for word and change only the words at fault, and
+    write it anew only where the whole of it is at fault. The writer was
+    already shown the text as it stands and nothing told it to keep the
+    rest. In the findings audit the fixes the user named were deletions
+    of a few words.
+  - the report writer is told that the report on a definition's whole
+    reads on the whole and never names or lists its parts, as the rubric
+    now requires (D-206).
 - Internal (patch, a move): the claim-edit actions have one name,
   `review.catalogue.CLAIM_REWRITES`; `review.claims.CLAIM_EDITS`, the
   same three under a second name, is gone (`nl_wrapper.review` no longer

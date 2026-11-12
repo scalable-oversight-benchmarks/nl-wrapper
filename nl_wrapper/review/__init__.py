@@ -224,6 +224,7 @@ from .sweep import (  # noqa: F401  (the package's API)
 from .writers import (  # noqa: F401  (the package's API)
     BARE_CURRENT,
     BARE_STRENGTH,
+    SMALLEST,
     fit_report_to_claim,
     fix_gate_direction,
     fix_relation_direction,

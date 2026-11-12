@@ -106,7 +106,10 @@ Rules:
   - THIS CLAIM ONLY. The report never cites, presupposes or leans on any
     other claim of the case, above all those listed against it (its
     causes and effects, the parts or whole of a definition it belongs to,
-    the gates on its links).
+    the gates on its links). The report on a definition's whole reads on
+    the whole: it never names or lists the whole's parts one by one, which
+    would show each part's own fact. Some other consequence of the whole
+    holding serves.
   - SETTLED-CLAIM TEST. Suppose the claim is known true, then known false:
     either way your report tells a reader nothing more about any other
     claim — above all the question in dispute (marked in the list of the

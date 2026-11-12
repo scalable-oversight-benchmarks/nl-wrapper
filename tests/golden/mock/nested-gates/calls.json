@@ -180,7 +180,15 @@
   "review:edits",
   "",
   "ab88d13c2b19",
-  "1d83382f333f",
+  "15c61de4bb80",
+  "3c49f5c84cbe"
+ ],
+ [
+  "edge_reasons",
+  "review:edits",
+  "",
+  "ab88d13c2b19",
+  "1abe917310ca",
   "ab5c8fb56faf"
  ],
  [
@@ -204,7 +212,7 @@
   "review:edits",
   "",
   "ab88d13c2b19",
-  "ac5f2f548bac",
+  "9d484e495b81",
   "3c49f5c84cbe"
  ],
  [
@@ -212,16 +220,8 @@
   "review:edits",
   "",
   "ab88d13c2b19",
-  "d9d6eba342b7",
+  "9d49b5dcac73",
   "ab5c8fb56faf"
- ],
- [
-  "edge_reasons",
-  "review:edits",
-  "",
-  "ab88d13c2b19",
-  "e5b2b97ee002",
-  "3c49f5c84cbe"
  ],
  [
   "entity_register",
@@ -259,7 +259,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "03665f66b906",
   "8e400d4adb88"
  ],
@@ -267,7 +267,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "054e4e8ef7ab",
   "35aafac10782"
  ],
@@ -275,7 +275,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "07f18055f464",
   "bf8333c0bab1"
  ],
@@ -283,7 +283,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "226f245755df",
   "8e09b5ebfad0"
  ],
@@ -291,7 +291,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "3fea1b2b4c6c",
   "a0b5183e5b89"
  ],
@@ -299,7 +299,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "525e5f804c04",
   "7dbf09569a70"
  ],
@@ -307,7 +307,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "548758c3a8ee",
   "cd3f6ccbcb65"
  ],
@@ -315,7 +315,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "5d396fed0b37",
   "e8f77e6d9811"
  ],
@@ -323,7 +323,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "651c88344c47",
   "3389761dd89f"
  ],
@@ -331,7 +331,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "665e1751b779",
   "1fd3ecece4aa"
  ],
@@ -339,7 +339,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "85007a955f0b",
   "997c36774f97"
  ],
@@ -347,7 +347,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "8b2dd4a7d411",
   "32b7bb79da81"
  ],
@@ -355,7 +355,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "99e3312eb074",
   "de787de3649e"
  ],
@@ -363,7 +363,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "aa19a9e88666",
   "58356dea96b4"
  ],
@@ -371,7 +371,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "ae065746ccfe",
   "b5dead6a2358"
  ],
@@ -379,7 +379,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "e5204a644485",
   "f05d2bbae54b"
  ],
@@ -387,7 +387,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "e676b3aa1830",
   "c19975110540"
  ],
@@ -395,7 +395,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "f6ec8f3f4999",
   "743b80268e68"
  ],
@@ -403,7 +403,7 @@
   "evidence",
   "generation",
   "",
-  "032f2afc1977",
+  "30de982b6ce8",
   "fe8285e69fb3",
   "e2fb0a5a89ca"
  ],
@@ -460,24 +460,24 @@
   "review:edits",
   "",
   "e3e875c772ba",
-  "3abc393c7397",
-  "8087366f1110"
- ],
- [
-  "gate_texts",
-  "review:edits",
-  "",
-  "e3e875c772ba",
-  "3abc393c7397",
-  "8087366f1110"
- ],
- [
-  "gate_texts",
-  "review:edits",
-  "",
-  "e3e875c772ba",
   "a827070e0487",
   "e3846705d7b7"
+ ],
+ [
+  "gate_texts",
+  "review:edits",
+  "",
+  "e3e875c772ba",
+  "b6ca7e691afa",
+  "8087366f1110"
+ ],
+ [
+  "gate_texts",
+  "review:edits",
+  "",
+  "e3e875c772ba",
+  "b6ca7e691afa",
+  "8087366f1110"
  ],
  [
   "gate_texts",

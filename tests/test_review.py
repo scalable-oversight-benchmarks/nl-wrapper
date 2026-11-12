@@ -1172,6 +1172,31 @@ def test_a_reworded_claims_report_is_judged_against_the_new_wording(plain_run, t
 
 
 @needs_pf
+def test_the_reviewers_own_text_rewrites_ask_for_the_smallest_change(plain_run, tmp_path):
+    """D-208 (the user, after the findings audit: the fixes that would have
+    done were deletions of a few words): a text the reviewer asks to have
+    rewritten goes to its writer with the text as it stands AND the
+    instruction to keep the rest word for word. A new link's account, and a
+    strength or direction fix, carry their own instructions."""
+    st = _row_state(plain_run, tmp_path, "smallest")
+    st.recheck = lambda st_, g, k: ([], [], False)
+    seen, write = [], st.d.write_relations
+
+    def spy(cid, ks, feedback=None, previous=None, **kw):
+        seen.append((feedback, previous))
+        return write(cid, ks, feedback=feedback, previous=previous, **kw)
+    st.d.write_relations = spy
+    k = next(iter(st.d.relations))
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="regen_relation", items=list(k),
+                                                          rationale="Drop the last clause.")))
+    assert R.execute_unit(st, units[0]) and seen
+    feedback, previous = seen[0]
+    assert previous and all(previous.values())
+    assert feedback.startswith(R.SMALLEST) and "Drop the last clause." in feedback
+    assert "keep your previous text word for word" in R.SMALLEST
+
+
+@needs_pf
 def test_a_reworded_claims_link_texts_are_fitted_not_written_anew(plain_run, tmp_path):
     """D-202: after a claim rewrite the links at the claim are FITTED: their
     writer is shown each text as it stands and told to change only what the
