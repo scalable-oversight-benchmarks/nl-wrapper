@@ -536,6 +536,16 @@ action is refused or fails when carried out. A legal `add_edge` or
 only if it fails. Name a target step by its scale word (`to_band`), never
 a number.
 
+Choose the edit that mends the most findings with the fewest changed
+words. Before giving each finding an edit of its own, look for findings
+that share a source: one clause of a gate's claim, one link's account, one
+report. One edit there is better than an edit for each. Give it to every
+finding it mends, as the same action on the same item: they are carried
+out as one edit, and its writer reads every one of those findings. Where a
+finding names several texts, edit the one that carries the fault at its
+source: an edit that leaves the fault standing in another text the finding
+names is undone.
+
 Your rationale is what the edit's writer reads, and the checks after it
 judge what the writer makes of it. Suggest only what passes them:
 - new words for a claim or a fact never reuse a place, office, date or

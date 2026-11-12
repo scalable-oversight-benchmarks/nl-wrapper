@@ -58,6 +58,15 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change, D-209): the rubric tells the editor to
+  choose the edit that mends the most findings with the fewest changed
+  words: findings that share a source (one clause of a gate's claim, one
+  link's account, one report) take the same action on the same item and
+  are carried out as one edit; where a finding names several texts, the
+  edit goes to the one that carries the fault at its source. Before, the
+  rubric gave an order of preference by kind of edit and one action a
+  finding, and a finding naming three links had one of them rewritten and
+  the edit undone because the other two still carried the fault.
 - Review and stage 2 (minor, two prompt changes, D-208):
   - a text the reviewer asks to have rewritten (a link's account, a
     gate's text, a part's text, a starting-credence text) goes to its
