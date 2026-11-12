@@ -127,11 +127,15 @@ def hyp_of(d):
 
 
 def gate_key(d, g, y):
-    """The (gate, source, target) key of gate `g` on a link into `y`."""
+    """The (gate, source, target) key of gate `g` on a link into `y`. A
+    gate sits on one link, so its cause names that link as well: where no
+    link under `g` ends at `y` and exactly one starts there, that one is
+    meant (a reviewer naming the gate and the link's cause)."""
     for key in d.gate_keys:
         if key[0] == g and key[2] == y:
             return key
-    return None
+    out_of = [key for key in d.gate_keys if key[0] == g and key[1] == y]
+    return out_of[0] if len(out_of) == 1 else None
 
 
 def whole_of(d, part):

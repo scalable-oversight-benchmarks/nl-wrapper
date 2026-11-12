@@ -58,6 +58,12 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (patch, a fix): a gate-text rewrite named by its gate and the
+  gated link's CAUSE is carried out. The action takes the gate and the
+  link's outcome; given the cause, it was refused ("no gate n15 on a link
+  into n14") and, with no fallback, a confirmed major was recorded
+  unedited. A gate sits on one link, so either end names it
+  (`review.state.gate_key`).
 - Review (minor, a prompt change): the rubric tells the reviewer how to
   mend a gate claim at fault, in order: narrow the fact to what the gated
   link's cause brings; add the few words the gate's change needs when the

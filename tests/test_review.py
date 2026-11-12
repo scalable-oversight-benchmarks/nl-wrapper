@@ -238,6 +238,14 @@ def test_prescreen_refuses_illegal_and_contradictory_edits(plain_run, tmp_path):
         mine = [p for p in planned if p.finding.id == fid]
         assert [p.status for p in mine] == ["proposal", "pending"], fid
         assert mine[1].action.type == "regen_gate_text" and mine[1].action.items == [g, t]
+    # a gate sits on one link: named with that link's CAUSE, the gate-text
+    # rewrite is the same edit, not a refusal that ends as a recording
+    units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_gate_text", items=[g, _s]))]))
+    assert [p.status for p in planned] == ["pending"] and len(units) == 1
+    assert R.gate_key(st.d, g, _s) == R.gate_key(st.d, g, t) == (g, _s, t)
+    other = next(n for n in st.d.glossary if n not in (g, _s, t))
+    assert R.gate_key(st.d, g, other) is None
 
 
 @needs_pf
