@@ -10,7 +10,7 @@ model = "claude-opus-5-5"
 effort = "medium"
 concurrency = 8                  # calls in flight at once
 start = "stage1.start"           # where the run starts (a snapshot in `from`)
-end = "stage2.end"               # where it stops; "stage3.end" adds the review
+end = "stage2.end"               # where it stops; "stage3.end", the default, adds the review
 from = ""                        # the run folder holding the start point
 # env_file = "/path/to/.env"     # api: the API key (read, never printed)
 

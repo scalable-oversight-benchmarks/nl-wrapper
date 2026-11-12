@@ -18,7 +18,7 @@ answer from the text alone.
 
 A run has three stages: **stage 1** plans the case, **stage 2** (the main
 pipeline) writes every text and checks and repairs it, and **stage 3**, the
-optional **whole-graph review** (`run.end = "stage3.end"`), reads the finished case as a
+**whole-graph review** (on by default; `run.end = "stage2.end"` stops before it), reads the finished case as a
 whole, fixes what it can (fitting numbers to the text first), and re-checks
 the result ([below](#whole-graph-review)).
 
@@ -298,8 +298,8 @@ Some defects only show with the whole case in view: a gate that acts on its
 own, a report that bears on other claims, two causes read in the opposite
 order to their numbers. The review is stage 3: one model reads the finished
 case as a whole against the [rubric](nl_wrapper/graph-review-rubric.md) and
-may change numbers as well as text. It is **off by default**
-(`run.end = "stage3.end"` turns it on).
+may change numbers as well as text. It is **on by default**
+(`run.end = "stage2.end"` stops before it).
 
 Two principles govern every edit: the invented world must not contradict
 itself (real-world knowledge is not the standard), and **numbers first** —
@@ -352,7 +352,7 @@ claim-side rewrites; two structure edits are carried out (`add_edge`,
   more than 3 times;
 - above 50 claims the review is skipped.
 
-**Running it**: as the last stage of a run (`run.end = "stage3.end"`), or
+**Running it**: as the last stage of a run (`run.end = "stage3.end"`, the default), or
 alone on a finished run folder, which is never modified:
 
 ```toml

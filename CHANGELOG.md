@@ -58,6 +58,10 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Running (minor, a default changes, D-218): `run.end` defaults to
+  `"stage3.end"`: a run ends with the review, at most `stage3.rounds` (2)
+  rounds. `run.end = "stage2.end"` stops before it. Before, the review
+  was off unless asked for.
 - Review (minor, a prompt change, D-217): the rubric's gate steps say what
   to do when a gate's fact is sound and another link's account, anywhere
   in the case, runs through the very thing the fact takes away (the

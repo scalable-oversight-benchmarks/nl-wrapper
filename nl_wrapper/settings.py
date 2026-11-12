@@ -53,8 +53,8 @@ class Run:
     resume: bool = _f(True, "continue from the run folder's own checkpoint when there is one")
     start: str = _f("stage1.start", "where the run starts: a point (POINTS) with a saved "
                     "snapshot in `from`")
-    end: str = _f("stage2.end", "where it stops: stage2.end = no review, stage3.end = with "
-                  "the review")
+    end: str = _f("stage3.end", "where it stops: stage3.end = with the review (the "
+                  "default), stage2.end = no review")
     from_: str = _f("", "the run folder holding the start point's snapshot (read only); "
                     "'' = `out` itself")
     detach: bool = _f(False, "relaunch in its own session, logging to <out>/runner.log")

@@ -104,10 +104,14 @@ def _kinds(out):
 
 @needs_pf
 def test_a_run_writes_its_files_and_stage3_runs_alone_on_it(tmp_path):
-    """A run writes its files and a snapshot at every point, and ends at
-    stage 2 by default; stage 3 then runs alone from the finished run into a
-    new folder. (Stages 1-3 in one run: the golden mock runs.)"""
-    s = _run(_config(tmp_path))
+    """A run writes its files and a snapshot at every point. It ends with
+    the review by default (D-218, the user, 2026-11-13); `run.end =
+    "stage2.end"` stops before it, and stage 3 then runs alone from that
+    finished run into a new folder."""
+    s0 = _run(_config(tmp_path, "run0.toml"), [f'run.out="{tmp_path / "out0"}"'])
+    assert s0["status"] == "ok" and s0["end"] == "stage3.end"
+    assert (tmp_path / "out0" / "review" / "review.json").exists()
+    s = _run(_config(tmp_path, run={"end": "stage2.end"}))
     out = tmp_path / "out"
     assert s["status"] == "ok" and s["end"] == "stage2.end" and s["calls"] > 0
     # stage 2's failed writes and repairs are listed, not only in
