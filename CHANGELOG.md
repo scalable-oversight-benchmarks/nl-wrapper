@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change): the rubric's second step for mending a
+  gate claim (D-204) covers a gate text that says more than its claim, as
+  well as one that is true to it: where the claim's condition is too weak
+  for the gate's change, the claim is mended and its text follows. On the
+  rule's test the reviewer read such a gate as a text fault, rewrote the
+  text (its check refused it, the fourth time on that gate) and reached
+  the claim only as a fallback, too late in the round.
 - Review (patch, a fix): a gate-text rewrite named by its gate and the
   gated link's CAUSE is carried out. The action takes the gate and the
   link's outcome; given the cause, it was refused ("no gate n15 on a link

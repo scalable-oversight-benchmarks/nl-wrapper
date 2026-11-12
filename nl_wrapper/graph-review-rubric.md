@@ -562,7 +562,7 @@ hypothesis's starting-credence text):
 |---|---|
 | `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
 | `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together, when they assume opposite things about one fact the case never states ("the parish's fixed grant leaves nothing for new bells" against "the bells are recast as each one cracks"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. `regen_relation` on one of the two leaves the other's assumption standing |
-| `regen_gate_text(g→y)` | the gate's text about the link it controls, whenever that text is at fault: it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). When the text is true to its claim, and it is the claim's condition that cannot produce the gate's change, leave the text and mend the claim (step 2 below). For a gate claim at fault, see the restricted edits below |
+| `regen_gate_text(g→y)` | the gate's text about the link it controls, whenever that text is at fault: it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). When the claim's condition cannot produce the gate's change (it filters, where the gate switches its link off), the claim is at fault, whether the text is true to it or says more than it does: leave the text and mend the claim (step 2 below). For a gate claim at fault, see the restricted edits below |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_report_effect(x)` | the report's effect sentence ("Given this, …"), rewritten to carry its scale word only, when it adds a fact the observation does not state (A6.12); when the observation alone supports a different step, `shift_report` comes first (the sentence then follows the new number) |
@@ -612,9 +612,11 @@ test:
    meets the same condition.
 2. **Add the few words the change needs** (`rewrite_claim`), when the
    claim's condition is too weak for the gate's change (it filters, where
-   the gate switches the link off) and the gate's text is true to the
-   claim. Rewriting the gate's text cannot mend this: the text would have
-   to say more than its claim does. The added words pass the same test and
+   the gate switches the link off), whether the gate's text is true to the
+   claim or makes up the difference with something the claim does not
+   say. Rewriting the gate's text cannot mend this: a text true to the
+   claim cannot describe the gate's change. The claim's rewrite carries
+   the gate's text with it. The added words pass the same test and
    concern the cause's route alone. To "the clerk of works read every
    tender before the committee saw it", on a link from "the mason's cousin
    sat on the building committee" that the gate switches off, add "and
