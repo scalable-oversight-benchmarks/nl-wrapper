@@ -577,6 +577,34 @@
      },
      "finding": "F8",
      "purview": "44114aec27bed7ac"
+    },
+    {
+     "attempt": 1,
+     "conf": {
+      "real": false,
+      "severity": null,
+      "severity_before": "major",
+      "verdicts": [
+       {
+        "real": false,
+        "reason": "mock: the edit fixed it",
+        "severity": ""
+       },
+       {
+        "real": false,
+        "reason": "mock: the edit fixed it",
+        "severity": ""
+       }
+      ]
+     },
+     "feared": "The claim n5 was reworded. It read: \"claim n5 holds\". It now reads: \"claim n5 holds, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
+     "finding": "F7=",
+     "items": [
+      "n5-ve",
+      "n5"
+     ],
+     "of": "F7",
+     "purview": "5978e4cea25ecdb7"
     }
    ],
    "report": {
@@ -2700,7 +2728,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 202,
+    "calls": 204,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -3732,6 +3760,34 @@
    },
    "finding": "F8",
    "purview": "c9be53d90214280b"
+  },
+  {
+   "attempt": 1,
+   "conf": {
+    "real": false,
+    "severity": null,
+    "severity_before": "major",
+    "verdicts": [
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     },
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     }
+    ]
+   },
+   "feared": "The claim n5 was reworded. It read: \"claim n5 holds, as revised\". It now reads: \"claim n5 holds, as revised, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
+   "finding": "F7=",
+   "items": [
+    "n5-ve",
+    "n5"
+   ],
+   "of": "F7",
+   "purview": "ab780397a61078b0"
   }
  ],
  "last_cold_confirmation": {},
@@ -4968,7 +5024,7 @@
  },
  "rounds": [
   {
-   "calls": 202,
+   "calls": 204,
    "cold_verdict": "ready",
    "committed": 7,
    "confirmed": 9,
@@ -4989,7 +5045,7 @@
    "total_shift_bits": 0.2204429174310834
   },
   {
-   "calls": 180,
+   "calls": 182,
    "cold_verdict": "ready",
    "committed": 3,
    "confirmed": 9,
@@ -6890,7 +6946,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 384,
+  "calls": 388,
   "cost": 0.0,
   "in": 0,
   "out": 0

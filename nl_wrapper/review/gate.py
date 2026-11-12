@@ -5,9 +5,9 @@ still in the case? (`judge`: the confirmers, as a re-check asks them.)"""
 
 from .. import review_ledger
 from ..schemas import ColdReviewFinding
-from .catalogue import SEVERITY_RANK
+from .catalogue import CLAIM_REWRITES, SEVERITY_RANK
 from .hybrid import confirm_findings
-from .prompts import gate_note
+from .prompts import gate_note, report_follows
 from .state import UnitFailed
 from .sweep import document_text, strip_for_cold
 
@@ -34,6 +34,9 @@ def judge(st, unit, new_doc):
     confirmed critical or major, or confirmed at all when the edit's own
     finding was minor, it fails the unit; confirmed MINOR for a critical or
     major finding, the edit is kept and the problem recorded (`"kept"`).
+    A claim the unit reworded has its REPORT judged the same way (D-205,
+    `report_questions`): does the observation still show what the claim
+    dropped, or not show what it gained.
     No verdict (the calls failed twice) lets it stand: the
     shipped case's re-check asks again. Returns [{"finding", "conf", "purview"}],
     `purview` the hash of what the verdict rests on (D-181)."""
@@ -52,12 +55,19 @@ def judge(st, unit, new_doc):
         notes[f.id] = gate_note(now.texts_of(dumps[f.id]), changed)
     # a problem the permission check feared the edit creates (D-187): a
     # finding of its own, on the edit's items
-    feared = {f"{p.finding.id}+": p for p in unit if p.feared}
-    for fid, p in feared.items():
+    feared = {f"{p.finding.id}+": (p, p.feared, None) for p in unit if p.feared}
+    for fid, (p, problem, _items) in feared.items():
         asked.append(ColdReviewFinding(
             id=fid, severity=p.finding.severity, category="other",
-            items=list(p.finding.items), quote="", why_it_misleads=p.feared))
+            items=list(p.finding.items), quote="", why_it_misleads=problem))
         notes[fid] = gate_note(now.texts_of(dumps[p.finding.id]), changed, feared=True)
+    # a reworded claim's report (D-205): a problem of the same standing
+    for fid, (p, problem, items) in report_questions(st, unit, texts).items():
+        feared[fid] = (p, problem, items)
+        asked.append(ColdReviewFinding(
+            id=fid, severity=p.finding.severity, category="other",
+            items=items, quote="", why_it_misleads=problem))
+        notes[fid] = gate_note(now.texts_of({"items": items}), changed, report=True)
     st.d.ctx("review:gate")
     got = confirm_findings(st, st.case0, asked, workers=st.d.workers, only=True, note=notes)
     st.d.ctx("review:edits")
@@ -71,7 +81,7 @@ def judge(st, unit, new_doc):
             standing += [" ".join(v["reason"].split()) for v in c["verdicts"]
                          if v.get("real") and v.get("reason")] or ["the defect is still there"]
     created = []
-    for fid, p in feared.items():
+    for fid, (p, problem, items) in feared.items():
         c = got[fid]
         # a critical or major finding traded for a MINOR problem is a good
         # trade: the edit is kept and the problem recorded (the ledger's,
@@ -79,12 +89,13 @@ def judge(st, unit, new_doc):
         # made for a minor finding, fails the unit
         kept = bool(c["real"] and c.get("severity") == "minor"
                     and p.finding.severity in ("critical", "major"))
-        out.append({"finding": fid, "conf": c, "feared": p.feared, "of": p.finding.id,
+        out.append({"finding": fid, "conf": c, "feared": problem, "of": p.finding.id,
                     "purview": now.purview_key(dumps[p.finding.id]),
+                    **({"items": items} if items else {}),
                     **({"kept": True} if kept else {})})
         if c["real"] and not kept:
             created += [" ".join(v["reason"].split()) for v in c["verdicts"]
-                        if v.get("real") and v.get("reason")] or [p.feared]
+                        if v.get("real") and v.get("reason")] or [problem]
     if standing or created:
         why, new = list(dict.fromkeys(standing)), list(dict.fromkeys(created))
         said = " | ".join(why)
@@ -93,4 +104,24 @@ def judge(st, unit, new_doc):
             + ("; " if why and new else "")
             + (f"the edit created a new problem: {' | '.join(new)}" if new else ""),
             feedback="\n".join([*why, *(f"it created a new problem: {x}" for x in new)]))
+    return out
+
+
+def report_questions(st, unit, texts):
+    """{finding id: (planned edit, the question, its items)}: one for each
+    claim the unit reworded that has a report (D-205). A reworded claim's
+    report is fitted, its observation kept where it can be; the write-time
+    checks then ask whether the report breaks a rule, not whether it still
+    shows THIS claim. The question is put both ways (`report_follows`).
+    `texts`: the case as the unit leaves it."""
+    out = {}
+    for p in unit:
+        if p.action.type not in CLAIM_REWRITES or not p.action.items:
+            continue
+        x = p.action.items[0]
+        old, new = st.texts0.get(f"claim {x}"), texts.get(f"claim {x}")
+        report = next((k.split()[1] for k in texts
+                       if k.startswith("report ") and k.endswith(f"(of {x})")), None)
+        if report and old and new and old != new:
+            out[f"{p.finding.id}="] = (p, report_follows(x, old, new), [report, x])
     return out

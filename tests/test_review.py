@@ -1086,6 +1086,92 @@ CLAIM_EDIT_VERDICTS = [
 
 
 @needs_pf
+def test_a_reworded_claims_report_is_judged_against_the_new_wording(plain_run, tmp_path):
+    """D-205: a unit that rewords a claim has that claim's REPORT put to
+    the confirmers, as a finding of the edit's own: does the observation
+    still show what the claim dropped, or not show what it gained. Judged
+    like a problem the permission check feared (D-187): not there, the
+    edit is kept; critical or major, or made for a minor finding, the edit
+    is made once more and then undone; a major traded for a minor, kept and
+    recorded on the report and its claim. (The gate rubric's test: a birth
+    rule narrowed to "residence does not count" kept a report that still
+    showed 'not born within the walls', flagged as a major one reading
+    later.)"""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ConfirmVerdict
+    x = "K"
+
+    def run(found, finding="major"):
+        st = _row_state(plain_run, tmp_path, f"report-{found}-{finding}")
+        base, calls = oracle_mock(json.loads(st.doc)), []
+
+        def mock(kind, schema, system, user):
+            calls.append((kind, user))
+            if kind == "review_confirm" and R.GATE_REPORT_NOTE in user and found:
+                return ConfirmVerdict(real=True, severity=found,
+                                      reason="the report still shows the old rule")
+            return base(kind=kind, schema=schema, system=system, user=user)
+        st.d.client = LLMClient(mock=mock)
+        before = st.d.glossary[x]
+        after = " ".join(before.rstrip(".").split()[:-1]) + "."
+        st.d.reannotate = lambda nid, feedback, *a, **kw: (
+            after if nid == x else st.d.annotations[nid])
+        st.recheck = lambda st_, g, k: ([], [], False)
+        units, planned = _run(st, _finding(1, finding, ReviewAction(type="rewrite_claim",
+                                                                    items=[x])))
+        ok = R.execute_unit(st, units[0])
+        asked = [u for kind, u in calls if kind == "review_confirm" and R.GATE_REPORT_NOTE in u]
+        # the finding names the claim's report and the claim, and quotes both wordings
+        assert asked and all(re.search(rf"THE FINDING:\n- F1= \(other\) \[\S+, {x}\]", u)
+                             and f'It read: "{before}". It now reads: "{after}".' in u
+                             and "does not show" in u for u in asked)
+        return ok, planned[0], st, asked
+    ok, p, st, asked = run(found=None)
+    assert ok and len(asked) == 2
+    assert {g["finding"] for g in st.gate_checks} == {"F1", "F1="}
+    for found, finding in (("major", "major"), ("minor", "minor")):
+        ok, p, st, asked = run(found, finding)
+        assert ok is False and len(asked) == 4, (found, finding)        # two attempts
+        assert "the edit created a new problem: the report still shows the old rule" in p.reason
+        assert not st.edits
+    ok, p, st, asked = run("minor", "major")
+    made = next(g for g in st.gate_checks if g["finding"] == "F1=")
+    assert ok and made["kept"] and made["of"] == "F1"
+    assert len(made["items"]) == 2 and made["items"][1] == x and made["items"][0] != x
+    res = {"next_document": R.document_text(st), "review": {
+        "gate_checks": st.gate_checks,
+        "step1": {"findings": [p.finding.model_dump()]}}}
+    kept = next(v for v in R.gate_verdicts(res) if v.get("made_for") == "F1")
+    assert kept["finding"]["items"] == made["items"]
+    # a second attempt fits the report with what the judges said, even
+    # where the claim lost no word and the first attempt left the
+    # observation alone
+    st = _row_state(plain_run, tmp_path, "report-gained")
+    base, fitted = oracle_mock(json.loads(st.doc)), []
+
+    def mock(kind, schema, system, user):
+        if "The claim was just reworded." in user:            # the report's fitter
+            fitted.append(user)
+        if kind == "review_confirm" and R.GATE_REPORT_NOTE in user and not fitted:
+            return ConfirmVerdict(real=True, severity="major",
+                                  reason="the report does not show the hour")
+        return base(kind=kind, schema=schema, system=system, user=user)
+    st.d.client = LLMClient(mock=mock)
+    gained = st.d.glossary[x].rstrip(".") + " at dawn"
+    st.d.reannotate = lambda nid, feedback, *a, **kw: gained if nid == x else st.d.annotations[nid]
+    st.recheck = lambda st_, g, k: ([], [], False)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert R.execute_unit(st, units[0]) is True
+    assert len(fitted) == 1 and "the report does not show the hour" in fitted[0]
+    assert "the same record shows that too" in fitted[0]
+    # a text edit rewords no claim: nothing is asked
+    st = _row_state(plain_run, tmp_path, "report-none")
+    k = next(iter(st.d.relations))
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="regen_relation", items=list(k))))
+    assert R.report_questions(st, units[0], {}) == {}
+
+
+@needs_pf
 def test_a_reworded_claims_link_texts_are_fitted_not_written_anew(plain_run, tmp_path):
     """D-202: after a claim rewrite the links at the claim are FITTED: their
     writer is shown each text as it stands and told to change only what the
@@ -2634,7 +2720,10 @@ def test_a_rounds_edits_are_labelled_by_their_verdicts(plain_run, tmp_path, verd
     edits = [n for n, (k, _u) in enumerate(calls) if k == "review"]
     if verdict == "fixed":
         # every kept edit has its gate verdict, and the ledger reads it
-        assert {g["finding"] for g in r1["gate_checks"]} == {r["id"] for r in rows}
+        # (a verdict with "of" is a side question of an edit: a feared
+        # problem, D-187, or a reworded claim's report, D-205)
+        assert ({g["finding"] for g in r1["gate_checks"] if not g.get("of")}
+                == {r["id"] for r in rows})
         assert any(j["by"].startswith("the judges of round 1's edit")
                    for r in rv["ledger"]["records"] for j in r["judgments"])
         assert rv["ledger"]["counts"]["not_rechecked"] == 0

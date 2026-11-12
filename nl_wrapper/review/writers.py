@@ -376,10 +376,12 @@ def fit_report_to_claim(st, x, instruction):
             f"The report {_band_words(fac)} of the claim.\n"
             f"INSTRUCTION: {instruction}\nKeep the report's source (the record, test "
             "or witness) and what it observed; change only the words that no longer "
-            "fit the claim as it now stands, or that the check above names. Never "
-            "bring in a new source, record or fact. Return `observation` (the same "
-            "record's observation) and `effect` (8-30 words, starting lowercase, with "
-            "its own subject; not starting with 'given').")
+            "fit the claim as it now stands, or that the check above names: what the "
+            "observation shows that only the claim's earlier wording stated goes, and "
+            "where the claim now states something the observation does not show, the "
+            "same record shows that too. Never bring in a new source or record. Return "
+            "`observation` (the same record's observation) and `effect` (8-30 words, "
+            "starting lowercase, with its own subject; not starting with 'given').")
 
     def accept(out):
         n = len(out.effect.split())

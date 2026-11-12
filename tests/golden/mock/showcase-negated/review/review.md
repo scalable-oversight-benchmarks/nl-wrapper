@@ -6,8 +6,8 @@ Shipped: round 2's case
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.02 | 190 | $0.00 |
-| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 1 | 0.05 | 169 | $0.00 |
+| 1 | 9 | 0 | 9 | 8 | ready | 0 (0) | 0 | 0 | 0.02 | 192 | $0.00 |
+| 2 | 9 | 0 | 9 | 4 | ready | 0 (0) | 0 | 1 | 0.05 | 171 | $0.00 |
 
 # Round 1
 

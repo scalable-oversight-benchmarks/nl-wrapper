@@ -58,6 +58,22 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a new judged question and a prompt change): when an
+  edit rewords a claim, the edit gate also puts that claim's REPORT to the
+  confirmers, as a problem of the edit's own (D-205): does the observation
+  still show something only the claim's earlier wording stated, or does
+  the claim now state something the observation does not show. Judged
+  like a problem the permission check feared (D-187): not there, the edit
+  is kept; critical or major, or made for a minor finding, the edit is
+  made once more and then undone; a major traded for a minor, kept and
+  recorded on the report and its claim. On the second attempt the report
+  is fitted again with what the judges said, and the fitter may let the
+  same record show what the claim gained (it could only take words out).
+  Two more confirmation calls for each unit that rewords a claim; the
+  review file's `gate_checks` gain entries named "<finding>=" with their
+  own `items`. Why: of 26 kept claim edits in eleven reviews, 3 kept a
+  report showing the old fact (one flagged as a major a reading later)
+  and 3 gained words their report did not cover (two later majors).
 - Review (minor, a prompt change): the rubric's second step for mending a
   gate claim (D-204) covers a gate text that says more than its claim, as
   well as one that is true to it: where the claim's condition is too weak

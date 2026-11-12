@@ -209,6 +209,34 @@ FIT = ("- the claim {x} was reworded{gone}. Keep your previous text word for wor
        "on the claim as it now stands")
 
 
+def _observation_lines(st, x, before):
+    """What the fitter of x's report is told about its observation after
+    the claim was reworded; none, and only the effect clause is rewritten.
+    The observation check's own lines on it; the words the claim lost
+    (D-66); and, on a unit's second attempt, that the first one's judges
+    may have found the report not fitting the reworded claim (D-205), so
+    the report is fitted with what they said, never left with a new clause
+    alone."""
+    d = st.d
+    if x not in d.evidence_texts:
+        return []
+    lines, _f, err = run_recheck(st, "observation", x)
+    if err:      # no verdict: rewrite rather than trust the old text
+        lines = [*lines, f"- the claim {x} was reworded; write its report "
+                         f"for the claim as it now stands"]
+    lost = new_words(d.glossary.get(x), before) if before else []
+    if lost:
+        lines = [*lines, f"- the claim no longer says: {', '.join(lost)}. Where "
+                         f"the observation still speaks of what the claim no "
+                         f"longer says, reword those words so it bears on the "
+                         f"claim as it now stands; otherwise keep it word for word"]
+    if st.retry_note:
+        lines = [*lines, "- an earlier attempt at this edit was undone (below): "
+                         "where it says the report did not fit the claim as "
+                         "reworded, mend the report"]
+    return lines
+
+
 def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
                   fresh_report=False):
     """After claim x changed: fit every edge text at x to its new wording
@@ -257,18 +285,7 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None,
                 [tell, *[note_for(st, notes, ("part",) + k) for k in keys]]),
                 show_previous=fit)
             done |= set(keys)
-    obs_lines, cred_lines = [], []
-    if x in d.evidence_texts:
-        obs_lines, _f, err = run_recheck(st, "observation", x)
-        if err:      # no verdict: rewrite rather than trust the old text
-            obs_lines = [*obs_lines, f"- the claim {x} was reworded; write its report "
-                                     f"for the claim as it now stands"]
-        lost = new_words(d.glossary.get(x), before) if before else []
-        if lost:
-            obs_lines = [*obs_lines, f"- the claim no longer says: {', '.join(lost)}. Where "
-                                     f"the observation still speaks of what the claim no "
-                                     f"longer says, reword those words so it bears on the "
-                                     f"claim as it now stands; otherwise keep it word for word"]
+    obs_lines, cred_lines = _observation_lines(st, x, before), []
     if x in d.blurbs:
         cred_lines, _f, err = run_recheck(st, "credence", x)
         if err:

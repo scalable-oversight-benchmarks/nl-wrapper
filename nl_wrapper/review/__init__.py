@@ -90,6 +90,7 @@ from .claims import (  # noqa: F401  (the package's API)
 from .commit import (  # noqa: F401  (the package's API)
     execute_unit,
 )
+from .gate import report_questions  # noqa: F401  (the package's API)
 from .hybrid import (  # noqa: F401  (the package's API)
     COLD_KIND,
     COLD_KIND_LAST,
@@ -150,6 +151,7 @@ from .prompts import (  # noqa: F401  (the package's API)
     EDIT_SYSTEM,
     GATE_FEARED_NOTE,
     GATE_NOTE,
+    GATE_REPORT_NOTE,
     GRADE_TASK,
     MERGE_TASK,
     PERMISSION_TASK,

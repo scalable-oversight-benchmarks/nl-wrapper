@@ -566,7 +566,7 @@ def gate_verdicts(res):
             why = next((v["reason"] for v in g["conf"]["verdicts"]
                         if v.get("real") and v.get("reason")), g["feared"])
             f = {"id": g["finding"], "severity": "minor", "category": "other", "quote": "",
-                 "items": list(base["items"]), "why_it_misleads": why}
+                 "items": list(g.get("items") or base["items"]), "why_it_misleads": why}
         out.append({"finding": f, "conf": g["conf"], "at": "gate",
                     "stands": g["purview"] == final.purview_key(base),
                     **({"made_for": g["of"]} if g.get("kept") else {})})

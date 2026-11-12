@@ -211,13 +211,35 @@ GATE_FEARED_NOTE = ("An edit has just been made to fix another finding, and a ch
                     "stands.")
 
 
-def gate_note(texts, changed, feared=False):
+#: the gate's note for its question about a reworded claim's report (D-205)
+GATE_REPORT_NOTE = ("An edit has just reworded a claim to fix another finding, and the "
+                    "problem above is what such an edit can leave in the claim's report. "
+                    "The case above is as it stood before this round's edits. Every text "
+                    "and number changed since is listed below, and replaces what the case "
+                    "above shows. Judge whether that problem is in the case as it now "
+                    "stands: read the report against the claim as it is now worded.")
+
+
+def report_follows(claim, old, new):
+    """The gate's question about the report of a claim an edit reworded
+    (D-205), as a finding's account: it may show what the claim dropped, or
+    not show what the claim gained. `old`, `new`: the claim's wording."""
+    return (f"The claim {claim} was reworded. It read: {old}. It now reads: {new}. Its "
+            f"report may no longer fit it, in one of two ways. The observation still "
+            f"shows something only the earlier wording stated, so a judge learns from "
+            f"the report a fact the claim no longer makes. Or the claim now states "
+            f"something the observation does not show, so the report counts for more "
+            f"than what it observed.")
+
+
+def gate_note(texts, changed, feared=False, report=False):
     """The edit gate's addition to the confirmation's message: the note
-    (`feared`: the one for a problem the permission check feared), the
-    texts of the items the finding names as they now stand and every text
-    of the case this round has changed so far (both {label: text}), so the
-    judges read the case as the edit left it."""
-    return ((GATE_FEARED_NOTE if feared else GATE_NOTE)
+    (`feared`: the one for a problem the permission check feared; `report`:
+    the one for a reworded claim's report), the texts of the items the
+    finding names as they now stand and every text of the case this round
+    has changed so far (both {label: text}), so the judges read the case as
+    the edit left it."""
+    return ((GATE_REPORT_NOTE if report else GATE_FEARED_NOTE if feared else GATE_NOTE)
             + "\n\nThe items it names, as they now stand:\n"
             + "\n".join(f"- {k}: {v}" for k, v in texts.items())
             + "\n\nEverything changed in this round so far:\n"

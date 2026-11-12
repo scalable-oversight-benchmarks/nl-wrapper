@@ -438,6 +438,34 @@
      "conf": {
       "real": false,
       "severity": null,
+      "severity_before": "major",
+      "verdicts": [
+       {
+        "real": false,
+        "reason": "mock: the edit fixed it",
+        "severity": ""
+       },
+       {
+        "real": false,
+        "reason": "mock: the edit fixed it",
+        "severity": ""
+       }
+      ]
+     },
+     "feared": "The claim n4 was reworded. It read: \"claim n4 holds\". It now reads: \"claim n4 holds, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
+     "finding": "F7=",
+     "items": [
+      "n4-ve",
+      "n4"
+     ],
+     "of": "F7",
+     "purview": "369495a53dce40f9"
+    },
+    {
+     "attempt": 1,
+     "conf": {
+      "real": false,
+      "severity": null,
       "severity_before": "critical",
       "verdicts": [
        {
@@ -2564,7 +2592,7 @@
    "usage": {
     "cache_read": 0,
     "cache_write": 0,
-    "calls": 196,
+    "calls": 198,
     "cost": 0.0,
     "in": 0,
     "out": 0
@@ -3529,6 +3557,34 @@
     ]
    },
    "finding": "F7",
+   "purview": "38a207040fbb176b"
+  },
+  {
+   "attempt": 1,
+   "conf": {
+    "real": false,
+    "severity": null,
+    "severity_before": "major",
+    "verdicts": [
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     },
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     }
+    ]
+   },
+   "feared": "The claim n4 was reworded. It read: \"claim n4 holds, as revised\". It now reads: \"claim n4 holds, as revised, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
+   "finding": "F7=",
+   "items": [
+    "n4-ve",
+    "n4"
+   ],
+   "of": "F7",
    "purview": "38a207040fbb176b"
   },
   {
@@ -4819,7 +4875,7 @@
  },
  "rounds": [
   {
-   "calls": 196,
+   "calls": 198,
    "cold_verdict": "ready",
    "committed": 6,
    "confirmed": 9,
@@ -4840,7 +4896,7 @@
    "total_shift_bits": 0.4343043795418915
   },
   {
-   "calls": 187,
+   "calls": 189,
    "cold_verdict": "ready",
    "committed": 4,
    "confirmed": 9,
@@ -6819,7 +6875,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 385,
+  "calls": 389,
   "cost": 0.0,
   "in": 0,
   "out": 0
