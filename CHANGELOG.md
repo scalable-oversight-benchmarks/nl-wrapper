@@ -58,6 +58,9 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Tools (patch): `tools/plan_fidelity.py` stops with a plain message when
+  the folder holds no stage-2 checkpoint (a review-only run folder),
+  where it raised a traceback.
 - Docs (patch): the code no longer cites the two internal format
   documents; the
   README says which probability tables a graph may hold: a root's prior,

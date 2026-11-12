@@ -5,6 +5,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 from nl_wrapper.client import LLMClient
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -89,3 +91,11 @@ def test_run_says_when_and_why_a_claim_departed(tmp_path, monkeypatch):
     assert "coupled with n1" in rows["n2"]["repairs"][0]["findings"][0]
     assert rows["n3"]["when"] == "annotation" and rows["n3"]["warrant"] == "plan notes"
     assert json.loads((rd / "plan_fidelity.json").read_text())["departed"] == 2
+
+
+def test_a_folder_with_no_stage_2_checkpoint_is_refused_in_plain_words(tmp_path):
+    """A review-only run folder holds no decoration checkpoint: the tool
+    says so and how to point it at one, never a traceback."""
+    with pytest.raises(SystemExit) as e:
+        T.run(T.parse_args([str(tmp_path)]))
+    assert "no decoration checkpoint" in str(e.value) and "--checkpoint" in str(e.value)

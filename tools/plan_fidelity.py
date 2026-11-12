@@ -158,6 +158,9 @@ def run(args):
     from nl_wrapper.util import pmap
     rd = Path(args.run_dir)
     ck_path = Path(args.checkpoint) if args.checkpoint else rd / "decoration_checkpoint.json"
+    if not ck_path.exists():
+        sys.exit(f"{ck_path}: no decoration checkpoint. Give a run folder that holds stage 2 "
+                 f"(a review-only folder has none), or --checkpoint <the run's checkpoint>.")
     ck = json.loads(ck_path.read_text())
     topic = load_topic(ck)
     planned, alt = slots.entries_of(topic), slots.if_false_of(topic)
