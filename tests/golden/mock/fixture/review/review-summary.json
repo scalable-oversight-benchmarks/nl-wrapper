@@ -17,11 +17,11 @@
    "minor": 0
   },
   "step1_not_fixed": {
-   "critical_major": 6,
+   "critical_major": 3,
    "minor": 0
   }
  },
- "edits_committed": 8,
+ "edits_committed": 5,
  "issues": 0,
  "pipeline_checks": {
   "persisting": {},
@@ -42,81 +42,18 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 1,
-    "major": 1,
-    "unsettled": 4
+    "critical": 0,
+    "major": 0,
+    "unsettled": 1
    },
    "open_critical_major": 0,
    "open_minor": 0,
    "round": 1,
    "total_shift_bits": 0.775483791106848
-  },
-  {
-   "calls": 36,
-   "cold_verdict": "ready",
-   "committed": 3,
-   "confirmed": 7,
-   "confirmed_open": 0,
-   "cost": 0.0,
-   "findings": 7,
-   "issues": 0,
-   "minor_findings": 0,
-   "not_confirmed": 0,
-   "open": {
-    "critical": 1,
-    "major": 0,
-    "unsettled": 3
-   },
-   "open_critical_major": 0,
-   "open_minor": 0,
-   "round": 2,
-   "total_shift_bits": 0.6892675770375732
   }
  ],
- "shipped_round": 2,
+ "shipped_round": 1,
  "step1_not_fixed": [
-  {
-   "action": null,
-   "amendment": "",
-   "category": "sign",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F1",
-   "items": [
-    "v0->v5"
-   ],
-   "outcome": "record",
-   "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
-   "severity": "critical",
-   "status": "record"
-  },
-  {
-   "action": "shift_report",
-   "amendment": "",
-   "category": "relative_strength",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F4",
-   "items": [
-    "v0"
-   ],
-   "outcome": "carry_over",
-   "reason": "unit failed: UnitFailed: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at",
-   "severity": "major",
-   "status": "carry_over"
-  },
-  {
-   "action": null,
-   "amendment": "",
-   "category": "report_direction",
-   "confirmation": "confirmed 2 of 2",
-   "id": "F5",
-   "items": [
-    "v1"
-   ],
-   "outcome": "record",
-   "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-   "severity": "critical",
-   "status": "record"
-  },
   {
    "action": "delete_gate",
    "amendment": "",
@@ -158,7 +95,7 @@
    "status": "record"
   }
  ],
- "stopped": "the round cap (2)",
+ "stopped": "round 1 left no open critical or major finding",
  "structure_proposals": [
   {
    "action": "delete_gate",

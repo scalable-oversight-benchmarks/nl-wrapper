@@ -1,7 +1,16 @@
 {
  "cold_readings": [
   {
-   "kind": "review_cold_last",
+   "kind": "review_cold",
+   "readings": [
+    0,
+    0
+   ],
+   "repeats": 0,
+   "union": 0
+  },
+  {
+   "kind": "review_cold",
    "readings": [
     0,
     0
@@ -15,2660 +24,7 @@
   "findings": [],
   "verdict": "ready"
  },
- "earlier_rounds": [
-  {
-   "cold_readings": [
-    {
-     "kind": "review_cold",
-     "readings": [
-      0,
-      0
-     ],
-     "repeats": 0,
-     "union": 0
-    },
-    {
-     "kind": "review_cold",
-     "readings": [
-      0,
-      0
-     ],
-     "repeats": 0,
-     "union": 0
-    }
-   ],
-   "cold_review": {
-    "case_map_notes": "mock",
-    "findings": [],
-    "verdict": "ready"
-   },
-   "edits": [
-    {
-     "actions": [
-      {
-       "items": [
-        "A0",
-        "A1"
-       ],
-       "to_band": "",
-       "type": "flip_sign"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F1"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.7804014838149211,
-       0.7774162856036498
-      ],
-      "round_shift_bits": 0.02500892477970451,
-      "shift_bits": 0.02500892477970451
-     },
-     "numbers": [
-      {
-       "action": "flip_sign",
-       "baseline": [
-        0.25,
-        0.49999999999999994
-       ],
-       "credence": [
-        0.36602540378443865,
-        0.36602540378443865
-       ],
-       "gates": {},
-       "items": [
-        "A0",
-        "A1"
-       ],
-       "weights": {
-        "A0": [
-         1.584962500721156,
-         -1.584962500721156
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {
-      "relations": {
-       "A0|A1": {
-        "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5774 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.7321 overall.",
-        "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall."
-       }
-      }
-     }
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "A1"
-       ],
-       "to_band": "",
-       "type": "flip_report"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F6"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.7774162856036498,
-       0.7684619762352823
-      ],
-      "round_shift_bits": 0.09862347421752937,
-      "shift_bits": 0.07361454943782486
-     },
-     "numbers": [
-      {
-       "action": "flip_report",
-       "items": [
-        "A1"
-       ],
-       "rows": [
-        [
-         0.7,
-         0.3
-        ],
-        [
-         0.3,
-         0.7
-        ]
-       ]
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {
-      "reports": {
-       "A1": {
-        "after": "A1 archive logs A1 report A1 filed. Given this, the odds of the claim move by a factor 0.4286326618088298 given this report.",
-        "before": "A1 archive logs A1 report A1 filed. Given this, the odds of the claim move by a factor 2.333 given this report."
-       }
-      }
-     }
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "C3",
-        "C2"
-       ],
-       "to_band": "",
-       "type": "regen_relation"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F4"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "G1",
-        "H"
-       ],
-       "to_band": "",
-       "type": "regen_gate_text"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F8"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "A1",
-        "A2"
-       ],
-       "to_band": "substantial",
-       "type": "shift_weight"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F2"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.7684619762352823,
-       0.764100467074724
-      ],
-      "round_shift_bits": 0.13375843471635984,
-      "shift_bits": 0.03513496049883047
-     },
-     "numbers": [
-      {
-       "action": "shift_weight",
-       "baseline": [
-        0.2,
-        0.12951353125052853
-       ],
-       "credence": [
-        0.3797958971132712,
-        0.37979589711327133
-       ],
-       "gates": {},
-       "items": [
-        "A1",
-        "A2"
-       ],
-       "weights": {
-        "A1": [
-         2.584962500721156,
-         4.082400575036365
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "A0"
-       ],
-       "to_band": "powerful",
-       "type": "shift_report"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F5"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.764100467074724,
-       0.7635144180120924
-      ],
-      "round_shift_bits": 0.13844504234728872,
-      "shift_bits": 0.004686607630928874
-     },
-     "numbers": [
-      {
-       "action": "shift_report",
-       "items": [
-        "A0"
-       ],
-       "rows": [
-        [
-         0.85,
-         0.2
-        ],
-        [
-         0.85,
-         0.12272661415980352
-        ]
-       ]
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "C2",
-        "B2",
-        "C1"
-       ],
-       "to_band": "",
-       "type": "swap_weights"
-      }
-     ],
-     "claim_checks": {},
-     "claim_edits": {},
-     "findings": [
-      "F3"
-     ],
-     "impact": {
-      "hypothesis_full_reveal": [
-       0.7635144180120924,
-       0.7777541376292231
-      ],
-      "round_shift_bits": 0.022190610118667742,
-      "shift_bits": 0.11625443222862097
-     },
-     "numbers": [
-      {
-       "action": "swap_weights",
-       "baseline": [
-        0.3,
-        0.3
-       ],
-       "credence": [
-        0.351535616919491,
-        0.351535616919491
-       ],
-       "gates": {},
-       "items": [
-        "C2",
-        "B2",
-        "C1"
-       ],
-       "weights": {
-        "B2": [
-         1.0,
-         2.0
-        ],
-        "C1": [
-         2.0,
-         1.0
-        ]
-       }
-      }
-     ],
-     "plan_entries": {},
-     "round": 1,
-     "structure": [],
-     "texts": {}
-    },
-    {
-     "actions": [
-      {
-       "items": [
-        "K"
-       ],
-       "to_band": "",
-       "type": "rewrite_claim"
-      }
-     ],
-     "claim_checks": {
-      "K": {
-       "kind": "substitutive",
-       "new_words": [
-        "revised"
-       ]
-      }
-     },
-     "claim_edits": {
-      "K": "passage"
-     },
-     "findings": [
-      "F7"
-     ],
-     "impact": null,
-     "numbers": [],
-     "plan_entries": {
-      "K": {
-       "after": "claim K holds, as revised",
-       "before": "sub K as planned"
-      }
-     },
-     "round": 1,
-     "structure": [],
-     "texts": {
-      "credence_texts": {
-       "K": {
-        "after": "“claim K holds, as revised”: K ledger sets K this at K near 35% K.",
-        "before": "“claim K holds”: K ledger sets K this at K near 35% K."
-       }
-      },
-      "propositions": {
-       "K": {
-        "after": "claim K holds, as revised",
-        "before": "claim K holds"
-       }
-      }
-     }
-    }
-   ],
-   "gate_checks": [
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "critical",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F1",
-     "purview": "cc6a0947711d80f3"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "critical",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F6",
-     "purview": "877b05570cb7d046"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F4",
-     "purview": "38b30020230745d9"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F8",
-     "purview": "8f1cff3fa60ab15b"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F2",
-     "purview": "74e67c43e9a9a650"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F5",
-     "purview": "ee4366deca8ff7f1"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F3",
-     "purview": "b3e063162bf9ead6"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "finding": "F7",
-     "purview": "7de6dd9b40602579"
-    },
-    {
-     "attempt": 1,
-     "conf": {
-      "real": false,
-      "severity": null,
-      "severity_before": "major",
-      "verdicts": [
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       },
-       {
-        "real": false,
-        "reason": "mock: the edit fixed it",
-        "severity": ""
-       }
-      ]
-     },
-     "feared": "The claim K was reworded. It read: \"claim K holds\". It now reads: \"claim K holds, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
-     "finding": "F7=",
-     "items": [
-      "v34",
-      "K"
-     ],
-     "of": "F7",
-     "purview": "7de6dd9b40602579"
-    }
-   ],
-   "report": {
-    "advisory": {
-     "era": {
-      "cold_review": 0,
-      "review": 0
-     },
-     "insinuation": {
-      "cold_review": 0,
-      "review": 0
-     }
-    },
-    "agreement": [],
-    "band_words_left_by_design": {},
-    "cleared": {},
-    "issues": 0,
-    "persisting": {},
-    "proposals": [
-     {
-      "action": "delete_gate",
-      "also_resolves": [],
-      "id": "F8",
-      "items": [
-       "G1"
-      ],
-      "legal": true,
-      "note": "legal proposal"
-     }
-    ],
-    "regressions": {},
-    "spill_over": {},
-    "step1": [
-     {
-      "action": "flip_sign",
-      "amendment": "",
-      "category": "sign",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F1",
-      "items": [
-       "A0->A1"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "critical",
-      "status": "committed"
-     },
-     {
-      "action": "shift_weight",
-      "amendment": "",
-      "category": "relative_strength",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F2",
-      "items": [
-       "A1->A2"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "major",
-      "status": "committed"
-     },
-     {
-      "action": "swap_weights",
-      "amendment": "",
-      "category": "relative_strength",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F3",
-      "items": [
-       "B2->C2",
-       "C1->C2"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "major",
-      "status": "committed"
-     },
-     {
-      "action": "regen_relation",
-      "amendment": "",
-      "category": "non_parent_mechanism",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F4",
-      "items": [
-       "C3->C2"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "major",
-      "status": "committed"
-     },
-     {
-      "action": "shift_report",
-      "amendment": "",
-      "category": "relative_strength",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F5",
-      "items": [
-       "A0"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "major",
-      "status": "committed"
-     },
-     {
-      "action": "flip_report",
-      "amendment": "",
-      "category": "report_direction",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F6",
-      "items": [
-       "A1"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "critical",
-      "status": "committed"
-     },
-     {
-      "action": "rewrite_claim",
-      "amendment": "",
-      "category": "claim_meaning",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F7",
-      "items": [
-       "K"
-      ],
-      "outcome": "fixed",
-      "reason": "",
-      "severity": "major",
-      "status": "committed"
-     },
-     {
-      "action": "delete_gate",
-      "amendment": "",
-      "category": "gate_alone",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F8",
-      "items": [
-       "G1"
-      ],
-      "outcome": "proposal",
-      "reason": "legal proposal",
-      "severity": "major",
-      "status": "proposal"
-     },
-     {
-      "action": "regen_gate_text",
-      "amendment": "",
-      "category": "gate_alone",
-      "confirmation": "confirmed 2 of 2",
-      "id": "F8",
-      "items": [
-       "G1"
-      ],
-      "outcome": "persisting",
-      "reason": "",
-      "severity": "major",
-      "status": "committed"
-     },
-     {
-      "action": "record",
-      "amendment": "",
-      "category": "prose",
-      "confirmation": "confirmed 2 of 2, minor → major",
-      "id": "F9",
-      "items": [],
-      "outcome": "record",
-      "reason": "",
-      "severity": "major",
-      "status": "record"
-     }
-    ],
-    "verdict": "ready"
-   },
-   "step1": {
-    "case_map_notes": "mock",
-    "findings": [
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A0",
-        "A1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "flip_sign"
-      },
-      "also": [],
-      "category": "sign",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F1",
-      "items": [
-       "A0->A1"
-      ],
-      "quote": "(mock)",
-      "severity": "critical",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A1",
-        "A2"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "substantial",
-       "type": "shift_weight"
-      },
-      "also": [],
-      "category": "relative_strength",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F2",
-      "items": [
-       "A1->A2"
-      ],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "C2",
-        "B2",
-        "C1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "swap_weights"
-      },
-      "also": [],
-      "category": "relative_strength",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F3",
-      "items": [
-       "B2->C2",
-       "C1->C2"
-      ],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "C3",
-        "C2"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_relation"
-      },
-      "also": [],
-      "category": "non_parent_mechanism",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F4",
-      "items": [
-       "C3->C2"
-      ],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A0"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "powerful",
-       "type": "shift_report"
-      },
-      "also": [],
-      "category": "relative_strength",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F5",
-      "items": [
-       "A0"
-      ],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "flip_report"
-      },
-      "also": [],
-      "category": "report_direction",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F6",
-      "items": [
-       "A1"
-      ],
-      "quote": "(mock)",
-      "severity": "critical",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "K"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "rewrite_claim"
-      },
-      "also": [],
-      "category": "claim_meaning",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F7",
-      "items": [
-       "K"
-      ],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "G1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "delete_gate"
-      },
-      "also": [],
-      "category": "gate_alone",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "G1",
-        "H"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_gate_text"
-      },
-      "id": "F8",
-      "items": [
-       "G1"
-      ],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "record"
-      },
-      "also": [],
-      "category": "prose",
-      "fallback": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": ""
-      },
-      "id": "F9",
-      "items": [],
-      "quote": "(mock)",
-      "severity": "major",
-      "summary": "",
-      "why_it_misleads": "(mock)"
-     }
-    ],
-    "findings_list": [
-     {
-      "reason": "mock",
-      "ref": "P1",
-      "severity": "major",
-      "stance": "endorse"
-     }
-    ],
-    "hybrid": {
-     "cold": {
-      "case_map_notes": "mock",
-      "findings": [],
-      "verdict": "ready"
-     },
-     "cold_reused": false,
-     "confirmation": {
-      "F1": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "A0",
-         "A1"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "flip_sign"
-       },
-       "real": true,
-       "severity": "critical",
-       "severity_before": "critical",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "critical"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "critical"
-        }
-       ]
-      },
-      "F2": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "A1",
-         "A2"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "substantial",
-        "type": "shift_weight"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "major",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      },
-      "F3": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "C2",
-         "B2",
-         "C1"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "swap_weights"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "major",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      },
-      "F4": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "C3",
-         "C2"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "regen_relation"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "major",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      },
-      "F5": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "A0"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "powerful",
-        "type": "shift_report"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "major",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      },
-      "F6": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "A1"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "flip_report"
-       },
-       "real": true,
-       "severity": "critical",
-       "severity_before": "critical",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "critical"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "critical"
-        }
-       ]
-      },
-      "F7": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "K"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "rewrite_claim"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "major",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      },
-      "F8": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [
-         "G1"
-        ],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "delete_gate"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "major",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      },
-      "F9": {
-       "action_before": {
-        "also_resolves": [],
-        "direction": "",
-        "items": [],
-        "rationale": "",
-        "shared_fact": "",
-        "to_band": "",
-        "type": "record"
-       },
-       "real": true,
-       "severity": "major",
-       "severity_before": "minor",
-       "verdicts": [
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        },
-        {
-         "real": true,
-         "reason": "mock: confirmed",
-         "severity": "major"
-        }
-       ]
-      }
-     },
-     "editing_findings": {
-      "critical_major": 8,
-      "minor": 1
-     }
-    },
-    "ledger": [
-     {
-      "check": "prose_warnings",
-      "items": [],
-      "note": "48 warnings of this kind, e.g. A0->A1/if_false uses 'factor'",
-      "record_only": false,
-      "ref": "P1",
-      "status": "warning"
-     }
-    ],
-    "plan": [
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A0",
-        "A1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "flip_sign"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F1",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 2,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A1",
-        "A2"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "substantial",
-       "type": "shift_weight"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F2",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 2,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "C2",
-        "B2",
-        "C1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "swap_weights"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F3",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 4,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "C3",
-        "C2"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_relation"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F4",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 1,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A0"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "powerful",
-       "type": "shift_report"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F5",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 2,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "A1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "flip_report"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F6",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 2,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "K"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "rewrite_claim"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F7",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 11,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "G1"
-       ],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "delete_gate"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F8",
-      "permission": null,
-      "reason": "legal proposal",
-      "size": 5,
-      "status": "proposal"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [
-        "G1",
-        "H"
-       ],
-       "rationale": "tried before the proposed deletion: can a rewrite of the gate's text fix it?",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "regen_gate_text"
-      },
-      "failure_log": null,
-      "fallback_used": true,
-      "id": "F8",
-      "permission": [
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       },
-       {
-        "amendment": "",
-        "creates_problem": false,
-        "defect_real": true,
-        "edit_fixes_it": true,
-        "reason": "mock: permitted",
-        "sign_mismatch_clear": true
-       }
-      ],
-      "reason": "",
-      "size": 1,
-      "status": "committed"
-     },
-     {
-      "action": {
-       "also_resolves": [],
-       "direction": "",
-       "items": [],
-       "rationale": "",
-       "shared_fact": "",
-       "to_band": "",
-       "type": "record"
-      },
-      "failure_log": null,
-      "fallback_used": false,
-      "id": "F9",
-      "permission": null,
-      "reason": "",
-      "size": 0,
-      "status": "record"
-     }
-    ],
-    "stances_missing": [],
-    "verdict": "not_ready"
-   },
-   "sweep": {
-    "claims": {
-     "plan": {
-      "claims_changed": [],
-      "deferred_unattempted": [],
-      "extra_round": false,
-      "passage_edits": 0,
-      "rewrite_escalated": 0,
-      "rewrite_fallback": 0,
-      "rewrites": 0
-     },
-     "repair_rounds": 0,
-     "residuals": {},
-     "rounds": [
-      {
-       "advisory": {},
-       "end_of_phase": {
-        "checks": [
-         "cause_order",
-         "premise",
-         "isolation"
-        ]
-       },
-       "findings": {},
-       "pass": 1
-      }
-     ]
-    },
-    "final": {
-     "band_words": [],
-     "blurb_echo": [],
-     "blurb_variety": [],
-     "cause_order_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "claim_inference": [],
-     "cluster_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "constituent_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "constituent_screen": [],
-     "coparent_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "credence_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "dangling": [],
-     "dangling_observation": [],
-     "definition_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "duplicate": [],
-     "edge_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "entity_names": [],
-     "entity_sources": [],
-     "evidence_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "gate_alone_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "gate_family_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "gate_strand_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "gate_text_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "hyp_tie_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "inference_language": [],
-     "isolation_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "issues": 0,
-     "judge_failures": {},
-     "link_consistency_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "mechanism_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "necessity_words": [],
-     "negation": [],
-     "observation_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "premise_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "prop_variety": [],
-     "prose_warnings": [],
-     "restatement_gate": {
-      "advisory": [],
-      "gate_errors": [],
-      "remaining": []
-     },
-     "stale_blurb_frames": [],
-     "sweep": {
-      "cluster_gate": {
-       "flags_carried_over": 0,
-       "kept": 28,
-       "rejudged": 8
-      },
-      "constituent_gate": {
-       "flags_carried_over": 0,
-       "kept": 2,
-       "rejudged": 0
-      },
-      "coparent_gate": {
-       "flags_carried_over": 0,
-       "kept": 2,
-       "rejudged": 1
-      },
-      "credence_gate": {
-       "flags_carried_over": 0,
-       "kept": 0,
-       "rejudged": 20
-      },
-      "definition_gate": {
-       "flags_carried_over": 0,
-       "kept": 2,
-       "rejudged": 0
-      },
-      "edge_gate": {
-       "flags_carried_over": 0,
-       "kept": 0,
-       "rejudged": 13
-      },
-      "evidence_gate": {
-       "flags_carried_over": 0,
-       "kept": 17,
-       "rejudged": 2
-      },
-      "gate_alone_gate": {
-       "flags_carried_over": 0,
-       "kept": 3,
-       "rejudged": 0
-      },
-      "gate_family_gate": {
-       "flags_carried_over": 0,
-       "kept": 3,
-       "rejudged": 0
-      },
-      "gate_strand_gate": {
-       "flags_carried_over": 0,
-       "kept": 0,
-       "rejudged": 0
-      },
-      "gate_text_gate": {
-       "flags_carried_over": 0,
-       "kept": 3,
-       "rejudged": 0
-      },
-      "hyp_tie_gate": {
-       "flags_carried_over": 0,
-       "kept": 2,
-       "rejudged": 1
-      },
-      "isolation_gate": {
-       "flags_carried_over": 0,
-       "kept": 0,
-       "rejudged": 20
-      },
-      "link_consistency_gate": {
-       "flags_carried_over": 0,
-       "kept": 2,
-       "rejudged": 1
-      },
-      "mechanism_gate": {
-       "flags_carried_over": 0,
-       "kept": 0,
-       "rejudged": 13
-      },
-      "observation_gate": {
-       "flags_carried_over": 0,
-       "kept": 0,
-       "rejudged": 19
-      },
-      "premise_gate": {
-       "flags_carried_over": 0,
-       "kept": 5,
-       "rejudged": 2
-      },
-      "restatement_gate": {
-       "flags_carried_over": 0,
-       "kept": 16,
-       "rejudged": 1
-      }
-     },
-     "unwritten": {},
-     "verdict": [],
-     "warnings": {
-      "band_words": [],
-      "blurb_echo": [],
-      "blurb_variety": [],
-      "claim_inference": [],
-      "constituent_screen": [],
-      "dangling": [],
-      "dangling_observation": [],
-      "duplicate": [],
-      "entity_names": [],
-      "entity_sources": [],
-      "inference_language": [],
-      "necessity_words": [],
-      "negation": [],
-      "prop_variety": [],
-      "prose_warnings": [
-       {
-        "check": "prose_warnings",
-        "item": "A0->A1/if_false",
-        "kind": "model_vocabulary",
-        "note": "A0->A1/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A0->A1/if_true",
-        "kind": "model_vocabulary",
-        "note": "A0->A1/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A0/evidence",
-        "kind": "model_vocabulary",
-        "note": "A0/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A1->A2/if_false",
-        "kind": "model_vocabulary",
-        "note": "A1->A2/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A1->A2/if_true",
-        "kind": "model_vocabulary",
-        "note": "A1->A2/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A1/evidence",
-        "kind": "model_vocabulary",
-        "note": "A1/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A2->H/if_false",
-        "kind": "model_vocabulary",
-        "note": "A2->H/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A2->H/if_true",
-        "kind": "model_vocabulary",
-        "note": "A2->H/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "A2/evidence",
-        "kind": "model_vocabulary",
-        "note": "A2/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B->H/if_false",
-        "kind": "model_vocabulary",
-        "note": "B->H/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B->H/if_true",
-        "kind": "model_vocabulary",
-        "note": "B->H/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B/evidence",
-        "kind": "model_vocabulary",
-        "note": "B/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B1/evidence",
-        "kind": "model_vocabulary",
-        "note": "B1/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B2->C2/if_false",
-        "kind": "model_vocabulary",
-        "note": "B2->C2/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B2->C2/if_true",
-        "kind": "model_vocabulary",
-        "note": "B2->C2/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "B2/evidence",
-        "kind": "model_vocabulary",
-        "note": "B2/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C1->C2/if_false",
-        "kind": "model_vocabulary",
-        "note": "C1->C2/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C1->C2/if_true",
-        "kind": "model_vocabulary",
-        "note": "C1->C2/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C1/evidence",
-        "kind": "model_vocabulary",
-        "note": "C1/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C2->H/if_false",
-        "kind": "model_vocabulary",
-        "note": "C2->H/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C2->H/if_true",
-        "kind": "model_vocabulary",
-        "note": "C2->H/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C2/evidence",
-        "kind": "model_vocabulary",
-        "note": "C2/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C3->C2/if_false",
-        "kind": "model_vocabulary",
-        "note": "C3->C2/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C3->C2/if_true",
-        "kind": "model_vocabulary",
-        "note": "C3->C2/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "C3/evidence",
-        "kind": "model_vocabulary",
-        "note": "C3/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "D->H/if_false",
-        "kind": "model_vocabulary",
-        "note": "D->H/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "D->H/if_true",
-        "kind": "model_vocabulary",
-        "note": "D->H/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "D/evidence",
-        "kind": "model_vocabulary",
-        "note": "D/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "D1/evidence",
-        "kind": "model_vocabulary",
-        "note": "D1/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "D2/evidence",
-        "kind": "model_vocabulary",
-        "note": "D2/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "E1/evidence",
-        "kind": "model_vocabulary",
-        "note": "E1/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "E2->E3/if_false",
-        "kind": "model_vocabulary",
-        "note": "E2->E3/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "E2->E3/if_true",
-        "kind": "model_vocabulary",
-        "note": "E2->E3/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "E2/evidence",
-        "kind": "model_vocabulary",
-        "note": "E2/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "E3/evidence",
-        "kind": "model_vocabulary",
-        "note": "E3/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "G1/evidence",
-        "kind": "model_vocabulary",
-        "note": "G1/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "G1|A2->H/gate",
-        "kind": "model_vocabulary",
-        "note": "G1|A2->H/gate uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "G2/evidence",
-        "kind": "model_vocabulary",
-        "note": "G2/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "G2|C2->H/gate",
-        "kind": "model_vocabulary",
-        "note": "G2|C2->H/gate uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "G3/evidence",
-        "kind": "model_vocabulary",
-        "note": "G3/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "G3|H->E2/gate",
-        "kind": "model_vocabulary",
-        "note": "G3|H->E2/gate uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "H->E1/if_false",
-        "kind": "model_vocabulary",
-        "note": "H->E1/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "H->E1/if_true",
-        "kind": "model_vocabulary",
-        "note": "H->E1/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "H->E2/if_false",
-        "kind": "model_vocabulary",
-        "note": "H->E2/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "H->E2/if_true",
-        "kind": "model_vocabulary",
-        "note": "H->E2/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "K->E1/if_false",
-        "kind": "model_vocabulary",
-        "note": "K->E1/if_false uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "K->E1/if_true",
-        "kind": "model_vocabulary",
-        "note": "K->E1/if_true uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       },
-       {
-        "check": "prose_warnings",
-        "item": "K/evidence",
-        "kind": "model_vocabulary",
-        "note": "K/evidence uses 'factor'",
-        "words": [
-         "factor"
-        ]
-       }
-      ],
-      "stale_blurb_frames": [],
-      "verdict": []
-     }
-    },
-    "pass-1": {
-     "band_words": {
-      "checked": 55,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "blurb_echo": {
-      "checked": 20,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "blurb_variety": {
-      "checked": 39,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "claim_inference": {
-      "checked": 20,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "cluster_gate": {
-      "advisory_first": 0,
-      "checked": 8,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "constituent_gate": {
-      "advisory_first": 0,
-      "checked": 0,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "constituent_screen": {
-      "checked": 4,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "coparent_gate": {
-      "advisory_first": 0,
-      "checked": 1,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "credence_gate": {
-      "advisory_first": 0,
-      "checked": 20,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "dangling": {
-      "checked": 20,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "dangling_observation": {
-      "checked": 19,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "definition_gate": {
-      "advisory_first": 0,
-      "checked": 0,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "duplicate": {
-      "checked": 20,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "edge_gate": {
-      "advisory_first": 0,
-      "checked": 13,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "entity_names": {
-      "checked": 0,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "entity_sources": {
-      "checked": 19,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "evidence_gate": {
-      "advisory_first": 0,
-      "checked": 2,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "gate_alone_gate": {
-      "advisory_first": 0,
-      "checked": 0,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "gate_family_gate": {
-      "advisory_first": 0,
-      "checked": 0,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "gate_strand_gate": {
-      "advisory_first": 0,
-      "checked": 0,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "gate_text_gate": {
-      "advisory_first": 0,
-      "checked": 0,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "hyp_tie_gate": {
-      "advisory_first": 0,
-      "checked": 1,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "inference_language": {
-      "checked": 13,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "isolation_gate": {
-      "advisory_first": 0,
-      "checked": 20,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "link_consistency_gate": {
-      "advisory_first": 0,
-      "checked": 1,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "mechanism_gate": {
-      "advisory_first": 0,
-      "checked": 13,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "necessity_words": {
-      "checked": 35,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "negation": {
-      "checked": 13,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "observation_gate": {
-      "advisory_first": 0,
-      "checked": 19,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "premise_gate": {
-      "advisory_first": 0,
-      "checked": 2,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "prop_variety": {
-      "checked": 19,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "prose_warnings": {
-      "checked": 55,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 48
-     },
-     "restatement_gate": {
-      "advisory_first": 0,
-      "checked": 1,
-      "failed_first": 0,
-      "gate_errors_first": 0,
-      "left_at_end": 0
-     },
-     "stale_blurb_frames": {
-      "checked": 20,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     },
-     "verdict": {
-      "checked": 20,
-      "failed_first": 0,
-      "left_at_end": 0,
-      "warnings_first": 0
-     }
-    },
-    "semantics": "factors",
-    "texts": {
-     "plan": {
-      "claims_changed": [],
-      "deferred_unattempted": [],
-      "extra_round": false,
-      "passage_edits": 0,
-      "rewrite_escalated": 0,
-      "rewrite_fallback": 0,
-      "rewrites": 0
-     },
-     "repair_rounds": 0,
-     "residuals": {},
-     "rounds": [
-      {
-       "advisory": {},
-       "findings": {},
-       "pass": 1
-      }
-     ]
-    }
-   },
-   "usage": {
-    "cache_read": 0,
-    "cache_write": 0,
-    "calls": 192,
-    "cost": 0.0,
-    "in": 0,
-    "out": 0
-   }
-  }
- ],
+ "earlier_rounds": [],
  "edits": [
   {
    "actions": [
@@ -3035,152 +391,6 @@
      }
     }
    }
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "C3",
-      "C2"
-     ],
-     "to_band": "",
-     "type": "regen_relation"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F4"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {},
-   "round": 2,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "G1",
-      "H"
-     ],
-     "to_band": "",
-     "type": "regen_gate_text"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F8"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {},
-   "round": 2,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "A1",
-      "A2"
-     ],
-     "to_band": "powerful",
-     "type": "shift_weight"
-    }
-   ],
-   "claim_checks": {},
-   "claim_edits": {},
-   "findings": [
-    "F2"
-   ],
-   "impact": {
-    "hypothesis_full_reveal": [
-     0.7777541376292231,
-     0.7746110437331823
-    ],
-    "round_shift_bits": 0.04829297190958237,
-    "shift_bits": 0.02610236179091463
-   },
-   "numbers": [
-    {
-     "action": "shift_weight",
-     "baseline": [
-      0.12951353125052853,
-      0.0850455168840279
-     ],
-     "credence": [
-      0.37979589711327133,
-      0.37979589711327133
-     ],
-     "gates": {},
-     "items": [
-      "A1",
-      "A2"
-     ],
-     "weights": {
-      "A1": [
-       4.082400575036365,
-       5.4397482648992135
-      ]
-     }
-    }
-   ],
-   "plan_entries": {},
-   "round": 2,
-   "structure": [],
-   "texts": {}
-  },
-  {
-   "actions": [
-    {
-     "items": [
-      "K"
-     ],
-     "to_band": "",
-     "type": "rewrite_claim"
-    }
-   ],
-   "claim_checks": {
-    "K": {
-     "kind": "subtractive",
-     "new_words": []
-    }
-   },
-   "claim_edits": {
-    "K": "passage"
-   },
-   "findings": [
-    "F7"
-   ],
-   "impact": null,
-   "numbers": [],
-   "plan_entries": {
-    "K": {
-     "after": "claim K holds, as revised, as revised",
-     "before": "claim K holds, as revised"
-    }
-   },
-   "round": 2,
-   "structure": [],
-   "texts": {
-    "credence_texts": {
-     "K": {
-      "after": "“claim K holds, as revised, as revised”: K ledger sets K this at K near 35% K.",
-      "before": "“claim K holds, as revised”: K ledger sets K this at K near 35% K."
-     }
-    },
-    "propositions": {
-     "K": {
-      "after": "claim K holds, as revised, as revised",
-      "before": "claim K holds, as revised"
-     }
-    }
-   }
   }
  ],
  "final_issues": {
@@ -3195,13 +405,12 @@
   },
   "counts": {
    "by_impact": {
-    "critical": 2,
-    "major": 5
+    "major": 1
    },
-   "disputed": 5,
+   "disputed": 1,
    "not_judged": 0,
    "not_rechecked": 0,
-   "unresolved": 2
+   "unresolved": 0
   },
   "document": "final-graph.json",
   "format": "nl-wrapper/issues",
@@ -3246,195 +455,6 @@
      }
     ],
     "id": "I1",
-    "impact": "critical",
-    "items": [
-     {
-      "id": "A0->A1",
-      "source": "A0",
-      "target": "A1",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5774 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.7321 overall.",
-      "type": "link"
-     },
-     {
-      "id": "A0",
-      "text": "claim A0 holds",
-      "type": "claim"
-     },
-     {
-      "id": "A1",
-      "text": "claim A1 holds",
-      "type": "claim"
-     }
-    ],
-    "kind": "link_strength",
-    "status": "unresolved",
-    "summary": "(mock)"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I2",
-    "impact": "critical",
-    "items": [
-     {
-      "claim": "A1",
-      "id": "v21",
-      "text": "A1 archive logs A1 report A1 filed. Given this, the odds of the claim move by a factor 0.4286326618088298 given this report.",
-      "type": "report"
-     },
-     {
-      "id": "A1",
-      "text": "claim A1 holds",
-      "type": "claim"
-     }
-    ],
-    "kind": "report_strength",
-    "status": "unresolved",
-    "summary": "(mock)"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I3",
-    "impact": "major",
-    "items": [
-     {
-      "id": "B2->C2",
-      "source": "B2",
-      "target": "C2",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.4142 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.7071 overall.",
-      "type": "link"
-     },
-     {
-      "id": "C1->C2",
-      "source": "C1",
-      "target": "C2",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-      "type": "link"
-     },
-     {
-      "id": "B2",
-      "text": "claim B2 holds",
-      "type": "claim"
-     },
-     {
-      "id": "C2",
-      "text": "claim C2 holds",
-      "type": "claim"
-     },
-     {
-      "id": "C1",
-      "text": "claim C1 holds",
-      "type": "claim"
-     }
-    ],
-    "kind": "cause_order",
-    "note": "3 judgments call it a defect, 2 do not.",
-    "status": "disputed",
-    "summary": "(mock)"
-   },
-   {
-    "details": [
-     {
-      "label": "Automated check",
-      "text": "The link account reads as moderate; the number behind it is powerful."
-     },
-     {
-      "label": "Number",
-      "text": "powerful"
-     },
-     {
-      "label": "Read as",
-      "text": "moderate"
-     },
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I4",
-    "impact": "major",
-    "items": [
-     {
-      "id": "A1->A2",
-      "source": "A1",
-      "target": "A2",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
-      "type": "link"
-     },
-     {
-      "id": "A1",
-      "text": "claim A1 holds",
-      "type": "claim"
-     },
-     {
-      "id": "A2",
-      "text": "claim A2 holds",
-      "type": "claim"
-     }
-    ],
-    "kind": "link_strength",
-    "note": "8 judgments call it a defect, 4 do not.",
-    "status": "disputed",
-    "summary": "(mock)"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I5",
-    "impact": "major",
-    "items": [
-     {
-      "id": "A0",
-      "text": "claim A0 holds",
-      "type": "claim"
-     }
-    ],
-    "kind": "starting_credence",
-    "note": "3 judgments call it a defect, 2 do not.",
-    "status": "disputed",
-    "summary": "(mock)"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I6",
     "impact": "major",
     "items": [
      {
@@ -3444,43 +464,6 @@
      }
     ],
     "kind": "gate_alone",
-    "note": "6 judgments call it a defect, 4 do not.",
-    "status": "disputed",
-    "summary": "(mock)"
-   },
-   {
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "id": "I7",
-    "impact": "major",
-    "items": [
-     {
-      "id": "C3->C2",
-      "source": "C3",
-      "target": "C2",
-      "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4472 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2361 overall.",
-      "type": "link"
-     },
-     {
-      "id": "C3",
-      "text": "claim C3 holds",
-      "type": "claim"
-     },
-     {
-      "id": "C2",
-      "text": "claim C2 holds",
-      "type": "claim"
-     }
-    ],
-    "kind": "missing_mechanism",
     "note": "3 judgments call it a defect, 2 do not.",
     "status": "disputed",
     "summary": "(mock)"
@@ -3496,7 +479,7 @@
    },
    "cause_order": {
     "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
-    "found": 1,
+    "found": 0,
     "group": "numbers",
     "repaired": false,
     "title": "Cause order"
@@ -3601,14 +584,14 @@
    },
    "link_strength": {
     "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-    "found": 2,
+    "found": 0,
     "group": "numbers",
     "repaired": true,
     "title": "Link strength"
    },
    "missing_mechanism": {
     "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
-    "found": 1,
+    "found": 0,
     "group": "soundness",
     "repaired": true,
     "title": "Link mechanism"
@@ -3643,7 +626,7 @@
    },
    "report_strength": {
     "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-    "found": 1,
+    "found": 0,
     "group": "numbers",
     "repaired": true,
     "title": "Report strength"
@@ -3671,7 +654,7 @@
    },
    "starting_credence": {
     "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-    "found": 1,
+    "found": 0,
     "group": "numbers",
     "repaired": true,
     "title": "Starting credence"
@@ -3708,6 +691,50 @@
    "conf": {
     "real": false,
     "severity": null,
+    "severity_before": "critical",
+    "verdicts": [
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     },
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     }
+    ]
+   },
+   "finding": "F1",
+   "purview": "cc6a0947711d80f3"
+  },
+  {
+   "attempt": 1,
+   "conf": {
+    "real": false,
+    "severity": null,
+    "severity_before": "critical",
+    "verdicts": [
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     },
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     }
+    ]
+   },
+   "finding": "F6",
+   "purview": "877b05570cb7d046"
+  },
+  {
+   "attempt": 1,
+   "conf": {
+    "real": false,
+    "severity": null,
     "severity_before": "major",
     "verdicts": [
      {
@@ -3723,7 +750,7 @@
     ]
    },
    "finding": "F4",
-   "purview": "80f5839043ce9c24"
+   "purview": "38b30020230745d9"
   },
   {
    "attempt": 1,
@@ -3767,7 +794,51 @@
     ]
    },
    "finding": "F2",
-   "purview": "662592ba42be6f1f"
+   "purview": "74e67c43e9a9a650"
+  },
+  {
+   "attempt": 1,
+   "conf": {
+    "real": false,
+    "severity": null,
+    "severity_before": "major",
+    "verdicts": [
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     },
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     }
+    ]
+   },
+   "finding": "F5",
+   "purview": "ee4366deca8ff7f1"
+  },
+  {
+   "attempt": 1,
+   "conf": {
+    "real": false,
+    "severity": null,
+    "severity_before": "major",
+    "verdicts": [
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     },
+     {
+      "real": false,
+      "reason": "mock: the edit fixed it",
+      "severity": ""
+     }
+    ]
+   },
+   "finding": "F3",
+   "purview": "b3e063162bf9ead6"
   },
   {
    "attempt": 1,
@@ -3789,7 +860,7 @@
     ]
    },
    "finding": "F7",
-   "purview": "aaf1cbdfc5fa13e4"
+   "purview": "7de6dd9b40602579"
   },
   {
    "attempt": 1,
@@ -3810,14 +881,14 @@
      }
     ]
    },
-   "feared": "The claim K was reworded. It read: \"claim K holds, as revised\". It now reads: \"claim K holds, as revised, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
+   "feared": "The claim K was reworded. It read: \"claim K holds\". It now reads: \"claim K holds, as revised\". Its report may no longer fit it, in one of two ways. The observation still shows something only the earlier wording stated, so a judge learns from the report a fact the claim no longer makes. Or the claim now states something the observation does not show, so the report counts for more than what it observed.",
    "finding": "F7=",
    "items": [
     "v34",
     "K"
    ],
    "of": "F7",
-   "purview": "aaf1cbdfc5fa13e4"
+   "purview": "7de6dd9b40602579"
   }
  ],
  "last_cold_confirmation": {},
@@ -3863,11 +934,11 @@
   ],
   "counts": {
    "dismissed": 0,
-   "disputed": 5,
-   "fixed": 1,
+   "disputed": 1,
+   "fixed": 7,
    "not_judged": 0,
    "not_rechecked": 0,
-   "unresolved": 2
+   "unresolved": 0
   },
   "document": "final-graph.json",
   "fix": {
@@ -3885,7 +956,87 @@
   "plan_notes": {},
   "records": [
    {
-    "agreement": "agreed",
+    "agreement": "disputed",
+    "attempts": [
+     {
+      "action": "regen_gate_text",
+      "finding": "F8",
+      "fix": "edited",
+      "note": "Edited in round 1",
+      "round": 1
+     }
+    ],
+    "details": [
+     {
+      "label": "Why it misleads",
+      "text": "(mock)"
+     },
+     {
+      "label": "Words at fault",
+      "text": "(mock)"
+     }
+    ],
+    "finding": {
+     "category": "gate_alone",
+     "items": [
+      "G1"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
+    "fix": "edited",
+    "fix_note": "Edited in round 1 and still found on the shipped text.",
+    "id": "L1",
+    "impact": "major",
+    "issue": "I1",
+    "items": [
+     {
+      "id": "G1",
+      "text": "claim G1 holds",
+      "type": "claim"
+     }
+    ],
+    "judgments": [
+     {
+      "by": "round 1's editing reading F8",
+      "kind": "reading",
+      "of": 1,
+      "on_shipped_text": true,
+      "reader": "round 1's editing reading",
+      "says": true,
+      "severity": "major",
+      "version": 0,
+      "yes": 1
+     },
+     {
+      "by": "the confirmers on round 1's editing reading F8: 2 of 2",
+      "kind": "confirmation",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": true,
+      "severity": "major",
+      "version": 0,
+      "yes": 2
+     },
+     {
+      "by": "the judges of round 1's edit: 0 of 2",
+      "kind": "recheck",
+      "of": 2,
+      "on_shipped_text": true,
+      "says": false,
+      "version": 1,
+      "yes": 0
+     }
+    ],
+    "kind": "gate_alone",
+    "readings_without_it": 2,
+    "status": "disputed",
+    "summary": "(mock)",
+    "verified": true
+   },
+   {
+    "agreement": "disputed",
     "attempts": [
      {
       "action": "flip_sign",
@@ -3893,13 +1044,6 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": null,
-      "finding": "F1",
-      "fix": "blocked",
-      "note": "Not allowed in round 2: round 1 already flipped it; a second flip would undo that",
-      "round": 2
      }
     ],
     "details": [
@@ -3921,11 +1065,10 @@
      "severity": "critical",
      "why_it_misleads": "(mock)"
     },
-    "fix": "blocked",
-    "fix_note": "Not allowed in round 2: round 1 already flipped it; a second flip would undo that",
-    "id": "L1",
+    "fix": "edited",
+    "fix_note": "Edited in round 1; nothing has judged it on the new text.",
+    "id": "L2",
     "impact": "critical",
-    "issue": "I1",
     "items": [
      {
       "id": "A0->A1",
@@ -3975,47 +1118,16 @@
       "says": false,
       "version": 1,
       "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F1",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": false,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "critical",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F1: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": false,
-      "says": true,
-      "severity": "critical",
-      "version": 1,
-      "yes": 2
-     },
-     {
-      "by": "the re-check after round 2's edits: 2 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "critical",
-      "version": 2,
-      "yes": 2
      }
     ],
     "kind": "link_strength",
     "readings_without_it": 1,
-    "status": "unresolved",
+    "status": "fixed",
     "summary": "(mock)",
-    "verified": true
+    "verified": false
    },
    {
-    "agreement": "agreed",
+    "agreement": "disputed",
     "attempts": [
      {
       "action": "flip_report",
@@ -4023,13 +1135,6 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": null,
-      "finding": "F6",
-      "fix": "blocked",
-      "note": "Not allowed in round 2: round 1 already flipped it; a second flip would undo that",
-      "round": 2
      }
     ],
     "details": [
@@ -4051,11 +1156,10 @@
      "severity": "critical",
      "why_it_misleads": "(mock)"
     },
-    "fix": "blocked",
-    "fix_note": "Not allowed in round 2: round 1 already flipped it; a second flip would undo that",
-    "id": "L2",
+    "fix": "edited",
+    "fix_note": "Edited in round 1; nothing has judged it on the new text.",
+    "id": "L3",
     "impact": "critical",
-    "issue": "I2",
     "items": [
      {
       "claim": "A1",
@@ -4099,47 +1203,16 @@
       "says": false,
       "version": 1,
       "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F6",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": false,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "critical",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F6: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": false,
-      "says": true,
-      "severity": "critical",
-      "version": 1,
-      "yes": 2
-     },
-     {
-      "by": "the re-check after round 2's edits: 2 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "critical",
-      "version": 2,
-      "yes": 2
      }
     ],
     "kind": "report_strength",
     "readings_without_it": 1,
-    "status": "unresolved",
+    "status": "fixed",
     "summary": "(mock)",
-    "verified": true
+    "verified": false
    },
    {
-    "agreement": "disputed",
+    "agreement": "dismissed",
     "attempts": [
      {
       "action": "shift_weight",
@@ -4147,29 +1220,9 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": "shift_weight",
-      "finding": "F2",
-      "fix": "edited",
-      "note": "Edited in round 2",
-      "round": 2
      }
     ],
-    "check": "edge_gate",
     "details": [
-     {
-      "label": "Automated check",
-      "text": "The link account reads as moderate; the number behind it is powerful."
-     },
-     {
-      "label": "Number",
-      "text": "powerful"
-     },
-     {
-      "label": "Read as",
-      "text": "moderate"
-     },
      {
       "label": "Why it misleads",
       "text": "(mock)"
@@ -4179,11 +1232,19 @@
       "text": "(mock)"
      }
     ],
+    "finding": {
+     "category": "relative_strength",
+     "items": [
+      "A1->A2"
+     ],
+     "quote": "(mock)",
+     "severity": "major",
+     "why_it_misleads": "(mock)"
+    },
     "fix": "edited",
-    "fix_note": "Edited in round 2 and still found on the shipped text.",
-    "id": "L3",
+    "fix_note": "Edited in round 1 and still found on the shipped text.",
+    "id": "L4",
     "impact": "major",
-    "issue": "I4",
     "items": [
      {
       "id": "A1->A2",
@@ -4205,19 +1266,10 @@
     ],
     "judgments": [
      {
-      "by": "stage 2's link strength check: 2 of 2",
-      "kind": "check",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "version": null,
-      "yes": 2
-     },
-     {
       "by": "round 1's editing reading F2",
       "kind": "reading",
       "of": 1,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "reader": "round 1's editing reading",
       "says": true,
       "severity": "major",
@@ -4228,7 +1280,7 @@
       "by": "the confirmers on round 1's editing reading F2: 2 of 2",
       "kind": "confirmation",
       "of": 2,
-      "on_shipped_text": true,
+      "on_shipped_text": false,
       "says": true,
       "severity": "major",
       "version": 0,
@@ -4242,46 +1294,16 @@
       "says": false,
       "version": 1,
       "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F2",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": true,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F2: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
-     },
-     {
-      "by": "the judges of round 2's edit: 0 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": false,
-      "version": 2,
-      "yes": 0
      }
     ],
     "kind": "link_strength",
-    "readings_without_it": 0,
-    "status": "disputed",
+    "readings_without_it": 1,
+    "status": "fixed",
     "summary": "(mock)",
     "verified": true
    },
    {
-    "agreement": "disputed",
+    "agreement": "dismissed",
     "attempts": [
      {
       "action": "swap_weights",
@@ -4289,13 +1311,6 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": null,
-      "finding": "F3",
-      "fix": "blocked",
-      "note": "Not allowed in round 2: round 1 already swapped these two links; a second swap would undo that",
-      "round": 2
      }
     ],
     "details": [
@@ -4318,11 +1333,10 @@
      "severity": "major",
      "why_it_misleads": "(mock)"
     },
-    "fix": "blocked",
-    "fix_note": "Not allowed in round 2: round 1 already swapped these two links; a second swap would undo that",
-    "id": "L4",
+    "fix": "edited",
+    "fix_note": "Edited in round 1 and still found on the shipped text.",
+    "id": "L5",
     "impact": "major",
-    "issue": "I3",
     "items": [
      {
       "id": "B2->C2",
@@ -4384,32 +1398,11 @@
       "says": false,
       "version": 1,
       "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F3",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": true,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F3: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
      }
     ],
     "kind": "cause_order",
-    "readings_without_it": 2,
-    "status": "disputed",
+    "readings_without_it": 1,
+    "status": "fixed",
     "summary": "(mock)",
     "verified": true
    },
@@ -4422,13 +1415,6 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": "regen_relation",
-      "finding": "F4",
-      "fix": "edited",
-      "note": "Edited in round 2",
-      "round": 2
      }
     ],
     "details": [
@@ -4451,10 +1437,9 @@
      "why_it_misleads": "(mock)"
     },
     "fix": "edited",
-    "fix_note": "Edited in round 2 and still found on the shipped text.",
-    "id": "L5",
+    "fix_note": "Edited in round 1; nothing has judged it on the new text.",
+    "id": "L6",
     "impact": "major",
-    "issue": "I7",
     "items": [
      {
       "id": "C3->C2",
@@ -4504,46 +1489,16 @@
       "says": false,
       "version": 1,
       "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F4",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": true,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F4: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
-     },
-     {
-      "by": "the judges of round 2's edit: 0 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": false,
-      "version": 2,
-      "yes": 0
      }
     ],
     "kind": "missing_mechanism",
-    "readings_without_it": 2,
-    "status": "disputed",
+    "readings_without_it": 1,
+    "status": "fixed",
     "summary": "(mock)",
-    "verified": true
+    "verified": false
    },
    {
-    "agreement": "disputed",
+    "agreement": "dismissed",
     "attempts": [
      {
       "action": "shift_report",
@@ -4551,13 +1506,6 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": "shift_report",
-      "finding": "F5",
-      "fix": "failed",
-      "note": "Made and undone in round 2: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at",
-      "round": 2
      }
     ],
     "details": [
@@ -4579,11 +1527,10 @@
      "severity": "major",
      "why_it_misleads": "(mock)"
     },
-    "fix": "failed",
-    "fix_note": "Made and undone in round 2: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at",
-    "id": "L6",
+    "fix": "edited",
+    "fix_note": "Edited in round 1 and still found on the shipped text.",
+    "id": "L7",
     "impact": "major",
-    "issue": "I5",
     "items": [
      {
       "id": "A0",
@@ -4621,149 +1568,11 @@
       "says": false,
       "version": 1,
       "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F5",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": true,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F5: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
      }
     ],
     "kind": "starting_credence",
-    "readings_without_it": 2,
-    "status": "disputed",
-    "summary": "(mock)",
-    "verified": true
-   },
-   {
-    "agreement": "disputed",
-    "attempts": [
-     {
-      "action": "regen_gate_text",
-      "finding": "F8",
-      "fix": "edited",
-      "note": "Edited in round 1",
-      "round": 1
-     },
-     {
-      "action": "regen_gate_text",
-      "finding": "F8",
-      "fix": "edited",
-      "note": "Edited in round 2",
-      "round": 2
-     }
-    ],
-    "details": [
-     {
-      "label": "Why it misleads",
-      "text": "(mock)"
-     },
-     {
-      "label": "Words at fault",
-      "text": "(mock)"
-     }
-    ],
-    "finding": {
-     "category": "gate_alone",
-     "items": [
-      "G1"
-     ],
-     "quote": "(mock)",
-     "severity": "major",
-     "why_it_misleads": "(mock)"
-    },
-    "fix": "edited",
-    "fix_note": "Edited in round 2 and still found on the shipped text.",
-    "id": "L7",
-    "impact": "major",
-    "issue": "I6",
-    "items": [
-     {
-      "id": "G1",
-      "text": "claim G1 holds",
-      "type": "claim"
-     }
-    ],
-    "judgments": [
-     {
-      "by": "round 1's editing reading F8",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": true,
-      "reader": "round 1's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 0,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 1's editing reading F8: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 0,
-      "yes": 2
-     },
-     {
-      "by": "the judges of round 1's edit: 0 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": false,
-      "version": 1,
-      "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F8",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": true,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F8: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
-     },
-     {
-      "by": "the judges of round 2's edit: 0 of 2",
-      "kind": "recheck",
-      "of": 2,
-      "on_shipped_text": true,
-      "says": false,
-      "version": 2,
-      "yes": 0
-     }
-    ],
-    "kind": "gate_alone",
-    "readings_without_it": 3,
-    "status": "disputed",
+    "readings_without_it": 1,
+    "status": "fixed",
     "summary": "(mock)",
     "verified": true
    },
@@ -4776,13 +1585,6 @@
       "fix": "edited",
       "note": "Edited in round 1",
       "round": 1
-     },
-     {
-      "action": "rewrite_claim",
-      "finding": "F7",
-      "fix": "edited",
-      "note": "Edited in round 2",
-      "round": 2
      }
     ],
     "details": [
@@ -4805,13 +1607,13 @@
      "why_it_misleads": "(mock)"
     },
     "fix": "edited",
-    "fix_note": "Edited in round 2 and still found on the shipped text.",
+    "fix_note": "Edited in round 1 and still found on the shipped text.",
     "id": "L8",
     "impact": "major",
     "items": [
      {
       "id": "K",
-      "text": "claim K holds, as revised, as revised",
+      "text": "claim K holds, as revised",
       "type": "claim"
      }
     ],
@@ -4841,39 +1643,9 @@
       "by": "the judges of round 1's edit: 0 of 2",
       "kind": "recheck",
       "of": 2,
-      "on_shipped_text": false,
-      "says": false,
-      "version": 1,
-      "yes": 0
-     },
-     {
-      "by": "round 2's editing reading F7",
-      "kind": "reading",
-      "of": 1,
-      "on_shipped_text": false,
-      "reader": "round 2's editing reading",
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 1
-     },
-     {
-      "by": "the confirmers on round 2's editing reading F7: 2 of 2",
-      "kind": "confirmation",
-      "of": 2,
-      "on_shipped_text": false,
-      "says": true,
-      "severity": "major",
-      "version": 1,
-      "yes": 2
-     },
-     {
-      "by": "the judges of round 2's edit: 0 of 2",
-      "kind": "recheck",
-      "of": 2,
       "on_shipped_text": true,
       "says": false,
-      "version": 2,
+      "version": 1,
       "yes": 0
      }
     ],
@@ -4884,8 +1656,8 @@
     "verified": true
    }
   ],
-  "rounds": 2,
-  "shipped_round": 2,
+  "rounds": 1,
+  "shipped_round": 1,
   "statuses": {
    "dismissed": "Only one judgment of three or more calls it a defect.",
    "disputed": "The judgments on it disagree: some call it a defect and some do not.",
@@ -4899,9 +1671,9 @@
  },
  "plan_entries": {
   "K": {
-   "after": "claim K holds, as revised, as revised",
+   "after": "claim K holds, as revised",
    "before": "sub K as planned",
-   "round": 2
+   "round": 1
   }
  },
  "report": {
@@ -4918,7 +1690,7 @@
   "agreement": [],
   "band_words_left_by_design": {},
   "cleared": {},
-  "issues": 1,
+  "issues": 0,
   "persisting": {},
   "proposals": [
    {
@@ -4932,15 +1704,11 @@
     "note": "legal proposal"
    }
   ],
-  "regressions": {
-   "A1->A2": [
-    "edge_gate (magnitude): judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)"
-   ]
-  },
+  "regressions": {},
   "spill_over": {},
   "step1": [
    {
-    "action": null,
+    "action": "flip_sign",
     "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
@@ -4948,10 +1716,10 @@
     "items": [
      "A0->A1"
     ],
-    "outcome": "record",
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "shift_weight",
@@ -4962,13 +1730,13 @@
     "items": [
      "A1->A2"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
    },
    {
-    "action": null,
+    "action": "swap_weights",
     "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
@@ -4977,10 +1745,10 @@
      "B2->C2",
      "C1->C2"
     ],
-    "outcome": "record",
-    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "regen_relation",
@@ -4991,7 +1759,7 @@
     "items": [
      "C3->C2"
     ],
-    "outcome": "persisting",
+    "outcome": "fixed",
     "reason": "",
     "severity": "major",
     "status": "committed"
@@ -5005,13 +1773,13 @@
     "items": [
      "A0"
     ],
-    "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": "flip_report",
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -5019,10 +1787,10 @@
     "items": [
      "A1"
     ],
-    "outcome": "record",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "rewrite_claim",
@@ -5094,38 +1862,17 @@
    "minor_findings": 0,
    "not_confirmed": 0,
    "open": {
-    "critical": 2,
+    "critical": 0,
     "major": 0,
-    "unsettled": 6
+    "unsettled": 1
    },
    "open_critical_major": 0,
    "open_minor": 0,
    "round": 1,
    "total_shift_bits": 0.022190610118667742
-  },
-  {
-   "calls": 171,
-   "cold_verdict": "ready",
-   "committed": 4,
-   "confirmed": 9,
-   "confirmed_open": 0,
-   "cost": 0.0,
-   "findings": 9,
-   "issues": 1,
-   "minor_findings": 0,
-   "not_confirmed": 0,
-   "open": {
-    "critical": 2,
-    "major": 0,
-    "unsettled": 5
-   },
-   "open_critical_major": 0,
-   "open_minor": 0,
-   "round": 2,
-   "total_shift_bits": 0.04829297190958237
   }
  ],
- "shipped_round": 2,
+ "shipped_round": 1,
  "step1": {
   "case_map_notes": "mock",
   "findings": [
@@ -5172,7 +1919,7 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "powerful",
+     "to_band": "substantial",
      "type": "shift_weight"
     },
     "also": [],
@@ -5272,7 +2019,7 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "dramatic",
+     "to_band": "powerful",
      "type": "shift_report"
     },
     "also": [],
@@ -5437,7 +2184,7 @@
     "findings": [],
     "verdict": "ready"
    },
-   "cold_reused": true,
+   "cold_reused": false,
    "confirmation": {
     "F1": {
      "action_before": {
@@ -5478,7 +2225,7 @@
       ],
       "rationale": "",
       "shared_fact": "",
-      "to_band": "powerful",
+      "to_band": "substantial",
       "type": "shift_weight"
      },
      "real": true,
@@ -5565,7 +2312,7 @@
       ],
       "rationale": "",
       "shared_fact": "",
-      "to_band": "dramatic",
+      "to_band": "powerful",
       "type": "shift_report"
      },
      "real": true,
@@ -5712,14 +2459,42 @@
   ],
   "plan": [
    {
-    "action": null,
+    "action": {
+     "also_resolves": [],
+     "direction": "",
+     "items": [
+      "A0",
+      "A1"
+     ],
+     "rationale": "",
+     "shared_fact": "",
+     "to_band": "",
+     "type": "flip_sign"
+    },
     "failure_log": null,
     "fallback_used": false,
     "id": "F1",
-    "permission": null,
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
-    "size": 0,
-    "status": "record"
+    "permission": [
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     }
+    ],
+    "reason": "",
+    "size": 2,
+    "status": "committed"
    },
    {
     "action": {
@@ -5731,7 +2506,7 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "powerful",
+     "to_band": "substantial",
      "type": "shift_weight"
     },
     "failure_log": null,
@@ -5760,14 +2535,43 @@
     "status": "committed"
    },
    {
-    "action": null,
+    "action": {
+     "also_resolves": [],
+     "direction": "",
+     "items": [
+      "C2",
+      "B2",
+      "C1"
+     ],
+     "rationale": "",
+     "shared_fact": "",
+     "to_band": "",
+     "type": "swap_weights"
+    },
     "failure_log": null,
     "fallback_used": false,
     "id": "F3",
-    "permission": null,
-    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
-    "size": 0,
-    "status": "record"
+    "permission": [
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     }
+    ],
+    "reason": "",
+    "size": 4,
+    "status": "committed"
    },
    {
     "action": {
@@ -5816,12 +2620,10 @@
      ],
      "rationale": "",
      "shared_fact": "",
-     "to_band": "dramatic",
+     "to_band": "powerful",
      "type": "shift_report"
     },
-    "failure_log": [
-     "UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at"
-    ],
+    "failure_log": null,
     "fallback_used": false,
     "id": "F5",
     "permission": [
@@ -5842,19 +2644,46 @@
       "sign_mismatch_clear": true
      }
     ],
-    "reason": "unit failed: UnitFailed: the report of A0 reads at 4.25x, not its number 11.0099x: its number must move to the step it reads at",
+    "reason": "",
     "size": 2,
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": {
+     "also_resolves": [],
+     "direction": "",
+     "items": [
+      "A1"
+     ],
+     "rationale": "",
+     "shared_fact": "",
+     "to_band": "",
+     "type": "flip_report"
+    },
     "failure_log": null,
     "fallback_used": false,
     "id": "F6",
-    "permission": null,
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
-    "size": 0,
-    "status": "record"
+    "permission": [
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     },
+     {
+      "amendment": "",
+      "creates_problem": false,
+      "defect_real": true,
+      "edit_fixes_it": true,
+      "reason": "mock: permitted",
+      "sign_mismatch_clear": true
+     }
+    ],
+    "reason": "",
+    "size": 2,
+    "status": "committed"
    },
    {
     "action": {
@@ -5973,7 +2802,7 @@
   "stances_missing": [],
   "verdict": "not_ready"
  },
- "stopped": "the round cap (2)",
+ "stopped": "round 1 left no open critical or major finding",
  "sweep": {
   "claims": {
    "plan": {
@@ -6044,35 +2873,7 @@
    "edge_gate": {
     "advisory": [],
     "gate_errors": [],
-    "remaining": [
-     {
-      "check": "edge_gate",
-      "confirm_down": 0.4082,
-      "confirm_up": 2.4495,
-      "confirmed": true,
-      "gold_down": 0.1518,
-      "gold_up": 6.5882,
-      "guessed_down": 0.4082,
-      "guessed_up": 2.4495,
-      "judgments": [
-       [
-        2.4495,
-        0.4082
-       ],
-       [
-        2.4495,
-        0.4082
-       ]
-      ],
-      "kind": "magnitude",
-      "note": "judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)",
-      "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
-      "source": "A1",
-      "source_text": "claim A1 holds",
-      "target": "A2",
-      "target_text": "claim A2 holds"
-     }
-    ]
+    "remaining": []
    },
    "entity_names": [],
    "entity_sources": [],
@@ -6112,7 +2913,7 @@
     "gate_errors": [],
     "remaining": []
    },
-   "issues": 1,
+   "issues": 0,
    "judge_failures": {},
    "link_consistency_gate": {
     "advisory": [],
@@ -6177,8 +2978,8 @@
     },
     "evidence_gate": {
      "flags_carried_over": 0,
-     "kept": 18,
-     "rejudged": 1
+     "kept": 17,
+     "rejudged": 2
     },
     "gate_alone_gate": {
      "flags_carried_over": 0,
@@ -6227,8 +3028,8 @@
     },
     "premise_gate": {
      "flags_carried_over": 0,
-     "kept": 6,
-     "rejudged": 1
+     "kept": 5,
+     "rejudged": 2
     },
     "restatement_gate": {
      "flags_carried_over": 0,
@@ -6778,9 +3579,9 @@
    "edge_gate": {
     "advisory_first": 0,
     "checked": 13,
-    "failed_first": 1,
+    "failed_first": 0,
     "gate_errors_first": 0,
-    "left_at_end": 1
+    "left_at_end": 0
    },
    "entity_names": {
     "checked": 0,
@@ -6796,7 +3597,7 @@
    },
    "evidence_gate": {
     "advisory_first": 0,
-    "checked": 1,
+    "checked": 2,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
@@ -6884,7 +3685,7 @@
    },
    "premise_gate": {
     "advisory_first": 0,
-    "checked": 1,
+    "checked": 2,
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
@@ -6933,43 +3734,11 @@
     "rewrites": 0
    },
    "repair_rounds": 0,
-   "residuals": {
-    "edge_gate": [
-     {
-      "check": "edge_gate",
-      "confirm_down": 0.4082,
-      "confirm_up": 2.4495,
-      "confirmed": true,
-      "gold_down": 0.1518,
-      "gold_up": 6.5882,
-      "guessed_down": 0.4082,
-      "guessed_up": 2.4495,
-      "judgments": [
-       [
-        2.4495,
-        0.4082
-       ],
-       [
-        2.4495,
-        0.4082
-       ]
-      ],
-      "kind": "magnitude",
-      "note": "judge landed 2 bands from gold (moderate vs powerful); judge landed 2 bands from gold (moderate vs powerful); CONFIRMED (2 of 2 judgments)",
-      "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
-      "source": "A1",
-      "source_text": "claim A1 holds",
-      "target": "A2",
-      "target_text": "claim A2 holds"
-     }
-    ]
-   },
+   "residuals": {},
    "rounds": [
     {
      "advisory": {},
-     "findings": {
-      "edge_gate": 1
-     },
+     "findings": {},
      "pass": 1
     }
    ]
@@ -6978,7 +3747,7 @@
  "usage": {
   "cache_read": 0,
   "cache_write": 0,
-  "calls": 367,
+  "calls": 192,
   "cost": 0.0,
   "in": 0,
   "out": 0

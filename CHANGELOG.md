@@ -58,13 +58,22 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a rule change, D-216): the rounds end after a round that
+  leaves no open critical and no open major finding in its ledger
+  (unresolved or not re-checked; disputed ones and minors do not keep it
+  going), and that round's case ships. A round whose cold read failed
+  never ends them, and nothing else does. Before, every review ran to
+  its cap (D-173). `stopped` in `review.json` and the summary reads
+  "round N left no open critical or major finding". Five of the seven
+  mock goldens' reviews now end after round 1.
 - Docs (patch): the README's install lines name probability-flow's
   checkout by a placeholder path, not a personal folder, and its version
   as 1.5.x.
-- Topics (minor, a new feature): five topics join the bank, at its end
-  (`winter-regent-play`, `orsk-seer`, `arbon-siege-plans`,
+- Topics (minor, a new feature): the 60 topics of the 2026-11-12 bank
+  join the package's bank, after the first 50 (110 in all; five came
+  first: `winter-regent-play`, `orsk-seer`, `arbon-siege-plans`,
   `sedge-vale-millrace`, `bellhouse-fall`), for runs that name them by
-  `topic.id`. The benchmark recipe (`topic.source = "benchmark"`) keeps
+  `topic.id`. Which topic goes with which graph is a set file's business. The benchmark recipe (`topic.source = "benchmark"`) keeps
   drawing on the first 50 (`topics.BENCHMARK_TOPICS`), as its setting
   always said, so no graph's recipe topic moves; before, it took the
   index modulo the bank's length.

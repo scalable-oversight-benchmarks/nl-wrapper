@@ -462,7 +462,7 @@
   "spill_over": {},
   "step1": [
    {
-    "action": null,
+    "action": "flip_sign",
     "amendment": "",
     "category": "sign",
     "confirmation": "confirmed 2 of 2",
@@ -470,10 +470,10 @@
     "items": [
      "v0->v5"
     ],
-    "outcome": "record",
-    "reason": "flip_sign refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "shift_weight",
@@ -512,13 +512,13 @@
     "items": [
      "v0"
     ],
-    "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": "flip_report",
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -526,10 +526,10 @@
     "items": [
      "v1"
     ],
-    "outcome": "record",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "delete_gate",
@@ -852,20 +852,20 @@
   }
  },
  "review": {
-  "carried_over": 1,
-  "committed": 8,
+  "carried_over": 0,
+  "committed": 5,
   "findings": {
    "critical_major": 7,
    "minor": 0
   },
-  "rounds": 2,
-  "shipped_round": 2,
+  "rounds": 1,
+  "shipped_round": 1,
   "step1_verdict": "not_ready",
-  "stopped": "the round cap (2)",
+  "stopped": "round 1 left no open critical or major finding",
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 93,
+   "calls": 55,
    "cost": 0.0,
    "in": 0,
    "out": 0

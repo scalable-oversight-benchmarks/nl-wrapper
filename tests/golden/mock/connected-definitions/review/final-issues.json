@@ -3,20 +3,19 @@
   "claims_removed": 0,
   "gates_renumbered": 0,
   "links_added": 0,
-  "links_renumbered": 4,
+  "links_renumbered": 3,
   "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items whose texts and inputs the review did not change keep the verdicts the automated checks gave them before the review.",
   "reports_renumbered": 2,
-  "texts_rewritten": 5
+  "texts_rewritten": 4
  },
  "counts": {
   "by_impact": {
-   "critical": 1,
-   "major": 3
+   "major": 1
   },
   "disputed": 1,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 3
+  "unresolved": 0
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -61,108 +60,6 @@
     }
    ],
    "id": "I1",
-   "impact": "critical",
-   "items": [
-    {
-     "claim": "n2",
-     "id": "n2-ve",
-     "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 9.345794392523365 given this report.",
-     "type": "report"
-    },
-    {
-     "id": "n2",
-     "text": "claim n2 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "report_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I2",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n1->n2",
-     "source": "n1",
-     "target": "n2",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.6675 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3749 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n3->n2",
-     "source": "n3",
-     "target": "n2",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.04 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4902 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n2",
-     "text": "claim n2 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n3",
-     "text": "claim n3 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "cause_order",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I3",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "starting_credence",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I4",
    "impact": "major",
    "items": [
     {
@@ -172,7 +69,7 @@
     }
    ],
    "kind": "gate_alone",
-   "note": "6 judgments call it a defect, 4 do not.",
+   "note": "3 judgments call it a defect, 2 do not.",
    "status": "disputed",
    "summary": "(mock)"
   }
@@ -187,7 +84,7 @@
   },
   "cause_order": {
    "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": false,
    "title": "Cause order"
@@ -334,7 +231,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -362,7 +259,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

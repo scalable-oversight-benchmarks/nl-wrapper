@@ -74,7 +74,7 @@ python -m nl_wrapper run.toml --set run.graph=out/gen/gen-7.causal-graph.json \
 
 `run.env_file` points at a `KEY=VALUE` file holding `ANTHROPIC_API_KEY`;
 it is read for credentials only. `topic.id` names the debate (hypothesis,
-world) from the bundled topic bank (`nl_wrapper/stage1/topics.json`, 55 topics). A run needs one, a
+world) from the bundled topic bank (`nl_wrapper/stage1/topics.json`, 110 topics). A run needs one, a
 saved plan (`topic.source = "file"`) or the benchmark recipe; under the
 mock backend the oracle's own debate stands in. "Running" below has every
 setting.
@@ -326,9 +326,9 @@ A **round**:
 - every pipeline check re-judges what the edits changed, and a cold review
   reads the result, each of its findings confirmed as above.
 
-The review runs `stage3.rounds` rounds (default 2), every one of them: it
-never stops early. Only a round whose review call fails or is skipped ends
-it. The case that ships is the best round's, not the last's: the round
+The review runs up to `stage3.rounds` rounds (default 2). A round that
+leaves no open critical or major finding ends it; so does a round whose
+review call fails or is skipped; nothing else does. The case that ships is the best round's, not the last's: the round
 whose ledger leaves the least open (fewest unresolved critical findings,
 then major; ties to the earlier round), with that round's edits; the
 later rounds stay on record (`later_rounds` in `review.json`). Findings of

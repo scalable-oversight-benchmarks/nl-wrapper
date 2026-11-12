@@ -10,13 +10,12 @@
  },
  "counts": {
   "by_impact": {
-   "critical": 2,
-   "major": 2
+   "major": 1
   },
-  "disputed": 3,
+  "disputed": 1,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 1
+  "unresolved": 0
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -61,98 +60,6 @@
     }
    ],
    "id": "I1",
-   "impact": "critical",
-   "items": [
-    {
-     "id": "v0->v5",
-     "source": "v0",
-     "target": "v5",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
-     "type": "link"
-    },
-    {
-     "id": "v0",
-     "text": "the v0 claim stands",
-     "type": "claim"
-    },
-    {
-     "id": "v5",
-     "text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I2",
-   "impact": "critical",
-   "items": [
-    {
-     "claim": "v1",
-     "id": "v8",
-     "text": "V1 archive logs v1 report v1 filed. Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
-     "type": "report"
-    },
-    {
-     "id": "v1",
-     "text": "claim v1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "report_strength",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I3",
-   "impact": "major",
-   "items": [
-    {
-     "id": "v0",
-     "text": "the v0 claim stands",
-     "type": "claim"
-    }
-   ],
-   "kind": "starting_credence",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I4",
    "impact": "major",
    "items": [
     {
@@ -162,7 +69,7 @@
     }
    ],
    "kind": "gate_alone",
-   "note": "6 judgments call it a defect, 4 do not.",
+   "note": "3 judgments call it a defect, 2 do not.",
    "status": "disputed",
    "summary": "(mock)"
   }
@@ -282,7 +189,7 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"
@@ -324,7 +231,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -352,7 +259,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

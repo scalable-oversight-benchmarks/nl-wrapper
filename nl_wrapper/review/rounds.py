@@ -1,5 +1,6 @@
 """The review's rounds: one round (`review_decoration`), the loop over them
-to the round cap (`review_rounds`, no early stop: D-173), each round's cold
+to the round cap or to a round that leaves no open critical or major
+finding (`review_rounds`, D-216), each round's cold
 read confirmed and its edits labelled by the edit gate's verdicts, and the
 close: the round that ships and its case's re-check (D-180, D-182, D-185)."""
 import copy
@@ -302,8 +303,10 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     as its own cold review (the same Part A read of the same text), and what
     earlier rounds did (`History`: the edits, the findings left unedited
     and why, the moves no round may undo, the rewrite counts, the plan
-    entries the review replaced, the total impact budget). Every round runs:
-    there is no early stop (D-173). With `out`, each round's record and
+    entries the review replaced, the total impact budget). The rounds end
+    at the cap, or after a round that leaves no open critical or major
+    finding (`settled`, D-216); nothing else ends them early (D-173). With
+    `out`, each round's record and
     checkpoint go to out/round-k/ (`resume` continues from them). Returns
     the result of the last round with every round's record: "rounds" (one
     row each), "stopped", "earlier_rounds" (their full records) and every
@@ -364,6 +367,11 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             f"({table[-1]['confirmed_open']} confirmed), "
             f"{table[-1]['total_shift_bits']:.2f} bits moved in all")
         stopped = f"the round cap ({rounds})"
+        if k < rounds and settled(res, _ledger(
+                document, qc_report, results, k, confs, rechecks,
+                edited={item_label(kind, ref) for kind, ref in history.edited})):
+            stopped = f"round {k} left no open critical or major finding"
+            break
         doc = res["next_document"]
         qc = {"final": (res["review"].get("sweep") or {}).get("final") or {}}
         cold = cold_of(res["review"])   # a failed one: the next round reads afresh
@@ -390,6 +398,16 @@ def open_counts(ledger):
     return (n(open_, "critical"), n(open_, "major"),
             n(("disputed", "not_judged"), "critical", "major"),
             n(open_, None), n(open_, "minor"))
+
+
+def settled(res, ledger):
+    """Whether a round ends the review (D-216): its cold read after the
+    edits gave an answer, and its ledger leaves no open critical and no
+    open major finding (`open_counts`: unresolved or not re-checked;
+    disputed ones do not count). No finding is matched across rounds: the
+    count is of the case this round left."""
+    c = open_counts(ledger)
+    return cold_of(res["review"]) is not None and c[0] == 0 and c[1] == 0
 
 
 def best_round(results, ledgers):

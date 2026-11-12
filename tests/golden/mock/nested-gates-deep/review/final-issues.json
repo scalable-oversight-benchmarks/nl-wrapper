@@ -9,14 +9,11 @@
   "texts_rewritten": 4
  },
  "counts": {
-  "by_impact": {
-   "critical": 2,
-   "major": 3
-  },
-  "disputed": 4,
+  "by_impact": {},
+  "disputed": 0,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 1
+  "unresolved": 0
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -48,186 +45,7 @@
   "major": "Wrong strength or false connection: a judge would get a strength badly wrong, or use a connection the model does not have.",
   "minor": "Clarity only: a careful judge can work around it."
  },
- "issues": [
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I1",
-   "impact": "critical",
-   "items": [
-    {
-     "id": "n3->n0",
-     "source": "n3",
-     "target": "n0",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.8322 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3531 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n3",
-     "text": "claim n3 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n0",
-     "text": "claim hypothesis holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I2",
-   "impact": "critical",
-   "items": [
-    {
-     "claim": "n2",
-     "id": "n2-ve",
-     "text": "N2 archive logs n2 report n2 filed. Given this, the odds of the claim move by a factor 0.12043839576056846 given this report.",
-     "type": "report"
-    },
-    {
-     "id": "n2",
-     "text": "claim n2 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "report_strength",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I3",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n13->n12",
-     "source": "n13",
-     "target": "n12",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.199 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2382 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n14->n12",
-     "source": "n14",
-     "target": "n12",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4106 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2932 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n13",
-     "text": "claim n13 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n12",
-     "text": "claim n12 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n14",
-     "text": "claim n14 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "cause_order",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I4",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "starting_credence",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I5",
-   "impact": "major",
-   "items": [
-    {
-     "id": "n2->n1",
-     "source": "n2",
-     "target": "n1",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.7966 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2634 overall.",
-     "type": "link"
-    },
-    {
-     "id": "n2",
-     "text": "claim n2 holds",
-     "type": "claim"
-    },
-    {
-     "id": "n1",
-     "text": "claim n1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "missing_mechanism",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  }
- ],
+ "issues": [],
  "kinds": {
   "band_words": {
    "description": "A text that uses a word reserved for another strength band.",
@@ -238,7 +56,7 @@
   },
   "cause_order": {
    "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": false,
    "title": "Cause order"
@@ -343,14 +161,14 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"
   },
   "missing_mechanism": {
    "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
-   "found": 1,
+   "found": 0,
    "group": "soundness",
    "repaired": true,
    "title": "Link mechanism"
@@ -385,7 +203,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -413,7 +231,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

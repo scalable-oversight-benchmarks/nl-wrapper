@@ -328,5 +328,335 @@
     "hypothesis": "The bell-ringer Oswin Pike was pushed from the Bellhouse tower",
     "hypothesis_neg": "The bell-ringer Oswin Pike was not pushed from the Bellhouse tower",
     "world": "In the river town of Mirrowgate, the watch captain asks whether old bell-ringer Oswin Pike slipped from the tower on a frosty night, or was pushed by the treasurer whose bell-fund accounts he had threatened to expose."
+  },
+  {
+    "id": "varrow-departure",
+    "hypothesis": "The mapmaker Ilse Varrow left Hollin's Reach of her own free will",
+    "hypothesis_neg": "The mapmaker Ilse Varrow did not leave Hollin's Reach of her own free will",
+    "world": "In the hill town of Hollin's Reach, a magistrate's hearing decides whether mapmaker Ilse Varrow, gone since the autumn fair, fled her debts or was carried off against her will."
+  },
+  {
+    "id": "three-hares-draught",
+    "hypothesis": "The wool merchant Pell Odrane was deliberately poisoned at the Three Hares inn",
+    "hypothesis_neg": "The wool merchant Pell Odrane was not deliberately poisoned at the Three Hares inn",
+    "world": "Snowbound at the Three Hares inn on the Kessick pass, a travelling assize asks whether wool merchant Pell Odrane took too much of the draught his apothecary mixed, or was dosed by the partner who inherits his share."
+  },
+  {
+    "id": "wrenfold-haunting",
+    "hypothesis": "The haunting of Wrenfold Manor was staged by its steward",
+    "hypothesis_neg": "The haunting of Wrenfold Manor was not staged by its steward",
+    "world": "A buyer's surveyor at Wrenfold Manor asks whether the lights and footsteps that drove out three tenants were staged by the steward, who is paid while the house stands empty and has bid for its farms."
+  },
+  {
+    "id": "brindlemoor-letters",
+    "hypothesis": "The anonymous warning letters in Brindlemoor were written by the schoolmistress Agnes Wilde",
+    "hypothesis_neg": "The anonymous warning letters in Brindlemoor were not written by the schoolmistress Agnes Wilde",
+    "world": "In the market village of Brindlemoor, the parish council asks whether the unsigned letters warning of the mill-owner's scheme came from schoolmistress Agnes Wilde or someone copying her hand."
+  },
+  {
+    "id": "fennick-sailor",
+    "hypothesis": "The sailor who came home to Fennick Farm is the lost son Tobin Ashcombe",
+    "hypothesis_neg": "The sailor who came home to Fennick Farm is not the lost son Tobin Ashcombe",
+    "world": "In the parish of Fennick, the elders, the Constance's owners and the harbour chaplain weigh whether the sailor claiming the farm is Tobin Ashcombe, lost with the ship twelve years ago, or her cook, who survived the wreck and knew his story."
+  },
+  {
+    "id": "gaunt-coronet",
+    "hypothesis": "The Midsummer coronet was stolen by the Gilders' Guild's own night porter",
+    "hypothesis_neg": "The Midsummer coronet was not stolen by the Gilders' Guild's own night porter",
+    "world": "In the walled city of Gaunt, the guild's tribunal asks whether the night porter carried the Midsummer coronet out of the strongroom, or thieves came over the roofs during the feast."
+  },
+  {
+    "id": "ambergate-coach",
+    "hypothesis": "The robbery of the Ambergate wage coach was arranged with its own guard",
+    "hypothesis_neg": "The robbery of the Ambergate wage coach was not arranged with its own guard",
+    "world": "On the moor road to Ambergate, the mine owners' hearing asks whether coach guard Harl Dennet tipped off the highwaymen who took the quarter's wages, or was simply outgunned."
+  },
+  {
+    "id": "tidewick-toll-chest",
+    "hypothesis": "The copper-toll chest was emptied inside the Tidewick customs house",
+    "hypothesis_neg": "The copper-toll chest was not emptied inside the Tidewick customs house",
+    "world": "The Harbour Board of Tidewick asks whether the toll chest that reached the treasury full of river stones was emptied inside the customs house, or on the barge that carried it upriver."
+  },
+  {
+    "id": "bask-jewel-raid",
+    "hypothesis": "The jeweller Corvin Bask staged the night raid on his own shop",
+    "hypothesis_neg": "The jeweller Corvin Bask did not stage the night raid on his own shop",
+    "world": "In the trading port of Sorrel Point, the underwriters' panel weighs whether jeweller Corvin Bask, behind on his loans, arranged the night raid on his own shop to claim the cover."
+  },
+  {
+    "id": "whitmere-dowry",
+    "hypothesis": "The Whitmere dowry purse was taken by the bride's cousin",
+    "hypothesis_neg": "The Whitmere dowry purse was not taken by the bride's cousin",
+    "world": "After a manor wedding at Whitmere, the county magistrate asks whether the bride's cousin, deep in debt to a card club in the county town, took the dowry purse brought from the bank, or a hired fiddler did."
+  },
+  {
+    "id": "elmhallow-orchard-curse",
+    "hypothesis": "The withering of the Elmhallow orchards was caused by the dismissed gardener's curse",
+    "hypothesis_neg": "The withering of the Elmhallow orchards was not caused by the dismissed gardener's curse",
+    "world": "In the valley of Elmhallow, where hedge-magic is licensed, the Warden's court weighs whether a dismissed gardener's curse withered the orchards, or a late frost and borers did it."
+  },
+  {
+    "id": "stannel-oracle",
+    "hypothesis": "The Oracle of Stannel Rise gave a bought prophecy at the succession",
+    "hypothesis_neg": "The Oracle of Stannel Rise did not give a bought prophecy at the succession",
+    "world": "In the hill kingdom of Thessmark, the regency council asks whether the Oracle's prophecy naming the younger prince was a true seeing, or was paid for by his mother's household."
+  },
+  {
+    "id": "collegium-duel-ward",
+    "hypothesis": "The ward-stone of the duellist Ulric Thane was tampered with before his bout",
+    "hypothesis_neg": "The ward-stone of the duellist Ulric Thane was not tampered with before his bout",
+    "world": "At the Collegium of Ardenmoor, the masters' board asks whether apprentice duellist Ulric Thane fell because someone cracked his ward-stone in the armoury, or because his rival simply struck harder."
+  },
+  {
+    "id": "brightwater-dragon-egg",
+    "hypothesis": "The dragon egg sold at the Brightwater fair came from the royal hatchery",
+    "hypothesis_neg": "The dragon egg sold at the Brightwater fair did not come from the royal hatchery",
+    "world": "When a dragon egg turns up at the Brightwater fair, the Crown Eyrie's wardens and the seller argue whether it was laid wild in the Cragmoors or slipped out of the royal hatchery."
+  },
+  {
+    "id": "ketterford-bridge-runes",
+    "hypothesis": "The spell-held bridge at Ketterford failed because its binding-runes were scraped away",
+    "hypothesis_neg": "The spell-held bridge at Ketterford did not fail because its binding-runes were scraped away",
+    "world": "After the spell-held bridge at Ketterford dropped a cart into the gorge, the Guild of Binders asks whether someone scraped its runes, or the old enchantment simply ran down."
+  },
+  {
+    "id": "lisk-barge-squall",
+    "hypothesis": "The squall that sank the Duke of Lisk's barge was raised by the banished sea-witch",
+    "hypothesis_neg": "The squall that sank the Duke of Lisk's barge was not raised by the banished sea-witch",
+    "world": "In the coastal duchy of Lisk, the Duke's inquiry asks whether the squall that sank his pleasure barge was called up by the sea-witch he had banished, or blew in off the open sea as squalls do."
+  },
+  {
+    "id": "brassholm-golem",
+    "hypothesis": "The golem that wrecked the Coppersmiths' market was sent by its maker",
+    "hypothesis_neg": "The golem that wrecked the Coppersmiths' market was not sent by its maker",
+    "world": "In the free city of Brassholm, the magistrates weigh whether clay-binder Merrit Sloane sent her golem through the Coppersmiths' market, or it slipped its binding-word on its own."
+  },
+  {
+    "id": "aldmouth-toll-duress",
+    "hypothesis": "The guildmaster Jory Fallon signed the river-toll contract under duress",
+    "hypothesis_neg": "The guildmaster Jory Fallon did not sign the river-toll contract under duress",
+    "world": "In the river kingdom of Aldmouth, a chancery judge weighs whether guildmaster Jory Fallon signed away the toll rights freely, or under threats from the Margrave's men."
+  },
+  {
+    "id": "queen-ismay-codicil",
+    "hypothesis": "Queen Ismay's codicil naming her nephew as heir is genuine",
+    "hypothesis_neg": "Queen Ismay's codicil naming her nephew as heir is not genuine",
+    "world": "In the island realm of Avonel, the Privy Court weighs whether the codicil found in the late Queen Ismay's prayer-box truly names her nephew heir, or was written after her death."
+  },
+  {
+    "id": "lessing-boundary-stones",
+    "hypothesis": "The Lessing brook boundary stones were moved after the treaty was sealed",
+    "hypothesis_neg": "The Lessing brook boundary stones were not moved after the treaty was sealed",
+    "world": "Two baronies at peace for forty years argue before the Regent's surveyors whether the boundary stones along the Lessing brook stand where the treaty put them, or were shifted by night."
+  },
+  {
+    "id": "calvessa-red-glass",
+    "hypothesis": "The apprentice Nim Archer sold the Glassmakers' red-glass recipe to a rival furnace",
+    "hypothesis_neg": "The apprentice Nim Archer did not sell the Glassmakers' red-glass recipe to a rival furnace",
+    "world": "In the lagoon city of Calvessa, the Glassmakers' court weighs whether apprentice Nim Archer sold the guild's red-glass recipe to a rival furnace, or the rival found it by trial and error."
+  },
+  {
+    "id": "crooked-eel-quarrel",
+    "hypothesis": "The ferryman Dace Mallory went to the Crooked Eel intending to fight the drover Hob Linton",
+    "hypothesis_neg": "The ferryman Dace Mallory did not go to the Crooked Eel intending to fight the drover Hob Linton",
+    "world": "At the Assize of Wendle, a jury weighs whether ferryman Dace Mallory, who had just lost the river-crossing licence to drover Hob Linton, went to the Crooked Eel looking for a fight, or was set upon there."
+  },
+  {
+    "id": "gallin-ford-company",
+    "hypothesis": "The hired Free Company deserted its post at Gallin Ford",
+    "hypothesis_neg": "The hired Free Company did not desert its post at Gallin Ford",
+    "world": "A court-martial of the Margravine's army asks whether the hired Free Company abandoned Gallin Ford before the raid, or was ordered back by a messenger who is now dead."
+  },
+  {
+    "id": "coriss-brine-embargo",
+    "hypothesis": "The trading house of Garrick and Daughters smuggled embargoed salt past the Coriss chain",
+    "hypothesis_neg": "The trading house of Garrick and Daughters did not smuggle embargoed salt past the Coriss chain",
+    "world": "In the island republic of Coriss, the Senate's prize court weighs whether Garrick and Daughters' cargo of pickling brine was embargoed salt smuggled past the harbour chain."
+  },
+  {
+    "id": "vole-grimoire",
+    "hypothesis": "The Archmage Hestan Vole wrote the grimoire sold to the Lyceum of Drummore in his own hand",
+    "hypothesis_neg": "The Archmage Hestan Vole did not write the grimoire sold to the Lyceum of Drummore in his own hand",
+    "world": "The Lyceum of Drummore paid a fortune for a spellbook said to be the Archmage Hestan Vole's own; its librarians ask whether he wrote it in his tower, or a pupil copied it out after his exile to the Pale Isles."
+  },
+  {
+    "id": "tolley-fair-charter",
+    "hypothesis": "The charter granting Tolley its fair-day was forged by a later town clerk",
+    "hypothesis_neg": "The charter granting Tolley its fair-day was not forged by a later town clerk",
+    "world": "The town of Tolley and the abbey next door dispute before the Crown's archivist whether Tolley's fair-day charter was granted by King Aldwin, or forged by a town clerk a century later during the market-toll quarrel."
+  },
+  {
+    "id": "sleeping-hound-marble",
+    "hypothesis": "The sculptor Ilario Venn carved the marble Sleeping Hound himself",
+    "hypothesis_neg": "The sculptor Ilario Venn did not carve the marble Sleeping Hound himself",
+    "world": "The heirs of the Duke of Morra want to sell the marble Sleeping Hound as Ilario Venn's; the Sculptors' Academy asks whether Venn carved it under the Duke's commission, or his foreman finished it after Venn died."
+  },
+  {
+    "id": "pottle-ford-crowns",
+    "hypothesis": "The river crowns found at Pottle Ford were struck by a forger's mint",
+    "hypothesis_neg": "The river crowns found at Pottle Ford were not struck by a forger's mint",
+    "world": "When a crock of silver river crowns turns up at Pottle Ford, the Master of the Mint asks whether they came from the royal dies, or from a forger working in the marshes."
+  },
+  {
+    "id": "harvest-tourney-lance",
+    "hypothesis": "Sir Brand Ottery rode the Harvest Tourney with illegally weighted lances",
+    "hypothesis_neg": "Sir Brand Ottery did not ride the Harvest Tourney with illegally weighted lances",
+    "world": "After Sir Brand Ottery unhorsed three knights at the Harvest Tourney, the heralds' court asks whether the lances his armourer ordered from a city workshop carried hidden lead cores, or he simply rode better."
+  },
+  {
+    "id": "midwinter-bake-pie",
+    "hypothesis": "The favourite's pie at the Crumley Midwinter Bake was sabotaged by a rival baker",
+    "hypothesis_neg": "The favourite's pie at the Crumley Midwinter Bake was not sabotaged by a rival baker",
+    "world": "At the Midwinter Bake of Crumley, where the winner supplies the Duke's household for a year, the judging guild asks whether the favourite's pie was spoiled by a rival in the shared ovens, or simply undercooked."
+  },
+  {
+    "id": "lirren-regatta",
+    "hypothesis": "The Ironside crew threw the Lirren Regatta Cup final",
+    "hypothesis_neg": "The Ironside crew did not throw the Lirren Regatta Cup final",
+    "world": "In the canal city of Lirren, the Rowing Guild asks whether the Ironside crew, favourites by three lengths, lost the Regatta Cup final on purpose for a betting syndicate, or because their boat was damaged at the yard."
+  },
+  {
+    "id": "tessel-signals",
+    "hypothesis": "Grandmaster Ivo Danter won the Thronehall tessel final with signals from the gallery",
+    "hypothesis_neg": "Grandmaster Ivo Danter did not win the Thronehall tessel final with signals from the gallery",
+    "world": "At the Thronehall championship of tessel, a board game, where the betting houses had laid long odds against him, the referees ask whether Grandmaster Ivo Danter took signals from a former pupil in the gallery."
+  },
+  {
+    "id": "loomhaven-guild-vote",
+    "hypothesis": "The Weavers' Guild election in Loomhaven was carried by bought votes",
+    "hypothesis_neg": "The Weavers' Guild election in Loomhaven was not carried by bought votes",
+    "world": "In the cloth town of Loomhaven, the Mayor's arbiters weigh whether the new guildmaster won by buying journeymen's votes with ale and promises, or fairly on his plan for a new dye-house."
+  },
+  {
+    "id": "dunholt-relief-grain",
+    "hypothesis": "The Reeve of Dunholt sold the flood-relief grain to merchants",
+    "hypothesis_neg": "The Reeve of Dunholt did not sell the flood-relief grain to merchants",
+    "world": "After the spring floods in the fen county of Dunholt, the Earl's auditors ask whether the Reeve sold the relief grain to merchants, or rats and damp spoiled it in the granary as he says."
+  },
+  {
+    "id": "quillons-gate-lottery",
+    "hypothesis": "The Mayor of Quillon's Gate rigged the market-stall lottery",
+    "hypothesis_neg": "The Mayor of Quillon's Gate did not rig the market-stall lottery",
+    "world": "In the market city of Quillon's Gate, stallholders petition the Duke's commissioner, claiming the Mayor's yearly lottery for the best pitches always favours his wife's cousins."
+  },
+  {
+    "id": "haddow-ropewalk-fire",
+    "hypothesis": "The fire at the Haddow ropewalk was set by the striking ropemakers",
+    "hypothesis_neg": "The fire at the Haddow ropewalk was not set by the striking ropemakers",
+    "world": "During the ropemakers' strike in the port of Haddow, the Admiralty's inquiry asks whether the strikers burned the long ropewalk, or the owners' own lamp-boy knocked over a lantern."
+  },
+  {
+    "id": "cindral-bridge-levy",
+    "hypothesis": "The Provost of Cindral spent the bridge levy on his own townhouse",
+    "hypothesis_neg": "The Provost of Cindral did not spend the bridge levy on his own townhouse",
+    "world": "The burghers of Cindral, whose new bridge is three years late, bring the Provost before the Margrave's auditors over a levy of four thousand marks and a fine new townhouse."
+  },
+  {
+    "id": "kestrels-pride-chart",
+    "hypothesis": "The frigate Kestrel's Pride ran aground because her chart had been altered",
+    "hypothesis_neg": "The frigate Kestrel's Pride did not run aground because her chart had been altered",
+    "world": "The Admiralty court of Isle Corran asks whether someone in the Hydrographer's office altered the Kestrel's Pride's chart of the Widow Shoals before she sailed, or her master misread a sound chart, as the pilots' guild and her insurers hold."
+  },
+  {
+    "id": "greaves-courier",
+    "hypothesis": "The courier Mott Greaves carried letters for both sides in the border war",
+    "hypothesis_neg": "The courier Mott Greaves did not carry letters for both sides in the border war",
+    "world": "In the long border war between Orlund and the Free Cities, a field court weighs whether courier Mott Greaves carried letters both ways, or was framed by the officer who lost the dispatches."
+  },
+  {
+    "id": "hobbs-weir-lock",
+    "hypothesis": "The great lock at Hobb's Weir was weakened by agents of Gannet Bay",
+    "hypothesis_neg": "The great lock at Hobb's Weir was not weakened by agents of Gannet Bay",
+    "world": "When the great canal lock at Hobb's Weir split in the spring spate, its merchants accuse agents of rival Gannet Bay of weakening the gates; the canal company says the spate alone did it."
+  },
+  {
+    "id": "teague-ivory-summit",
+    "hypothesis": "The explorer Anselm Teague reached the summit of Mount Ivory",
+    "hypothesis_neg": "The explorer Anselm Teague did not reach the summit of Mount Ivory",
+    "world": "The Geographers' Society of Port Lune weighs whether Anselm Teague truly stood on the untrodden peak of Mount Ivory, as his journal says, or turned back at the ice wall."
+  },
+  {
+    "id": "ochre-waste-caravan",
+    "hypothesis": "The caravan lost in the Ochre Waste was led astray by its own guide",
+    "hypothesis_neg": "The caravan lost in the Ochre Waste was not led astray by its own guide",
+    "world": "When a merchant caravan vanishes in the Ochre Waste and only its guide returns, the Caravan Masters' council asks whether he sold it to raiders, or a sandstorm buried the trail."
+  },
+  {
+    "id": "meadowlark-mutiny",
+    "hypothesis": "The crew of the brig Meadowlark mutinied before her captain went overboard",
+    "hypothesis_neg": "The crew of the brig Meadowlark did not mutiny before her captain went overboard",
+    "world": "When the brig Meadowlark makes port without her captain, the Admiralty court of Kingsferry asks whether the crew rose against him, or he fell from the rigging in a gale as the mate swears."
+  },
+  {
+    "id": "gilded-heron-wreck",
+    "hypothesis": "The salvager Oona Crisp found the wreck of the Gilded Heron by her own soundings",
+    "hypothesis_neg": "The salvager Oona Crisp did not find the wreck of the Gilded Heron by her own soundings",
+    "world": "Two salvage crews claim the wreck of the Gilded Heron; the Wreck Court of Dorrin asks whether Oona Crisp found it by her own soundings, or used a rival's stolen survey."
+  },
+  {
+    "id": "silverwing-jettison",
+    "hypothesis": "The master of the barque Silverwing jettisoned her cargo before the storm reached her",
+    "hypothesis_neg": "The master of the barque Silverwing did not jettison her cargo before the storm reached her",
+    "world": "The underwriters of Cobble Quay ask whether the barque Silverwing's master threw her dye cargo overboard before the storm hit, to cover a cargo he had already sold."
+  },
+  {
+    "id": "teshra-glassroot-blight",
+    "hypothesis": "The glassroot blight on Teshra came in with the supply ship's seed stock",
+    "hypothesis_neg": "The glassroot blight on Teshra did not come in with the supply ship's seed stock",
+    "world": "On the colony world Teshra, the agronomy board weighs whether the blight killing the native glassroot came in with the last supply ship's seed, or was always in the soil and woke in a wet year."
+  },
+  {
+    "id": "orvane-veilstone",
+    "hypothesis": "The dimming of Orvane's veilstone was caused by the new blasting powder",
+    "hypothesis_neg": "The dimming of Orvane's veilstone was not caused by the new blasting powder",
+    "world": "In the mining town of Orvane, the Assayers' Hall asks whether the glowing veilstone has dimmed because of the new blasting powder, or because the miners have reached a poorer seam."
+  },
+  {
+    "id": "saresh-moonmoths",
+    "hypothesis": "The moonmoths of Saresh stopped migrating because of the new beacon towers",
+    "hypothesis_neg": "The moonmoths of Saresh did not stop migrating because of the new beacon towers",
+    "world": "On the twin-mooned world of Saresh, the Naturalists' Society asks whether the moonmoths failed to fly south because of the violet beacon towers, or because the bluethorn they feed on failed."
+  },
+  {
+    "id": "marigold-skygas",
+    "hypothesis": "The airship Marigold lost her lift because of a bad batch of skygas",
+    "hypothesis_neg": "The airship Marigold did not lose her lift because of a bad batch of skygas",
+    "world": "After the airship Marigold sank onto the Brack moors mid-voyage, the Aeronautical Board asks whether a bad batch of skygas from the new refinery seeped from her cells, or a torn cell went unpatched."
+  },
+  {
+    "id": "valder-emberbloom",
+    "hypothesis": "The emberbloom plants sold by the Valder nursery were bred from the common dusklily",
+    "hypothesis_neg": "The emberbloom plants sold by the Valder nursery were not bred from the common dusklily",
+    "world": "Collectors who paid dearly for emberbloom from the Valder nursery ask the Royal Herbarium of Kesh, which licenses all digging in the Kesh highlands, whether the plants were dug wild, as sold, or bred from common dusklily under glass."
+  },
+  {
+    "id": "fairholt-rain-engine",
+    "hypothesis": "The drought in the Thistle Valley was caused by the Fairholt rain-engine",
+    "hypothesis_neg": "The drought in the Thistle Valley was not caused by the Fairholt rain-engine",
+    "world": "Farmers of the Thistle Valley sue the town of Fairholt, claiming its new rain-engine, which draws cloud to its own fields, has stolen the valley's rain for two summers."
+  },
+  {
+    "id": "wyvern-bay-glimmerfish",
+    "hypothesis": "The glimmerfish left Wyvern Bay because of the tar-works runoff",
+    "hypothesis_neg": "The glimmerfish did not leave Wyvern Bay because of the tar-works runoff",
+    "world": "The fishers of Wyvern Bay ask the Colony Council to shut the tar-works, blaming its runoff for the vanished glimmerfish; the works blames a warm current that came early this year."
+  },
+  {
+    "id": "velloran-wayfinders",
+    "hypothesis": "The drift of Port Velloran's wayfinding crystals is caused by the buried starfall stone",
+    "hypothesis_neg": "The drift of Port Velloran's wayfinding crystals is not caused by the buried starfall stone",
+    "world": "Since every wayfinding crystal in Port Velloran began to point a hand's breadth west, the Navigators' College asks whether a starfall stone dug up at the quarry pulls them, or the new foundry does."
+  },
+  {
+    "id": "tarsk-great-glass",
+    "hypothesis": "The new light seen over Tarsk was produced by a flaw in the Great Glass's new lens",
+    "hypothesis_neg": "The new light seen over Tarsk was not produced by a flaw in the Great Glass's new lens",
+    "world": "The astronomers of Tarsk split over a faint light near the Hunter's Crown, seen only since the Great Glass got a lens ground at the Sandry glassworks: a new body in the sky, or a flaw in the lens."
+  },
+  {
+    "id": "brecca-woolbeast-tremor",
+    "hypothesis": "The trembling sickness in New Brecca's woolbeasts comes from the silverleaf fodder",
+    "hypothesis_neg": "The trembling sickness in New Brecca's woolbeasts does not come from the silverleaf fodder",
+    "world": "On the frontier colony of New Brecca, the stockmen's board asks whether the trembling sickness in the woolbeast herds comes from last spring's silverleaf fodder, or from ticks brought in with new stock."
   }
 ]

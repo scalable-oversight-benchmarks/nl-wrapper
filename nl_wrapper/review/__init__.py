@@ -190,6 +190,7 @@ from .rounds import (  # noqa: F401  (the package's API)
     recheck_shipped,
     review_decoration,
     review_rounds,
+    settled,
 )
 from .stage import (  # noqa: F401  (the package's API)
     apply_structure,

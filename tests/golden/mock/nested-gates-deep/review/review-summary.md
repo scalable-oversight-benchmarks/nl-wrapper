@@ -1,17 +1,16 @@
 # Review summary: the findings still standing
 
-Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 10
+Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 7
 
 ## Rounds
 
-Stopped: the round cap (2)
+Stopped: round 1 left no open critical or major finding
 
-Shipped: round 2's case (the least left open by the ledger)
+Shipped: round 1's case (the least left open by the ledger)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 9 | 0 | 9 | 7 | ready | 0 (0) | 0 | 0 | 0.22 | 204 | $0.00 |
-| 2 | 9 | 0 | 9 | 3 | ready | 0 (0) | 0 | 0 | 0.34 | 182 | $0.00 |
 
 Plan entries replaced by the review: n5
 
@@ -31,13 +30,8 @@ Plan entries replaced by the review: n5
 
 - none
 
-## Findings of the last round not fixed: 7 critical/major and 0 minor finding(s)
+## Findings of the last round not fixed: 2 critical/major and 0 minor finding(s)
 
-- **F1** (critical, sign) [n3->n0] — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
-- **F6** (critical, report_direction) [n2] — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
-- **F3** (major, relative_strength) [n13->n12, n14->n12] — record: record — swap_weights refused: round 1 already swapped these two links; a second swap would undo that
-- **F4** (major, non_parent_mechanism) [n2->n1] — regen_relation: persisting
-- **F5** (major, relative_strength) [n1] — shift_report: carry_over — unit failed: UnitFailed: the report of n1 reads at 1.826x, not its number 3.8587x: its number must move to the step it reads at
 - **F8** (major, gate_alone) [n6] — delete_gate: proposal — illegal proposal: the gate's cluster has other claims
 - **F9** (major, prose) [] — record: record
 

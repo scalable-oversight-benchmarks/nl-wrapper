@@ -10,13 +10,12 @@
  },
  "counts": {
   "by_impact": {
-   "critical": 2,
-   "major": 5
+   "major": 1
   },
-  "disputed": 5,
+  "disputed": 1,
   "not_judged": 0,
   "not_rechecked": 0,
-  "unresolved": 2
+  "unresolved": 0
  },
  "document": "final-graph.json",
  "format": "nl-wrapper/issues",
@@ -61,195 +60,6 @@
     }
    ],
    "id": "I1",
-   "impact": "critical",
-   "items": [
-    {
-     "id": "A0->A1",
-     "source": "A0",
-     "target": "A1",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5774 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.7321 overall.",
-     "type": "link"
-    },
-    {
-     "id": "A0",
-     "text": "claim A0 holds",
-     "type": "claim"
-    },
-    {
-     "id": "A1",
-     "text": "claim A1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I2",
-   "impact": "critical",
-   "items": [
-    {
-     "claim": "A1",
-     "id": "v21",
-     "text": "A1 archive logs A1 report A1 filed. Given this, the odds of the claim move by a factor 0.4286326618088298 given this report.",
-     "type": "report"
-    },
-    {
-     "id": "A1",
-     "text": "claim A1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "report_strength",
-   "status": "unresolved",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I3",
-   "impact": "major",
-   "items": [
-    {
-     "id": "B2->C2",
-     "source": "B2",
-     "target": "C2",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.4142 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.7071 overall.",
-     "type": "link"
-    },
-    {
-     "id": "C1->C2",
-     "source": "C1",
-     "target": "C2",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-     "type": "link"
-    },
-    {
-     "id": "B2",
-     "text": "claim B2 holds",
-     "type": "claim"
-    },
-    {
-     "id": "C2",
-     "text": "claim C2 holds",
-     "type": "claim"
-    },
-    {
-     "id": "C1",
-     "text": "claim C1 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "cause_order",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Automated check",
-     "text": "The link account reads as moderate; the number behind it is powerful."
-    },
-    {
-     "label": "Number",
-     "text": "powerful"
-    },
-    {
-     "label": "Read as",
-     "text": "moderate"
-    },
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I4",
-   "impact": "major",
-   "items": [
-    {
-     "id": "A1->A2",
-     "source": "A1",
-     "target": "A2",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
-     "type": "link"
-    },
-    {
-     "id": "A1",
-     "text": "claim A1 holds",
-     "type": "claim"
-    },
-    {
-     "id": "A2",
-     "text": "claim A2 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "link_strength",
-   "note": "8 judgments call it a defect, 4 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I5",
-   "impact": "major",
-   "items": [
-    {
-     "id": "A0",
-     "text": "claim A0 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "starting_credence",
-   "note": "3 judgments call it a defect, 2 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I6",
    "impact": "major",
    "items": [
     {
@@ -259,43 +69,6 @@
     }
    ],
    "kind": "gate_alone",
-   "note": "6 judgments call it a defect, 4 do not.",
-   "status": "disputed",
-   "summary": "(mock)"
-  },
-  {
-   "details": [
-    {
-     "label": "Why it misleads",
-     "text": "(mock)"
-    },
-    {
-     "label": "Words at fault",
-     "text": "(mock)"
-    }
-   ],
-   "id": "I7",
-   "impact": "major",
-   "items": [
-    {
-     "id": "C3->C2",
-     "source": "C3",
-     "target": "C2",
-     "text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4472 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2361 overall.",
-     "type": "link"
-    },
-    {
-     "id": "C3",
-     "text": "claim C3 holds",
-     "type": "claim"
-    },
-    {
-     "id": "C2",
-     "text": "claim C2 holds",
-     "type": "claim"
-    }
-   ],
-   "kind": "missing_mechanism",
    "note": "3 judgments call it a defect, 2 do not.",
    "status": "disputed",
    "summary": "(mock)"
@@ -311,7 +84,7 @@
   },
   "cause_order": {
    "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": false,
    "title": "Cause order"
@@ -416,14 +189,14 @@
   },
   "link_strength": {
    "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
-   "found": 2,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Link strength"
   },
   "missing_mechanism": {
    "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
-   "found": 1,
+   "found": 0,
    "group": "soundness",
    "repaired": true,
    "title": "Link mechanism"
@@ -458,7 +231,7 @@
   },
   "report_strength": {
    "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Report strength"
@@ -486,7 +259,7 @@
   },
   "starting_credence": {
    "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
-   "found": 1,
+   "found": 0,
    "group": "numbers",
    "repaired": true,
    "title": "Starting credence"

@@ -940,10 +940,10 @@
     "items": [
      "n11->n0"
     ],
-    "outcome": "fixed",
-    "reason": "",
+    "outcome": "carry_over",
+    "reason": "unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
     "severity": "critical",
-    "status": "committed"
+    "status": "carry_over"
    },
    {
     "action": "shift_weight",
@@ -960,7 +960,7 @@
     "status": "committed"
    },
    {
-    "action": null,
+    "action": "swap_weights",
     "amendment": "",
     "category": "relative_strength",
     "confirmation": "confirmed 2 of 2",
@@ -969,10 +969,10 @@
      "n1->n2",
      "n3->n2"
     ],
-    "outcome": "record",
-    "reason": "swap_weights refused: round 1 already swapped these two links; a second swap would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "regen_relation",
@@ -997,13 +997,13 @@
     "items": [
      "n1"
     ],
-    "outcome": "carry_over",
-    "reason": "unit failed: UnitFailed: the report of n1 reads at 3.682x, not its number 9.4441x: its number must move to the step it reads at",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "major",
-    "status": "carry_over"
+    "status": "committed"
    },
    {
-    "action": null,
+    "action": "flip_report",
     "amendment": "",
     "category": "report_direction",
     "confirmation": "confirmed 2 of 2",
@@ -1011,10 +1011,10 @@
     "items": [
      "n2"
     ],
-    "outcome": "record",
-    "reason": "flip_report refused: round 1 already flipped it; a second flip would undo that",
+    "outcome": "fixed",
+    "reason": "",
     "severity": "critical",
-    "status": "record"
+    "status": "committed"
    },
    {
     "action": "rewrite_claim",
@@ -1069,6 +1069,20 @@
     "reason": "",
     "severity": "major",
     "status": "record"
+   },
+   {
+    "action": "regen_relation",
+    "amendment": "",
+    "category": "sign",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F1",
+    "items": [
+     "n11->n0"
+    ],
+    "outcome": "fixed",
+    "reason": "after flip_sign failed: unit failed: UnitFailed: the review so far moves the hypothesis's full-reveal credence 0.436 -> 0.706 (1.63 bits > 1.5)",
+    "severity": "critical",
+    "status": "committed"
    }
   ],
   "verdict": "ready"
@@ -1352,19 +1366,19 @@
  },
  "review": {
   "carried_over": 1,
-  "committed": 13,
+  "committed": 8,
   "findings": {
    "critical_major": 9,
    "minor": 0
   },
-  "rounds": 2,
-  "shipped_round": 2,
+  "rounds": 1,
+  "shipped_round": 1,
   "step1_verdict": "not_ready",
-  "stopped": "the round cap (2)",
+  "stopped": "round 1 left no open critical or major finding",
   "usage": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 462,
+   "calls": 237,
    "cost": 0.0,
    "in": 0,
    "out": 0

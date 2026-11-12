@@ -2541,29 +2541,42 @@ def test_the_next_round_reads_a_refusals_suggested_change():
 
 
 @needs_pf
-def test_the_rounds_always_run_to_the_cap(plain_run, tmp_path):
-    """D-173 (user, 2026-11-10): no early stop. A case the cold read finds
-    clean after round 1, with no confirmed finding left, still gets its
-    second round; the last round's cold read after the edits is the high
-    one (COLD_KIND_LAST)."""
+def test_the_rounds_run_to_the_cap_unless_a_round_leaves_nothing_open(plain_run, tmp_path,
+                                                                        monkeypatch):
+    """D-173 (user, 2026-11-10): nothing ends the rounds early, with one
+    exception since D-216 (user, 2026-11-13): a round whose ledger leaves no
+    open critical or major finding. With that set aside every round runs,
+    and the last round's cold read after the edits is the high one
+    (COLD_KIND_LAST); with it, the clean case ends after round 1, whose
+    reads were all of the first kind."""
     doc = (plain_run / DOCUMENT_FILE).read_text()
+    two = R.COLD_READINGS
     client, calls = _rounds_client(doc, final_finding=False)
     res = R.review_folder(plain_run, client, out=tmp_path / "rv", log=lambda *_: None)
+    assert [r["round"] for r in res["review"]["rounds"]] == [1]
+    assert res["review"]["stopped"] == "round 1 left no open critical or major finding"
+    kinds = [c[0] for c in calls]
+    assert kinds.count(R.COLD_KIND) == 2 * two and kinds.count(R.COLD_KIND_LAST) == 0
+    _patch(monkeypatch, "settled", lambda res, ledger: False)
+    client, calls = _rounds_client(doc, final_finding=False)
+    res = R.review_folder(plain_run, client, out=tmp_path / "rv2", log=lambda *_: None)
     assert [r["round"] for r in res["review"]["rounds"]] == [1, 2]
     assert res["review"]["stopped"] == "the round cap (2)"
     kinds = [c[0] for c in calls]
-    two = R.COLD_READINGS
     assert kinds.count(R.COLD_KIND) == 2 * two and kinds.count(R.COLD_KIND_LAST) == two
     assert not hasattr(R, "stop_reason")
 
 
 @needs_pf
-def test_the_best_rounds_case_ships_not_the_last(plain_run, tmp_path):
+def test_the_best_rounds_case_ships_not_the_last(plain_run, tmp_path, monkeypatch):
     """D-174 (user, 2026-11-10): round 2 can leave the case worse than round
     1 (4 of 6 measured reviews did). The case of the round whose cold read
     left the fewest confirmed critical/major findings ships, with that
-    round's edits only; the later rounds stay on record."""
+    round's edits only; the later rounds stay on record. (The stop of D-216
+    is set aside: here round 1 leaves nothing open and would end the
+    review.)"""
     from nl_wrapper.client import LLMClient
+    _patch(monkeypatch, "settled", lambda res, ledger: False)
     from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
     doc = (plain_run / DOCUMENT_FILE).read_text()
     base = oracle_mock(json.loads(doc))
@@ -2883,13 +2896,15 @@ def test_a_reworded_claims_report_that_misses_its_number_is_written_anew(plain_r
     ("fixed", {"fixed", "persisting"}, "edited, and judged fixed"),
     ("down", {"committed", "persisting"}, "edited; not judged since")])
 def test_a_rounds_edits_are_labelled_by_their_verdicts(plain_run, tmp_path, verdict, labels,
-                                                      told):
+                                                      told, monkeypatch):
     """D-182, D-184, D-185: an edit's label is the edit gate's verdict as
     the round's ledger holds it: fixed, persisting, or committed when no
     judge answered. The round makes no re-check call of its own. The
     round's report, its files and the next round's reviewer read the same
-    label; never one reading's silence. A resume makes no call."""
+    label; never one reading's silence. A resume makes no call. (Both
+    rounds run: the stop of D-216 is set aside.)"""
     from nl_wrapper.client import LLMClient
+    _patch(monkeypatch, "settled", lambda res, ledger: False)
     doc = (plain_run / DOCUMENT_FILE).read_text()
     base, calls = oracle_mock(json.loads(doc)), []
 
@@ -3010,6 +3025,42 @@ def test_a_review_resumes_when_only_the_pipelines_notes_changed(plain_run, tmp_p
     R.review_folder(folder, client, out=out, log=lines.append, rounds=1, resume=True)
     assert any("reused from saved progress" in str(x) for x in lines), lines[-5:]
     assert not [c for c in calls[n:] if c[0].startswith("review")], calls[n:]
+
+
+@needs_pf
+def test_a_round_that_leaves_no_open_critical_or_major_ends_the_review(plain_run, tmp_path,
+                                                                       monkeypatch):
+    """D-216 (the user, 2026-11-13): "stopping review rounds when a round
+    ends with 0 major or critical findings is good enough." The count is
+    the round's ledger (unresolved or not re-checked; disputed ones and
+    minors do not keep it going). A round whose cold read failed knows
+    none of its own findings and never ends the review (the next test: the
+    same case, the same mock, runs to its cap)."""
+    from nl_wrapper.client import LLMClient
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+
+    def run(name, rounds):
+        lines = []
+        res = R.review_folder(plain_run, LLMClient(mock=oracle_mock(json.loads(doc))),
+                              out=tmp_path / name, log=lines.append, rounds=rounds)
+        return res, res["review"], lines
+    # the oracle's edits mend what its review finds: round 1 leaves nothing open
+    res, rv, lines = run("stop", 3)
+    assert [r["round"] for r in rv["rounds"]] == [1] and rv["shipped_round"] == 1
+    assert (rv["rounds"][0]["open"]["critical"], rv["rounds"][0]["open"]["major"]) == (0, 0)
+    assert rv["stopped"] == "round 1 left no open critical or major finding"
+    assert any("stopped after round 1" in ln for ln in lines)
+    assert not rv["later_rounds"] and res["qc_report"]["review"]["rounds"] == 1
+    # the cap's own round is the cap's
+    assert run("cap", 1)[1]["stopped"] == "the round cap (1)"
+    # one open major keeps it going; disputed ones and minors alone do not
+    # (open: critical, major, disputed critical or major, no impact, minor)
+    _patch(monkeypatch, "open_counts", lambda ledger: (0, 0, 2, 0, 5))
+    assert len(run("disputed", 2)[1]["rounds"]) == 1
+    _patch(monkeypatch, "open_counts", lambda ledger: (0, 1, 0, 0, 0))
+    res, rv, _ = run("major", 3)
+    assert [r["round"] for r in rv["rounds"]] == [1, 2, 3]
+    assert rv["stopped"] == "the round cap (3)"
 
 
 @needs_pf

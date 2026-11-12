@@ -1,17 +1,16 @@
 # Review summary: the findings still standing
 
-Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 8
+Verdict (the shipped round's cold review): **ready** · issues: 0 · edits committed: 5
 
 ## Rounds
 
-Stopped: the round cap (2)
+Stopped: round 1 left no open critical or major finding
 
-Shipped: round 2's case (the least left open by the ledger)
+Shipped: round 1's case (the least left open by the ledger)
 
 | round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left (confirmed) | minor left | issues | bits moved (total) | calls | cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 7 | 0 | 7 | 5 | ready | 0 (0) | 0 | 0 | 0.78 | 55 | $0.00 |
-| 2 | 7 | 0 | 7 | 3 | ready | 0 (0) | 0 | 0 | 0.69 | 36 | $0.00 |
 
 ## The cold review of the shipped graph (rubric Part A, no pipeline findings): 0 critical/major and 0 minor finding(s)
 
@@ -29,11 +28,8 @@ Shipped: round 2's case (the least left open by the ledger)
 
 - none
 
-## Findings of the last round not fixed: 6 critical/major and 0 minor finding(s)
+## Findings of the last round not fixed: 3 critical/major and 0 minor finding(s)
 
-- **F1** (critical, sign) [v0->v5] — record: record — flip_sign refused: round 1 already flipped it; a second flip would undo that
-- **F5** (critical, report_direction) [v1] — record: record — flip_report refused: round 1 already flipped it; a second flip would undo that
-- **F4** (major, relative_strength) [v0] — shift_report: carry_over — unit failed: UnitFailed: the report of v0 reads at 3.0x, not its number 7.0286x: its number must move to the step it reads at
 - **F6** (major, gate_alone) [v4] — delete_gate: proposal — legal proposal
 - **F6** (major, gate_alone) [v4] — regen_gate_text: persisting
 - **F7** (major, prose) [] — record: record

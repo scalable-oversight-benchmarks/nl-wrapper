@@ -68,14 +68,6 @@
   "review:edits",
   "",
   "ab88d13c2b19",
-  "12a9899c6b01",
-  "e16787853b04"
- ],
- [
-  "edge_reasons",
-  "review:edits",
-  "",
-  "ab88d13c2b19",
   "4015419915c1",
   "e16787853b04"
  ],
@@ -149,14 +141,6 @@
   "",
   "e3e875c772ba",
   "2dc6a2fee910",
-  "f87fb38f6a39"
- ],
- [
-  "gate_texts",
-  "review:edits",
-  "",
-  "e3e875c772ba",
-  "a2307a3f6c75",
   "f87fb38f6a39"
  ],
  [
@@ -422,14 +406,6 @@
   "4ca9a4481760",
   "2a74001ed502",
   "5375f87b0c7c"
- ],
- [
-  "qc_evidence",
-  "review:edits",
-  "",
-  "85fb38166c0b",
-  "215d75d16e33",
-  "f3d331db3e2b"
  ],
  [
   "qc_evidence",
@@ -832,14 +808,6 @@
   "fa7df3bf5e6b"
  ],
  [
-  "review",
-  "review:1",
-  "",
-  "36f8f45c407f",
-  "57965394d86b",
-  "8bdd99986a31"
- ],
- [
   "review_cold",
   "review:1",
   "",
@@ -869,22 +837,6 @@
   "",
   "3dd7101c77a0",
   "301544858a1e",
-  "b7c0dbbbb450"
- ],
- [
-  "review_cold_last",
-  "review:cold",
-  "",
-  "3dd7101c77a0",
-  "36c0f5a2512d",
-  "b7c0dbbbb450"
- ],
- [
-  "review_cold_last",
-  "review:cold",
-  "",
-  "3dd7101c77a0",
-  "36c0f5a2512d",
   "b7c0dbbbb450"
  ],
  [
@@ -1001,118 +953,6 @@
  ],
  [
   "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "0bf95a2c680d",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "0bf95a2c680d",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "3b7cfe22e871",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "3b7cfe22e871",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "621c25f56960",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "621c25f56960",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "873b2e810c05",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "873b2e810c05",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "8f8645a53b75",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "8f8645a53b75",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "a35b95a6e137",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "a35b95a6e137",
-  "1305c91409b6"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "fb8ed2e1543c",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:1",
-  "",
-  "173b96ef2838",
-  "fb8ed2e1543c",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
   "review:gate",
   "",
   "164e10842772",
@@ -1206,78 +1046,6 @@
   "164e10842772",
   "de417d3d6f2c",
   "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "173b96ef2838",
-  "57a15a090d83",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "173b96ef2838",
-  "57a15a090d83",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "173b96ef2838",
-  "b5799349765a",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "173b96ef2838",
-  "b5799349765a",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "173b96ef2838",
-  "e069afe98f92",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:gate",
-  "",
-  "173b96ef2838",
-  "e069afe98f92",
-  "469a66e03bbc"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "3250d0b729a8",
-  "814b4dc3dc27",
-  "d5545408671f"
- ],
- [
-  "review_confirm",
-  "review:recheck",
-  "",
-  "3250d0b729a8",
-  "814b4dc3dc27",
-  "d5545408671f"
- ],
- [
-  "review_edit",
-  "review:edits",
-  "",
-  "d0be148edb9e",
-  "018e92d9e665",
-  "7c501b202bd0"
  ],
  [
   "review_edit",
@@ -1286,14 +1054,6 @@
   "d0be148edb9e",
   "0d57f39f2416",
   "7c501b202bd0"
- ],
- [
-  "review_edit",
-  "review:edits",
-  "",
-  "d0be148edb9e",
-  "253e49448fc2",
-  "0902bc093a78"
  ],
  [
   "review_edit",
@@ -1318,70 +1078,6 @@
   "d0be148edb9e",
   "860876dcd2ea",
   "ec343afb4c10"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "388512777c90",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "388512777c90",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "8cacc1ccb21b",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "8cacc1ccb21b",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "b5e9bee09277",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "b5e9bee09277",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "d3d5c45174d4",
-  "9de4090412b8"
- ],
- [
-  "review_permission",
-  "review:permission",
-  "",
-  "d5bf342e532c",
-  "d3d5c45174d4",
-  "9de4090412b8"
  ],
  [
   "review_permission",
