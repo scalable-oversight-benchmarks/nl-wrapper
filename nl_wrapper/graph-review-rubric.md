@@ -303,8 +303,11 @@ not state, and that fact contradicts nothing, it is minor.
       two claims;
     - a report on a definition's whole observes the whole, never its parts
       one by one: an observation that names or lists the parts shows each
-      part's own fact. Some other consequence of the whole being true
-      serves as its report;
+      part's own fact. Its report shows something that follows once the
+      whole is true, never a step, test or condition on the way to it; and
+      the whole's starting text gives it no term or condition its own words
+      do not state. Either would read as one more thing the whole needs
+      beyond its parts;
     - reports must not depend on each other;
     - its effect sentence adds no fact of the case (A4). A circumstance the
       observation does not state ("the town offers no other lodging") is an

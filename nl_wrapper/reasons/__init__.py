@@ -58,6 +58,7 @@ from .assembly import (  # noqa: F401  (the package's API)
     split_factor_relation,
     strip_blurb_frame,
     unframed,
+    whole_line,
 )
 from .credence import (  # noqa: F401  (the package's API)
     CREDENCE_SYSTEM,

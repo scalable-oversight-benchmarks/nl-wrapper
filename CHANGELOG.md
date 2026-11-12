@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Writers (minor, prompt changes, D-223): the starting-text writer and
+  the report writer are told, in their message, when their claim is a
+  DEFINITION'S WHOLE, with its rule (all of its parts, or any one) and
+  the parts. Neither was told before. The starting-text writer's new
+  rule: the reason is how seldom or how often all that the claim names
+  comes together, and it gives the claim no term, step, test or
+  condition its own words do not state. The report writer's rule on a
+  whole's report now says what serves: something that FOLLOWS once the
+  whole holds, never a step, test or condition on the way to it. The
+  review rubric's line on a whole's report (A6.12) says the same of both
+  texts. On a real run a whole's starting text ("strict terms that few
+  satisfy") and its report (a bond and an oath, "the steps a moot asks")
+  each gave the whole a requirement beyond its parts: a critical finding
+  that five review rounds could not mend. Not yet seen on a run.
 - Review (minor, a default changes, D-222): `stage3.rounds` defaults to 3
   (was 2). A round that leaves no open critical or major finding still
   ends the review (D-216), so the third round runs only where the second

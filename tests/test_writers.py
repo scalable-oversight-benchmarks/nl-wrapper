@@ -732,3 +732,52 @@ def test_an_annotation_retry_keeps_a_kept_proposition_and_its_clauses_together()
     props, rel = run("The mill wheel should turn", good)    # refused: its clauses go too
     assert props["b"] == "The harbour gate was closed at dusk"
     assert "Return the whole output for this claim again" in users[1]
+
+
+def test_a_definitions_whole_is_marked_for_its_starting_text_and_its_report():
+    """D-223 (the single-graph test, 2026-11-13): a whole's starting text
+    spoke of "strict terms few satisfy" and its report of "the steps a moot
+    asks", so a judge who knew every part still held the whole open, and
+    neither writer had been told its claim was a definition's whole. Both
+    are told now, in their message, with the rule and the parts; a claim
+    that is no whole gets no such line, and its causes are listed as
+    before. Each writer's rules say what the whole's text may not add."""
+    from nl_wrapper.schemas import BlurbList, EvidenceList
+    g = {"nodes": [{"id": i, "credence": 0.4} for i in ("a", "b", "c", "w", "v")],
+         "edges": [{"source": "a", "target": "b", "up": 3.0, "down": 1 / 3.0}],
+         "conjunctions": [{"target": "w", "sources": ["a", "c"], "operator": "and"},
+                          {"target": "v", "sources": ["a", "c"], "operator": "or"}],
+         "evidence": {k: {"p_if": 0.8, "factor": 3.0} for k in ("b", "w")}}
+    gl = {i: f"claim {i} holds" for i in ("a", "b", "c", "w", "v")}
+    topic = SimpleNamespace(world="a river kingdom")
+    seen = {}
+
+    def stub(kind, schema, system, user):
+        seen.setdefault(kind, []).append((system, user))
+        return (BlurbList(blurbs=[]) if kind == "prior_blurbs"
+                else EvidenceList(evidence=[]))
+    c = LLMClient(mock=stub)
+    internal = reasons.internal_ids(g)
+    line = ("it is a DEFINITION'S WHOLE: it holds exactly when ALL of these parts hold, "
+            'and needs nothing more: "claim a holds"; "claim c holds"')
+    for nid in ("w", "v", "b"):
+        seen.clear()
+        reasons.claim_blurb(c, g, nid, gl, topic, internal=internal)
+        system, user = seen["prior_blurbs"][0]
+        assert "A DEFINITION'S WHOLE. When the message marks the claim" in system
+        assert "DEFINITION'S WHOLE" not in system.split("Return the text keyed")[1]
+        if nid == "w":
+            assert line + " (the stance takes none of these as given)" in user
+            assert "its listed causes" not in user
+        elif nid == "v":
+            assert "holds exactly when ANY ONE of these parts holds, and needs" in user
+        else:
+            assert "DEFINITION'S WHOLE" not in user and "its listed causes" in user
+    for nid in ("w", "b"):
+        seen.clear()
+        reasons.claim_evidence(c, g, nid, gl, topic)
+        system, user = seen["evidence"][0]
+        assert "shows something that FOLLOWS once the whole holds" in system
+        assert "never a step, test or condition" in system
+        assert (line in user) is (nid == "w")
+    assert reasons.whole_line(g, "b", gl) is None

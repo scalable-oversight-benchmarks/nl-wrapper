@@ -176,6 +176,21 @@ def blurb_eligible(node):
     return not pf_core.is_axiom(node)
 
 
+def whole_line(graph, nid, glossary):
+    """The line that tells a writer its claim is a definition's whole, with
+    the rule and the parts (None for any other claim, D-223). The whole's
+    own texts, its starting text and its report, must give it nothing its
+    parts do not: each writer's rules say how."""
+    for c in graph.get("conjunctions") or []:
+        if c.get("operator") and c["target"] == nid:
+            rule = ("ANY ONE of these parts holds" if c["operator"] == "or"
+                    else "ALL of these parts hold")
+            parts = "; ".join(f'"{glossary[k]}"' for k in c["sources"] if k in glossary)
+            return (f"      it is a DEFINITION'S WHOLE: it holds exactly when {rule}, "
+                    f"and needs nothing more: {parts}")
+    return None
+
+
 def internal_ids(graph):
     """Node ids with at least one incoming edge or conjunction feed — the
     OUTCOMES the case gives causes for; the rest are roots. The blurb

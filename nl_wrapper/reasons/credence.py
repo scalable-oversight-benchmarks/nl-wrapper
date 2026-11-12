@@ -11,6 +11,7 @@ from .assembly import (
     fill_blurb,
     revision_lines,
     strip_blurb_frame,
+    whole_line,
 )
 from .relations import (
     FEW_DATES_RULE,
@@ -69,6 +70,13 @@ Rules:
     states (no "the night was clear", no "the auditors already had
     doubts"): such a detail is evidence the case never put on file. The
     case's setting, as the World line below states it, is fair ground.
+  - A DEFINITION'S WHOLE. When the message marks the claim as a
+    definition's whole, the claim holds exactly when its listed parts do,
+    and needs nothing more. The reason is how seldom, or how often, all
+    that the claim itself names comes together in a world like this one.
+    It never gives the claim a term, step, test or condition that the
+    claim's own words do not state ("boards set strict terms that few
+    ever meet" adds terms to it).
   - GIVE A REASON. A text that only states its band ("very unlikely,
     starting out") is rejected: say why the claim starts where it does.
 """ + "\n".join([PLAIN_LANGUAGE_RULE, ONE_WORLD_RULE, FEW_DATES_RULE, RESERVED_CREDENCE_RULE]) + """
@@ -107,7 +115,11 @@ def claim_blurb(client, graph, nid, glossary, topic, *,
         lines.append(f"  - {nid} (starting credence "
                      f"\"{C.credence_to_phrase(prior)}\"): "
                      f"\"{glossary[nid]}\"")
-        if nid in internal and causes.get(nid):
+        whole = whole_line(graph, nid, glossary)
+        if whole:
+            # its parts are not causes: the claim is settled by them (D-223)
+            lines.append(whole + " (the stance takes none of these as given)")
+        elif nid in internal and causes.get(nid):
             cause_txt = "; ".join(f"\"{glossary[k]}\"" for k in causes[nid]
                                   if k in glossary)
             lines.append(f"      its listed causes (the stance must NOT rest "

@@ -4,7 +4,13 @@ it does to the claim's odds), and its assembly and checks."""
 from .. import calibration as C
 from .. import describe
 from ..qc.geometry import claim_marks, linked_claims
-from .assembly import normalize_clause, restates_its_claim, revision_lines, unframed
+from .assembly import (
+    normalize_clause,
+    restates_its_claim,
+    revision_lines,
+    unframed,
+    whole_line,
+)
 from .relations import (
     FEW_DATES_RULE,
     ONE_WORLD_RULE,
@@ -106,10 +112,13 @@ Rules:
   - THIS CLAIM ONLY. The report never cites, presupposes or leans on any
     other claim of the case, above all those listed against it (its
     causes and effects, the parts or whole of a definition it belongs to,
-    the gates on its links). The report on a definition's whole reads on
-    the whole: it never names or lists the whole's parts one by one, which
-    would show each part's own fact. Some other consequence of the whole
-    holding serves.
+    the gates on its links). The report on a definition's whole (the
+    message marks one) reads on the whole: it never names or lists the
+    whole's parts one by one, which would show each part's own fact. It
+    shows something that FOLLOWS once the whole holds (what is then done,
+    issued or seen because of it), never a step, test or condition on the
+    way to the whole: such a step reads as one more thing the whole needs
+    beyond its parts.
   - SETTLED-CLAIM TEST. Suppose the claim is known true, then known false:
     either way your report tells a reader nothing more about any other
     claim — above all the question in dispute (marked in the list of the
@@ -253,6 +262,9 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
     for nid in eligible:
         base.append(f"  - {nid}: \"{glossary[nid]}\"")
         base.append(f"      {evidence_factor_line(ev[nid])}")
+        whole = whole_line(graph, nid, glossary)
+        if whole:
+            base.append(whole)
         linked = [k for k in links.get(nid, []) if k in glossary]
         if linked:
             base.append("      other claims it must NOT lean on: "
