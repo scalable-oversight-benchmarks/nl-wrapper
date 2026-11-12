@@ -334,8 +334,16 @@ def _record_for(recs, probe):
     report went to an earlier record a later reading had widened to three
     reports; by items alone a re-check went to an older record that had
     once held a finding on the same items, and the finding it judged
-    stayed "not re-checked" (nested-1008, 2026-11-11, twice)."""
-    same = [r for r in recs if _same(r["_probe"], probe)]
+    stayed "not re-checked" (nested-1008, 2026-11-11, twice).
+
+    A record is first matched by the finding it holds NOW. When none
+    matches, by any finding it held: readings name one defect by different
+    items (a definition by its report in one reading, by its part links in
+    the next), and matched by the latest wording alone the second opened a
+    record of its own, so one critical defect counted as two and the round
+    lost its place to a worse one (D-225)."""
+    same = ([r for r in recs if _same(r["_probe"], probe)]
+            or [r for r in recs if any(_same(p, probe) for p in r["_probes"])])
     raw = frozenset(probe["raw"])
     for pick in (lambda r: (raw, probe["words"]) in r["_held"],
                  lambda r: frozenset(r["_probe"]["raw"]) == raw,
@@ -428,7 +436,7 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
             continue              # a re-check of a finding this case never had
         if rec is None:
             rec = {"kind": kind, "_probe": probe, "_f": f, "_current": current,
-                   "_held": set(), "judgments": [], "attempts": []}
+                   "_held": set(), "_probes": [], "judgments": [], "attempts": []}
             if made_for:
                 rec["_made"] = (f"Made by round {v}'s edit for {made_for}, which was kept: "
                                 f"it fixed a graver finding.")
@@ -437,12 +445,13 @@ def review_records(documents, rounds, shipped, cold_confs=None, rechecks=None):
             # the latest reading, of the shipped text when there is one
             rec.update(kind=kind, _f=f, _probe=probe, _current=current)
         rec["_held"].add((frozenset(probe["raw"]), probe["words"]))
+        rec["_probes"].append(probe)
         rec["judgments"] += _voices(reader, ref, f, c, current, v)
         if attempt and attempt["round"] <= shipped:
             rec["attempts"].append(attempt)
     for rec in out:
         f = rec.pop("_f")
-        rec.pop("_probe"), rec.pop("_current"), rec.pop("_held")
+        rec.pop("_probe"), rec.pop("_current"), rec.pop("_held"), rec.pop("_probes")
         # the finding as its latest reading stated it: what a re-check asks
         rec["finding"] = {k: f.get(k) for k in ("severity", "category", "items",
                                                  "why_it_misleads", "quote")}

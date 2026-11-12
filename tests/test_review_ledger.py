@@ -134,6 +134,37 @@ def test_two_findings_are_one_only_when_ones_items_are_all_the_others(decorated)
 
 
 @needs_pf
+def test_a_defect_named_by_other_items_joins_the_record_that_held_it(decorated):
+    """D-225 (the 5-round review, 2026-11-13): readings named one
+    definition defect by its report, then by its report and part links,
+    then by its part links alone. The last matched no record's LATEST
+    finding (a report on one side, part links on the other), so it opened a
+    second record: one critical defect counted twice, and round 3 lost its
+    place to round 2. A finding that matches no record's latest finding
+    joins the record that HELD a finding it is one defect with. Two
+    findings that share one item and each name another are still two."""
+    i, d0 = decorated
+    A, B, C, H = (i[k] for k in "ABCH")
+    one, two, three = f"{A}->{H}", f"{B}->{H}", f"{C}->{H}"
+    conf = {"F1": _conf(True, 2, 2, "critical")}
+
+    def rnd(items, **kw):
+        return _round([_f("F1", "critical", "mechanism", items)], conf, **kw)
+    # three rounds on an unchanged case: by one link; by both; by the other
+    recs = L.review_records([d0] * 4, [rnd([one]), rnd([one, two], reused=True),
+                                       rnd([two], reused=True)], 3, [None] * 3)
+    assert len(recs) == 1 and len(recs[0]["judgments"]) == 6
+    assert [x["id"] for x in recs[0]["items"] if x["type"] != "claim"] == [two]
+    # the latest wording still wins where it matches: nothing changes there
+    recs = L.review_records([d0] * 3, [rnd([one]), rnd([one, two], reused=True)], 2, [None] * 2)
+    assert len(recs) == 1
+    # and a finding no record ever held opens its own
+    recs = L.review_records([d0] * 3, [rnd([one, two]), rnd([two, three], reused=True)], 2,
+                            [None] * 2)
+    assert len(recs) == 2
+
+
+@needs_pf
 def test_a_later_rounds_reading_of_an_unchanged_text_counts_for_the_shipped_case(decorated):
     """The case of round 1 ships; round 2 read on. Its finding on a text
     round 2 never changed is the shipped case's too; its finding on a text
@@ -313,27 +344,24 @@ def test_a_re_check_reaches_the_record_whose_finding_it_asks_about(decorated):
     had each held a finding on the same items, the older one from a reading
     it has since moved on from. The shipped case's re-check of the newer
     record's finding went to the older one, and the finding it judged
-    stayed "not re-checked". A verdict goes to the record that holds that
-    very finding, items and words."""
+    stayed "not re-checked". Since D-225 the second record is never
+    opened: a finding on items a record HELD joins that record, so the
+    re-check has one record to reach."""
     i, d0 = decorated
     A, B, G, H = (i[k] for k in "ABGH")
     one, two, three = f"{A}->{H}", f"{B}->{H}", f"{G}->{H}"
-    fs = [_f("F1", "major", "mechanism", [one, two]),     # the older record holds [one, two]
+    fs = [_f("F1", "major", "mechanism", [one, two]),     # the record holds [one, two]
           _f("F2", "major", "mechanism", [one]),          # ... and moves on: [one],
           _f("F3", "major", "mechanism", [one, three]),   # then [one, three]
-          _f("F4", "major", "mechanism", [one, two]),     # a record of its own: [one, two]
-          _f("F5", "major", "mechanism", [one])]          # the older one is back at [one]
+          _f("F4", "major", "mechanism", [one, two]),     # once a record of its own
+          _f("F5", "major", "mechanism", [one])]
     round1 = _round(fs, {f["id"]: _conf(True, 2, 2, "major") for f in fs})
     recs = L.review_records([d0, d0], [round1], 1, [{}])
-    newer = next(r for r in recs if r["finding"]["why_it_misleads"] == "F4 misleads.")
-    older = next(r for r in recs if r is not newer)
-    assert len(recs) == 2 and len(newer["judgments"]) == 2
-    gone = [{"finding": newer["finding"], "conf": _conf(False, 0, 2)}]
+    assert len(recs) == 1 and len(recs[0]["judgments"]) == 10
+    asked = dict(_f("F4", "major", "mechanism", [one, two]))
+    gone = [{"finding": asked, "conf": _conf(False, 0, 2)}]
     recs = L.review_records([d0, d0], [round1], 1, [{}], [gone])
-    newer = next(r for r in recs if r["finding"]["why_it_misleads"] == "F4 misleads.")
-    older = next(r for r in recs if r is not newer)
-    assert newer["judgments"][-1]["kind"] == "recheck"
-    assert not any(j["kind"] == "recheck" for j in older["judgments"])
+    assert len(recs) == 1 and recs[0]["judgments"][-1]["kind"] == "recheck"
 
 
 @needs_pf

@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a fix that can change which round ships, D-225): the
+  ledger no longer counts one defect twice when readings name it by
+  different items. A finding that matches no record's latest finding now
+  joins the record that HELD a finding it is one defect with; before, it
+  opened a second record. On a real 5-round review a definition defect
+  named by its report in one reading and by its part links in the next
+  became two critical records, and the round with fewer open findings
+  (1 critical, 0 major) lost to an earlier one (1 critical, 2 major)
+  because it was counted as 2 critical. The issues file and the counts in
+  `review-summary.json` can differ for a case where this happened.
 - Review (minor, a rule and the rubric change, D-224): a MINOR finding
   may take a number edit when it is a `shift_weight` or `shift_report`
   of exactly ONE scale step: a link or a report whose text reads one
