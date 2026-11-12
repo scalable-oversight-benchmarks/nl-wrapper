@@ -690,13 +690,14 @@ the one link it is for. Record a critical or major gate finding only when
 step 1 has been tried on that gate and did not hold. For a gate claim,
 these steps come before the last-resort rule below.
 
-Sometimes the gate's fact passes the test and the finding still stands.
-Then suspect another link, anywhere in the case, whose account runs
-through the very thing the gate's fact takes away (the gate moves a
-decision away from the people that account has deciding). The suspected
-link's account is at fault for leaning on the gate, and the gate is not:
-rewrite that account (`regen_relation`) so that it runs another way, as
-the finding's action, or under `also` beside an edit of the gate.
+A finding can put a gate's claim or text in question because of another
+link that the finding names: the two clash (that link's account runs
+through the very thing the gate's fact takes away). The gate is not
+always the one to change. Where the gate's fact passes the test above, it
+is often simpler to rewrite the other link's account (`regen_relation`)
+so that it no longer clashes, as the finding's action, or under `also`
+beside an edit of the gate. Do this only for a link the finding names
+among its items.
 
 A claim rewrite is the last resort among these, chosen only when no
 number, text, gate-text or report edit can carry the fix: every other
