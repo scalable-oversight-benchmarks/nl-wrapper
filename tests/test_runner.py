@@ -366,11 +366,12 @@ def test_the_benchmark_recipe_picks_the_topic_and_framing_by_index(tmp_path):
                          topic={"source": "benchmark", "framing": "benchmark"}))
     assert runner.graph_index(cfg) == 7
     seed, given, negate = runner.resolve_topic(cfg)
-    assert seed == topics.TOPICS[7 % len(topics.TOPICS)] and given is None
+    assert seed == topics.TOPICS[7] and given is None
     assert negate is True                          # an odd index: negated
     cfg.topic.index = 52                           # topic.index beats the name
     seed, _g, negate = runner.resolve_topic(cfg)
-    assert seed == topics.TOPICS[2] and negate is False
+    assert seed == topics.TOPICS[2] and negate is False      # 52 % 50, whatever the bank holds
+    assert len(topics.TOPICS) > topics.BENCHMARK_TOPICS == 50
     cfg.topic.framing = "affirmative"              # an explicit framing wins
     assert runner.resolve_topic(cfg)[2] is False
     # a benchmark graph without an index is a config error

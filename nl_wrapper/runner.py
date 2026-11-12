@@ -101,7 +101,7 @@ def resolve_topic(cfg):
         if i is None:
             raise ConfigError(f"topic.source = benchmark needs an index: name the graph "
                               f"graph_NN.json or set topic.index ({cfg.run.graph})")
-        seed = topics.TOPICS[i % len(topics.TOPICS)]
+        seed = topics.TOPICS[i % topics.BENCHMARK_TOPICS]
         if t.framing == "benchmark":
             negate = i % 2 == 1
     elif t.id:

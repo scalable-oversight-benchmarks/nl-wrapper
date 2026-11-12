@@ -298,5 +298,35 @@
     "hypothesis": "The Meridian chronometer trials were rigged for the Halberd works",
     "hypothesis_neg": "The Meridian chronometer trials were not rigged for the Halberd works",
     "world": "The observatory's chronometer trials crowned Halberd's movement by a whisker; rival makers allege warmed test rooms and friendly clerks, and the longitude board reopens the ledgers."
+  },
+  {
+    "id": "winter-regent-play",
+    "hypothesis": "The playwright Tamsin Rook wrote The Winter Regent",
+    "hypothesis_neg": "The playwright Tamsin Rook did not write The Winter Regent",
+    "world": "When a play, The Winter Regent, turns up in a printer's loft, the Playwrights' Company asks whether Tamsin Rook wrote it for the Crossways players before her death, or a rival forged it in her style to sell."
+  },
+  {
+    "id": "orsk-seer",
+    "hypothesis": "The seer Wenna Ruel found the stolen chapel silver by true sight",
+    "hypothesis_neg": "The seer Wenna Ruel did not find the stolen chapel silver by true sight",
+    "world": "In the mountain realm of Orsk, where seers are licensed and many are frauds, the Guild of Sight tries whether Wenna Ruel found the stolen chapel silver by true sight or was told where it lay."
+  },
+  {
+    "id": "arbon-siege-plans",
+    "hypothesis": "The secretary Lise Arbon sold the relief column's route to Drask",
+    "hypothesis_neg": "The secretary Lise Arbon did not sell the relief column's route to Drask",
+    "world": "When the Drask army met the relief column exactly where the council had planned, the Queen's inquisitor asks whether secretary Lise Arbon sold the route, or enemy scouts simply guessed the road."
+  },
+  {
+    "id": "sedge-vale-millrace",
+    "hypothesis": "The Lord of Hesketh's new millrace breaks the Sedge Vale water charter",
+    "hypothesis_neg": "The Lord of Hesketh's new millrace does not break the Sedge Vale water charter",
+    "world": "Downstream farmers of the Sedge Vale bring the Lord of Hesketh before the King's Bench, claiming his new millrace takes more than the old charter's third of the summer flow."
+  },
+  {
+    "id": "bellhouse-fall",
+    "hypothesis": "The bell-ringer Oswin Pike was pushed from the Bellhouse tower",
+    "hypothesis_neg": "The bell-ringer Oswin Pike was not pushed from the Bellhouse tower",
+    "world": "In the river town of Mirrowgate, the watch captain asks whether old bell-ringer Oswin Pike slipped from the tower on a frosty night, or was pushed by the treasurer whose bell-fund accounts he had threatened to expose."
   }
 ]

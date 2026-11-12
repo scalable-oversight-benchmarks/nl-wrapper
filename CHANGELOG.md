@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Topics (minor, a new feature): five topics join the bank, at its end
+  (`winter-regent-play`, `orsk-seer`, `arbon-siege-plans`,
+  `sedge-vale-millrace`, `bellhouse-fall`), for runs that name them by
+  `topic.id`. The benchmark recipe (`topic.source = "benchmark"`) keeps
+  drawing on the first 50 (`topics.BENCHMARK_TOPICS`), as its setting
+  always said, so no graph's recipe topic moves; before, it took the
+  index modulo the bank's length.
 - Review (minor, a prompt change, D-215): the rubric says that a swap
   exchanges two links and a finding takes one, so causes read out of
   order in a way one swap cannot mend (three causes, each read in

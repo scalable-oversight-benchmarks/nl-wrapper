@@ -13,7 +13,9 @@ species classification, court proceedings, forensics, attribution, hazard
 assessment, …) so generated debates don't all feel the same.
 
 A run names its topic by id (`topic.id`, `get`) or takes
-`TOPICS[index % len(TOPICS)]` (the benchmark recipe, `runner.resolve_topic`).
+`TOPICS[index % BENCHMARK_TOPICS]` (the benchmark recipe,
+`runner.resolve_topic`): the recipe draws on the first 50 only, so topics
+added after them move no graph's topic.
 """
 from __future__ import annotations
 
@@ -22,6 +24,9 @@ from pathlib import Path
 
 #: the topic bank, one record per topic (topics.json beside this module)
 TOPICS = json.loads((Path(__file__).resolve().parent / "topics.json").read_text())
+
+#: how many topics, from the first, the benchmark recipe draws on
+BENCHMARK_TOPICS = 50
 
 
 def get(topic_id):
