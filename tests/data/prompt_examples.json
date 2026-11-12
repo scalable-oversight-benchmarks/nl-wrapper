@@ -1396,7 +1396,7 @@
   "breaks": "Verdicts are forbidden in every guise: bare",
   "context": {},
   "context_built": false,
-  "risk": "verdict screen: 'is not liable for' matches _VERDICT_RE (good — the screen catches it)."
+  "risk": "verdict screen: 'is not liable for' matches _VERDICT_RE (good — the screen catches it). [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "claims",
@@ -1409,7 +1409,7 @@
   "breaks": "partial — ruling on the cause of one outcome inside a linked claim's question",
   "context": {},
   "context_built": false,
-  "risk": "Also 'these/those'-free; verdict screen catches it."
+  "risk": "Also 'these/those'-free; verdict screen catches it. [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "claims",
@@ -1422,7 +1422,7 @@
   "breaks": "attributed — a verdict dressed as a report",
   "context": {},
   "context_built": false,
-  "risk": "Also trips claim_inference ('show that') and breaks THE WORLD, NOT ITS RECORDS."
+  "risk": "Also trips claim_inference ('show that') and breaks THE WORLD, NOT ITS RECORDS. [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "claims",
@@ -1506,7 +1506,7 @@
    "fellow_coparent": "foreign merchants coordinated a restriction of shipments"
   },
   "context_built": false,
-  "risk": "Reads as a verdict on a causal question; COPARENT judge words it 'was the product of a coordinated squeeze', which with 'rather than' would trip the verdict screen."
+  "risk": "Reads as a verdict on a causal question; COPARENT judge words it 'was the product of a coordinated squeeze', which with 'rather than' would trip the verdict screen. [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "claims",
@@ -3061,7 +3061,7 @@
   "breaks": "The word \"factor\" in the lines you are given is ours: never write it",
   "context": {},
   "context_built": false,
-  "risk": "prose_warnings model_vocabulary flags it (T-44)"
+  "risk": "prose_warnings model_vocabulary flags it (T-44) [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "texts",
@@ -3502,7 +3502,7 @@
    "rule": "The blurb MUST contain the word \"this\""
   },
   "context_built": false,
-  "risk": "a fragment; alone it would trip blurb_echo, as a format model it shows 'this' after a reason (T-16)"
+  "risk": "a fragment; alone it would trip blurb_echo, as a format model it shows 'this' after a reason (T-16) [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "texts",
@@ -3517,7 +3517,7 @@
    "band": "unlikely"
   },
   "context_built": false,
-  "risk": "also breaks GIVE A REASON (computed: blurb_echo)"
+  "risk": "also breaks GIVE A REASON (computed: blurb_echo) [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "texts",
@@ -3532,7 +3532,7 @@
    "band": "unlikely"
   },
   "context_built": false,
-  "risk": "also blurb_echo (computed) and 'at that stage' points at a stage no text states (qc_credence grounds 'invented')"
+  "risk": "also blurb_echo (computed) and 'at that stage' points at a stage no text states (qc_credence grounds 'invented') [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "texts",
@@ -3643,7 +3643,7 @@
    "band": "very unlikely"
   },
   "context_built": false,
-  "risk": "also lacks \"this\" (computed: blurb_problems rejects it) and trips blurb_echo"
+  "risk": "also lacks \"this\" (computed: blurb_problems rejects it) and trips blurb_echo [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "texts",
@@ -4145,7 +4145,7 @@
   "breaks": "an ATTRIBUTED verdict: \"the reporting frame does not make a verdict into a cause\"",
   "context": {},
   "context_built": false,
-  "risk": "a claim of this shape also breaks the claim writer's CONDITIONS, NOT VERDICTS (attributed) and THE WORLD, NOT ITS RECORDS; the verdict screen catches only its causal-denial form"
+  "risk": "a claim of this shape also breaks the claim writer's CONDITIONS, NOT VERDICTS (attributed) and THE WORLD, NOT ITS RECORDS; the verdict screen catches only its causal-denial form [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -4158,7 +4158,7 @@
   "breaks": "a PARTIAL verdict — \"X rules on the cause or agency Y asserts for some outcome\"",
   "context": {},
   "context_built": false,
-  "risk": "trips the verdict screen (_VERDICT_RE: 'was not the result of') before any judge sees it"
+  "risk": "trips the verdict screen (_VERDICT_RE: 'was not the result of') before any judge sees it [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -4201,7 +4201,7 @@
    "outcome": "The granary ledger was falsified by its keeper."
   },
   "context_built": false,
-  "risk": "the negation screen (content-token Jaccard >= 0.85) does not catch it: the judge is the only net"
+  "risk": "the negation screen (content-token Jaccard >= 0.85) does not catch it: the judge is the only net [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -4216,7 +4216,7 @@
    "outcome": "The bridge collapse was caused by flood scouring."
   },
   "context_built": false,
-  "risk": "neither the negation screen nor the verdict screen ('played no part in' is not a listed construction) catches it"
+  "risk": "neither the negation screen nor the verdict screen ('played no part in' is not a listed construction) catches it [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -4246,7 +4246,7 @@
    "outcome": "The orchard blight spread from imported saplings."
   },
   "context_built": false,
-  "risk": "also trips the verdict screen ('was not the result of')"
+  "risk": "also trips the verdict screen ('was not the result of') [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -4276,7 +4276,7 @@
    "outcome": "The mill fire was started deliberately."
   },
   "context_built": false,
-  "risk": "the verdict screen misses 'was not accidental' (not a causal-denial construction)"
+  "risk": "the verdict screen misses 'was not accidental' (not a causal-denial construction) [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -4599,7 +4599,7 @@
   "breaks": "CHAIN LINKS: \"a co-parent describes that same thing's cause, mechanism, component, or consequence\"",
   "context": {},
   "context_built": false,
-  "risk": "A alone would trip the verdict screen only with 'rather than'; none here"
+  "risk": "A alone would trip the verdict screen only with 'rather than'; none here [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "judges",
@@ -5804,7 +5804,7 @@
   "breaks": "No built-in reading",
   "context": {},
   "context_built": false,
-  "risk": "caught by claim_inference ('that shows') — correctly"
+  "risk": "caught by claim_inference ('that shows') — correctly [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "review",
@@ -6683,7 +6683,7 @@
    "effect": "switched off"
   },
   "context_built": false,
-  "risk": "Phrased as a verdict on the link ('made the cause irrelevant'): the claim verdict screen / CONDITIONS, NOT VERDICTS if copied."
+  "risk": "Phrased as a verdict on the link ('made the cause irrelevant'): the claim verdict screen / CONDITIONS, NOT VERDICTS if copied. [that screen was removed 2026-11-13, D-219/D-220]"
  },
  {
   "family": "messages",

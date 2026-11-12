@@ -9,15 +9,6 @@ from .common import EV_SUFFIX, q, qs
 from .view import RepairView
 
 
-def route_stale_frame(d: RepairView, f):
-    nid = f["node"]
-    if nid not in d.claims:
-        return []
-    return [(("blurb", nid), "stale_frame",
-             f"- your blurb for {nid} quotes an older wording of its claim; "
-             f"write a fresh blurb for the claim as it now stands")]
-
-
 def _partner(d: RepairView, key):
     """A variety partner as the writer knows it: the report on a claim
     (key "<claim>/evidence") or a claim's blurb (G9 MSG-28)."""

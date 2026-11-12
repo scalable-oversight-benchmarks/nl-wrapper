@@ -19,12 +19,9 @@ The modules, leaves first:
 This package's names are its modules' public names, imported here.
 """
 from .claim_screens import (  # noqa: F401  (the package's API)
-    claim_inference,
     dangling_observations,
     dangling_refs,
-    negation_pairs,
     prop_variety,
-    verdict_shaped,
 )
 from .definition import (  # noqa: F401  (the package's API)
     check_constituents,
@@ -146,7 +143,6 @@ from .lexical import (  # noqa: F401  (the package's API)
     PV_CALENDAR,
     VARIETY_STOP,
     WORD_RE,
-    content_tokens,
     norm_token,
     pn_phrases,
     stem,

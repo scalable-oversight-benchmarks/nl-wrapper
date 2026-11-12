@@ -41,4 +41,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n9: "The Meridian sailed from the Kalnos repair yard with her engine-room sea chest connected straight to the bilge main and no blank flange fitted."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Co-parent causes, Dangling reference, Definition, Duplicate claims, Empty starting-credence text, Gate family, Gate text, Inference in a claim, Missing text, Necessity words, Part texts, Restatement, Reused source, Shared invented entity, Starting credence, Verdict wording.
+Checked, none found: Band words, Co-parent causes, Dangling reference, Definition, Gate family, Gate text, Missing text, Necessity words, Part texts, Restatement, Reused source, Shared invented entity, Starting credence.

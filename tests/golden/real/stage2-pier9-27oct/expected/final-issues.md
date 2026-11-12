@@ -102,4 +102,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n18: "The brig Crestmoor lay afloat alongside the Garrick discharging quay with a standing list of several degrees to starboard."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Co-parent causes, Dangling reference, Duplicate claims, Empty starting-credence text, Gate family, Gate text, Inference in a claim, Inference language, Link strength, Missing text, Necessity words, Part texts, Report restates its claim, Restatement, Starting credence, Verdict wording.
+Checked, none found: Band words, Co-parent causes, Dangling reference, Gate family, Gate text, Inference language, Link strength, Missing text, Necessity words, Part texts, Report restates its claim, Restatement, Starting credence.

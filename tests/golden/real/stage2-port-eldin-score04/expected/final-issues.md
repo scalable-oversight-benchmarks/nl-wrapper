@@ -37,4 +37,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n19: "At that autumn's vote the Port Eldin shipmasters' society put a new man into its deacon's office in place of the deacon then sitting."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Co-parent causes, Cross-strand coupling, Definition, Duplicate claims, Empty starting-credence text, Gate family, Gate text, Inference in a claim, Inference language, Link strength, Link mechanism, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence, Verdict wording.
+Checked, none found: Band words, Co-parent causes, Cross-strand coupling, Definition, Gate family, Gate text, Inference language, Link strength, Link mechanism, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence.

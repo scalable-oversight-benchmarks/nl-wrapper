@@ -878,9 +878,9 @@ def _qc_report(i):
     """A QC report's `final` section: one record of each status and shape."""
     A, B, C, H = i["A"], i["B"], i["C"], i["H"]
     return {"final": {
-        "duplicate": [],
-        "stale_blurb_frames": [{"check": "stale_blurb_frames", "kind": "stale_frame",
-                                "node": A, "note": "quotes an outdated version of its claim"}],
+        "prop_variety": [],
+        "dangling": [{"check": "dangling", "node": A, "phrase": "those entries",
+                      "note": "points at entries no claim of its own names"}],
         "cluster_gate": {
             "remaining": [{"check": "cluster_gate", "nodes": [A, C], "texts": {A: "a", C: "c"},
                            "carrier": "one shared yard", "note": "both rest on the yard",
@@ -941,9 +941,9 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
     refs = [r[0] for r in lc["refs"]]
     assert all(f"edge:{e}" in refs for e, x in data["edges"].items()
                if x["target"] == H and x["source"] in (A, B))
-    stale, = kinds["stale_blurb_frames"]["items"]
-    assert stale["refs"] == [[f"node:{A}", A]] and "outdated" in stale["head"]
-    assert kinds["credence_gate"]["items"] == [] and kinds["duplicate"]["items"] == []
+    dang, = kinds["dangling"]["items"]
+    assert dang["refs"] == [[f"node:{A}", A]] and "oints at entries" in dang["head"]
+    assert kinds["credence_gate"]["items"] == [] and kinds["prop_variety"]["items"] == []
     assert kinds["cluster_gate"]["desc"] and kinds["isolation_gate"]["never_repaired"]
     assert viewer.issues(None, data) is None
 

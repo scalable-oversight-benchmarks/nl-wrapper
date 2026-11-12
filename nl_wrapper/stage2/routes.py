@@ -23,32 +23,6 @@ KEEP = (" Change only what this finding names — keep your claim's other "
         "facts, actors and records.")
 
 
-def route_negation(d: RepairView, f):
-    nn, o, rel = d.nrole(f["source"], f["target"])
-    if nn not in d.claims:
-        return []
-    return [(("prop", nn), f"negation:{o}",
-             f"- your claim {nn} is a near-{f['kind']} of {rel} "
-             f"({q(d.glossary[o])}) — "
-             + ("a cause must be a separate condition, act, or event; "
-                "write a genuinely different cause instead"
-                if nn == f["source"] else
-                "an effect must be a separate consequence its cause "
-                "produces; write a genuinely different effect instead")
-             + ".")]
-
-
-def route_duplicate(d: RepairView, f):
-    nid = f["node"]
-    if nid not in d.claims:
-        return []
-    return [(("prop", nid), "duplicate",
-             f"- your claim {nid} repeats another claim of the "
-             f"case word for word ({q(d.glossary.get(f['same_as'], ''))}) — "
-             f"write genuinely different substance for this claim (different "
-             f"wording AND meaning).")]
-
-
 def route_dangling(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
@@ -59,28 +33,6 @@ def route_dangling(d: RepairView, f):
              f"(claims are revealed in isolation); name the referent inside "
              f"the claim itself (a named event, place, record, or "
              f"actor) instead of pointing at it.{KEEP}")]
-
-
-def route_verdict(d: RepairView, f):
-    nid = f["node"]
-    if nid not in d.claims:
-        return []
-    return [(("prop", nid), f"verdict:{f['phrase']}",
-             f"- your claim {nid} rules on a causal question "
-             f"({q(f['phrase'])}) — a verdict, not a cause; state the "
-             f"condition, act, or event itself and leave what it does to the "
-             f"outcome to the link's text.{KEEP}")]
-
-
-def route_claim_inference(d: RepairView, f):
-    nid = f["node"]
-    if nid not in d.claims:
-        return []
-    return [(("prop", nid), "claim_inference",
-             f"- your claim {nid} builds in an inference "
-             f"({q(f['phrase'])}): it says what its fact is a sign of, marks "
-             f"or points to; state the fact alone, plainly, and leave what it "
-             f"bears on to the relations.{KEEP}")]
 
 
 #: the cross-strand repair line for a shared invented thing (a district,

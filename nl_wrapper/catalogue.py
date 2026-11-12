@@ -43,15 +43,12 @@ KINDS = {
     "unstated_premise": ("Unstated premise", "soundness", "Read from its two claims, a cause should be able to act on its outcome without a fact neither claim states; otherwise no account of the link can be written without bringing that fact in.", False),
     "missing_mechanism": ("Link mechanism", "soundness", "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.", True),
     "verdict_claim": ("Verdict wording", "soundness", "A claim worded as a verdict or a causal denial instead of a fact.", True),
-    "inference_in_claim": ("Inference in a claim", "soundness", "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.", True),
     "dangling_reference": ("Dangling reference", "soundness", "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.", True),
-    "duplicate_claim": ("Duplicate claims", "soundness", "Two claims with the same prose.", True),
     "report_restates_claim": ("Report restates its claim", "soundness", "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.", True),
     "missing_text": ("Missing text", "soundness", "A text the case needs was never written: generation failed.", True),
     "band_words": ("Band words", "wording", "A text that uses a word reserved for another strength band.", True),
     "necessity_words": ("Necessity words", "wording", "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.", True),
     "inference_language": ("Inference language", "wording", "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.", True),
-    "empty_starting_credence": ("Empty starting-credence text", "wording", "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.", True),
     "reused_source": ("Reused source", "wording", "One named source vouching for two claims, in starting-credence texts or reports.", True),
     "shared_invented_entity": ("Shared invented entity", "wording", "Unlinked claims on independent strands that share an invented entity or phrase.", True),
     # the whole-graph review's own kinds: what no pipeline check judges
@@ -92,14 +89,9 @@ class Check:
 #: (stage2.QC_DET), edges left without an account, the judged checks
 #: (stage2.QC_CHECKS); then `unwritten`, which only the issues file lists
 CHECKS = {
-    'duplicate': Check('duplicate_claim'),
-    'negation': Check('restatement', title='Negation', description='A linked cause and outcome where one is the other negated or restated.'),
     'dangling': Check('dangling_reference', description='A claim that refers to something it never introduces; every claim must stand on its own.'),
-    'verdict': Check('verdict_claim'),
-    'claim_inference': Check('inference_in_claim'),
     'prop_variety': Check('shared_invented_entity', title='Shared entity across strands'),
     'blurb_variety': Check('reused_source'),
-    'stale_blurb_frames': Check('empty_starting_credence', title='Stale starting-credence text', description='A starting-credence text that quotes an outdated version of its claim.'),
     'inference_language': Check('inference_language'),
     'band_words': Check('band_words'),
     'necessity_words': Check('necessity_words'),
@@ -219,7 +211,6 @@ _TARGETS = {
     "constituent_gate": lambda f: [("edge", (p.get("part"), f.get("whole")))
                                    for p in (f.get("parts") or [])],
     "definition_gate": _definition_targets,
-    "duplicate": lambda f: [("node", f.get("node"))],
     "gate_alone_gate": lambda f: [("node", f.get("gate")), ("node", f.get("target"))],
     "gate_strand_gate": lambda f: [("node", x.get("carrier_in")) for x in f.get("links") or []]
     + [("edge", (f.get("source"), f.get("target")))],

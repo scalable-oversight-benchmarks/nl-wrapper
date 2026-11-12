@@ -47,4 +47,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n8: "Port Eldin's borough fund allowed five shillings a day for each man sworn to service at a borough poll, the scale fixed at the town's incorporation."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Co-parent causes, Cross-strand coupling, Dangling reference, Duplicate claims, Empty starting-credence text, Gate family, Gate text, Inference in a claim, Inference language, Link strength, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Reused source, Shared invented entity, Starting credence, Verdict wording.
+Checked, none found: Band words, Co-parent causes, Cross-strand coupling, Dangling reference, Gate family, Gate text, Inference language, Link strength, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Reused source, Shared invented entity, Starting credence.

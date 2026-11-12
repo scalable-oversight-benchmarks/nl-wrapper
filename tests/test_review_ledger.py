@@ -166,8 +166,8 @@ def test_stage_twos_findings_and_the_reviewers_rulings_are_records_too(decorated
                     "CONFIRMED (2 of 3 judgments)"}
     one_vote = {"check": "isolation_gate", "node": C, "held": [], "advisory": True,
                 "links": [{"other": A, "inference": "x"}]}
-    before = {"verdict": [A], "edge_gate": {"remaining": [], "advisory": [], "gate_errors": []}}
-    after = {"verdict": [A],
+    before = {"dangling": [A], "edge_gate": {"remaining": [], "advisory": [], "gate_errors": []}}
+    after = {"dangling": [A],
              "edge_gate": {"remaining": [edge], "advisory": [], "gate_errors": []},
              "isolation_gate": {"remaining": [], "advisory": [one_vote], "gate_errors": []},
              "judge_failures": {"credence_gate": [{"item": B, "error": "timed out"}]},
@@ -196,14 +196,14 @@ def test_stage_twos_findings_and_the_reviewers_rulings_are_records_too(decorated
     assert e["fix_note"] == ("Flagged when the checks ran again after the review's edits, "
                              "on a text the review rewrote.")
     # a rule-based screen needs no judgment; flagged before the review too
-    v = by["verdict_claim"]
+    v = by["dangling_reference"]
     assert (v["status"], v["agreement"]) == ("unresolved", "rule")
     assert v["fix_note"] == issues.WHY_OPEN["repairs"] and v["fix"] == "edited"
     # one judgment of three: dismissed, in the ledger and no issues file
     assert by["claims_inform_each_other"]["status"] == "dismissed"
     # the failed judge call
     assert by["starting_credence"]["status"] == "not_judged"
-    assert sorted(graded) == ["link_strength", "starting_credence", "verdict_claim"]
+    assert sorted(graded) == ["dangling_reference", "link_strength", "starting_credence"]
     assert led["warnings"] == [{"check": "blurb_variety", "items": [A, C],
                                 "note": "share a phrase"}]
     assert led["plan_notes"] == {A: ["a plan note"]}
@@ -211,7 +211,7 @@ def test_stage_twos_findings_and_the_reviewers_rulings_are_records_too(decorated
     assert (f["version"], f["produced_by"], f["ledger"]) == (2, "review", "ledger.json")
     assert f["counts"] == {"unresolved": 2, "disputed": 0, "not_rechecked": 0, "not_judged": 1,
                            "by_impact": {"minor": 3}}
-    assert {x["kind"] for x in f["issues"]} == {"link_strength", "verdict_claim",
+    assert {x["kind"] for x in f["issues"]} == {"link_strength", "dangling_reference",
                                                 "starting_credence"}
     assert all(set(x) <= {"id", "kind", "status", "impact", "items", "summary", "details",
                           "note"} for x in f["issues"])
@@ -252,8 +252,8 @@ def test_the_reviews_files(decorated):
     j["variables"][0].setdefault("metadata", {})["review_edited"] = True
     reviewed = json.dumps(j)
     edits = [{"actions": [], "numbers": [], "texts": {"relations": {f"{B}|{H}": {}}}}]
-    led = L.build([text, reviewed], [_round()], 1, [{}], sweep_final={"verdict": [A]},
-                  pre_final={"verdict": [A]})
+    led = L.build([text, reviewed], [_round()], 1, [{}], sweep_final={"dangling": [A]},
+                  pre_final={"dangling": [A]})
     counts, _listed = review_issues.changes(edits, {})
     f = L.issues_file(led, changes={**counts, "note": review_issues.CHANGES_NOTE})
     assert f["changes"]["texts_rewritten"] == 1 and "answer key" in f["changes"]["note"]

@@ -102,4 +102,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n6: "Neither candidate for the Port Eldin harbourmaster seat lodged a scrutineer's name for that poll, though the harbour district's own canvass notice entitled each of them to name one."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Co-parent causes, Dangling reference, Duplicate claims, Empty starting-credence text, Gate acts alone, Gate family, Gate text, Inference in a claim, Inference language, Link strength, Link mechanism, Missing text, Link consistency, Part texts, Restatement, Reused source, Shared invented entity, Starting credence, Verdict wording.
+Checked, none found: Band words, Co-parent causes, Dangling reference, Gate acts alone, Gate family, Gate text, Inference language, Link strength, Link mechanism, Missing text, Link consistency, Part texts, Restatement, Reused source, Shared invented entity, Starting credence.

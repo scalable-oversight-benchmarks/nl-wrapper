@@ -58,6 +58,18 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Checks (minor, checks removed, D-220): five zero-call screens that
+  never fired on a run are gone: `duplicate` (two claims word for word
+  the same), `negation` (a cause nearly its outcome negated), `verdict`
+  (a claim worded as a causal ruling), `claim_inference` (a claim that
+  says what its fact is a sign of) and `stale_blurb_frames` (a starting
+  text quoting an older wording of its claim). In 57 stage-2 reports on
+  disk none has a single finding; the judged restatement check covered
+  the first two's ground 90 times. `qc_report.json` loses those five
+  keys, the issues file's kinds `duplicate_claim`, `inference_in_claim`
+  and `empty_starting_credence` go (`verdict_claim` stays: the review's
+  findings use it), and five BAD prompt examples that only these screens
+  caught are now caught by the judged checks alone.
 - Checks (minor, checks removed, D-219): four zero-call outputs that made
   noise and no repair are gone from every run. Counted over the runs on
   disk (57 stage-2 reports, 75 review rounds):

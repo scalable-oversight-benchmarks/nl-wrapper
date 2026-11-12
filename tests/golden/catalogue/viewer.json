@@ -13,10 +13,6 @@
    "Cause order",
    "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."
   ],
-  "claim_inference": [
-   "Inference in a claim",
-   "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact."
-  ],
   "cluster_gate": [
    "Cross-strand coupling",
    "Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them."
@@ -48,10 +44,6 @@
   "definition_gate": [
    "Definition",
    "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact."
-  ],
-  "duplicate": [
-   "Duplicate claims",
-   "Two claims with the same prose."
   ],
   "edge_gate": [
    "Link strength",
@@ -105,10 +97,6 @@
    "Necessity words",
    "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause."
   ],
-  "negation": [
-   "Negation",
-   "A linked cause and outcome where one is the other negated or restated."
-  ],
   "observation_gate": [
    "Observation",
    "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim."
@@ -125,17 +113,9 @@
    "Restatement",
    "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about."
   ],
-  "stale_blurb_frames": [
-   "Stale starting-credence text",
-   "A starting-credence text that quotes an outdated version of its claim."
-  ],
   "unreasoned_edges": [
    "Missing link account",
    "A link left without its account: generation failed."
-  ],
-  "verdict": [
-   "Verdict wording",
-   "A claim worded as a verdict or a causal denial instead of a fact."
   ]
  },
  "ISSUE_STATUS": {

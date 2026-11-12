@@ -753,8 +753,8 @@ def test_the_ledger_reads_in_the_rubrics_words():
              {"ref": "P2", "check": "cause_order_gate", "status": "advisory",
               "items": ["n6->n0"], "record_only": False,
               "note": "NOT confirmed — advisory only: 8 of 20 blurbs end 'going in'"},
-             {"ref": "P3", "check": "verdict", "status": "residual", "items": ["n2"],
-              "record_only": False, "note": "a verdict"},
+             {"ref": "P3", "check": "dangling", "status": "residual", "items": ["n2"],
+              "record_only": False, "note": "a dangling reference"},
              {"ref": "P4", "check": "cause_order_gate", "status": "recorded",
               "items": ["n6->n0", "n14->n0"], "record_only": False,
               "note": "advisory (for the whole-case review): n6 reads stronger"}]
@@ -765,7 +765,7 @@ def test_the_ledger_reads_in_the_rubrics_words():
     for word in ("5x", "gold", "bands", "blurbs", "NOT confirmed —"):
         assert word not in text, word
     assert "read 2 steps from its number" in text and "starting-credence texts" in text
-    assert "P3 [n2] a verdict (found by a word screen, left unfixed)" in text
+    assert "P3 [n2] a dangling reference (found by a word screen, left unfixed)" in text
 
 
 @needs_pf

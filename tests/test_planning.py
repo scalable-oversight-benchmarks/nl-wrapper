@@ -888,7 +888,7 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator(downstream_run):
     # the oracle run is clean on the downstream fixture
     fin = res["qc"]["final"]
     assert fin["unreasoned_edges"] == []
-    for key in ("negation", "dangling", "verdict", "prop_variety"):
+    for key in ("dangling", "prop_variety"):
         assert fin[key] == [], key
     # every claim, the hypothesis included, lands a starting-credence blurb
     nodes = {n["id"]: n for n in res["gold"]["nodes"]}

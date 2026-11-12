@@ -78,18 +78,6 @@
    "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
    true
   ],
-  "duplicate_claim": [
-   "Duplicate claims",
-   "soundness",
-   "Two claims with the same prose.",
-   true
-  ],
-  "empty_starting_credence": [
-   "Empty starting-credence text",
-   "wording",
-   "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
-   true
-  ],
   "era": [
    "Out of period",
    "soundness",
@@ -124,12 +112,6 @@
    "Gate text",
    "numbers",
    "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
-   true
-  ],
-  "inference_in_claim": [
-   "Inference in a claim",
-   "soundness",
-   "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
    true
   ],
   "inference_language": [
@@ -283,7 +265,6 @@
   "band_words": "band_words",
   "blurb_variety": "reused_source",
   "cause_order_gate": "cause_order",
-  "claim_inference": "inference_in_claim",
   "cluster_gate": "cross_strand_coupling",
   "constituent_gate": "part_reveals_parts",
   "constituent_screen": "part_reveals_parts",
@@ -292,7 +273,6 @@
   "dangling": "dangling_reference",
   "dangling_observation": "dangling_reference",
   "definition_gate": "definition_misfit",
-  "duplicate": "duplicate_claim",
   "edge_gate": "link_strength",
   "entity_sources": "reused_source",
   "evidence_gate": "report_strength",
@@ -306,20 +286,16 @@
   "link_consistency_gate": "opposed_link_accounts",
   "mechanism_gate": "missing_mechanism",
   "necessity_words": "necessity_words",
-  "negation": "restatement",
   "premise_gate": "unstated_premise",
   "prop_variety": "shared_invented_entity",
   "restatement_gate": "restatement",
-  "stale_blurb_frames": "empty_starting_credence",
   "unreasoned_edges": "missing_text",
-  "unwritten": "missing_text",
-  "verdict": "verdict_claim"
+  "unwritten": "missing_text"
  },
  "kind_of": {
   "band_words": "band_words",
   "blurb_variety": "reused_source",
   "cause_order_gate": "cause_order",
-  "claim_inference": "inference_in_claim",
   "cluster_gate": "cross_strand_coupling",
   "constituent_gate": "part_reveals_parts",
   "constituent_screen": "part_reveals_parts",
@@ -328,7 +304,6 @@
   "dangling": "dangling_reference",
   "dangling_observation": "dangling_reference",
   "definition_gate": "definition_misfit",
-  "duplicate": "duplicate_claim",
   "edge_gate": "link_strength",
   "entity_sources": "reused_source",
   "evidence_gate": "report_strength",
@@ -342,14 +317,12 @@
   "link_consistency_gate": "opposed_link_accounts",
   "mechanism_gate": "missing_mechanism",
   "necessity_words": "necessity_words",
-  "negation": "restatement",
   "observation_gate": "report_restates_claim",
   "premise_gate": "unstated_premise",
   "prop_variety": "shared_invented_entity",
   "restatement_gate": "restatement",
-  "stale_blurb_frames": "empty_starting_credence",
+  "stale_blurb_frames": null,
   "unreasoned_edges": "missing_text",
-  "unwritten": "missing_text",
-  "verdict": "verdict_claim"
+  "unwritten": "missing_text"
  }
 }

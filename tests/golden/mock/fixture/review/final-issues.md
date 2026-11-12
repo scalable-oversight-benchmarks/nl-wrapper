@@ -18,4 +18,4 @@ The judgments on it disagree: some call it a defect and some do not.
   - Words at fault: (mock)
   - Note: 3 judgments call it a defect, 2 do not.
 
-Checked, none found: Band words, Cause order, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Duplicate claims, Empty starting-credence text, Gate family, Gate strand acts on the link, Gate text, Inference in a claim, Inference language, Insinuation, Link strength, Link mechanism, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence, Unstated premise, Verdict wording.
+Checked, none found: Band words, Cause order, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Gate family, Gate strand acts on the link, Gate text, Inference language, Insinuation, Link strength, Link mechanism, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence, Unstated premise.

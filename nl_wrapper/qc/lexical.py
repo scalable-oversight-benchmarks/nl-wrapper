@@ -14,16 +14,7 @@ def wordlist(name, kind=set):
                 if w and not w.startswith("#"))
 
 
-_NEGATORS = {"not", "no", "never", "cannot", "nor", "neither", "without"}
-
-
 WORD_RE = re.compile(r"[a-z0-9']+")
-
-
-def content_tokens(text):
-    toks = WORD_RE.findall(str(text).lower().replace("n't", " not"))
-    return [t for t in toks if t not in _NEGATORS], \
-        any(t in _NEGATORS for t in toks)
 
 
 def stem(w):

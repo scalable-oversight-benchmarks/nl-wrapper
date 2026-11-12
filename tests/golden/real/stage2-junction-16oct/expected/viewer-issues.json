@@ -6,43 +6,11 @@
  },
  "kinds": [
   {
-   "desc": "Two claims with the same prose.",
-   "items": [],
-   "key": "duplicate",
-   "never_repaired": false,
-   "title": "Duplicate claims",
-   "unjudged": []
-  },
-  {
-   "desc": "A linked cause and outcome where one is the other negated or restated.",
-   "items": [],
-   "key": "negation",
-   "never_repaired": false,
-   "title": "Negation",
-   "unjudged": []
-  },
-  {
    "desc": "A claim that refers to something it never introduces; every claim must stand on its own.",
    "items": [],
    "key": "dangling",
    "never_repaired": false,
    "title": "Dangling reference",
-   "unjudged": []
-  },
-  {
-   "desc": "A claim worded as a verdict or a causal denial instead of a fact.",
-   "items": [],
-   "key": "verdict",
-   "never_repaired": false,
-   "title": "Verdict wording",
-   "unjudged": []
-  },
-  {
-   "desc": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
-   "items": [],
-   "key": "claim_inference",
-   "never_repaired": false,
-   "title": "Inference in a claim",
    "unjudged": []
   },
   {
@@ -59,14 +27,6 @@
    "key": "blurb_variety",
    "never_repaired": false,
    "title": "Reused source",
-   "unjudged": []
-  },
-  {
-   "desc": "A starting-credence text that quotes an outdated version of its claim.",
-   "items": [],
-   "key": "stale_blurb_frames",
-   "never_repaired": false,
-   "title": "Stale starting-credence text",
    "unjudged": []
   },
   {

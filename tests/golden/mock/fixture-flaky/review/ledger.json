@@ -14,13 +14,10 @@
   "cross_strand_coupling",
   "dangling_reference",
   "definition_misfit",
-  "duplicate_claim",
-  "empty_starting_credence",
   "gate_alone",
   "gate_coupling",
   "gate_strand",
   "gate_strength",
-  "inference_in_claim",
   "inference_language",
   "insinuation",
   "link_strength",
@@ -34,8 +31,7 @@
   "reused_source",
   "shared_invented_entity",
   "starting_credence",
-  "unstated_premise",
-  "verdict_claim"
+  "unstated_premise"
  ],
  "counts": {
   "dismissed": 0,

@@ -245,16 +245,13 @@ What is still flagged then ships as an issue (`qc_report.json`'s `final`,
 
 | Screen | Catches | On a hit |
 |---|---|---|
-| duplicate | a claim word for word the same as another | rewrite the later claim |
-| negation, dangling reference, verdict | a claim that negates a linked claim, leans on another claim's wording ("these deliveries", "for that quarter"), or rules on a causal question | rewrite the claim |
-| claim inference | a claim that says what its fact is a sign of ("…, that marks …") | rewrite the claim |
+| dangling reference | a claim that leans on another claim's wording ("these deliveries", "for that quarter") | rewrite the claim |
 | claim variety | an invented name shared across strands | rewrite the claim |
 | inference language | a relation that argues from cause to outcome ("suggests", "must be"); also run on every newly written relation before it is stored | rewrite the relation (before storage: once, with the phrases quoted) |
 | band words | another band's reserved word in a relation, gate, report or starting-credence text | rewrite that text |
 | necessity words | near-certainty ("requires", "the only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
 | source variety, dangling report reference | one named source behind two texts; a report pointing at something ("for that year", "those entries") neither it nor its own claim states — any period its claim states anchors a time reference | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
-| stale frame | a starting-credence text that quotes an outdated version of its claim | rewrite the text |
 | entity register (one extraction call) | one source — under any name — behind several reports (a place is where a source is, never a source) | rewrite the reports |
 
 **Judged checks** — blind: the judge sees the text, never the numbers.

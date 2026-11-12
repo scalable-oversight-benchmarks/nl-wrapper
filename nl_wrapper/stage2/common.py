@@ -5,10 +5,6 @@ findings, and the case fingerprint."""
 from .. import errors
 
 
-def norm_text(s):
-    return " ".join(s.lower().split())
-
-
 def q(s):
     """A claim, text or quoted phrase in a repair line, in the case's own
     quote marks (`describe.quote`), with any quote marks a judge already put
@@ -40,24 +36,7 @@ def build_glossary(annotations, topic, hyp_id):
     return g
 
 
-def duplicate_claims(glossary, order, skip=()):
-    """Claims whose prose is identical (whitespace and case aside) to an
-    EARLIER claim in `order` (the annotation order): identical prose is
-    unrecoverable for a reader. Zero calls — annotation and repair already
-    refuse an exact duplicate at write time, so this is the backstop the
-    claim screens run every round. Returns failure dicts naming the later
-    claim and the earlier one it repeats."""
-    seen, out = {}, []
-    for nid in order:
-        if nid in skip or nid not in glossary:
-            continue
-        k = norm_text(str(glossary[nid]))
-        if k in seen:
-            out.append({"check": "duplicate", "node": nid, "same_as": seen[k],
-                        "text": glossary[nid]})
-        else:
-            seen[k] = nid
-    return out
+
 
 
 def pkey(key):

@@ -11,26 +11,22 @@ fingerprint serves the repair rounds and the final judgment alike (D-139).
 """
 from dataclasses import dataclass, field
 
-from .. import catalogue, errors, reasons
+from .. import catalogue, errors
 from .. import qc as qc_checks
 from ..stage1 import strands
-from .common import case_fp, duplicate_claims
+from .common import case_fp
 from .routes import (
     iso_fp,
-    route_claim_inference,
     route_cluster,
     route_coparent,
     route_dangling,
     route_definition,
-    route_duplicate,
     route_gate_alone,
     route_gate_family,
     route_gate_strand,
     route_isolation,
-    route_negation,
     route_prop_variety,
     route_restatement,
-    route_verdict,
     run_isolation,
 )
 from .text_routes import (
@@ -49,7 +45,6 @@ from .text_routes import (
     route_mechanism,
     route_necessity_words,
     route_observation,
-    route_stale_frame,
 )
 
 
@@ -532,32 +527,11 @@ class Det:
 
 
 STEP1_DETS = (
-    # identical claim prose (the annotation-order later one is rewritten)
-    Det("duplicate", "duplicate-claim screen",
-         check=lambda d, gl: duplicate_claims(gl, d.claim_order, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_duplicate),
-    # negation/restatement across causal edges (the hypothesis is fixed
-    # input, exempt)
-    Det("negation", "negation check",
-         check=lambda d, gl: qc_checks.negation_pairs(d.graph, gl),
-         count=lambda d, gl: len(d.graph["edges"]),
-         route=route_negation),
     # dangling references (claims must stand alone)
     Det("dangling", "dangling-ref check",
          check=lambda d, gl: qc_checks.dangling_refs(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=route_dangling),
-    # verdict-shaped causal denials
-    Det("verdict", "verdict check",
-         check=lambda d, gl: qc_checks.verdict_shaped(gl, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_verdict),
-    # an inference built into a claim ("…, which marks …", "a sign that")
-    Det("claim_inference", "claim-inference screen",
-         check=lambda d, gl: qc_checks.claim_inference(gl, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_claim_inference),
     # cross-strand proposition variety
     Det("prop_variety", "prop-variety net",
          check=lambda d, gl: [f for f in d.pv_check(gl)
@@ -578,18 +552,6 @@ BLURB_VARIETY = Det(
     check=lambda d, gl: [f for f in d.variety_all() if f["level"] == "failure"],
     count=lambda d, gl: len(d.blurbs) + len(d.evidence_texts),
     route=route_blurb_variety)
-
-
-# a blurb whose frame quotes a proposition that has since been rewritten
-STALE_FRAMES = Det(
-    "stale_blurb_frames", "stale blurb frames",
-    check=lambda d, gl: [
-        {"check": "stale_blurb_frames", "kind": "stale_frame", "node": nid,
-         "note": "the starting-credence text quotes an outdated version of its claim"}
-        for nid in sorted(nid for nid, b in d.blurbs.items()
-                          if nid in gl and not reasons.frame_ok(b, gl[nid]))],
-    count=lambda d, gl: len(d.blurbs),
-    route=route_stale_frame)
 
 
 # relation clauses that argue from the cause to the outcome ("suggests",
@@ -666,7 +628,7 @@ CONSTITUENT_SCREEN = Det(
 
 #: the text phase's zero-call checks, in the order their findings are
 #: listed (and merged into repairs); the entity checks read the register
-TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
+TEXT_DETS = (INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
              BLURB_VARIETY, DANGLING_OBSERVATION, CONSTITUENT_SCREEN,
              ENTITY_SOURCES)
 

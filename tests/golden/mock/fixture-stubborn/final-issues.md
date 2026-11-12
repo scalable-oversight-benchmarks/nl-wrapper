@@ -48,4 +48,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - v6: "claim v6 holds"
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Cause order, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Duplicate claims, Empty starting-credence text, Gate acts alone, Gate family, Gate strand acts on the link, Gate text, Inference in a claim, Inference language, Insinuation, Link mechanism, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Reused source, Shared invented entity, Starting credence, Unstated premise, Verdict wording.
+Checked, none found: Band words, Cause order, Claims inform each other, Co-parent causes, Cross-strand coupling, Dangling reference, Definition, Gate acts alone, Gate family, Gate strand acts on the link, Gate text, Inference language, Insinuation, Link mechanism, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Reused source, Shared invented entity, Starting credence, Unstated premise.

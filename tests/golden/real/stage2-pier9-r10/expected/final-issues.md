@@ -70,4 +70,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n8: "The Dunmore tally clerks' society's rules of working barred its members from tallying a lading alongside any man not enrolled in the society."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Co-parent causes, Cross-strand coupling, Dangling reference, Duplicate claims, Empty starting-credence text, Gate family, Inference in a claim, Inference language, Link strength, Missing text, Necessity words, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence, Verdict wording.
+Checked, none found: Co-parent causes, Cross-strand coupling, Dangling reference, Gate family, Inference language, Link strength, Missing text, Necessity words, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence.

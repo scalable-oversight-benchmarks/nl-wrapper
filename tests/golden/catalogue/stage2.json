@@ -7,14 +7,9 @@
   "isolation"
  ],
  "QC_DET": [
-  "duplicate",
-  "negation",
   "dangling",
-  "verdict",
-  "claim_inference",
   "prop_variety",
   "blurb_variety",
-  "stale_blurb_frames",
   "inference_language",
   "band_words",
   "necessity_words",
@@ -50,38 +45,13 @@
  ],
  "dets": [
   {
-   "name": "duplicate",
-   "title": "duplicate-claim screen",
-   "warnings": null
-  },
-  {
-   "name": "negation",
-   "title": "negation check",
-   "warnings": null
-  },
-  {
    "name": "dangling",
    "title": "dangling-ref check",
    "warnings": null
   },
   {
-   "name": "verdict",
-   "title": "verdict check",
-   "warnings": null
-  },
-  {
-   "name": "claim_inference",
-   "title": "claim-inference screen",
-   "warnings": null
-  },
-  {
    "name": "prop_variety",
    "title": "prop-variety net",
-   "warnings": null
-  },
-  {
-   "name": "stale_blurb_frames",
-   "title": "stale blurb frames",
    "warnings": null
   },
   {

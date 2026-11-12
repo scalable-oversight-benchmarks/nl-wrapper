@@ -14,7 +14,6 @@ from pathlib import Path
 
 from nl_wrapper import calibration as C
 from nl_wrapper import qc, reasons
-from nl_wrapper.stage2 import duplicate_claims
 
 ROOT = Path(__file__).resolve().parent.parent
 ROWS = json.loads((ROOT / "tests" / "data" / "prompt_examples.json").read_text())
@@ -115,20 +114,12 @@ def screens(row):
     hits = []
     if kind in ("claim", "plan_entry", "part"):
         gl = {"ex": t, **_context_glossary(ctx)}
-        for name, fn in (("claim_inference", qc.claim_inference),
-                         ("verdict", qc.verdict_shaped), ("dangling", qc.dangling_refs)):
-            hits += [(name, f.get("note", "")) for f in fn(gl) if f.get("node") == "ex"]
+        hits += [("dangling", f.get("note", "")) for f in qc.dangling_refs(gl)
+                 if f.get("node") == "ex"]
         if kind == "claim":
             words = [ph for fam in ("factor", "credence") for ph, _ in C.band_words(t, fam)]
             if words:
                 hits.append(("strength words in a claim", ", ".join(words)))
-        others = [k for k in gl if k != "ex"]
-        edges = [{"source": "ex", "target": k} for k in others] + \
-                [{"source": k, "target": "ex"} for k in others]
-        hits += [(f"negation ({f['kind']})", f"{f['source']} -> {f['target']}")
-                 for f in qc.negation_pairs({"nodes": [{"id": k} for k in gl], "edges": edges}, gl)]
-        hits += [("duplicate", f.get("note", "")) for f in duplicate_claims(gl, list(gl))
-                 if "ex" in (f.get("node"), f.get("same_as"))]
     if kind == "part":
         hits += [(f.get("kind", "constituent"), f.get("note", ""))
                  for f in qc.constituent_leaks({("ex", "w"): t},
@@ -161,9 +152,11 @@ def test_the_screens_still_catch_the_bad_examples_they_caught():
     caught: a screen loosened by accident shows here. (Nine since
     2026-11-09: texts-42, a report re-asserting its claim, was the
     observation-overlap screen's, removed by decision; the live observation
-    judge catches it.)"""
+    judge catches it. Four since 2026-11-13: five were caught only by the
+    claim-inference, verdict, negation and duplicate screens, which never
+    fired on a run and were removed, D-220; the judged checks have those.)"""
     caught = {r["id"] for r in ROWS if r["label"] == "bad" and r["text_kind"] != "phrase"
               and screens(r)}
     bad = [r for r in ROWS if r["label"] == "bad" and r["text_kind"] != "phrase"]
-    assert len(caught) >= 9, sorted(caught)
+    assert len(caught) >= 4, sorted(caught)
     assert len(caught) <= len(bad)

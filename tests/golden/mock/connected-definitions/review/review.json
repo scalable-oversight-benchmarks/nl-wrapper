@@ -488,20 +488,6 @@
     "repaired": true,
     "title": "Definition"
    },
-   "duplicate_claim": {
-    "description": "Two claims with the same prose.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Duplicate claims"
-   },
-   "empty_starting_credence": {
-    "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
-    "found": 0,
-    "group": "wording",
-    "repaired": true,
-    "title": "Empty starting-credence text"
-   },
    "gate_alone": {
     "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
     "found": 1,
@@ -529,13 +515,6 @@
     "group": "numbers",
     "repaired": true,
     "title": "Gate text"
-   },
-   "inference_in_claim": {
-    "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Inference in a claim"
    },
    "inference_language": {
     "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
@@ -634,13 +613,6 @@
     "group": "soundness",
     "repaired": false,
     "title": "Unstated premise"
-   },
-   "verdict_claim": {
-    "description": "A claim worded as a verdict or a causal denial instead of a fact.",
-    "found": 0,
-    "group": "soundness",
-    "repaired": true,
-    "title": "Verdict wording"
    }
   },
   "ledger": "ledger.json",
@@ -878,13 +850,10 @@
    "cross_strand_coupling",
    "dangling_reference",
    "definition_misfit",
-   "duplicate_claim",
-   "empty_starting_credence",
    "gate_alone",
    "gate_coupling",
    "gate_strand",
    "gate_strength",
-   "inference_in_claim",
    "inference_language",
    "insinuation",
    "link_strength",
@@ -898,8 +867,7 @@
    "reused_source",
    "shared_invented_entity",
    "starting_credence",
-   "unstated_premise",
-   "verdict_claim"
+   "unstated_premise"
   ],
   "counts": {
    "dismissed": 0,
@@ -2846,7 +2814,6 @@
     "gate_errors": [],
     "remaining": []
    },
-   "claim_inference": [],
    "cluster_gate": {
     "advisory": [],
     "gate_errors": [],
@@ -2875,7 +2842,6 @@
     "gate_errors": [],
     "remaining": []
    },
-   "duplicate": [],
    "edge_gate": {
     "advisory": [],
     "gate_errors": [],
@@ -2931,7 +2897,6 @@
     "remaining": []
    },
    "necessity_words": [],
-   "negation": [],
    "observation_gate": {
     "advisory": [],
     "gate_errors": [],
@@ -2948,7 +2913,6 @@
     "gate_errors": [],
     "remaining": []
    },
-   "stale_blurb_frames": [],
    "sweep": {
     "cause_order_gate": {
      "flags_carried_over": 0,
@@ -3047,22 +3011,16 @@
     }
    },
    "unwritten": {},
-   "verdict": [],
    "warnings": {
     "band_words": [],
     "blurb_variety": [],
-    "claim_inference": [],
     "constituent_screen": [],
     "dangling": [],
     "dangling_observation": [],
-    "duplicate": [],
     "entity_sources": [],
     "inference_language": [],
     "necessity_words": [],
-    "negation": [],
-    "prop_variety": [],
-    "stale_blurb_frames": [],
-    "verdict": []
+    "prop_variety": []
    }
   },
   "pass-1": {
@@ -3084,12 +3042,6 @@
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
-   },
-   "claim_inference": {
-    "checked": 20,
-    "failed_first": 0,
-    "left_at_end": 0,
-    "warnings_first": 0
    },
    "cluster_gate": {
     "advisory_first": 0,
@@ -3143,12 +3095,6 @@
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
-   },
-   "duplicate": {
-    "checked": 20,
-    "failed_first": 0,
-    "left_at_end": 0,
-    "warnings_first": 0
    },
    "edge_gate": {
     "advisory_first": 0,
@@ -3238,12 +3184,6 @@
     "left_at_end": 0,
     "warnings_first": 0
    },
-   "negation": {
-    "checked": 25,
-    "failed_first": 0,
-    "left_at_end": 0,
-    "warnings_first": 0
-   },
    "observation_gate": {
     "advisory_first": 0,
     "checked": 19,
@@ -3270,18 +3210,6 @@
     "failed_first": 0,
     "gate_errors_first": 0,
     "left_at_end": 0
-   },
-   "stale_blurb_frames": {
-    "checked": 20,
-    "failed_first": 0,
-    "left_at_end": 0,
-    "warnings_first": 0
-   },
-   "verdict": {
-    "checked": 20,
-    "failed_first": 0,
-    "left_at_end": 0,
-    "warnings_first": 0
    }
   },
   "semantics": "factors",

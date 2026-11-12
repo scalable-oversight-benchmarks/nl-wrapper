@@ -102,7 +102,6 @@
    "gate_errors": [],
    "remaining": []
   },
-  "claim_inference": [],
   "cluster_gate": {
    "advisory": [],
    "gate_errors": [],
@@ -209,7 +208,6 @@
    "gate_errors": [],
    "remaining": []
   },
-  "duplicate": [],
   "edge_gate": {
    "advisory": [],
    "gate_errors": [],
@@ -268,7 +266,6 @@
    "remaining": []
   },
   "necessity_words": [],
-  "negation": [],
   "observation_gate": {
    "advisory": [],
    "gate_errors": [],
@@ -285,25 +282,18 @@
    "gate_errors": [],
    "remaining": []
   },
-  "stale_blurb_frames": [],
   "unreasoned_edges": [],
   "unwritten": {},
-  "verdict": [],
   "warnings": {
    "band_words": [],
    "blurb_variety": [],
-   "claim_inference": [],
    "constituent_screen": [],
    "dangling": [],
    "dangling_observation": [],
-   "duplicate": [],
    "entity_sources": [],
    "inference_language": [],
    "necessity_words": [],
-   "negation": [],
-   "prop_variety": [],
-   "stale_blurb_frames": [],
-   "verdict": []
+   "prop_variety": []
   }
  },
  "format": "nl-wrapper/qc-report",
@@ -326,12 +316,6 @@
    "failed_first": 0,
    "gate_errors_first": 0,
    "left_at_end": 0
-  },
-  "claim_inference": {
-   "checked": 7,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
   },
   "cluster_gate": {
    "advisory_first": 0,
@@ -385,12 +369,6 @@
    "failed_first": 0,
    "gate_errors_first": 0,
    "left_at_end": 0
-  },
-  "duplicate": {
-   "checked": 7,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
   },
   "edge_gate": {
    "advisory_first": 0,
@@ -480,12 +458,6 @@
    "left_at_end": 0,
    "warnings_first": 0
   },
-  "negation": {
-   "checked": 3,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
-  },
   "observation_gate": {
    "advisory_first": 0,
    "checked": 6,
@@ -512,18 +484,6 @@
    "failed_first": 1,
    "gate_errors_first": 0,
    "left_at_end": 0
-  },
-  "stale_blurb_frames": {
-   "checked": 7,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
-  },
-  "verdict": {
-   "checked": 7,
-   "failed_first": 0,
-   "left_at_end": 0,
-   "warnings_first": 0
   }
  },
  "planning": {

@@ -79,4 +79,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n2-ve: "The Eldin Courier advertisement ledger enters a burgh notice offering waste paper out of the Port Eldin town clerk's stores, inserted in the week before Martinmas. Given this, the burgh's own advertised disposal of that waste falls at the November term rather than Whitsunday, and an insertion ledger is kept by date for charging, so the claim's odds fall powerfully."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Co-parent causes, Cross-strand coupling, Dangling reference, Duplicate claims, Empty starting-credence text, Gate family, Gate text, Inference in a claim, Inference language, Missing text, Link consistency, Part texts, Report restates its claim, Report strength, Shared invented entity, Verdict wording.
+Checked, none found: Band words, Co-parent causes, Cross-strand coupling, Dangling reference, Gate family, Gate text, Inference language, Missing text, Link consistency, Part texts, Report restates its claim, Report strength, Shared invented entity.

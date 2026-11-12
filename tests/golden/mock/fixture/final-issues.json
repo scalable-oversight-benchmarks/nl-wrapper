@@ -87,20 +87,6 @@
    "repaired": true,
    "title": "Definition"
   },
-  "duplicate_claim": {
-   "description": "Two claims with the same prose.",
-   "found": 0,
-   "group": "soundness",
-   "repaired": true,
-   "title": "Duplicate claims"
-  },
-  "empty_starting_credence": {
-   "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
-   "found": 0,
-   "group": "wording",
-   "repaired": true,
-   "title": "Empty starting-credence text"
-  },
   "gate_alone": {
    "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
    "found": 0,
@@ -128,13 +114,6 @@
    "group": "numbers",
    "repaired": true,
    "title": "Gate text"
-  },
-  "inference_in_claim": {
-   "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
-   "found": 0,
-   "group": "soundness",
-   "repaired": true,
-   "title": "Inference in a claim"
   },
   "inference_language": {
    "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
@@ -240,13 +219,6 @@
    "group": "soundness",
    "repaired": false,
    "title": "Unstated premise"
-  },
-  "verdict_claim": {
-   "description": "A claim worded as a verdict or a causal denial instead of a fact.",
-   "found": 0,
-   "group": "soundness",
-   "repaired": true,
-   "title": "Verdict wording"
   }
  },
  "produced_by": "pipeline",

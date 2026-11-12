@@ -149,19 +149,7 @@ RIVER_HYP = ("The River Delta Flood Insurance Company is liable for the "
              "damages caused by the 2026 delta flood.")
 
 
-def _negation(props, skip=None):
-    g = {"nodes": [], "edges": [{"source": "n", "target": HYP, "lr": 0.142}]}
-    return qc.negation_pairs(g, {HYP: RIVER_HYP, **props})
-
-
 SCREENS = {
-    # the real Benchmark 2 failure: literal negation at LR 0.142; a
-    # genuinely different evidence channel passes
-    "negation": (_negation, "kind", "negation",
-                 ["The River Delta Flood Insurance Company is not liable for "
-                  "the damages caused by the 2026 delta flood."],
-                 ["The policy's storm-surge rider had lapsed before the "
-                  "2026 flood."]),
     # the real v5smokeLBLRs graph_16 node-19 failure: a demonstrative
     # pointing at content that lives in other nodes; an in-proposition
     # antecedent anchors it; comparative / postmodified pronouns are fine
@@ -184,50 +172,17 @@ SCREENS = {
                   "Repeated deliveries of contaminated casting sand to the "
                   "Goldsmiths' workshops in 1524 forced the guild to suspend "
                   "production for an entire harvest season."]),
-    # both real node-32 failures (the bare partial verdict, v5smokeLBLRs;
-    # the attributed verdict, v4smoke) and the positive contrast form
-    # (benchmark-4 node-1); findings, negative search-events, method
-    # reliability and uncontrasted causal claims pass
-    "verdict": (qc.verdict_shaped, None, None,
-                ["The metal inconsistencies in Goldsmiths' products were not "
-                 "the result of deliberate sabotage.",
-                 "The supply data show that the recent silver price surge was "
-                 "not caused by deliberate manipulation by the Silversmiths' "
-                 "Guild.",
-                 "The company is not liable for the damages caused by the "
-                 "2026 delta flood.",
-                 "Instrument logs show the grounding was not attributable to "
-                 "a failure of the lighthouse.",
-                 "The wool shortage of 1361 was the product of a coordinated "
-                 "supply squeeze rather than an unplanned market disruption.",
-                 "The breach at the north section resulted from sudden "
-                 "overtopping rather than progressive internal erosion.",
-                 "The blight arose from environmental contamination rather "
-                 "than intentional sabotage."],
-                ["A systematic search of the guild archives found no forger's "
-                 "workshop marks.",
-                 "Groundwater monitoring records show that subsurface water "
-                 "levels have remained stable for a decade.",
-                 "Guild warehouse outflow logs for the surge months match the "
-                 "five-year seasonal average within two percent.",
-                 "Lead isotope fingerprinting of slag residues does not "
-                 "produce false matches between unrelated ore veins.",
-                 "The decommissioning of the Gordona dam caused the 2019 "
-                 "mudslides.",
-                 "The shortage was the product of a coordinated supply "
-                 "squeeze.",
-                 "The guild used oak rather than pine for its loom frames."]),
 }
 
 
 def test_every_claim_screen_hits_and_misses():
     wrong = _failing_rows(SCREENS, _screen_hits_and_misses)
     assert not wrong, wrong
-    # the duplicate screen flags the later claim of two
-    gl = {"h": "H", "a": "The mill burned.", "b": "the  mill BURNED.", "c": "x"}
-    (f,) = stage2.duplicate_claims(gl, ["h", "a", "b", "c"], skip={"h"})
-    assert (f["node"], f["same_as"]) == ("b", "a")
-    assert stage2.duplicate_claims(gl, ["h", "b", "a"], skip={"h"})[0]["node"] == "a"
+    # the negation, verdict, claim-inference and duplicate screens never
+    # fired on a run and are gone (D-220)
+    for gone in ("negation_pairs", "verdict_shaped", "claim_inference"):
+        assert not hasattr(qc, gone)
+    assert not hasattr(stage2, "duplicate_claims")
 
 
 def _screen_hits_and_misses(screen):
@@ -240,9 +195,8 @@ def _screen_hits_and_misses(screen):
             assert want in fails[0][field], fails
     for text in misses:
         assert fn({"n": text}) == [], text
-    if screen != "negation":
-        # skip exempts the hypothesis (fixed input, cannot be re-annotated)
-        assert fn({HYP: hits[0]}, skip={HYP}) == []
+    # skip exempts the hypothesis (fixed input, cannot be re-annotated)
+    assert fn({HYP: hits[0]}, skip={HYP}) == []
 
 
 def test_a_dangling_reference_needs_its_own_anchor():
@@ -309,7 +263,7 @@ def test_mock_pipeline_flags():
     # the template variant rides along on every eligible node/edge
     assert sum("relation_template" in e for e in gold["edges"]) == n_def
     assert sum("credence_template" in n for n in gold["nodes"]) == n_eligible
-    for gate in ("negation", "dangling", "verdict", "coparent_gate",
+    for gate in ("dangling", "prop_variety", "coparent_gate",
                  "isolation_gate", "edge_gate"):
         assert qc_rep["pass-1"][gate]["failures"] == [], gate
     # a clean run: each phase judged once and found nothing to repair
@@ -317,7 +271,6 @@ def test_mock_pipeline_flags():
         assert qc_rep[phase]["repair_rounds"] == 0
         assert qc_rep[phase]["residuals"] == {}
         assert [r["pass"] for r in qc_rep[phase]["rounds"]] == [1]
-    assert qc_rep["final"]["stale_blurb_frames"] == []
     assert qc_rep["final"]["issues"] == 0
     e = next(e for e in gold["edges"] if "relation_reason" in e)
     assert "Should it not," in e["fuzzy"] and " Overall, " in e["fuzzy"]
@@ -329,7 +282,7 @@ def test_mock_pipeline_flags():
     res = _run(qc=False)
     assert res["qc"]["qc_rounds"]["run"] == {"planning": 0, "claims": 0,
                                              "texts": 0}
-    assert "verdict" in res["qc"]["pass-1"]
+    assert "dangling" in res["qc"]["pass-1"]
     assert not any(k.endswith("_gate") for k in res["qc"]["pass-1"])
     assert res["qc"]["final"]["unreasoned_edges"] == []
 
@@ -389,22 +342,13 @@ NOT_PRODUCED = RestatementVerdict(restatement=False, brings_about=False,
 CLAIM_FINDINGS = {
     # (lr, cause_side, first proposition, fixed proposition, extra judge,
     #  check, kind, lines the repair prompt must carry)
-    "negation": (0.2, True, "claim hypothesis holds not",
-                 "an archive survey found no compensation record", None,
-                 "negation", "negation", []),
     # the v5smokeLBLRs node-19 failure at pipeline level
     "dangling": (3.0, True, "the cumulative effect of these disruptive "
                  "deliveries halted the guild's production",
                  "a harbor registry dated 1524 records repeated deliveries "
                  "of spoiled casting sand", None,
                  "dangling", "dangling", ["these disruptive deliveries"]),
-    # the v5smokeLBLRs benchmark-2 node-32 failure at pipeline level
-    "verdict": (0.3, True, "the metal inconsistencies in the guild's "
-                "products were not the result of deliberate sabotage",
-                "metallurgical assay of the flawed batches found only "
-                "furnace-temperature variation", None,
-                "verdict", "verdict", ["not the result of"]),
-    # a semantic restatement that ducks the lexical negation check
+    # a semantic restatement: the judged check's
     "restatement": (0.2, True, "the guild acted openly and within its rights",
                     "a dockside witness reported seeing crates of silver "
                     "unloaded at night",
@@ -455,7 +399,6 @@ def _claim_finding_repaired(case):
     assert res["glossary"]["node-1"] == fixed
     assert res["glossary"][HYP] == "claim hypothesis holds"
     assert res["qc"]["claims"]["repair_rounds"] == 1
-    assert res["qc"]["final"]["stale_blurb_frames"] == []
     assert res["qc"]["final"]["issues"] == 0
 
 
@@ -565,7 +508,6 @@ def test_claims_freeze_before_any_blurb_and_the_text_phase_never_rewrites_one(mo
     assert seen == {"repairs": 2, "blurbs_before_freeze": 0}
     assert res["qc"]["qc_rounds"]["run"]["claims"] == 2
     assert res["qc"]["final"]["restatement_gate"]["remaining"]   # a claim residual
-    assert res["qc"]["final"]["stale_blurb_frames"] == []
 
     rogue = stage2.table.Det(
         "rogue", "rogue",
@@ -740,6 +682,8 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
     repairs = []
 
     def stub(kind, schema, system, user):
+        if kind == "qc_restatement" and bad in user:      # the judged check flags it too
+            return RestatementVerdict(restatement=True, note="rewords it")
         out = base(kind=kind, schema=schema, system=system, user=user)
         if kind == "annotate_edges" and \
                 "proposition for node-1 ONLY" in user:
@@ -751,7 +695,7 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, **NOLOG, seed_topic=MOCK_TOPIC)
     assert len(repairs) == 1
-    assert "cannot resolve" in repairs[0] and "rules on a causal question" in repairs[0]
+    assert "cannot resolve" in repairs[0] and "rewords it" in repairs[0]
     # the rewrite sees its own planned material, never a strand map
     assert "YOUR PLANNED MATERIAL: 'sub node-1 as planned'" in repairs[0]
     assert "STRAND MAP" not in repairs[0]
@@ -761,8 +705,10 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
     assert repairs[0].count("- stay with YOUR PLANNED MATERIAL (above)") == 1
     assert "leave the rest of your claim as written" not in repairs[0]
     first = res["qc"]["claims"]["rounds"][0]
-    assert first["findings"] == {"dangling": 1, "verdict": 1}
-    assert first["items"] == 1                      # one item, both findings
+    assert first["findings"]["dangling"] == 1 and first["findings"]["restatement_gate"] >= 1
+    # node-1 took both findings in its one rewrite (asserted above); the
+    # judged finding may name a second claim of the link as well
+    assert first["items"] >= 1
 
 
 def test_checks_of_a_pass_judge_concurrently_within_the_bound():

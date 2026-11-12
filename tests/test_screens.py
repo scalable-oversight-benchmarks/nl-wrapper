@@ -699,17 +699,6 @@ def test_every_gate_template_names_the_gate_by_its_claim():
 # have a subject and do not open with "given"; model vocabulary and
 # repeated endings are reported as warnings.
 
-def test_claim_inference_screen():
-    gl = {"n17": "Creel-men lifted the worked crab shell that marks rocks where "
-                 "drowned men have lodged.",
-          "n3": "A second nib, a telltale sign of another hand, appears in the column.",
-          "n5": "The gauge-post chalk marks climb week after week.",
-          "n6": "The crane points to the quay at dusk.",
-          "H": "The fire was set, which proves that the owner lied."}
-    hits = {f["node"]: f["phrase"] for f in qc.claim_inference(gl, skip={"H"})}
-    assert hits == {"n17": "that marks", "n3": "a telltale sign of"}
-
-
 def test_writer_rules():
     """Prompt rulings of phase E (r3 review plan, 2026-10-15): PLAIN
     LANGUAGE once in every writer, SAME SCOPE, the blurbs' NEVER CONDITION /

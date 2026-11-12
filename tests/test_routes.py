@@ -6,9 +6,7 @@ from nl_wrapper import calibration as C
 from nl_wrapper.stage2 import (
     fixes_of,
     route_band_words,
-    route_claim_inference,
     route_definition,
-    route_duplicate,
     route_link_consistency,
     route_necessity_words,
     route_prop_variety,
@@ -79,16 +77,9 @@ def test_necessity_words_route_each_text_family():
 
 # ── claim routes ───────────────────────────────────────────────────────────
 def test_claim_routes_rewrite_the_claim_at_fault_naming_its_partner():
-    """A duplicate is rewritten naming the claim it repeats (never a claim
-    outside the run); a claim that builds in an inference states the fact
-    alone, quoting the phrase; shared wording rewrites the claim
-    `repair_pick` picks, quoting the other."""
-    d = _view()
-    (item,) = route_duplicate(d, {"node": "s", "same_as": "t"})
-    assert item[0] == ("prop", "s") and "the ferry ran late" in item[2], "duplicate"
-    assert route_duplicate(d, {"node": "H", "same_as": "t"}) == [], "duplicate outside the run"
-    (item,) = route_claim_inference(d, {"node": "t", "phrase": "a sign of"})
-    assert item[:2] == (("prop", "t"), "claim_inference") and "“a sign of”" in item[2]
+    """Shared wording rewrites the claim `repair_pick` picks, quoting the
+    other. (The duplicate and claim-inference routes went with their
+    screens, D-220.)"""
     f = {"nodes": ["s", "t"], "kind": "shared_wording", "phrase": "the old weir"}
     (item,) = route_prop_variety(_view(conflict_hints={}, planned={}), f)
     assert item[0] == ("prop", "t"), "shared wording"     # the fake's pick: the later id

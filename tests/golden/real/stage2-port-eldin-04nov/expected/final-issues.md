@@ -73,4 +73,4 @@ A defect in the shipped text: the judgments on it agree (a check's judgments, th
   - n9: "Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before."
   - Note: Stage 2's repairs ran out.
 
-Checked, none found: Band words, Cause order, Co-parent causes, Dangling reference, Duplicate claims, Empty starting-credence text, Gate family, Gate text, Inference in a claim, Inference language, Link strength, Link mechanism, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence, Verdict wording.
+Checked, none found: Band words, Cause order, Co-parent causes, Dangling reference, Gate family, Gate text, Inference language, Link strength, Link mechanism, Missing text, Necessity words, Link consistency, Part texts, Report restates its claim, Report strength, Restatement, Reused source, Shared invented entity, Starting credence.

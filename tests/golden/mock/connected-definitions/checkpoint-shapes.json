@@ -334,13 +334,6 @@
     "gate_errors": "list",
     "remaining": "list"
    },
-   "claim_inference": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "cluster_gate": {
     "advisory": "list",
     "advisory_pass1": "list",
@@ -427,13 +420,6 @@
     "final_gate_errors": "list",
     "gate_errors": "list",
     "remaining": "list"
-   },
-   "duplicate": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    },
    "edge_gate": {
     "advisory": "list",
@@ -550,13 +536,6 @@
     "warnings": "list",
     "warnings_pass1": "list"
    },
-   "negation": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "observation_gate": {
     "advisory": "list",
     "advisory_pass1": "list",
@@ -600,13 +579,6 @@
     "remaining": "list"
    },
    "semantics": "str",
-   "stale_blurb_frames": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "unreasoned_edges": [],
    "unwritten": {},
    "usage": {
@@ -615,13 +587,6 @@
     "final": "dict",
     "generation": "dict",
     "texts": "dict"
-   },
-   "verdict": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    }
   },
   "semantics": "str",
@@ -947,13 +912,6 @@
     "gate_errors": "list",
     "remaining": "list"
    },
-   "claim_inference": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "cluster_gate": {
     "advisory": "list",
     "advisory_pass1": "list",
@@ -1040,13 +998,6 @@
     "final_gate_errors": "list",
     "gate_errors": "list",
     "remaining": "list"
-   },
-   "duplicate": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    },
    "edge_gate": {
     "advisory": "list",
@@ -1163,13 +1114,6 @@
     "warnings": "list",
     "warnings_pass1": "list"
    },
-   "negation": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "observation_gate": {
     "advisory": "list",
     "advisory_pass1": "list",
@@ -1213,13 +1157,6 @@
     "remaining": "list"
    },
    "semantics": "str",
-   "stale_blurb_frames": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
-   },
    "unreasoned_edges": [],
    "unwritten": {},
    "usage": {
@@ -1228,13 +1165,6 @@
     "final": "dict",
     "generation": "dict",
     "texts": "dict"
-   },
-   "verdict": {
-    "checked": "int",
-    "failures": "list",
-    "remaining": "list",
-    "warnings": "list",
-    "warnings_pass1": "list"
    }
   },
   "semantics": "str",

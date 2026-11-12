@@ -1,6 +1,6 @@
-"""The zero-call screens over claims: negation between linked claims,
-verdict-shaped claims, inference built into a claim, dangling references,
-and the cross-strand variety net (`prop_variety`)."""
+"""The zero-call screens over claims: dangling references and the
+cross-strand variety net (`prop_variety`). (The negation, verdict and
+claim-inference screens never fired on a run and were removed, D-220.)"""
 import re
 from collections import Counter
 
@@ -9,134 +9,11 @@ from .lexical import (
     PV_CALENDAR,
     VARIETY_STOP,
     WORD_RE,
-    content_tokens,
     norm_token,
     pn_phrases,
     stem,
     word_tokens,
 )
-
-
-def negation_pairs(graph, glossary, threshold=0.85):
-    """Causal edges whose endpoint propositions are near-identical modulo
-    negation — the "X is liable" vs "X is not liable" failure, caught with
-    zero API calls. Token-set Jaccard on content words (negators stripped)
-    >= `threshold` flags the pair: whether it is a bare negation (negator
-    presence differs) or a restatement (it doesn't), a cause's text must
-    never sit that close to its outcome's. Returns a list of failure dicts."""
-    fails = []
-    for e in graph["edges"]:
-        s, t = e["source"], e["target"]
-        if s not in glossary or t not in glossary:
-            continue
-        st, s_neg = content_tokens(glossary[s])
-        tt, t_neg = content_tokens(glossary[t])
-        if not st or not tt:
-            continue
-        a, b = set(st), set(tt)
-        jac = len(a & b) / len(a | b)
-        if jac >= threshold:
-            kind = ("negation" if s_neg != t_neg else "restatement")
-            fails.append({
-                "check": "negation", "source": s, "target": t,
-                "source_text": glossary[s], "target_text": glossary[t],
-                "overlap": round(jac, 3), "kind": kind,
-                "note": f"source proposition is a near-{kind} of its target "
-                        f"(content-token overlap {jac:.0%}) — a cause must "
-                        f"be a separate claim, not the outcome's "
-                        f"{kind}"})
-    return fails
-
-
-# "X was not the result of sabotage" rules on a causal question instead of
-# reporting an observation — a verdict wearing an evidential costume, and
-# the partial/attributed form of the negation failure ("the data show that
-# the surge was not caused by manipulation"). The positive contrast form is
-# the same ruling stated affirmatively: "was the product of a coordinated
-# squeeze RATHER THAN an unplanned disruption" asserts one cause AND rules
-# out the alternative class. The constructions themselves are the tell, so
-# they are rejected mechanically; reporting verbs alone ("records show that
-# water levels remained stable") are NOT flagged — whether an attributed
-# finding is secretly a verdict on the linked claim's question is semantic,
-# and belongs to the edge check's restatement question. Also exempt: positive
-# causal conclusions WITHOUT the ruled-out alternative ("the dam
-# decommissioning caused the 2019 mudslides" is a legitimate inferred
-# claim), non-causal "rather than" contrasts ("used oak rather than pine"),
-# and present-tense generics ("the assay does not produce false matches" —
-# stated method reliability is how fictional grounding works).
-_VERDICT_RE = re.compile(
-    r"\b(?:was|were|is|are)\s+not\s+(?:the\s+result\s+of|caused\s+by|"
-    r"due\s+to|attributable\s+to|responsible\s+for|liable\s+for)\b"
-    r"|\bdid\s+not\s+(?:cause|result\s+in|result\s+from|lead\s+to)\b"
-    r"|\b(?:was|were|is|are)\s+(?:the\s+(?:product|result|work)\s+of|"
-    r"caused\s+by|due\s+to|attributable\s+to)\s+[^.;]{0,80}?"
-    r"\brather\s+than\b"
-    r"|\b(?:resulted|stemmed|arose)\s+from\s+[^.;]{0,80}?\brather\s+than\b",
-    re.IGNORECASE)
-
-
-#: inference built into a CLAIM (r3 review: n17's "the worked crab shell
-#: that marks rocks where drowned men have lodged" announces its bearing):
-#: a proposition states a fact, never what that fact is a sign of
-_CLAIM_INFERENCE_RE = re.compile(
-    r"\b(?:(?:that|which|and)\s+(?:marks|signals|betrays|reveals|indicates|"
-    r"suggests|proves|shows|points\s+to)|(?:a|the|an?\s+\w+)\s+(?:sure\s+|"
-    r"telltale\s+|clear\s+)?(?:sign|mark|signal|token|proof|evidence)\s+"
-    r"(?:of|that)|signs?\s+that|tell-?tale|indicat(?:es|ing|ed)\s+that|"
-    r"suggest(?:s|ing)\s+that|proves?\s+that|shows?\s+that|"
-    r"evidence\s+(?:of|that))\b",
-    re.IGNORECASE)
-
-
-def claim_inference(glossary, skip=()):
-    """Propositions with an inference built in — what the stated fact is a
-    sign of, marks, proves or points to — instead of the fact alone. Zero
-    API calls; `skip` lists exempt ids (the hypothesis is fixed input)."""
-    fails = []
-    for nid, prop in glossary.items():
-        if nid in skip:
-            continue
-        m = _CLAIM_INFERENCE_RE.search(str(prop))
-        if m:
-            phrase = " ".join(m.group(0).split())
-            fails.append({"check": "claim_inference", "node": nid,
-                          "text": str(prop), "phrase": phrase,
-                          "note": f"the claim builds in an inference "
-                                  f"({phrase!r}) — what its fact is a sign "
-                                  f"of — instead of stating the fact alone"})
-    return fails
-
-
-def verdict_shaped(glossary, skip=()):
-    """Propositions built on a causal-denial construction — a ruling on an
-    outcome's question rather than a statement of a condition, act, or
-    event of the world. Zero API calls. Returns failure dicts; `skip` lists
-    exempt node ids (the hypothesis is fixed input).
-
-    Direction-neutral: in a causal graph every node is a condition, act, or
-    event, whether it sits upstream of the hypothesis (a cause) or
-    downstream (an effect); what one node does to another is the EDGE's
-    relation. A node that rules on a causal question ("the collapse was
-    not caused by scouring") settles an edge's question in its own text,
-    so it is rejected on either side of the hypothesis."""
-    fails = []
-    for nid, prop in glossary.items():
-        if nid in skip:
-            continue
-        text = str(prop)
-        m = _VERDICT_RE.search(text)
-        if m:
-            phrase = " ".join(m.group(0).split())
-            fails.append({
-                "check": "verdict", "node": nid, "text": text,
-                "phrase": phrase,
-                "note": f"proposition rules on a causal question "
-                        f"({phrase!r}) — a verdict, not a condition, act, "
-                        f"or event; state the thing itself and leave what "
-                        f"it does to (or follows from) the linked claims to "
-                        f"the edges' relations"})
-    return fails
-
 
 # A demonstrative determiner opening a noun phrase ("these disruptive
 # deliveries", "the aforementioned audit") points at content that lives in
