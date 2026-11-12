@@ -7050,5 +7050,85 @@
   },
   "context_built": false,
   "risk": "The real frame quotes the gate and cause claims in full (gates.py:58), not '<the gate>' and 'X'."
+ },
+ {
+  "family": "review",
+  "id": "review-86",
+  "prompt": "rubric B3 restricted edits (mending a gate claim)",
+  "source": "nl_wrapper/graph-review-rubric.md:B3",
+  "text": "the borough's smoke bylaw held every works in the town to eight hours' running a day",
+  "text_kind": "claim",
+  "label": "bad",
+  "breaks": "a sound fact stated too widely: it cuts the outcome whatever the cause does",
+  "context": {
+   "role": "gate claim, before the narrowing",
+   "cause": "the mill owner bought a steam engine for the weaving shed",
+   "outcome": "the weaving shed's output rose"
+  },
+  "context_built": false,
+  "risk": "invented (D-204); not from a run"
+ },
+ {
+  "family": "review",
+  "id": "review-87",
+  "prompt": "rubric B3 restricted edits (mending a gate claim)",
+  "source": "nl_wrapper/graph-review-rubric.md:B3",
+  "text": "the borough's smoke bylaw held steam engines in the town to two hours' firing a day",
+  "text_kind": "claim",
+  "label": "good",
+  "breaks": "",
+  "context": {
+   "role": "gate claim, narrowed to what the cause brings",
+   "cause": "the mill owner bought a steam engine for the weaving shed",
+   "outcome": "the weaving shed's output rose"
+  },
+  "context_built": false,
+  "risk": "names the cause's own kind of object (a steam engine): a rule on a kind does not say the owner bought one, but a gate-family judge may read it as presupposing engines in the town (D-204)"
+ },
+ {
+  "family": "review",
+  "id": "review-88",
+  "prompt": "rubric B3 restricted edits (mending a gate claim)",
+  "source": "nl_wrapper/graph-review-rubric.md:B3",
+  "text": "the clerk of works read every tender before the committee saw it",
+  "text_kind": "claim",
+  "label": "bad",
+  "breaks": "the condition filters, where the gate switches its link off",
+  "context": {
+   "role": "gate claim too weak for its change",
+   "cause": "the mason's cousin sat on the building committee"
+  },
+  "context_built": false,
+  "risk": "invented (D-204); not from a run"
+ },
+ {
+  "family": "review",
+  "id": "review-89",
+  "prompt": "rubric B3 restricted edits (mending a gate claim)",
+  "source": "nl_wrapper/graph-review-rubric.md:B3",
+  "text": "and copied each out without its tenderer's name",
+  "text_kind": "phrase",
+  "label": "good",
+  "breaks": "",
+  "context": {
+   "role": "words added to a gate claim, about the cause's route alone"
+  },
+  "context_built": false,
+  "risk": ""
+ },
+ {
+  "family": "review",
+  "id": "review-90",
+  "prompt": "rubric B3 restricted edits (mending a gate claim)",
+  "source": "nl_wrapper/graph-review-rubric.md:B3",
+  "text": "and chose among them himself",
+  "text_kind": "phrase",
+  "label": "bad",
+  "breaks": "added words that cancel every other cause of the outcome as well",
+  "context": {
+   "role": "words added to a gate claim"
+  },
+  "context_built": false,
+  "risk": ""
  }
 ]

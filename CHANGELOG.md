@@ -58,6 +58,19 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a prompt change): the rubric tells the reviewer how to
+  mend a gate claim at fault, in order: narrow the fact to what the gated
+  link's cause brings; add the few words the gate's change needs when the
+  claim only filters where the gate switches off; replace the fact only
+  when no narrowing can do it. It uses the test the plan already writes
+  gate claims under (the cause's subject gone from the case, the gate's
+  fact has nothing left to act on). A critical or major gate finding is
+  recorded only after a narrowing was tried and did not hold;
+  `replace_fact` comes after a narrowing; a gate text true to its claim
+  is left alone and the claim mended. Before, the rubric said to rewrite
+  the claim without saying how, and the reviewer recorded 8 of 29 gate
+  majors or replaced the fact (D-204). Five examples registered. What
+  counts as a gate defect is unchanged.
 - Tests (patch, a move): the tests find probability-flow's own examples
   beside its package (`_support.PF_EXAMPLES`), one copy for the two test
   files that read them. One test named them by an absolute path on the

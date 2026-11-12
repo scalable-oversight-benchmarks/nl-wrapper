@@ -562,7 +562,7 @@ hypothesis's starting-credence text):
 |---|---|
 | `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
 | `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together, when they assume opposite things about one fact the case never states ("the parish's fixed grant leaves nothing for new bells" against "the bells are recast as each one cracks"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. `regen_relation` on one of the two leaves the other's assumption standing |
-| `regen_gate_text(g→y)` | the gate's text about the link it controls, whenever that text is at fault: it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). For a gate claim at fault, see the restricted edits below |
+| `regen_gate_text(g→y)` | the gate's text about the link it controls, whenever that text is at fault: it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). When the text is true to its claim, and it is the claim's condition that cannot produce the gate's change, leave the text and mend the claim (step 2 below). For a gate claim at fault, see the restricted edits below |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_report_effect(x)` | the report's effect sentence ("Given this, …"), rewritten to carry its scale word only, when it adds a fact the observation does not state (A6.12); when the observation alone supports a different step, `shift_report` comes first (the sentence then follows the new number) |
@@ -578,7 +578,7 @@ finding:
 | `add_setting_fact` with `shared_fact` | adds ONE sentence to the case's setting, the World line every text and several judges read; nothing in it is removed. Only for a fault no claim edit can fix: the case never fixes its period, place or governing authority (an era finding), or every claim leans on a standing fact of the world that no claim states (what counts as a master's own work). The sentence states that fact plainly in at most 40 words, names no claim and never answers the question in dispute. Every check that reads the setting is judged again, and the edit is undone if a text that passed now fails. At most one a round; `items` may name the claims the finding concerns |
 | `regen_observation(x)` | x's report: its observation and effect sentence. Also the way to separate two reports that observe the same object. |
 | `rewrite_claim(x)` | x's wording, as the smallest change (below: remove, replace or add the words at fault); every link text around x is fitted to the new wording |
-| `replace_fact(g)` | ONLY a gate claim alone in its side branch, when the fault is the fact it asserts: the gate is on its outcome's own subject, so taking the words out leaves nothing (a gate claim "the toll bridge is kept by the county's road gang" against an outcome "the bridge's planking was relaid by the county road gang"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how its link's cause acts on the outcome and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and the kind of fact that replaces them |
+| `replace_fact(g)` | ONLY a gate claim alone in its side branch, and only after a narrowing (below) cannot mend it, when the fault is the fact it asserts: the gate is on its outcome's own subject, so taking the words out leaves nothing (a gate claim "the toll bridge is kept by the county's road gang" against an outcome "the bridge's planking was relaid by the county road gang"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how its link's cause acts on the outcome and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and the kind of fact that replaces them. The new fact passes the gate claim's test (below) |
 | `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), then a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4). A whole whose wording covers more ways than its parts give (it would hold in ways none of them is) is narrowed to them: the model holds it almost only through its parts (a whole "the workshop's staff changed during the year" against three parts that each name one departure) |
 
 A gate claim is at fault when its own wording ties it to its link's cause
@@ -587,12 +587,52 @@ condition holds which by itself makes the outcome likelier or less likely
 — for no gate text can remove that link (a gate claim "the mill's own
 carpenters do every repair on the estate" against the outcome "the sluice
 was mended by the mill's carpenters"; a gate claim whose spare pumps "keep
-the cellar dry" whatever the cause does). Rewrite the claim
-(`rewrite_claim`, or `replace_fact` for a gate alone in its side branch),
-and name in your rationale the words that make the tie. A gate with
-claims of its own behind it takes `rewrite_claim`: the rewrite carries
-the gate's own links and its gate text with it in the same edit, and
-each is checked. That reach is no reason to record the finding.
+the cellar dry" whatever the cause does). Name in your rationale the
+words that make the tie.
+
+The test for a gate claim, before an edit and after it: picture the
+cause's own subject gone from the case. The gate's fact must then have
+nothing left to act on: it moves neither the outcome nor any other claim.
+
+Mend the claim in this order, and stop at the first step that passes the
+test:
+
+1. **Narrow the fact** (`rewrite_claim`). Most gate claims at fault state
+   a sound fact too widely: a rule on everything of a kind, where the
+   cause brings one thing of that kind; an arrangement for a whole place,
+   where the cause acts in one part of it. Replace the wide words with the
+   words for what the cause brings, and leave the rest of the claim as
+   written. On the link from "the mill owner bought a steam engine for the
+   weaving shed" to "the weaving shed's output rose", a gate claim "the
+   borough's smoke bylaw held every works in the town to eight hours'
+   running a day" cuts output whatever the owner bought; "the borough's
+   smoke bylaw held steam engines in the town to two hours' firing a day"
+   has nothing to act on without an engine, and does not say whether one
+   was bought. A narrowed fact keeps the gate's mechanism: the cause still
+   meets the same condition.
+2. **Add the few words the change needs** (`rewrite_claim`), when the
+   claim's condition is too weak for the gate's change (it filters, where
+   the gate switches the link off) and the gate's text is true to the
+   claim. Rewriting the gate's text cannot mend this: the text would have
+   to say more than its claim does. The added words pass the same test and
+   concern the cause's route alone. To "the clerk of works read every
+   tender before the committee saw it", on a link from "the mason's cousin
+   sat on the building committee" that the gate switches off, add "and
+   copied each out without its tenderer's name"; never "and chose among
+   them himself", which cancels every other cause of the award as well.
+3. **Replace the fact** (`replace_fact` for a gate alone in its side
+   branch, otherwise `rewrite_claim`), only when no narrowing can pass the
+   test: the fact gates its link only by way of something that decides the
+   outcome by itself (a bar the outcome's own subject must clear). A new
+   fact brings new ties, so this is the last of the three.
+
+A gate with claims of its own behind it takes `rewrite_claim` all the
+same: the rewrite carries the gate's own links and its gate text with it
+in the same edit, and each is checked. That reach is no reason to record
+the finding. Nor is the thought that a narrower fact gates less: it gates
+the one link it is for. Record a critical or major gate finding only when
+step 1 has been tried on that gate and did not hold. For a gate claim,
+these steps come before the last-resort rule below.
 
 A claim rewrite is the last resort among these, chosen only when no
 number, text, gate-text or report edit can carry the fix: every other
