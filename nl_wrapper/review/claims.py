@@ -391,9 +391,6 @@ def check_gates_at(st, x):
                                       f"by itself: {' '.join(str(hit.get('note') or '').split())}")
 
 
-#: the claim edits (a claim's statement changes; its cascade follows)
-CLAIM_EDITS = ("rewrite_claim", "rewrite_definition", "replace_fact")
-
 
 #: a gate's replacement fact must still gate (review handoff §5: in the
 #: model a gate DOES change its outcome, through the link it gates — a fact

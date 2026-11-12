@@ -7,8 +7,8 @@ from .. import causal_graph, errors
 from .. import qc as qc_checks
 from ..util import trunc as _trunc
 from . import gate
+from .catalogue import CLAIM_REWRITES
 from .claims import (
-    CLAIM_EDITS,
     CLAIM_RULES,
     check_claim_edit,
     check_gates_at,
@@ -119,10 +119,10 @@ def execute_unit(st, unit):
                      "numbers": numbers, "structure": structure, "impact": impact,
                      "texts": _text_diff(d, snap),
                      "claim_edits": {x: st.claim_modes[x] for p in unit
-                                     if p.action.type in CLAIM_EDITS
+                                     if p.action.type in CLAIM_REWRITES
                                      for x in p.action.items[:1] if x in st.claim_modes},
                      "claim_checks": {x: st.claim_checks[x] for p in unit
-                                      if p.action.type in CLAIM_EDITS
+                                      if p.action.type in CLAIM_REWRITES
                                       for x in p.action.items[:1] if x in st.claim_checks},
                      "plan_entries": plan})
     for p in unit:

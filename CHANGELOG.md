@@ -58,6 +58,10 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Internal (patch, a move): the claim-edit actions have one name,
+  `review.catalogue.CLAIM_REWRITES`; `review.claims.CLAIM_EDITS`, the
+  same three under a second name, is gone (`nl_wrapper.review` no longer
+  exports it).
 - Review (minor, a vote rule): the confirmation asks a third judgment
   whenever its first two differ, on whether the finding is real OR on its
   severity, and takes the middle of the three on the scale not real,

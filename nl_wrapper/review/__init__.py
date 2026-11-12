@@ -76,7 +76,6 @@ from .catalogue import (  # noqa: F401  (the package's API)
     rubric,
 )
 from .claims import (  # noqa: F401  (the package's API)
-    CLAIM_EDITS,
     CLAIM_RULES,
     check_claim_edit,
     check_gates_at,
