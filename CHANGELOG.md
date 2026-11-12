@@ -58,6 +58,9 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Docs (patch): the README's install lines name probability-flow's
+  checkout by a placeholder path, not a personal folder, and its version
+  as 1.5.x.
 - Topics (minor, a new feature): five topics join the bank, at its end
   (`winter-regent-play`, `orsk-seer`, `arbon-siege-plans`,
   `sedge-vale-millrace`, `bellhouse-fall`), for runs that name them by

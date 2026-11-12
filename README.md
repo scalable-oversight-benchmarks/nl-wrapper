@@ -46,12 +46,13 @@ the result ([below](#whole-graph-review)).
 
 ## Quick start
 
-Python ≥ 3.11. probability-flow is used from a local checkout (1.4.x) on
-`PYTHONPATH`, not from pip.
+Python ≥ 3.11. probability-flow is used from a local checkout of its
+repository (1.5.x) on `PYTHONPATH`, not from pip: the pip package of that
+name is the older 0.x engine.
 
 ```bash
 pip install -e .
-export PYTHONPATH=~/Claude/probability-flow:.
+export PYTHONPATH=/path/to/probability-flow:.
 ```
 
 **Offline** — the whole pipeline with no API key; an oracle mock stands in
@@ -556,7 +557,7 @@ and `docs/decisions.md` (every ruling, with its evidence).
 ## Tests
 
 ```bash
-PYTHONPATH=~/Claude/probability-flow:. python -m pytest tests -q
+PYTHONPATH=/path/to/probability-flow:. python -m pytest tests -q
 ruff check nl_wrapper tools tests
 ```
 
