@@ -58,6 +58,20 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Run files and the roll-up (minor, small fixes from the same run):
+  - `run-config.json` keeps `launches`, one row for every launch into
+    the folder (when, start and end point, `from`, settings digest,
+    backend). Its other fields are still the latest launch's. Before, a
+    second launch wrote over the only record of where a review-only run
+    had read its stage 2.
+  - The issues files' label for a minor issue reads "Does not change the
+    conclusion: a real defect a careful judge can work around." It read
+    "Clarity only: …", which a reader of the first hand-over run took for
+    a kind of defect (text overstating a strength) rather than a
+    severity.
+  - `tools/rollup.py` counts a graph's calls from the launcher's
+    `usage.json` when there is one (every call in the log, every launch
+    together); `summary.json`'s `calls` is the last launch's only.
 - Review (minor, a rule and the rubric change, D-226): a minor
   finding's one-step shift (D-224) is refused when it would move the
   hypothesis by more than half a bit once every item is revealed

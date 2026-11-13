@@ -53,7 +53,8 @@ IMPACTS = {
                 "the case contradicts itself.",
     "major": "Wrong strength or false connection: a judge would get a strength badly "
              "wrong, or use a connection the model does not have.",
-    "minor": "Clarity only: a careful judge can work around it.",
+    "minor": "Does not change the conclusion: a real defect a careful judge can work "
+             "around.",
 }
 
 #: why a pipeline issue is still open (`why_open`), by how the check treats

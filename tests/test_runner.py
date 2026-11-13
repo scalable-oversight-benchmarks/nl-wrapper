@@ -252,6 +252,10 @@ def test_a_run_folder_is_resumed_by_its_own_graph_and_its_own_start_only(tmp_pat
         _run(path, sets)
     again = _run(path, [*sets, "run.start=stage2.end", f'run.from="{out}"'])
     assert again["status"] == "ok" and again["calls"] == 0
+    # run-config.json keeps every launch into the folder, where each started
+    launches = json.loads((tmp_path / "rev" / "run-config.json").read_text())["launches"]
+    assert [(x["start"], x["from"]) for x in launches] == [("stage2.end", str(out))] * 2
+    assert all(x["started"] and x["digest"] for x in launches)
 
 
 def test_a_python_that_is_not_in_utf8_cannot_start_a_run(tmp_path, capsys, monkeypatch):

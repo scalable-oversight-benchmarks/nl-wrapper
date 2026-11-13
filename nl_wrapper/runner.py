@@ -324,6 +324,28 @@ def _generation_errors(res, log):
     return errs
 
 
+def write_run_config(out, cfg, doc):
+    """run-config.json: this launch's resolved settings, their digest and
+    the graph file's hash, and `launches`, one row for every launch into
+    the folder (the other fields are written over by each): a review made
+    from another folder keeps where it came from when the folder is
+    started again."""
+    path = Path(out) / L.RUN_CONFIG_FILE
+    try:
+        earlier = list(json.loads(path.read_text()).get("launches") or [])
+    except (OSError, ValueError):
+        earlier = []
+    started = time.strftime("%Y-%m-%dT%H:%M:%S")
+    path.write_text(json.dumps(
+        {"nl_wrapper_version": __version__, "settings": cfg.to_dict(),
+         "digest": cfg.digest(), "graph_sha256": graph_hash(doc), "started": started,
+         "launches": [*earlier, {
+             "started": started, "nl_wrapper_version": __version__, "digest": cfg.digest(),
+             "start": cfg.run.start, "end": cfg.run.end, "from": cfg.run.from_,
+             "backend": cfg.run.backend}]},
+        indent=1))
+
+
 def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     """Run `cfg` (validated) to its end point. Returns the summary dict
     (also written to <out>/summary.json). `shared_budget`: a set's driver
@@ -345,11 +367,7 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     if errs:
         raise ConfigError("the run cannot start:\n" + "\n".join(f"  - {e}" for e in errs))
     seed, given, negate = resolve_topic(cfg)
-    (out / L.RUN_CONFIG_FILE).write_text(json.dumps(
-        {"nl_wrapper_version": __version__, "settings": cfg.to_dict(),
-         "digest": cfg.digest(), "graph_sha256": graph_hash(doc),
-         "started": time.strftime("%Y-%m-%dT%H:%M:%S")},
-        indent=1))
+    write_run_config(out, cfg, doc)
     apply_advanced(cfg, shared_budget)
     from .client import JudgmentMemo
     # a judgment already taken on the identical prompt is reused (G8)

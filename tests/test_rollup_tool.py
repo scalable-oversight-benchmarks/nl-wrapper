@@ -68,6 +68,11 @@ def test_the_rollup_reads_a_sets_folder_whole_and_names_what_needs_a_look(tmp_pa
     assert "1 internal error(s)" in T.flags(bad) and not T.passes(bad, 99)
     assert "failed check: every_item_judged" in T.flags(bad)
     assert "no cold read after the edits in round(s) 1" in T.flags(bad)
+    # the calls are the whole log's when the launcher counted it (summary.json
+    # counts the last launch only: 799 for a graph of 2,002 calls, 2026-11-13)
+    assert bad["calls"] == s["calls"]
+    (runs[0] / "usage.json").write_text(json.dumps({"total": {"calls": s["calls"] + 1203}}))
+    assert T.read(runs[0])["calls"] == s["calls"] + 1203
     # the command line: every graph in the table, the look-list at the end
     assert T.main([str(out), "--max-major", "99", "--json", str(tmp_path / "r.json")]) == 0
     text = capsys.readouterr().out

@@ -439,7 +439,10 @@ before any call when the folder holds a run of another graph file (two
 versions of a benchmark reuse file names), or when a run from stage 1 is
 pointed at a folder that holds only the review of a stage 2 kept elsewhere
 (a run that started at `stage2.end`; its `summary.json` names that folder
-as `from`). Every run file is UTF-8: a Python whose default text encoding
+as `from`). `run-config.json` also keeps `launches`, one row for every
+launch into the folder (when, from which start point and folder, with
+which settings digest); its other fields are the latest launch's. Every run
+file is UTF-8: a Python whose default text encoding
 is another one (a stock Windows console) is refused at the start, with what
 to set (`PYTHONUTF8=1`).
 

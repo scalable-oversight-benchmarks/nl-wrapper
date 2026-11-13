@@ -67,6 +67,9 @@ def read(run):
     cfg = (load(run / CONFIG) or {}).get("settings", {})
     r, t = cfg.get("run", {}), cfg.get("topic", {})
     summary, issues = load(run / "summary.json"), _issues(run)
+    # every call in the run's log, every launch together (claude-code-harness
+    # writes it); summary.json counts the last launch only
+    logged = ((load(run / "usage.json") or {}).get("total") or {}).get("calls")
     rs = load(run / "review" / "review-summary.json") or {}
     c = (issues or {}).get("counts", {})
     imp = c.get("by_impact", {})
@@ -82,7 +85,7 @@ def read(run):
            "failed_checks": failed, "failed_calls": (summary or {}).get("failed_calls", 0),
            "cold_read_failed": ((summary or {}).get("review") or {}).get("cold_read_failed")
            or [],
-           "calls": (summary or {}).get("calls"),
+           "calls": logged if logged is not None else (summary or {}).get("calls"),
            "notional_usd": (summary or {}).get("notional_usd"),
            "minutes": round(summary["wall_s"] / 60) if summary and summary.get("wall_s") else None,
            "rounds": len(rs.get("rounds") or []), "shipped_round": rs.get("shipped_round"),

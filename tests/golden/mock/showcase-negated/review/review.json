@@ -440,7 +440,7 @@
   "impacts": {
    "critical": "Wrong direction or contradiction: a judge would move the wrong way, or the case contradicts itself.",
    "major": "Wrong strength or false connection: a judge would get a strength badly wrong, or use a connection the model does not have.",
-   "minor": "Clarity only: a careful judge can work around it."
+   "minor": "Does not change the conclusion: a real defect a careful judge can work around."
   },
   "issues": [
    {
