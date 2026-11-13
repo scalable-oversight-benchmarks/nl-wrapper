@@ -26,6 +26,7 @@
     "ok": true
    }
   },
+  "cold_read_failed": [],
   "folder": "<OUT>/review",
   "issues": 0,
   "judge_failures": {},

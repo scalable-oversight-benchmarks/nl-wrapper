@@ -132,7 +132,8 @@ class Summary(TypedDict, total=False):
     unwritten: Dict[str, list]
     judge_failures: Dict[str, list]
     generation_errors: List[dict]   # stage 2's failed writes and repairs ({"stage", "error"})
-    review: dict              # stage 3: folder, issues, judge_failures, rounds, verdict
+    review: dict              # stage 3: folder, issues, judge_failures, rounds, verdict,
+                              # cold_read_failed (rounds), error / skipped when it did not run
     calls: int
     cost_usd: float
     notional_usd: float

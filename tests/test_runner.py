@@ -168,6 +168,7 @@ def test_a_run_stops_at_its_end_point_and_another_starts_there(tmp_path):
     other.write_text(json.dumps(doc))
     prev = json.loads((out / "run-config.json").read_text())
     prev["settings"]["run"]["graph"] = str(other)
+    prev["graph_sha256"] = runner.graph_hash(other.read_text())
     (out / "run-config.json").write_text(json.dumps(prev))
     cfg = S.load(_config(tmp_path, "run4.toml"),
                  [f'run.out="{tmp_path / "out4"}"', "run.start=stage2.annotated",
@@ -190,6 +191,80 @@ def test_stage1_end_writes_the_plan_and_a_stage1_start_resumes_it(tmp_path):
               [f'run.out="{tmp_path / "out2"}"', "run.start=stage1.check0",
                f'run.from="{out}"'])
     assert s2["status"] == "ok" and "branches" not in _kinds(tmp_path / "out2")
+
+
+@needs_pf
+def test_a_review_that_gave_no_result_fails_the_run(tmp_path, monkeypatch):
+    """A review whose review call failed after every retry is not a
+    finished run: the status is `failed` and the summary says why (it read
+    `ok`, with a review of no rounds: the Triton run of 2026-11-13).
+    Starting the run again makes the review."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.mock import oracle_mock
+
+    def no_review(_cfg, log_path, doc):
+        base = oracle_mock(doc)
+
+        def mock(kind, schema, system, user):
+            if kind == "review":
+                raise RuntimeError("the transport is down")
+            return base(kind=kind, schema=schema, system=system, user=user)
+        return LLMClient(mock=mock, log_path=log_path)
+    monkeypatch.setitem(runner.BACKENDS, "no-review", no_review)
+    path = _config(tmp_path, topic={"id": "lake-veir-dieoff"})
+    with pytest.raises(runner.ReviewFailed, match="the review call failed"):
+        _run(path, ['run.backend="no-review"', "stage2.claim_words=[]"])
+    s = json.loads((tmp_path / "out" / "summary.json").read_text())
+    assert s["status"] == "failed" and "the review call failed" in s["error"]
+    assert s["review"]["error"] and s["review"]["rounds"] is None
+    again = _run(path)                    # stages 1 and 2 resume; the review runs
+    assert again["status"] == "ok" and again["review"]["rounds"]
+    assert again["review"]["cold_read_failed"] == [] and "error" not in again["review"]
+
+
+@needs_pf
+def test_a_run_folder_is_resumed_by_its_own_graph_and_its_own_start_only(tmp_path):
+    """Before any call: a folder that holds a run of another graph FILE is
+    refused (two versions of a benchmark reuse file names, and a resume
+    would put the old run's texts on the new graph's numbers), and so is a
+    run from stage 1 into a folder that holds only the review of a stage 2
+    kept elsewhere (it would plan and write the case again under that
+    review). Both from the Triton run of 2026-11-13."""
+    path = _config(tmp_path, run={"end": "stage2.end"})
+    _run(path)
+    out = tmp_path / "out"
+    assert json.loads((out / "run-config.json").read_text())["graph_sha256"]
+    # the same file name and claims, other numbers: another graph file
+    other = tmp_path / "v2" / FIXTURE.name
+    other.parent.mkdir()
+    doc = json.loads(FIXTURE.read_text())
+    doc.setdefault("metadata", {})["seed"] = "another version"
+    other.write_text(json.dumps(doc))
+    with pytest.raises(S.ConfigError, match="holds a run of another graph file"):
+        _run(path, [f'run.graph="{other}"'])
+    assert runner.check_folder(S.load(path, [f'run.graph="{other}"', "run.resume=false"]),
+                               other.read_text()) == []
+    # the review alone, into a folder of its own: it names where it started
+    sets = [f'run.out="{tmp_path / "rev"}"', "run.end=stage3.end"]
+    s = _run(path, [*sets, "run.start=stage2.end", f'run.from="{out}"'])
+    assert s["status"] == "ok" and s["from"] == str(out)
+    with pytest.raises(S.ConfigError, match="holds the review of a stage 2 kept elsewhere"):
+        _run(path, sets)
+    again = _run(path, [*sets, "run.start=stage2.end", f'run.from="{out}"'])
+    assert again["status"] == "ok" and again["calls"] == 0
+
+
+def test_a_python_that_is_not_in_utf8_cannot_start_a_run(tmp_path, capsys, monkeypatch):
+    """Every run file is UTF-8 and the log lines hold arrows and dashes: a
+    Python whose default text encoding is another one (a stock Windows
+    console: cp1252) is refused before anything is read, with what to set
+    (the Triton run of 2026-11-13 crashed on its first log line)."""
+    import locale
+    assert runner.utf8_or_error() is None
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda *_: "cp1252")
+    assert runner.main([str(tmp_path / "absent.toml")]) == 2
+    err = capsys.readouterr().err
+    assert "cp1252" in err and "PYTHONUTF8=1" in err
 
 
 @needs_pf

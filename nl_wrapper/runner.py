@@ -17,6 +17,7 @@ the checkpoint, `run-config.json` (the resolved settings) and
 passes is kept as a snapshot under `<out>/checkpoints/` — a later run can
 start there (`run.start`, with `run.from` naming this folder)."""
 import contextlib
+import hashlib
 import json
 import shutil
 import subprocess
@@ -130,6 +131,48 @@ def snapshot_paths(folder, point):
     return {CHECKPOINT: base / f"{point}.json"}
 
 
+def graph_hash(doc):
+    """The graph file's identity in run-config.json: a run folder belongs
+    to one graph FILE, not to a file name (two versions of a benchmark
+    reuse names)."""
+    return hashlib.sha256(doc.encode("utf-8")).hexdigest()
+
+
+def _same_graph(old, cfg, doc):
+    """Whether the run-config `old` (a saved run-config.json) was written
+    for this graph file: by content, or by path for one written before the
+    hash was kept."""
+    if old.get("graph_sha256"):
+        return old["graph_sha256"] == graph_hash(doc)
+    was = (old.get("settings") or {}).get("run", {}).get("graph", "")
+    return Path(was).resolve() == Path(cfg.run.graph).resolve()
+
+
+def check_folder(cfg, doc):
+    """Every reason `run.out` cannot be resumed by this run, before any
+    call: it holds a run of another graph file (a resume would put that
+    run's texts on this graph's numbers), or the review of a stage 2 kept
+    elsewhere (a run from stage 1 would plan and write the case again
+    under that review)."""
+    out = Path(cfg.run.out)
+    if not cfg.run.resume:
+        return []
+    errs = []
+    prev = out / L.RUN_CONFIG_FILE
+    if prev.exists():
+        old = json.loads(prev.read_text())
+        if not _same_graph(old, cfg, doc):
+            errs.append(f"run.out: {out} holds a run of another graph file "
+                        f"({(old.get('settings') or {}).get('run', {}).get('graph')}); "
+                        f"delete the folder or give another run.out")
+    if (S.point_rank(cfg.run.start) < S.RANK_STAGE2_END and (out / L.REVIEW_DIR).exists()
+            and not (out / CHECKPOINT).exists() and not (out / STAGE1_STATE).exists()):
+        errs.append(f"run.out: {out} holds the review of a stage 2 kept elsewhere (a run "
+                    f"that started at stage2.end); start there again (run.start, "
+                    f"run.from) or give another run.out")
+    return errs
+
+
 def check_start(cfg, doc):
     """Every problem with the start point, before any call: its snapshot
     exists in `run.from` (or `run.out`), it belongs to this graph, and the
@@ -137,9 +180,9 @@ def check_start(cfg, doc):
     from . import causal_graph, checkpoint
     from .stage1.state import PlanState
     start, src = cfg.run.start, _source(cfg)
+    errs = check_folder(cfg, doc)
     if start == "stage1.start":
-        return []
-    errs = []
+        return errs
     rank = S.point_rank(start)
     if start == "stage3.round1.review":
         if not (src / L.REVIEW_DIR / L.REVIEW_FILE).exists():
@@ -166,9 +209,10 @@ def check_start(cfg, doc):
                     errs.append(f"run.start {start}: {path} is stage 1 of another graph")
     prev = src / L.RUN_CONFIG_FILE
     if prev.exists() and not errs:
-        old = json.loads(prev.read_text()).get("settings", {})
+        saved = json.loads(prev.read_text())
+        old = saved.get("settings", {})
         mine = cfg.to_dict()
-        if Path(old.get("run", {}).get("graph", "")).resolve() != Path(cfg.run.graph).resolve():
+        if not _same_graph(saved, cfg, doc):
             errs.append(f"run.start: {src} decorated another graph "
                         f"({old.get('run', {}).get('graph')})")
         if S.point_rank(start) > S.RANK_STAGE1_START and old.get("topic") != mine["topic"]:
@@ -303,7 +347,8 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     seed, given, negate = resolve_topic(cfg)
     (out / L.RUN_CONFIG_FILE).write_text(json.dumps(
         {"nl_wrapper_version": __version__, "settings": cfg.to_dict(),
-         "digest": cfg.digest(), "started": time.strftime("%Y-%m-%dT%H:%M:%S")},
+         "digest": cfg.digest(), "graph_sha256": graph_hash(doc),
+         "started": time.strftime("%Y-%m-%dT%H:%M:%S")},
         indent=1))
     apply_advanced(cfg, shared_budget)
     from .client import JudgmentMemo
@@ -311,6 +356,8 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     client = JudgmentMemo(BACKENDS[cfg.run.backend](cfg, str(out / L.LLM_LOG_FILE), doc))
     summary = {"nl_wrapper_version": __version__, "graph": cfg.run.graph,
                "start": cfg.run.start, "end": cfg.run.end, "status": "running"}
+    if cfg.run.from_:
+        summary["from"] = cfg.run.from_         # where the start point was read
     written = []
     end_rank = S.point_rank(cfg.run.end)
     stack = contextlib.ExitStack()
@@ -350,6 +397,9 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
             summary["checks"] = end_checks(out, res, log)
         if end_rank > S.RANK_STAGE2_END:
             summary["review"] = run_review(cfg, client, out, log)
+            if summary["review"].get("error"):
+                # no review happened: never "ok" (the next start resumes it)
+                raise ReviewFailed(summary["review"]["error"])
         summary["status"] = "ok"
     except StopAtPoint as e:
         summary.update(status="stopped", stopped_at=e.point)
@@ -378,10 +428,17 @@ def execute(cfg, log=print, shared_budget=False) -> "contracts.Summary":
     return summary
 
 
+class ReviewFailed(RuntimeError):
+    """The review gave no result (its review call failed after every
+    retry): the run is `failed`, and starting it again resumes the
+    review."""
+
+
 def run_review(cfg, client, out, log):
     """Stage 3 on the finished stage 2 in `out` (or, for a run that starts
     there, in `run.from`), written into <out>/review/."""
     from . import review
+    from .review.hybrid import COLD_FAILED
     end, start = cfg.run.end, cfg.run.start
     src = out if S.point_rank(start) < S.RANK_STAGE2_END else _source(cfg)
     pr = S.point_round(end)
@@ -402,11 +459,22 @@ def run_review(cfg, client, out, log):
         if not checks["issue_items_exist"]["ok"]:
             log("WARNING (a bug): the review's issues name items not in its final graph: "
                 + "; ".join(checks["issue_items_exist"]["missing"][:10]))
-    return {"folder": str(out / L.REVIEW_DIR), "verdict": rep.get("verdict"),
-            "checks": checks,
-            "issues": rep.get("issues"),
-            "rounds": len(res["review"].get("rounds") or []) or None,
-            "judge_failures": res["qc_report"].get("judge_failures") or {}}
+    rows = res["review"].get("rounds") or []
+    cold_failed = [r["round"] for r in rows if r.get("cold_verdict") == COLD_FAILED]
+    if cold_failed:
+        log(f"WARNING: the cold read after the edits gave no answer in round(s) "
+            f"{cold_failed}: what such a round left open is not known "
+            f"(summary.json review.cold_read_failed)")
+    row = {"folder": str(out / L.REVIEW_DIR), "verdict": rep.get("verdict"),
+           "checks": checks,
+           "issues": rep.get("issues"),
+           "rounds": len(rows) or None,
+           "cold_read_failed": cold_failed,
+           "judge_failures": res["qc_report"].get("judge_failures") or {}}
+    for k in ("error", "skipped"):                  # a review that did not run
+        if res["review"].get(k):
+            row[k] = res["review"][k]
+    return row
 
 
 # ── the command line ───────────────────────────────────────────────────────
@@ -426,10 +494,31 @@ def build_parser():
     return ap
 
 
+def utf8_or_error():
+    """The console streams set to UTF-8 (the log lines hold arrows and
+    dashes a Windows console's code page cannot encode); and the reason
+    this Python cannot run a decoration, or None: every run file is UTF-8,
+    so the default text encoding must be too."""
+    import codecs
+    import locale
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    enc = locale.getpreferredencoding(False)
+    if codecs.lookup(enc).name == "utf-8":
+        return None
+    return (f"the run cannot start: this Python reads and writes text files as {enc}, "
+            f"not UTF-8. Set the environment variable PYTHONUTF8=1 and start again")
+
+
 def main(argv=None, *, relaunch=None):
     """`relaunch`: the command that runs this entry point again (for
     `run.detach`); default `python -m nl_wrapper`."""
     args = build_parser().parse_args(argv)
+    bad = utf8_or_error()
+    if bad and not args.describe:
+        print(bad, file=sys.stderr)
+        return 2
     if args.describe:
         print(S.describe())
         return 0

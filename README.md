@@ -433,9 +433,25 @@ every flag the issues file must show is in it once, and every item an
 issue names is in the shipped graph; after a review, its issues name only
 items in its final graph. A failed check is a bug, logged as one).
 
+A run folder belongs to one graph file and one start. `run-config.json`
+keeps the graph file's hash (`graph_sha256`), and a resume is refused
+before any call when the folder holds a run of another graph file (two
+versions of a benchmark reuse file names), or when a run from stage 1 is
+pointed at a folder that holds only the review of a stage 2 kept elsewhere
+(a run that started at `stage2.end`; its `summary.json` names that folder
+as `from`). Every run file is UTF-8: a Python whose default text encoding
+is another one (a stock Windows console) is refused at the start, with what
+to set (`PYTHONUTF8=1`).
+
 A failed model call (API, transport, timeout) or an answer that does not
 validate never stops a run: it is reported where it happened (a judge
-failure, a text not written, an edit not made). A programming error (a
+failure, a text not written, an edit not made). The one exception is the
+review call itself: when it fails after every retry there is no review,
+the run's status is `failed`, and starting the run again resumes the
+review. A round whose cold read after the edits gave no answer is listed
+in `summary.json` (`review.cold_read_failed`): what that round left open
+is not known, and it ships only when every round's cold read failed. A
+programming error (a
 `KeyError`, an `AttributeError`, …) is a bug. It raises in a mock run and
 in the tests. In a run on a model backend (`api`, `claude-code`) it is
 recorded by type in `summary.json`'s `internal_errors`, and the work it hit

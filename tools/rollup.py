@@ -80,6 +80,8 @@ def read(run):
            "end": (summary or {}).get("end", ""), "reviewed": bool(rs),
            "internal_errors": len((summary or {}).get("internal_errors") or []),
            "failed_checks": failed, "failed_calls": (summary or {}).get("failed_calls", 0),
+           "cold_read_failed": ((summary or {}).get("review") or {}).get("cold_read_failed")
+           or [],
            "calls": (summary or {}).get("calls"),
            "notional_usd": (summary or {}).get("notional_usd"),
            "minutes": round(summary["wall_s"] / 60) if summary and summary.get("wall_s") else None,
@@ -129,6 +131,9 @@ def flags(row):
         out.append("failed check: " + ", ".join(row["failed_checks"]))
     if row["failed_calls"]:
         out.append(f"{row['failed_calls']} failed call(s)")
+    if row["cold_read_failed"]:
+        out.append("no cold read after the edits in round(s) "
+                   + ", ".join(str(k) for k in row["cold_read_failed"]))
     if row["critical"]:
         out.append(f"{row['critical']} critical issue(s)")
     if row.get("crossed_half"):

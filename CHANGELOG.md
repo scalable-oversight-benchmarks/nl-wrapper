@@ -58,6 +58,37 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Runner (minor, fixes from the first run on another machine, Windows,
+  2026-11-13):
+  - **A review that gave no result fails the run.** When the review call
+    failed after every retry the run still ended `status: "ok"`, with
+    green checks and a review of no rounds, and read as a finished graph.
+    It now ends `failed` (`runner.ReviewFailed`; `summary.json` keeps
+    `review.error`), and starting it again resumes the review.
+  - **A round whose cold read after the edits failed is named.**
+    `summary.json`'s `review.cold_read_failed` lists the rounds, the log
+    has a warning line, and `tools/rollup.py` puts the graph under WORTH A
+    LOOK. Before, such a round showed only as `failed` in the rounds
+    table of `review-summary.md`.
+  - **A run folder is resumed by its own graph file only.**
+    `run-config.json` keeps the graph file's hash (`graph_sha256`), and a
+    resume into a folder that holds a run of another graph file is
+    refused before any call (`runner.check_folder`). Before, the
+    checkpoint was matched by claim ids alone: a second version of a
+    benchmark graph with the same file name resumed onto the first
+    version's texts and judgments. The source folder of a `run.start` is
+    matched the same way (by hash; by path for a run-config written
+    before).
+  - **A run from stage 1 is refused in a folder that holds only a
+    review** (a run that started at `stage2.end` from another folder).
+    Before, it planned and wrote the case again under that review. A
+    run that starts from another folder now names it in `summary.json`
+    (`from`).
+  - **UTF-8 everywhere.** The command line sets its console streams to
+    UTF-8 (a log line with an arrow crashed every graph on a cp1252
+    console), and refuses to start when Python's default text encoding
+    is not UTF-8, saying to set `PYTHONUTF8=1`: the run files are UTF-8
+    and are read and written with the default.
 - Review (minor, a fix that can change which round ships, D-225): the
   ledger no longer counts one defect twice when readings name it by
   different items. A finding that matches no record's latest finding now

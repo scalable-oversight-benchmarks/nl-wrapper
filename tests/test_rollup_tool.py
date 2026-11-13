@@ -61,10 +61,13 @@ def test_the_rollup_reads_a_sets_folder_whole_and_names_what_needs_a_look(tmp_pa
     s = json.loads((runs[0] / "summary.json").read_text())
     s["internal_errors"] = [{"type": "KeyError"}]
     s["checks"] = {"every_item_judged": {"ok": False}}
+    # ... or a review round whose cold read after the edits gave no answer
+    s["review"]["cold_read_failed"] = [1]
     (runs[0] / "summary.json").write_text(json.dumps(s))
     bad = T.read(runs[0])
     assert "1 internal error(s)" in T.flags(bad) and not T.passes(bad, 99)
     assert "failed check: every_item_judged" in T.flags(bad)
+    assert "no cold read after the edits in round(s) 1" in T.flags(bad)
     # the command line: every graph in the table, the look-list at the end
     assert T.main([str(out), "--max-major", "99", "--json", str(tmp_path / "r.json")]) == 0
     text = capsys.readouterr().out
