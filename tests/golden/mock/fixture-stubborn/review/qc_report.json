@@ -122,7 +122,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 25,
+     "calls": 26,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -1212,7 +1212,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 42,
+   "calls": 43,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -1220,7 +1220,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 101,
+   "calls": 102,
    "cost": 0.0,
    "in": 0,
    "out": 0

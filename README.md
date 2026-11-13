@@ -268,6 +268,10 @@ outcome about, needs a different claim). A repair for a thing shared
 across strands replaces it with one of the strand's own, never a thing the
 claim shares with a claim it is linked to (for a gate, the cause and
 outcome of the link it gates).
+The definition check alone reads a pass a second time: when that second
+judgment flags, a third confirms it or not (D-229: a definition that
+passes on one reading and is in fact a misfit ships as a critical
+finding).
 
 | Check | Question |
 |---|---|

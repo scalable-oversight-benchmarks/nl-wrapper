@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Definition check (minor, a vote rule changes, D-229): a first
+  judgment that raises nothing is read a second time; what the second
+  raises is confirmed, or not, by a third (`qc.majority(...,
+  reread_pass=True)`, `qc.lead_verdict`). Before, one passing judgment
+  ended the check. On the first hand-over run a definition that the
+  same instructions flagged in three test readings of three passed on
+  its one reading, and the review found it critical. Measured on 151
+  saved judgments: about 6% of passes would draw a flag on a second
+  reading, for 0.74 more readings a judgment (about 3 calls for a graph
+  with definitions). No other check's vote changes.
 - Review (minor, a default changes, D-228): `stage3.rounds` is 2 again
   (it was 3 since D-222). Over the six reviews run with three rounds (the
   single-graph test and the five of the first hand-over run), a second

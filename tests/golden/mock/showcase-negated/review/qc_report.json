@@ -34,7 +34,7 @@
     "usage": {
      "cache_read": 0,
      "cache_write": 0,
-     "calls": 95,
+     "calls": 97,
      "cost": 0.0,
      "in": 0,
      "out": 0
@@ -692,7 +692,7 @@
   "claims": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 95,
+   "calls": 97,
    "cost": 0.0,
    "in": 0,
    "out": 0
@@ -700,7 +700,7 @@
   "decoration_total": {
    "cache_read": 0,
    "cache_write": 0,
-   "calls": 254,
+   "calls": 256,
    "cost": 0.0,
    "in": 0,
    "out": 0

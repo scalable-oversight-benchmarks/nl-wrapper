@@ -840,14 +840,15 @@ PARTS = {"b": "The waiver was signed", "c": "The levee held"}
 
 
 def _verdicts(*calls, seen=None):
-    """Each call: (parts answered "no" — DefinitionPart — or [], overlaps)."""
+    """Each call: (parts answered "no" — DefinitionPart — or [], overlaps).
+    A reading past the script passes (a pass is read a second time, D-229)."""
     seq = iter(calls)
 
     def stub(kind, schema, system, user):
         assert kind == "qc_definition"
         if seen is not None:
             seen.append(user)
-        m, o = next(seq)
+        m, o = next(seq, ([], []))
         return DefinitionVerdict(parts=m, converse_holds=True, overlaps=o)
     return stub
 
@@ -891,6 +892,34 @@ def test_check_definition_majority_and_filtering():
     assert f["overlaps"][0]["carrier"] == "one cargo shortfall"
     blank = PartOverlap(a="b", b="c", carrier=" ")
     assert _check(([], [blank])) == []
+
+
+def test_a_definition_that_passes_is_read_a_second_time():
+    """D-229 (user, 2026-11-13: "Yes, add it"): a first reading that raises
+    nothing is not the end of the definition check. A second is taken;
+    what it raises is confirmed, or not, by a third. On the Triton run a
+    definition the same instructions flagged in three test readings of
+    three passed on its one reading, and the review found it critical."""
+    m = DefinitionPart(part="b", holds=False, why="the levee could hold unsigned")
+
+    def run(*calls):
+        seen = []
+        out = qc.check_definition(LLMClient(mock=_verdicts(*calls, seen=seen)), "w",
+                                  "The claim", PARTS)
+        return out, len(seen)
+    assert run(([], []), ([], [])) == ([], 2)              # two passes: it passes
+    (f,), n = run(([], []), ([m], []), ([m], []))          # pass, flag, flag: confirmed
+    assert n == 3 and f["confirmed"] and f["kind"] == "definition_misfit"
+    assert f["misfits"][0]["note"] == "the levee could hold unsigned"
+    (f,), n = run(([], []), ([m], []), ([], []))           # pass, flag, pass: advisory
+    assert n == 3 and f.get("advisory") is True
+    (f,), n = run(([m], []), ([m], []))                    # a first flag: as before
+    assert n == 2 and f["confirmed"]
+    # the vote itself: only the definition check reads a pass again
+    asked = []
+    assert qc.majority(lambda i: asked.append(i) or 0, lambda v: set()) == (set(), set(), [0])
+    assert asked == [0]
+    assert qc.lead_verdict([{"x": 0}, {"x": 1}, {"x": 1}], lambda v: v["x"]) == {"x": 1}
 
 
 def test_a_designed_overlap_is_named_to_the_judge_and_kept_by_the_repair():
@@ -2173,7 +2202,8 @@ def test_the_definition_judge_reads_the_claims_in_their_case():
         return DefinitionVerdict(parts=[], converse_holds=True, overlaps=[])
     qc.run_definition_check(LLMClient(mock=stub), graph, gl, workers=1, prime=False,
                             setting="A vale under an old water charter.", hypothesis=gl["h"])
-    (system, user), = seen
+    (system, user), again = seen          # a pass is read a second time (D-229)
+    assert again == (system, user)
     assert system.startswith(qc.definition_check_system("or"))
     assert system.endswith("THE CASE'S SETTING: A vale under an old water charter.\n"
                            'THE QUESTION IN DISPUTE: "The new millrace breaks the charter"')

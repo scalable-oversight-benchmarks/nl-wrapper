@@ -17,7 +17,14 @@ import re
 import textwrap
 
 from .geometry import part_geometry
-from .judge import finalize, in_setting, majority, run_jobs, split_by_confirmed
+from .judge import (
+    finalize,
+    in_setting,
+    lead_verdict,
+    majority,
+    run_jobs,
+    split_by_confirmed,
+)
 
 _CONSTITUENT_RULES = {
     "and": ("AND: the whole is a different fact from each part, and it "
@@ -155,7 +162,7 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     is the whole-level misfit, part "*", kind "not_settled"), and OVERLAPS
     (two parts that are not separate facts, beyond what they share through
     a common upstream claim). Each finding (a part and kind; a pair) is
-    decided by `majority`. Returns a
+    decided by `majority`, with a pass read a second time (D-229). Returns a
     list of failures: at most one "definition_misfit" and at most one
     "part_overlap" for the whole, confirmed findings and unconfirmed
     (advisory) ones in separate entries. `setting` and `hypothesis`: the
@@ -202,8 +209,12 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
         return ({("m", *k) for k in misfits(v)}
                 | {("o", *k) for k in overlaps(v)})
 
-    confirmed, _u, vs = majority(lambda _i: judge(), keys)
-    m1, o1 = misfits(vs[0]), overlaps(vs[0])
+    # a pass is read a second time (D-229): one reading in sixteen of a
+    # passed definition flags it, and a passed misfit is the review's
+    # critical finding
+    confirmed, _u, vs = majority(lambda _i: judge(), keys, reread_pass=True)
+    lead = lead_verdict(vs, keys)
+    m1, o1 = misfits(lead), overlaps(lead)
     if not (m1 or o1):
         return []
     out = []

@@ -135,22 +135,40 @@ def in_setting(system, setting=None):
     return f"{system}\n\nTHE CASE'S SETTING: {setting or '(none given)'}"
 
 
-def majority(judge, flags):
+def majority(judge, flags, reread_pass=False):
     """`judge(i)` -> one verdict; `flags(verdict)` -> the findings it raises
     (hashable keys: a kind, a part id, a pair). Only the FIRST judgment's
     findings are in play: each is confirmed when the second judgment raises
     it too; one the second does not raise goes to a third judgment, which
-    decides. Returns (confirmed, unconfirmed, verdicts): two sets of
-    findings and every verdict taken, in order."""
+    decides. With `reread_pass` (the definition check, D-229) a first
+    judgment that raises nothing is not the end: a second is taken, and
+    what IT raises is in play, each finding confirmed by a third. Returns
+    (confirmed, unconfirmed, verdicts): two sets of findings and every
+    verdict taken, in order; `lead_verdict` picks the one whose findings
+    were in play."""
     with _one_judgment():
-        return _majority(judge, flags)
+        return _majority(judge, flags, reread_pass)
 
 
-def _majority(judge, flags):
+def lead_verdict(verdicts, flags):
+    """The verdict whose findings a `majority` vote put in play: the first
+    that raised any (the first of all when none did)."""
+    return next((v for v in verdicts if flags(v)), verdicts[0])
+
+
+def _majority(judge, flags, reread_pass=False):
     v1 = judge(0)
     f1 = set(flags(v1))
     if not f1:
-        return set(), set(), [v1]
+        if not reread_pass:
+            return set(), set(), [v1]
+        v2 = judge(1)
+        f2 = set(flags(v2))
+        if not f2:
+            return set(), set(), [v1, v2]
+        v3 = judge(2)
+        confirmed = f2 & set(flags(v3))
+        return confirmed, f2 - confirmed, [v1, v2, v3]
     v2 = judge(1)
     verdicts = [v1, v2]
     confirmed = f1 & set(flags(v2))
