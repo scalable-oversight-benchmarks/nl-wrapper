@@ -56,7 +56,21 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
-## Unreleased
+## 1.3.0 (2026-11-14)
+
+A MINOR release: prompts, rules, votes and defaults changed, and the run
+files only gained fields (`summary.json`: `from`, `review.cold_read_failed`,
+`review.error`; `run-config.json`: `graph_sha256`, `launches`). Three
+changes could be read as breaking and are not counted so, because what
+they replace was a wrong result or a crash: a run whose review call failed
+ends `failed` where it ended `ok`; a resume into a folder that holds
+another graph file's run is refused where it mixed two runs; and the
+command line refuses a Python whose default text encoding is not UTF-8,
+where it crashed on its first log line. It is the version the 60 graphs of
+benchmark-1 v2.7 are decorated with. The live prompt-example check was run
+on 2026-11-14 and its five flagged examples reworded (below); after the
+rewording the changed examples and every definition example were read
+again live, the other pairs were not.
 
 - Prompt examples (minor, prompt changes; the live example check of
   2026-11-14): five examples that a judged check flagged are reworded,

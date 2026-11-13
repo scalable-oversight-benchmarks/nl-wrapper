@@ -10,4 +10,4 @@ blind-QC-gated. The orchestrator is `nl_wrapper.pipeline.run(...)`
 #: CHANGELOG.md). pyproject.toml and the changelog's newest entry say the same,
 #: and tests/test_version.py holds the three together. The output files'
 #: FORMAT versions are separate (contracts.py, issues.py).
-__version__ = "1.2.0"
+__version__ = "1.3.0"
