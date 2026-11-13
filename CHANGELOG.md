@@ -58,6 +58,17 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review rubric (minor, a prompt change, D-230): the rubric's rule for a
+  starting credence now states the design: a cause or part that has not
+  been revealed is counted as likely as not, never at its own starting
+  credence, and the judge is told so. It had said the opposite ("its
+  causes counted at their own background chance"). A definition's whole
+  therefore starts where its rule and its number of parts put it, and
+  the rubric says the difference from what its parts' own starting
+  credences would suggest is never a finding (the contradiction rule
+  says so too). On two runs of one graph the reviewer had filed that
+  difference as a major finding in every round, and no edit could
+  answer it. The starting-text writer is unchanged.
 - Definition check (minor, a vote rule changes, D-229): a first
   judgment that raises nothing is read a second time; what the second
   raises is confirmed, or not, by a third (`qc.majority(...,

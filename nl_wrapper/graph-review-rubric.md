@@ -82,11 +82,22 @@ revealed. A link may also be revealed on its own. So:
 ## A4. The numbers and what they mean
 
 - **Starting credence** (claims): how likely the claim is before anything
-  else in the case is known — its causes counted at their own background
-  chance, since none of them has been revealed. Its text carries the
-  claim's scale word and a reason for it, from general knowledge and the
-  case's setting only ("leases like this changed hands often in the
-  river trade; this is likely from the outset"; A6.16).
+  else in the case is known. A cause or a part that has not been revealed
+  is counted as likely as not, never at its own starting credence (a
+  gate's claim is taken as not holding until it is revealed). The judge
+  is told this rule. So a claim's starting credence need not agree with
+  what its causes' or its parts' own starting credences would suggest. A
+  definition's whole starts where its rule and its number of parts put
+  it, whatever its parts' own starting credences are: an OR of two parts
+  starts likely and of three very likely; an AND of two starts unlikely
+  and of three very unlikely. A whole that is itself a part is counted
+  the same way, so a whole may start higher than a whole it guarantees.
+  This is the design and is never a finding in any form: not a
+  contradiction between starting texts, not a fault in the whole's
+  starting text or its reason, not a strength out of order. Its text
+  carries the claim's scale word and a reason for it, from general
+  knowledge and the case's setting only ("leases like this changed hands
+  often in the river trade; this is likely from the outset"; A6.16).
 - **Certain claims.** A starting credence of exactly 0 reads "impossible"
   ("cannot be true"); exactly 1 reads "beyond dispute".
 - **Causal link: two multipliers.** *Up* is what learning the cause is TRUE
@@ -171,7 +182,9 @@ a defect that two words would fix keeps its severity.
    say opposite things about one fact contradict each other, even where a
    reader could reconcile them by assuming something neither text says.
    Every combination of claim truth values the model allows must describe a
-   coherent world. Category `contradiction`.
+   coherent world. Starting credences that differ as A4 allows (a whole's
+   against its parts', an outcome's against its causes') are not a
+   contradiction. Category `contradiction`.
 4. **Two reports on one object that clash.** Two reports observe the same
    object, place, person or record, and disagree about it (one boat here,
    three boats there). Category `object_clash`.
