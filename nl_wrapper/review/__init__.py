@@ -56,6 +56,7 @@ from .catalogue import (  # noqa: F401  (the package's API)
     K_SHIFT_REPORT,
     K_SHIFT_TOTAL,
     LIMITS,
+    MINOR_MAX_BITS,
     MODEL_MAX_TOTAL_BITS,
     NUMBER_ACTIONS,
     RECORD_ONLY_CATEGORIES,

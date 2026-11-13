@@ -60,6 +60,14 @@ LIMITS = {"number": 10, "restricted": 7, "structure": 2}
 #: push and pull on it — lower it if the rounds spend it in one direction
 #: # D-54
 MODEL_MAX_TOTAL_BITS = 1.5
+#: the most ONE unit whose number edits are all a minor finding's one-step
+#: shifts (D-224) may move the hypothesis's full-reveal credence, in bits:
+#: a minor finding changes nothing a judge concludes, and one step at the
+#: strong end of the scale is over two bits on its item (a report moved
+#: from 1/50 to 1/11 took a hypothesis from 0.695 to 0.586 on the Triton
+#: run of 2026-11-13). Over it the unit fails as over the total does: the
+#: text is fitted to the number instead  # D-226
+MINOR_MAX_BITS = 0.5
 
 
 #: rounds (D-55): the review runs again on its own output, at

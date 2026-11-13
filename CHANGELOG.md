@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a rule and the rubric change, D-226): a minor
+  finding's one-step shift (D-224) is refused when it would move the
+  hypothesis by more than half a bit once every item is revealed
+  (`MINOR_MAX_BITS` = 0.5); the text is then fitted to the number, as
+  for an edit over the review's 1.5-bit total. A unit with a critical or
+  major finding's number edit is held to the total alone. On the first
+  five-graph run with D-224, one minor finding's shift of a report (about
+  1/50 to about 1/11) took a hypothesis from 0.695 to 0.586, out of the
+  range it was built for. The reviewer's note on legal edits and rubric
+  B3 say so.
 - Runner (minor, fixes from the first run on another machine, Windows,
   2026-11-13):
   - **A review that gave no result fails the run.** When the review call

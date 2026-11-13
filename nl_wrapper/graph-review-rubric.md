@@ -601,7 +601,10 @@ A minor finding takes one number edit and no other: where a link's
 account or a report reads ONE step from its number and the text is
 otherwise sound, `shift_weight` or `shift_report` moves the number that
 one step, to the step the text conveys. A swap, a flip, and a shift of two
-steps or more need a critical or major finding. The order of one
+steps or more need a critical or major finding. A minor finding's shift
+that would move the hypothesis by more than half a bit once every item is
+revealed is refused, and the text is fitted to the number instead: give
+that text edit as the fallback. The order of one
 outcome's causes is still a finding only when their scale words sit two or
 more steps apart (A6.7): one step between two links is no reason to shift
 or swap either.

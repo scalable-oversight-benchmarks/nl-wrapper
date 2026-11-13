@@ -150,7 +150,10 @@ def _stage_and_write(st, unit, notes):
             numbers.append(stage_numbers(st, graph, p))
     new_doc = causal_graph.check_document(graph) if numbers or structure else st.doc
     if numbers or structure:
-        impact = model_impact(st, new_doc)
+        # a unit that moves the model for minor findings only (D-226)
+        minor = all(p.finding.severity not in ("critical", "major") for p in unit
+                    if action_kind(p.action) in ("number", "structure"))
+        impact = model_impact(st, new_doc, minor=minor)
     if structure:
         apply_structure(st, new_doc, structure)
     elif numbers:

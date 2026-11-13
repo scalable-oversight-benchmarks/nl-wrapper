@@ -3971,3 +3971,38 @@ def test_a_minor_finding_may_shift_a_strength_one_step_and_no_further(plain_run,
     assert "number edits need a critical or major finding" in by["F4"].reason
     assert R.MINOR_NUMBER == ("shift_weight", "shift_report")
     assert "a minor finding may take" in R.legality_text(R.legality(st.d))
+
+
+@needs_pf
+def test_a_minor_findings_shift_may_not_move_the_hypothesis_far(plain_run, tmp_path,
+                                                                 monkeypatch):
+    """D-226 (user, 2026-11-13: "Cap at 0.5 bits"): a unit whose number
+    edits are all minor findings' shifts fails when it moves the
+    hypothesis's full-reveal credence by more than MINOR_MAX_BITS, as a
+    unit over the review's total does: nothing is committed, and the text
+    is fitted to the number instead. The same shift for a major finding is
+    held to the total alone. On the Triton run of 2026-11-13 a minor
+    finding's one-step shift of a report (1/50 to 1/11) took a hypothesis
+    from 0.695 to 0.586, out of the range it was built for."""
+    assert R.MINOR_MAX_BITS == 0.5 < R.MODEL_MAX_TOTAL_BITS
+    assert f"at most {R.MINOR_MAX_BITS} bits" in R.legality_text(R.legality(
+        _state(plain_run, tmp_path).d))
+    _patch(monkeypatch, "MINOR_MAX_BITS", -1.0)        # any movement is too far
+    for sev, ok in (("minor", False), ("major", True)):
+        st = _state(plain_run, tmp_path)
+        k, c = next((k, R.link_band(e)) for k, e in st.d.emap.items()
+                    if R.link_band(e) is not None and 2 <= R.link_band(e) <= 4)
+        fit = ReviewAction(type="regen_relation", items=list(k))
+        units, planned = _run(st, _finding(1, sev, ReviewAction(
+            type="shift_weight", items=list(k), to_band=R.BAND_NAMES[c + 1]), fallback=fit))
+        doc0 = st.doc
+        assert R.execute_unit(st, units[0]) is ok, sev
+        if ok:
+            assert st.doc != doc0 and st.edits[-1]["numbers"]
+            continue
+        assert st.doc == doc0 and not st.edits
+        assert "a minor finding's shift moves the hypothesis" in planned[0].reason
+        assert planned[0].over_impact
+        # the finding goes on to the text edit that fits the text to the number
+        assert [u[0].action.type for u in R.alternative_units(st, planned)] == [
+            "regen_relation"]

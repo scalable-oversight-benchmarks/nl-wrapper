@@ -7,7 +7,7 @@ decoration follows it (D-53).
 
 from .. import causal_graph
 from .actions import action_of
-from .catalogue import MODEL_MAX_TOTAL_BITS, REWRITE_CAP
+from .catalogue import MINOR_MAX_BITS, MODEL_MAX_TOTAL_BITS, REWRITE_CAP
 from .legality import touch_keys
 from .state import OverImpact, RewrittenThisRound, UnitFailed
 
@@ -58,12 +58,14 @@ def stage_structure(st, graph, p):
     return {"action": a.type, "items": list(a.items), **rec.stage(st, graph, a)}
 
 
-def model_impact(st, new_doc):
+def model_impact(st, new_doc, minor=False):
     """How far a unit's model edits move the hypothesis where the reveal
     game ends (every claim revealed, the reports as observed): the unit
-    alone (recorded), and the review so far — every round's edits together —
-    against the pipeline's graph (at most `MODEL_MAX_TOTAL_BITS`; over it,
-    the unit fails). The caller records `h_now` on commit."""
+    alone (recorded; at most `MINOR_MAX_BITS` for a `minor` unit, one whose
+    model edits are all minor findings' shifts, D-226), and the review so
+    far — every round's edits together — against the pipeline's graph (at
+    most `MODEL_MAX_TOTAL_BITS`). Over either, the unit fails. The caller
+    records `h_now` on commit."""
     hyp = st.d.hyp_id
     if st.h_now is None:
         st.h_now = causal_graph.full_reveal_credence(
@@ -76,6 +78,10 @@ def model_impact(st, new_doc):
         causal_graph.graph_from_document(new_doc), hyp)
     shift = abs(causal_graph.logit2(h1) - causal_graph.logit2(h0))
     total = abs(causal_graph.logit2(h1) - causal_graph.logit2(st.h_start))
+    if minor and shift > MINOR_MAX_BITS:
+        raise OverImpact(f"a minor finding's shift moves the hypothesis's full-reveal "
+                         f"credence {h0:.3f} -> {h1:.3f} ({shift:.2f} bits > "
+                         f"{MINOR_MAX_BITS})")
     if total > MODEL_MAX_TOTAL_BITS:
         raise OverImpact(f"the review so far moves the hypothesis's full-reveal credence "
                          f"{st.h_start:.3f} -> {h1:.3f} ({total:.2f} bits > "

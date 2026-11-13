@@ -10,6 +10,7 @@ from .catalogue import (
     K_SHIFT,
     K_SHIFT_REPORT,
     K_SHIFT_TOTAL,
+    MINOR_MAX_BITS,
     MODEL_MAX_TOTAL_BITS,
     REWRITE_CAP,
 )
@@ -112,7 +113,8 @@ def legality_text(leg):
                "and delete_gate are proposals only.")
     out.append(f"NUMBER AND STRUCTURE EDITS together (earlier rounds' included) may move "
                f"the hypothesis's credence once every item is revealed by at most "
-               f"{MODEL_MAX_TOTAL_BITS} bits; an edit beyond that is refused and the text "
+               f"{MODEL_MAX_TOTAL_BITS} bits, and a minor finding's shift alone by at most "
+               f"{MINOR_MAX_BITS} bits; an edit beyond either is refused and the text "
                f"is fitted to the number instead.")
     return "\n".join(out)
 
