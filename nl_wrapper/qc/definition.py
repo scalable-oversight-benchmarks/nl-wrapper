@@ -17,7 +17,7 @@ import re
 import textwrap
 
 from .geometry import part_geometry
-from .judge import finalize, majority, run_jobs, split_by_confirmed
+from .judge import finalize, in_setting, majority, run_jobs, split_by_confirmed
 
 _CONSTITUENT_RULES = {
     "and": ("AND: the whole is a different fact from each part, and it "
@@ -71,8 +71,16 @@ over its parts:
 
 Read every claim as written, the way a careful juror would: by what its
 words plainly assert about the world described. Do not invent
-circumstances the claims give no hint of, do not lean on technicalities,
+circumstances the case gives no hint of, do not lean on technicalities,
 and do not read an absolute word at its most literal.
+
+THE CASE'S SETTING and THE QUESTION IN DISPUTE follow these instructions.
+Assume this world works as the real one does, except for what the setting
+says exists or works there. Both belong to the case the claims are read
+in. What the setting describes, and the act or state the question in
+dispute is about, are circumstances the case itself gives: when one of
+them is a way for the whole to be true, or to be false, that does not
+run through the parts as the rule requires, the answer it gives counts.
 
 You are given the whole, then every part's claim, then any upstream claim
 two parts both stem from in the case. Answer three questions.
@@ -120,8 +128,20 @@ def _definition_user(whole_prop, parts, shared=None, linked=None):
     return "\n".join(lines)
 
 
+def in_case(system, setting=None, hypothesis=None, whole=None):
+    """The definition check's instructions with THE CASE'S SETTING and THE
+    QUESTION IN DISPUTE after them (D-227): its judge reads the whole and
+    its parts in the case they belong to, not alone. Both lines sit at the
+    end, so the instructions before them are one cached prefix. A whole
+    that IS the question in dispute is marked as that."""
+    q = (f'"{hypothesis}"' + (" (it is the whole you are checking)"
+                              if hypothesis == whole else "")
+         if hypothesis else "(none given)")
+    return f"{in_setting(system, setting)}\nTHE QUESTION IN DISPUTE: {q}"
+
+
 def check_definition(client, whole_id, whole_prop, parts, op="and",
-                     shared=None, linked=None):
+                     shared=None, linked=None, setting=None, hypothesis=None):
     """Blind-judge one whole's CLAIMS in one call (`parts` = {part id:
     proposition}, `op` the whole's rule, `shared` = {(a, b): [(ancestor id,
     proposition)]} and `linked` = [(source part, destination part, [(middle
@@ -138,9 +158,10 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     decided by `majority`. Returns a
     list of failures: at most one "definition_misfit" and at most one
     "part_overlap" for the whole, confirmed findings and unconfirmed
-    (advisory) ones in separate entries."""
+    (advisory) ones in separate entries. `setting` and `hypothesis`: the
+    case's setting line and the question in dispute's claim (`in_case`)."""
     from ..schemas import DefinitionVerdict
-    system = definition_check_system(op)
+    system = in_case(definition_check_system(op), setting, hypothesis, whole_prop)
     user = _definition_user(whole_prop, parts, shared, linked)
 
     def judge():
@@ -209,10 +230,11 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
 
 
 def run_definition_check(client, graph, glossary, workers, only=None,
-                        prime=True):
+                        prime=True, setting=None, hypothesis=None):
     """Gate every definitional whole on its CLAIMS (`check_definition`),
     before any part text is written. `only` restricts to the given whole
-    ids. Returns (checked wholes, failures)."""
+    ids; `setting` and `hypothesis` are the case's (the judge reads the
+    claims in it). Returns (checked wholes, failures)."""
     jobs = {}
     for g in graph.get("conjunctions") or []:
         t = g["target"]
@@ -230,7 +252,8 @@ def run_definition_check(client, graph, glossary, workers, only=None,
         op = g.get("operator") or "and"
         jobs[t] = ({"check": "definition_gate", "whole": t},
                    lambda t=t, parts=parts, op=op, shared=shared, linked=linked: check_definition(
-                       client, t, glossary[t], parts, op=op, shared=shared, linked=linked))
+                       client, t, glossary[t], parts, op=op, shared=shared, linked=linked,
+                       setting=setting, hypothesis=hypothesis))
     return run_jobs(jobs, workers, prime=prime)
 
 

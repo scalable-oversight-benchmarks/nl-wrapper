@@ -202,13 +202,16 @@ CLAIM_CHECKS = (
     # other claim checks, before any part text exists
     Check("definition", "definition gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_definition_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None), hypothesis=gl.get(d.hyp_id)),
           universe=lambda d, gl: {t for t, ps in d.parts_of.items()
                                   if t in gl and any(s in gl for s in ps)},
           fkey=lambda f: f.get("whole"),
-          # the whole, its parts and the claims upstream two parts share
-          fp=lambda d, k, gl: tuple((n, gl.get(n)) for n in d.def_reads.get(k, ())),
-          reads=lambda d, k: set(d.def_reads.get(k, ())),
+          # the whole, its parts and the claims upstream two parts share,
+          # and the case they are read in: its setting, the question in dispute
+          fp=lambda d, k, gl: (*((n, gl.get(n)) for n in d.def_reads.get(k, ())),
+                               getattr(d.topic, "world", None), gl.get(d.hyp_id)),
+          reads=lambda d, k: {*d.def_reads.get(k, ()), d.hyp_id},
           route=route_definition,
           enabled=lambda d: bool(d.parts_of)),
     # the order of an outcome's causes, read from the claims, against the

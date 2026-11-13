@@ -28,6 +28,7 @@ from .definition import (  # noqa: F401  (the package's API)
     check_definition,
     constituent_check_system,
     definition_check_system,
+    in_case,
     run_constituent_check,
     run_definition_check,
 )

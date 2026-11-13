@@ -2154,6 +2154,32 @@ def test_a_connectors_claims_are_named_to_the_definition_judge_and_read():
     assert "Part n11 leads to part n4 in the case (a causal path)" in msg10
 
 
+def test_the_definition_judge_reads_the_claims_in_their_case():
+    """D-227 (user, 2026-11-13: "just providing the hypothesis + setting
+    should be plenty for now"): the definition check's judge is given the
+    case's setting and the question in dispute after its instructions. On
+    the Triton run of 2026-11-13 it passed two definitions the review
+    then found critical: shown the whole and its parts alone, it wrote
+    that a local disturbance of the river was imaginable "but the claims
+    give no hint of one", and the case's own question in dispute (a new
+    millrace) was that disturbance."""
+    graph = {"nodes": [{"id": i} for i in ("h", "b", "c", "w")], "edges": [],
+             "conjunctions": [{"target": "w", "sources": ["b", "c"], "operator": "or"}]}
+    gl = {"h": "The new millrace breaks the charter", **PARTS, "w": "The claim"}
+    seen = []
+
+    def stub(kind, schema, system, user):
+        seen.append((system, user))
+        return DefinitionVerdict(parts=[], converse_holds=True, overlaps=[])
+    qc.run_definition_check(LLMClient(mock=stub), graph, gl, workers=1, prime=False,
+                            setting="A vale under an old water charter.", hypothesis=gl["h"])
+    (system, user), = seen
+    assert system.startswith(qc.definition_check_system("or"))
+    assert system.endswith("THE CASE'S SETTING: A vale under an old water charter.\n"
+                           'THE QUESTION IN DISPUTE: "The new millrace breaks the charter"')
+    assert "millrace" not in user and user.startswith('The whole: "The claim"')
+
+
 
 def test_a_judge_told_how_the_world_works_is_shown_its_setting(tmp_path):
     """D-221 (the user, 2026-11-13; the single-graph test): the restatement

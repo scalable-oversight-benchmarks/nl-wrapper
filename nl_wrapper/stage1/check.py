@@ -282,7 +282,7 @@ def check_hyp_definition(client, graph, sk, ent, judged):
     r = qc_checks.run_guarded({"check": "definition_gate", "whole": w},
                          lambda: qc_checks.check_definition(
                              client, w, ent[w], texts, op=op or "and",
-                             shared=shared, linked=linked))
+                             shared=shared, linked=linked, hypothesis=ent[w]))
     rows = qc_checks.as_rows(r)
     if any(errors.no_verdict(f) for f in rows):
         return [], 0                        # no verdict: judged again next time

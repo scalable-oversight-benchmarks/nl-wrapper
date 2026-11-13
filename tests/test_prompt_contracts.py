@@ -314,6 +314,16 @@ def test_each_definition_prompt_carries_only_its_own_operator():
         assert ("ONLY WHEN this part is true" in g) == (op == "and")
         assert ("WHENEVER this part is true" in g) == (op == "or")
         assert "CONVERSE" in g and "most ordinary circumstance" not in g
+        # the judge reads the claims in their case (D-227): the setting and
+        # the question in dispute follow the instructions, run-stable, so
+        # the instructions before them are one cached prefix
+        assert "THE CASE'S SETTING and THE QUESTION IN DISPUTE follow" in g
+        full = qc.in_case(g, "A vale with a water charter.", "The race breaks it")
+        assert full.startswith(g) and full.endswith(
+            "THE CASE'S SETTING: A vale with a water charter.\n"
+            'THE QUESTION IN DISPUTE: "The race breaks it"')
+        assert qc.in_case(g, None, "W", whole="W").endswith(
+            '"W" (it is the whole you are checking)')
         c = qc.constituent_check_system(op)
         assert "ATOMIC" in c and "not_necessary" not in c and "OVERLAPS" not in c
     assert "LEAK" in reasons.constituent_system("and", 0.01)

@@ -58,6 +58,16 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Definition check (minor, a prompt change, D-227): its judge is given
+  the case's setting and the question in dispute after its instructions,
+  and told that a way for the whole to be true or false that the setting
+  or the question in dispute supplies, and that does not run through the
+  parts, counts. Before, it read the whole and its parts alone: on the
+  first hand-over run it passed two definitions the review found
+  critical, because the other way for the whole to hold was the case's
+  own hypothesis, which it was never shown. Stage 2's definition gate and
+  the review's re-check of a rewritten definition both use it; the
+  check's fingerprint now holds the setting and the hypothesis's claim.
 - Run files and the roll-up (minor, small fixes from the same run):
   - `run-config.json` keeps `launches`, one row for every launch into
     the folder (when, start and end point, `from`, settings digest,
