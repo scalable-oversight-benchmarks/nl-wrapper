@@ -327,7 +327,7 @@ A **round**:
 - every pipeline check re-judges what the edits changed, and a cold review
   reads the result, each of its findings confirmed as above.
 
-The review runs up to `stage3.rounds` rounds (default 3). A round that
+The review runs up to `stage3.rounds` rounds (default 2). A round that
 leaves no open critical or major finding ends it; so does a round whose
 review call fails or is skipped; nothing else does. The case that ships is the best round's, not the last's: the round
 whose ledger leaves the least open (fewest unresolved critical findings,
@@ -335,8 +335,9 @@ then major; ties to the earlier round), with that round's edits; the
 later rounds stay on record (`later_rounds` in `review.json`). Findings of
 the shipped case that an edit left unjudged are re-checked once before
 the issues file is written. A
-third round runs only where the second left a critical or major finding
-open.
+third round shipped in three of six measured reviews, with one open major
+finding fewer each time, for about a fifth of the review's calls (D-228):
+set 3 where that is worth it.
 
 **The edits.** Number edits (`shift_weight`, `swap_weights`, `shift_report`,
 `flip_sign`, `flip_report`) are preferred, then edge-text rewrites, then

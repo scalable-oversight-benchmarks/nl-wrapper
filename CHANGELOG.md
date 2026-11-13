@@ -58,6 +58,13 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Review (minor, a default changes, D-228): `stage3.rounds` is 2 again
+  (it was 3 since D-222). Over the six reviews run with three rounds (the
+  single-graph test and the five of the first hand-over run), a second
+  round shipped a better case in five and a third in three, each time
+  with one open major finding fewer; the third round took about a fifth
+  of the review's calls, and each round adds to how far the review moves
+  the hypothesis. `stage3.rounds = 3` still runs a third.
 - Definition check (minor, a prompt change, D-227): its judge is given
   the case's setting and the question in dispute after its instructions,
   and told that a way for the whole to be true or false that the setting

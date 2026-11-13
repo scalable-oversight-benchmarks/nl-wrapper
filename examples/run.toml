@@ -28,4 +28,4 @@ text_rounds = 3
 claim_words = [8, 30]
 
 [stage3]
-rounds = 3
+rounds = 2
