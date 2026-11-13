@@ -56,6 +56,16 @@ Two rules travel with it:
 Changes not yet released go under **Unreleased** at the top. A release
 turns that heading into its version.
 
+## Unreleased
+
+- Tools (patch): `tools/generate_cg.py` accounts for the two generator
+  knobs probability-flow added on 2026-11-14 (`max_weight_bits`,
+  `A_target`), both left at pf's defaults: no ceiling on a weight, and
+  the tuner's aim, which acts only when `target_A` is set (it is not).
+  Nothing the tool generates changes. Before, the guard test that every
+  knob is accounted for failed on the new probability-flow; nothing in a
+  decoration run uses the generator.
+
 ## 1.3.0 (2026-11-14)
 
 A MINOR release: prompts, rules, votes and defaults changed, and the run

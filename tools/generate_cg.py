@@ -87,7 +87,11 @@ PF_DEFAULTS = ("p_cause", "prior_range", "baseline_range", "weight_bits_range",
                "evidence_weight_bits_range", "p_evidence_against",
                "definition_cpds", "hypothesis_name",
                "target_start", "target_A", "tuning_scan", "tuning_max_gain",
-               "start_shift_bits", "start_bisection_steps", "co_constituent_links")
+               "start_shift_bits", "start_bisection_steps", "co_constituent_links",
+               # pf 29e2872 (2026-11-14), both at pf's defaults, which change
+               # nothing: no ceiling on a weight (benchmark-1 v2.6 on passes
+               # its own), and the A tuner's aim, which acts only with target_A
+               "max_weight_bits", "A_target")
 
 PRESETS = {
     "small": {**POLICY},
