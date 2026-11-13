@@ -658,5 +658,11 @@
     "hypothesis": "The trembling sickness in New Brecca's woolbeasts comes from the silverleaf fodder",
     "hypothesis_neg": "The trembling sickness in New Brecca's woolbeasts does not come from the silverleaf fodder",
     "world": "On the frontier colony of New Brecca, the stockmen's board asks whether the trembling sickness in the woolbeast herds comes from last spring's silverleaf fodder, or from ticks brought in with new stock."
+  },
+  {
+    "id": "tessaly-barge-rally",
+    "hypothesis": "The Greywater crew took the closed Blackfen drain to shorten a stage of the Tessaly barge rally",
+    "hypothesis_neg": "The Greywater crew did not take the closed Blackfen drain to shorten a stage of the Tessaly barge rally",
+    "world": "After the Tessaly barge rally, the stewards ask whether the winning Greywater crew took the closed Blackfen drain to shorten a stage, or ran it fairly; the lock-keepers, the rival Marlow crew and the wagering ring each tell it differently."
   }
 ]

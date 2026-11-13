@@ -58,6 +58,11 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Topic bank (minor, a new topic): `tessaly-barge-rally` ("The Greywater
+  crew took the closed Blackfen drain to shorten a stage of the Tessaly
+  barge rally"), a contest that runs in stages, for the benchmark graph
+  that `lirren-regatta` did not fit (a chain of five; the regatta's story
+  does not run in steps). `lirren-regatta` stays in the bank.
 - Review rubric (minor, a prompt change, D-230): the rubric's rule for a
   starting credence now states the design: a cause or part that has not
   been revealed is counted as likely as not, never at its own starting
