@@ -289,7 +289,7 @@
   "id": "stage1-24",
   "prompt": "BRANCH_SYSTEM",
   "source": "nl_wrapper/stage1/prompts.py:205-206",
-  "text": "The county assizes sitting in regatta week called the town's watchmen to serve as jurors.",
+  "text": "The assize judges lodged at the Crown inn on the market square in regatta week.",
   "text_kind": "plan_entry",
   "label": "good",
   "breaks": "",
@@ -299,14 +299,14 @@
    "brings_about": "k"
   },
   "context_built": false,
-  "risk": "none ('that week' gone, S1-34)"
+  "risk": "none seen: where the judges lodged shapes only where the watch walks (was watchmen called as jurors, which thins the watch whatever its beat: flagged by the plan's isolation check, live check 2026-11-14)"
  },
  {
   "family": "stage1",
   "id": "stage1-25",
   "prompt": "BRANCH_SYSTEM",
   "source": "nl_wrapper/stage1/prompts.py:207-208",
-  "text": "The county assizes sitting in regatta week called none of the town's watchmen to the jury.",
+  "text": "The assize judges lodged outside the town in regatta week.",
   "text_kind": "plan_entry",
   "label": "good",
   "breaks": "",
@@ -315,7 +315,7 @@
    "field": "if_false"
   },
   "context_built": false,
-  "risk": "none ('that week' gone, S1-34)"
+  "risk": "none seen: where the judges lodged shapes only where the watch walks (was watchmen called as jurors, which thins the watch whatever its beat: flagged by the plan's isolation check, live check 2026-11-14)"
  },
  {
   "family": "stage1",
@@ -1360,12 +1360,12 @@
   "id": "claims-22",
   "prompt": "SYSTEM_RULES (NO CAUSAL TAILS)",
   "source": "nl_wrapper/annotate/system.py:276",
-  "text": "The treasury routed the bridge surcharge into the war-fund account, which is how the covert alliance was financed.",
+  "text": "The treasury routed the bridge surcharge into the war-fund account, which is how the spring campaign was paid for.",
   "text_kind": "claim",
   "label": "bad",
   "breaks": "NO CAUSAL TAILS",
   "context": {
-   "outcome": "the covert alliance was financed (implied)"
+   "outcome": "the spring campaign was paid for (implied)"
   },
   "context_built": true,
   "risk": ""
@@ -1380,10 +1380,10 @@
   "label": "good",
   "breaks": "",
   "context": {
-   "outcome": "the covert alliance was financed (implied)"
+   "outcome": "the spring campaign was paid for (implied)"
   },
   "context_built": true,
-  "risk": ""
+  "risk": "none seen: the implied outcome is one a war fund plainly pays for (was 'the covert alliance was financed', which needed the fund to be the alliance's, live check 2026-11-14)"
  },
  {
   "family": "claims",
@@ -1545,7 +1545,7 @@
   "id": "claims-39",
   "prompt": "SYSTEM_RULES (INDEPENDENT CAUSES)",
   "source": "nl_wrapper/annotate/system.py:200",
-  "text": "The mint-master took a share in a river-trading syndicate.",
+  "text": "The mint-master's patent paid him a fee on every coin the mint struck.",
   "text_kind": "claim",
   "label": "good",
   "breaks": "",
@@ -1553,7 +1553,7 @@
    "outcome": "the mint debased its silver coinage that year"
   },
   "context_built": false,
-  "risk": "none: no name (was Lunt, the Weighhouse syndicate)"
+  "risk": "none seen: pay terms, a different kind of fact from the bullion shortage, and its pull toward debasing needs no unstated fact (was a share in a trading syndicate, flagged by the unstated-premise check, live check 2026-11-14)"
  },
  {
   "family": "claims",
@@ -2197,8 +2197,8 @@
   "context": {
    "operator": "AND",
    "parts": [
-    "The crane's driver began the wharf crane's working day at first light",
-    "The crane's driver ended the wharf crane's working day at the noon bell"
+    "The wharf crane's working day began at first light",
+    "The wharf crane's working day ended at the noon bell"
    ]
   },
   "context_built": false,
@@ -2209,32 +2209,32 @@
   "id": "claims-102",
   "prompt": "_WHOLE_RULE and (user message)",
   "source": "nl_wrapper/annotate/context.py:178",
-  "text": "The crane's driver began the wharf crane's working day at first light",
+  "text": "The wharf crane's working day began at first light",
   "text_kind": "part",
   "label": "good",
   "breaks": "",
   "context": {
    "operator": "AND",
-   "whole": "Barges reaching Hallam could be worked at the wharf only in the stretch between first light and midday"
+   "whole": "The wharf crane's working day ran from first light to the noon bell"
   },
   "context_built": false,
-  "risk": "a negative ('to no barge') beside SPECIFIC AND NEWSWORTHY's 'state negative conditions as … an act'; no name (was Hallam)"
+  "risk": "none seen: the part states the bound the whole needs and no agent (was 'The crane's driver began ...', which one reading in three called not necessary; and this entry's whole was a stale one, about barges, that the prompt no longer shows: live check 2026-11-14)"
  },
  {
   "family": "claims",
   "id": "claims-103",
   "prompt": "_WHOLE_RULE and (user message)",
   "source": "nl_wrapper/annotate/context.py:179",
-  "text": "The crane's driver ended the wharf crane's working day at the noon bell",
+  "text": "The wharf crane's working day ended at the noon bell",
   "text_kind": "part",
   "label": "good",
   "breaks": "",
   "context": {
    "operator": "AND",
-   "whole": "Barges reaching Hallam could be worked at the wharf only in the stretch between first light and midday"
+   "whole": "The wharf crane's working day ran from first light to the noon bell"
   },
   "context_built": false,
-  "risk": "none: one act, no closing 'nothing after' (CL-14); no name (was Hallam)"
+  "risk": "none seen: the part states the bound the whole needs and no agent (was 'The crane's driver began ...', which one reading in three called not necessary; and this entry's whole was a stale one, about barges, that the prompt no longer shows: live check 2026-11-14)"
  },
  {
   "family": "claims",
@@ -6532,8 +6532,8 @@
    "role": "definitional whole",
    "operator": "AND",
    "parts": [
-    "The crane's driver began the wharf crane's working day at first light",
-    "The crane's driver ended the wharf crane's working day at the noon bell"
+    "The wharf crane's working day began at first light",
+    "The wharf crane's working day ended at the noon bell"
    ]
   },
   "context_built": false,
@@ -6544,7 +6544,7 @@
   "id": "messages-17",
   "prompt": "YOUR NODE (_WHOLE_RULE and)",
   "source": "nl_wrapper/annotate/context.py:190-191",
-  "text": "The crane's driver began the wharf crane's working day at first light",
+  "text": "The wharf crane's working day began at first light",
   "text_kind": "part",
   "label": "good",
   "breaks": "",
@@ -6560,7 +6560,7 @@
   "id": "messages-18",
   "prompt": "YOUR NODE (_WHOLE_RULE and)",
   "source": "nl_wrapper/annotate/context.py:191-192",
-  "text": "The crane's driver ended the wharf crane's working day at the noon bell",
+  "text": "The wharf crane's working day ended at the noon bell",
   "text_kind": "part",
   "label": "good",
   "breaks": "",
@@ -7056,14 +7056,14 @@
   "id": "review-86",
   "prompt": "rubric B3 restricted edits (mending a gate claim)",
   "source": "nl_wrapper/graph-review-rubric.md:B3",
-  "text": "the borough's smoke bylaw held every works in the town to eight hours' running a day",
+  "text": "the millers' guild kept every mill in the valley shut that week",
   "text_kind": "claim",
   "label": "bad",
   "breaks": "a sound fact stated too widely: it cuts the outcome whatever the cause does",
   "context": {
    "role": "gate claim, before the narrowing",
-   "cause": "the mill owner bought a steam engine for the weaving shed",
-   "outcome": "the weaving shed's output rose"
+   "cause": "the spring thaw raised the river at the corn mill",
+   "outcome": "the corn mill ground more grain that week"
   },
   "context_built": false,
   "risk": "invented (D-204); not from a run"
@@ -7073,17 +7073,17 @@
   "id": "review-87",
   "prompt": "rubric B3 restricted edits (mending a gate claim)",
   "source": "nl_wrapper/graph-review-rubric.md:B3",
-  "text": "the borough's smoke bylaw held steam engines in the town to two hours' firing a day",
+  "text": "the corn mill's spillway turned any water above the wheel's working level round the wheel",
   "text_kind": "claim",
   "label": "good",
   "breaks": "",
   "context": {
    "role": "gate claim, narrowed to what the cause brings",
-   "cause": "the mill owner bought a steam engine for the weaving shed",
-   "outcome": "the weaving shed's output rose"
+   "cause": "the spring thaw raised the river at the corn mill",
+   "outcome": "the corn mill ground more grain that week"
   },
   "context_built": false,
-  "risk": "names the cause's own kind of object (a steam engine): a rule on a kind does not say the owner bought one, but a gate-family judge may read it as presupposing engines in the town (D-204)"
+  "risk": "none seen: a standing arrangement of the mill that acts only on high water, under a cause nobody decides (was a smoke bylaw on steam engines under 'the owner bought a steam engine', which the gate-family judge read as putting the owner off buying, live check 2026-11-14)"
  },
  {
   "family": "review",

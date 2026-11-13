@@ -178,7 +178,7 @@ def _first_wording(audits, confirmed):
 
 
 def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
-               say=None, label="plan check"):
+               say=None, label="plan check", world=None):
     """One PLAN CHECK, slot-level only: the per-slot isolation calls (every
     slot whose entry, or an ancestor's, changed since it was last judged
     clean — all in parallel) beside the ENTRY audit (`audit_plan` scope
@@ -218,7 +218,8 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
         aud = ex.submit(audit_plan, client, sk, hypothesis, plan, "entries")
         # a definition is judged on the plain entries (the claims to be)
         dfn = (ex.submit(check_hyp_definition, client, graph, sk,
-                         {**slots.entries_of(plan), sk["hyp"]: hypothesis}, judged)
+                         {**slots.entries_of(plan), sk["hyp"]: hypothesis}, judged,
+                         world)
                if hd else None)
         (fails, ran), (argued, one_obj, xrefs, unconf, links) = \
             iso.result(), aud.result()
@@ -251,15 +252,18 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
 HYP_DEF_KEY = "def:hypothesis"
 
 
-def check_hyp_definition(client, graph, sk, ent, judged):
+def check_hyp_definition(client, graph, sk, ent, judged, setting=None):
     """The claim phase's definition judge (`qc.check_definition`, read
     plainly) on the hypothesis's OWN definition, as its PLANNED entries
     stand — only when the hypothesis is a definition's whole
     (`slots.hyp_definition`). The hypothesis is fixed, so the claim phase
     can only move the parts: the parts must fit it before any claim is
     written. Judged again only when an entry changed since it was judged
-    clean (`judged[HYP_DEF_KEY]`). Returns (confirmed findings — the
-    judge's misfit / overlap dicts —, unconfirmed flags)."""
+    clean (`judged[HYP_DEF_KEY]`). `setting`: the case's world line; the
+    judge reads the claims in it (with none it reads a part that omits a
+    detail of the whole, a year say, as true of another year). Returns
+    (confirmed findings — the judge's misfit / overlap dicts —,
+    unconfirmed flags)."""
     from .. import qc as qc_checks
     hd = slots.hyp_definition(sk)
     if not hd:
@@ -282,7 +286,8 @@ def check_hyp_definition(client, graph, sk, ent, judged):
     r = qc_checks.run_guarded({"check": "definition_gate", "whole": w},
                          lambda: qc_checks.check_definition(
                              client, w, ent[w], texts, op=op or "and",
-                             shared=shared, linked=linked, hypothesis=ent[w]))
+                             shared=shared, linked=linked, hypothesis=ent[w],
+                             setting=setting))
     rows = qc_checks.as_rows(r)
     if any(errors.no_verdict(f) for f in rows):
         return [], 0                        # no verdict: judged again next time

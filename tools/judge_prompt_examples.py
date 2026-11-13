@@ -56,6 +56,10 @@ from nl_wrapper.reasons.evidence import assemble_evidence  # noqa: E402
 from nl_wrapper.reasons.gates import assemble_gate_relation  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "prompt_examples.json"
+#: the setting a built definition case is read in: what every real case's
+#: setting tells the definition judge, and nothing of its own
+BUILT_SETTING = ("One inquiry into one episode: every claim below is about the same events, "
+                 "in the same place and season.")
 DEFAULT_OUT = ROOT / "docs" / "prompt-review-2026-11" / "example-verdicts"
 HARNESS = Path.home() / "Claude" / "claude-code-harness"
 
@@ -149,8 +153,8 @@ OVERRIDES = {
     "claims-18": {"skip": no_owner("a truism: the claim writer's rule")},
     "claims-19": {"skip": no_owner("a bare absence: the claim writer's rule")},
     "claims-22": {"owner": "restatement",
-                  "context": {"outcome": "The covert alliance was financed."}},
-    "claims-23": {"context": {"outcome": "The covert alliance was financed."}},
+                  "context": {"outcome": "The spring campaign was paid for."}},
+    "claims-23": {"context": {"outcome": "The spring campaign was paid for."}},
     "claims-24": {"skip": no_owner("a bare verdict with no outcome given: the zero-call verdict screen")},
     "claims-25": {"skip": no_owner("a partial verdict with no outcome given: the zero-call verdict screen")},
     "claims-26": {"skip": no_owner("an attributed verdict with no outcome given: the zero-call verdict screen")},
@@ -762,9 +766,16 @@ class Planner:
         sc.conjunctions.append({"target": "w", "sources": ids, "operator": op})
         g, gl = sc.graph(), dict(sc.claims)
         mine = {"w"} if whole_is_example else sc.anchor(part)
+        # the judge reads a definition in its case (D-227). An example has
+        # no case, so it gets a setting that says only what every real one
+        # does: the claims are about one episode. With none, the judge reads
+        # a part that omits the whole's year as true of another year (the
+        # Merrow ferry, flagged 2 of 4 with no setting and 0 of 4 with one,
+        # 2026-11-14).
         self.add("definition", self.sig(g, gl), r["id"], mine, {"definition": 1},
                  _run_one("definition", lambda cl: Q.run_definition_check(
-                     cl, g, gl, self.workers, only={"w"}, prime=False), "w"), gl, built)
+                     cl, g, gl, self.workers, only={"w"}, prime=False,
+                     setting=BUILT_SETTING), "w"), gl, [*built, "setting"])
         for p in (ids if whole_is_example else sorted(mine)):
             self.restatement_pair(r, sc, (p, "w"), mine, built)
         for n in sorted(mine):

@@ -213,15 +213,14 @@ slot. Learn its shape, not its subject.
       The opportunity, in a direct cause of its own strand — an
       arrangement no saboteur could have made, sharing no person, body,
       rule or record with m or with the regatta's own arrangements below.
-    r (reaches the hypothesis ONLY through k): "The county assizes sitting
-      in regatta week called the town's watchmen to serve as jurors." If it
-      fails: "The county assizes sitting in regatta week called none of the
-      town's watchmen to the jury." A different kind of factor from the
-      watch — a court's summons, not the watch's own funding or keeping —
-      and it reaches only the watchmen: no crew, nobody else on the
-      riverside. It shapes whether k holds, and once k is known it adds
-      nothing: it neither widens the opportunity nor says who could have
-      used it.
+    r (reaches the hypothesis ONLY through k): "The assize judges
+      lodged at the Crown inn on the market square in regatta week." If it
+      fails: "The assize judges lodged outside the town in regatta week."
+      A different kind of factor from the watch — where a court's judges
+      slept, not the watch's own funding or keeping — and it reaches only
+      where the watch walks: no crew, nobody on the riverside. It shapes
+      whether k holds, and once k is known it adds nothing: it neither
+      widens the opportunity nor says who could have used it.
   [x] EFFECT strand
     x (a CONSEQUENCE of the hypothesis): "The Corran four was scratched
       from its opening heat." If it fails: "The Corran four started its

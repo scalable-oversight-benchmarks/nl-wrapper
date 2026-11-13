@@ -1617,7 +1617,8 @@ def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatc
     from nl_wrapper import qc as qc_checks
     calls = []
 
-    def fake(client, w, whole, texts, op="and", shared=None, linked=None, hypothesis=None):
+    def fake(client, w, whole, texts, op="and", shared=None, linked=None, hypothesis=None,
+             setting=None):
         assert hypothesis == whole      # here the whole IS the question in dispute
         calls.append((w, dict(texts)))
         return [{"check": "definition_gate", "whole": w, "confirmed": True,

@@ -152,8 +152,8 @@ Rules for claims:
             paper, but both are the same shortage — with the debasement
             question left open, one already predicts the other)
       GOOD: keep the levy; replace the stock shortfall with a factor of a
-            different KIND: "The mint-master took a share in a
-            river-trading syndicate."
+            different KIND: "The mint-master's patent paid him a fee
+            on every coin the mint struck."
   - SELF-CONTAINED. No claim may mention, presuppose or hint at another
     claim. Claims are revealed one at a time, so each is fully
     intelligible on its own, and a reader shown any subset of them must
@@ -219,7 +219,7 @@ Rules for claims:
     relation's to state, and a claim that argues its own consequence
     counts that link twice and gives the outcome away.
       BAD:  "The treasury routed the bridge surcharge into the war-fund
-            account, which is how the covert alliance was financed."
+            account, which is how the spring campaign was paid for."
       GOOD: "The treasury routed the bridge surcharge into the royal
             war-fund account."
   - SPECIFIC AND NEWSWORTHY. Each claim is specific, contingent and

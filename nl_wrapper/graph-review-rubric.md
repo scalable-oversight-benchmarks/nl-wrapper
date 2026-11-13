@@ -685,14 +685,14 @@ test:
    cause brings one thing of that kind; an arrangement for a whole place,
    where the cause acts in one part of it. Replace the wide words with the
    words for what the cause brings, and leave the rest of the claim as
-   written. On the link from "the mill owner bought a steam engine for the
-   weaving shed" to "the weaving shed's output rose", a gate claim "the
-   borough's smoke bylaw held every works in the town to eight hours'
-   running a day" cuts output whatever the owner bought; "the borough's
-   smoke bylaw held steam engines in the town to two hours' firing a day"
-   has nothing to act on without an engine, and does not say whether one
-   was bought. A narrowed fact keeps the gate's mechanism: the cause still
-   meets the same condition.
+   written. On the link from "the spring thaw raised the river at the
+   corn mill" to "the corn mill ground more grain that week", a gate claim
+   "the millers' guild kept every mill in the valley shut that week" cuts
+   the grinding whatever the river did; "the corn mill's spillway turned
+   any water above the wheel's working level round the wheel" has nothing
+   to act on without high water, and does not say whether the river rose.
+   A narrowed fact keeps the gate's mechanism: the cause still meets the
+   same condition.
 2. **Add the few words the change needs** (`rewrite_claim`), when the
    claim's condition is too weak for the gate's change (it filters, where
    the gate switches the link off), whether the gate's text is true to the

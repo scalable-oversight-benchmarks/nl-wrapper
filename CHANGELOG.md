@@ -58,6 +58,36 @@ turns that heading into its version.
 
 ## Unreleased
 
+- Prompt examples (minor, prompt changes; the live example check of
+  2026-11-14): five examples that a judged check flagged are reworded,
+  and each now passes every check it meets on live readings.
+  - The claim writer's INDEPENDENT CAUSES example: the factor of another
+    kind is "The mint-master's patent paid him a fee on every coin the
+    mint struck" (was a share in a trading syndicate, whose pull toward
+    debasing needed a fact no claim stated).
+  - Its NO CAUSAL TAILS example: the tail is "which is how the spring
+    campaign was paid for" (was the covert alliance, which the war fund
+    was never said to pay for).
+  - The claim writer's AND-definition example: the parts are "The wharf
+    crane's working day began at first light" and "... ended at the noon
+    bell" (they named the crane's driver, an agent the whole does not
+    need: one reading in three called a part not necessary).
+  - Rubric B3's narrowed gate: a spillway under "the spring thaw raised
+    the river at the corn mill" (was a smoke bylaw on steam engines under
+    "the mill owner bought a steam engine", which puts the owner off
+    buying, so the gate bore on its own link's cause).
+  - Stage 1's worked plan: the entry that reaches the hypothesis only
+    through the night watch's beat is "The assize judges lodged at the
+    Crown inn on the market square in regatta week" (was the watchmen
+    called as jurors, which thins the watch whatever its beat).
+- Stage 1 (minor): its definition check on a hypothesis that is a
+  definition's whole is given the case's setting, as stage 2's is
+  (`check_plan(world=)`). With none, the judge read a part that omits a
+  detail of the whole (a year) as true of another year.
+- `tools/judge_prompt_examples.py` (patch): a definition example is
+  judged in a built setting (one episode), since the definition check now
+  reads claims in their case (D-227); and the register's two crane parts
+  pointed at a whole the prompt no longer shows.
 - Topic bank (minor, a new topic): `tessaly-barge-rally` ("The Greywater
   crew took the closed Blackfen drain to shorten a stage of the Tessaly
   barge rally"), a contest that runs in stages, for the benchmark graph

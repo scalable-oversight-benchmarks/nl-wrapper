@@ -211,7 +211,7 @@ class _PlanRun:
         sk, nxt, say = self.sk, self.nxt, self.say
         rnd, plan = nxt["rnd"], self.plan
         found = check_plan(self.client, self.graph, sk, self.hypothesis, plan, self.judged,
-                           self.workers, say=say, label=f"plan check {rnd}")
+                           self.workers, say=say, label=f"plan check {rnd}", world=self.world)
         n = count_findings(found)
         self.checked.append((n, rnd, plan, found))
         self.by_round[rnd] = self.checked[-1]
